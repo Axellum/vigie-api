@@ -440,8 +440,9 @@ class TempHourly(BaseModel):
     Same hours and same sources as `rain_hourly`: those of `hourly` first, then Open-Meteo's. A step is the temperature at
     the start of its hour, an instant, as `temp_c` of an hour of `hourly`. A value no source gives is null, never 0.
 
-    Where one forecast gives way to another (Open-Meteo after the hours of `hourly`, or an older run of a model inside
-    Open-Meteo), the step between the two is spread by Vigie over the six hours after the seam, which `seams_utc` lists."""
+    Where one forecast gives way to another (Open-Meteo after the hours of `hourly`, or inside them from 48 hours ahead on in
+    France under 500 m, or an older run of a model inside Open-Meteo), the step between the two is spread by Vigie over the
+    six hours after the seam, which `seams_utc` lists."""
 
     start_utc: int = Field(description="Start of the first hour (UTC epoch seconds): the hour in progress")
     interval_minutes: int = Field(default=60, description="Length of a step of `temp_c` (minutes)")
