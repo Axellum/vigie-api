@@ -226,7 +226,7 @@ async def test_each_model_is_asked_alone_at_the_height_of_the_stations(scene: Sc
     assert {tuple(params[name] for name in names) for params in asked} == {("temperature_2m", heights, "GMT", "unixtime", "7")}
 
 
-@pytest.mark.parametrize("height", [None, "missing", 0.0])
+@pytest.mark.parametrize("height", [None, "missing", 0.0, 861.0])
 async def test_a_model_that_is_not_at_the_height_of_the_station_is_not_averaged(scene: Scene, height: Any) -> None:
     if height == "missing":
         del scene.said[GEM][1]["elevation"]
@@ -416,6 +416,38 @@ async def test_the_served_value_is_the_one_of_the_point_route(sim_clock: SimCloc
     assert np.isnan(served[:first]).all() and len(set(told)) > 10
 
 
+@pytest.mark.parametrize("known, served_h", [(50, range(0, 50)), (20, range(0, 20))])
+def test_where_the_models_of_meteo_france_have_no_value_the_served_curve_has_none_before_open_meteo_is_alone(known: int, served_h: range) -> None:
+    """As ``with_later_temperatures`` does: an hour of the passage that Météo-France does not know stays unknown, then Open-Meteo is alone."""
+    french = np.where(np.arange(shadow.HOURS_KEPT) < known, 10.0, np.nan)
+    served = shadow.served_of(french, np.full(shadow.HOURS_KEPT, 12.0), 100.0, MIDNIGHT, MIDNIGHT)
+    assert np.isfinite(served[served_h]).all() and np.isnan(served[known:54]).all() and (served[54:] == 12.0).all()
+
+
+async def test_what_a_turn_stores_as_served_goes_by_the_height_of_each_station(scene: Scene) -> None:
+    """Below 500 m Open-Meteo takes over after 48 hours; at 871 m Météo-France goes on to 72."""
+    scene.change(BEST, lambda _h, _c: 30.0)
+    served = degrees(await scene.turn(), "served_tenths")
+    assert (served[0, 11 + 54 : 11 + 72] == 30).all() and (served[1, 11 + 48 : 11 + 72] < 25).all()
+
+
+@pytest.mark.parametrize("silent", [MF, BEST])
+async def test_without_one_of_the_two_that_are_served_the_served_value_is_unknown(scene: Scene, silent: str) -> None:
+    scene.said[silent] = 503
+    stored = await scene.turn(after_s=shadow.PATIENCE_S)
+    assert np.isnan(degrees(stored, "served_tenths")).all() and np.isfinite(degrees(stored, "mean_hundredths")[:, 11:80]).all()
+
+
+async def test_a_model_comes_back_by_the_hours_that_passed_not_by_the_turns_that_ran(scene: Scene) -> None:
+    i, answered = tm.MODELS.index(GEM), scene.said[GEM]
+    scene.said[GEM] = 503
+    assert (await scene.turn(after_s=shadow.PATIENCE_S))["weight"][i] == 0
+    scene.said[GEM] = answered
+    scene.new_runs()
+    stored = await scene.turn(TURN + 12 * HOUR)  # the turn between the two did not run
+    np.testing.assert_allclose(stored["weight"][i], 2 / 3, atol=1e-5)
+
+
 async def test_a_turn_moves_nothing_of_what_is_served(scene: Scene, tmp_path: Path) -> None:
     """The whole answer of a point, to the last field, with a turn worked out through the very collectors that serve it, and without."""
     answers = []
@@ -434,7 +466,7 @@ async def test_a_turn_moves_nothing_of_what_is_served(scene: Scene, tmp_path: Pa
                 await pilot.check()
             scene.clock.now = 0.0
         point = await service.build_point_response(*VANNES, device_type=DeviceType.WEB, compact=False)
-        answers.append(point.model_dump_json(exclude={"generated_at_utc"}))
+        answers.append(point.model_dump_json(exclude={"generated_at_utc", "server_utc"}))
     assert answers[0] == answers[1] and '"temp_hourly":{' in answers[0]
 
 

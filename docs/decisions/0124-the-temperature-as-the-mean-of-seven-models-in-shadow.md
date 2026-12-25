@@ -16,7 +16,7 @@ A trial of 2026-12-25, away from the server and **provisional**, compared ways o
 Its programme is not in this repository. The seven models are therefore **read from its table, and to be confirmed**: ICON, ECMWF, ECMWF's AIFS, the British, the Canadian, the American and Météo-France. Nor is it known here which
 version of each it read (a global model alone, or chained with finer ones), nor how it brought them to the height of the stations.
 
-An older measure ([2026-10](../measurements/forecast-models-2026-10.md)) goes the same way over two months, with eight models. It also saw that AIFS, whose steps are six hours long, is about 1.4 °C too cold on the highest of the day:
+An older measure ([2026-10](../measurements/forecast-models-2026-10.md)) goes the same way over two months, with eight models, **but not for the highest of the day**: there the mean gains nothing before the fourth day, and in France it does a little worse the next day. It also saw that AIFS, whose steps are six hours long, is about 1.4 °C too cold on the highest of the day:
 a gain on the mean error can hide a loss on the hottest and the coldest hours, which matter most. That is what the rule below is about.
 
 ## Decision
@@ -40,7 +40,7 @@ a gain on the mean error can hide a loss on the hottest and the coldest hours, w
    It is a choice, not a measure: the files keep each model, so that another minimum can be tried on them.
 9. **The served value is made by the functions that make `temp_hourly` of `/v1/point`** (`with_later_temperatures`, `with_temp_hours`, `temp_hourly_of`), from `meteofrance_seamless` and `best_match` read at the same minute: a change of what is served is followed by itself. When one of the
    two is missing it is unknown. It is taken at the position and the height of the station, as the mean is; a visitor gets the nearest point of a grid.
-10. Four turns a day, at 5, 11, 17 and 23 UTC: eleven hours after each run, when the slowest of the models is out, and an hour after the rain. A file tells when the models were read (`read_utc`) and when the mean was worked out (`worked_out_utc`).
+10. Four turns a day, at 5, 11, 17 and 23 UTC: eleven hours after each run, when the slowest of the models is out, and an hour after the rain. A file tells when they were last asked (`read_utc`; one that had answered at once was read half an hour earlier at most) and when the mean was worked out (`worked_out_utc`).
 
 ## How it will be judged, written before the first file
 
@@ -48,20 +48,21 @@ No score is worked out before the end, except to see that the files are there.
 
 - **Which days.** Counting starts on the first day whose turn of 11 UTC has the seven models, each counting for one. From then on **every** day counts, with the models it had: it is what would have been served. It is read **once**, on the first day when there are at least 60 days of
   December to February, 60 of June to August and 180 in all. A change of the list starts the count again.
+  When Météo-France or `best_match` did not answer, the served value is unknown: that day is not compared, does not count towards the 60, 60 and 180, and the number of such days is given.
 - **Which turn.** The one of 11 UTC, the first to read the runs of 00 UTC. The three others are given apart and decide nothing.
 - **Against what.** Météo-France's hourly measures and daily extremes at the 279 stations. Day *n* is the *n*-th UTC day after the one of the turn, and days 1, 2, 3 and 5 decide; the fourth is given. An hour or a day counts when the measure, the mean and the served value are all there; the mean may be missing at 5 % at most of
-  the hours that have the two others, on each of these days, or it is not served. The lowest and the highest of a day are those of the hourly values between the hours of the official ones (18 UTC the day before to 18 UTC for the lowest, 6 UTC to 6 UTC the day after for the highest), the same way for both forecasts.
+  the hours that have the two others, on each of these days, or it is not served. The lowest and the highest of a day are those of the hourly values between the hours of the official ones (18 UTC the day before to 18 UTC for the lowest, 6 UTC to 6 UTC the day after for the highest; the first hour left out and the last one in, 24 values), the same way for both forecasts, each rounded to the tenth first.
 - **Proven** means that the two 95 % intervals of the difference, weeks drawn again and departments drawn again, are both on the same side of zero.
 
 All of these, or it is not served:
 
 1. *The mean error of the hours* is at least 5 % lower than that of what is served, and proven lower, on **each** of the four days.
 2. *Frost* (a measured or forecast lowest of 0 °C or less) and *great heat* (a highest of 30 °C or more), the four days together: the threat score (found, over found, missed and false) is not proven lower nor lower by more than 1 point, and the share that is missed is not higher by more than 2 points. An average that smooths the
-   extremes fails here. 35 °C or more, and -5 °C or less, are given with their number, and decide only if there are 200 cases or more.
-3. *The hottest and the coldest*: on the days when the measured **or either forecast** lowest is 0 °C or less, the mean error of the lowest is not proven higher; the same for the highest at 30 °C or more. Choosing the days by the measure alone would favour the forecast that exaggerates.
-4. *Nowhere worse*: the mean error of the hours, the four days together, is not proven higher in any of these groups, nor higher by more than 2 % where the group has 10 stations or more: **the coast** (the sea at less than 10 km: 15 stations), inland under 500 m, 500 to 800 m (22), **the mountains** (800 m and above: 41); each of them in winter, in summer
+   extremes fails here. The same two tests decide at 35 °C or more and at -5 °C or less when at least 200 days of a station were measured there; under that, the figures are given and decide nothing.
+3. *The hottest and the coldest*: on the days when the measured **or either forecast** lowest is 0 °C or less, the mean error of the lowest, the four days together, is not proven higher nor higher by more than 2 %; the same for the highest at 30 °C or more. Choosing the days by the measure alone would favour the forecast that exaggerates.
+4. *Nowhere worse*: the mean error of the hours, the four days together, is not proven higher in any of these groups, nor higher by more than 2 %: **the coast** (the sea at less than 10 km: 15 stations), inland under 500 m, 500 to 800 m (22), **the mountains** (800 m and above: 41); each of them in winter, in summer
    and over the rest of the year.
-5. *No restless curve*: from one turn of 11 UTC to the next, the forecast of the same hour does not move more than what is served does, on average.
+5. *No restless curve*: from one turn of 11 UTC to the next day's, the forecast of the same hour (day *n* + 1 of the first, day *n* of the second, *n* from 1 to 4 together) moves by an absolute change that is, on average, no larger than that of what is served.
 
 If it is dropped, the files are kept: they can teach something else. If 4 alone fails, in one group, serving it everywhere but there is a new decision, not this one.
 

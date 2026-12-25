@@ -44,7 +44,7 @@ log = logging.getLogger(__name__)
 ENV_FLAG = "VIGIE_TEMPERATURE_MEAN_SHADOW"
 #: Eleven hours after each run of 00, 06, 12 and 18 UTC: the slowest, the British, is out in seven. An hour after the rain in shadow.
 TURNS_UTC = (5, 11, 17, 23)
-KEEP_DAYS = 500  # a whole year is judged, read once it is over
+KEEP_DAYS = 500  # judged over a winter and a summer, read once they are over
 #: Not in the mean: what ``/v1/point`` serves after the models of Météo-France.
 SERVED_LATER = "best_match"
 DAYS_AHEAD = (1, 2, 3, 4, 5)
@@ -93,7 +93,8 @@ def served_of(french: np.ndarray, later: np.ndarray, alt_m: float, midnight: int
     hours of Météo-France's models and on Open-Meteo's."""
 
     def points(hours: np.ndarray, before: float) -> list[HourlyWeatherPoint]:
-        told = [(midnight + 3600 * k, float(c)) for k, c in enumerate(hours) if np.isfinite(c)]
+        # An hour without a temperature is an hour all the same: the collectors keep it, for what else it says.
+        told = [(midnight + 3600 * k, float(c) if np.isfinite(c) else None) for k, c in enumerate(hours)]
         # The felt temperature and the dew point have to be there to be joined, and are not looked at.
         return [HourlyWeatherPoint(time_utc=t, temp_c=c, feels_like_c=c, dew_point_c=c) for t, c in told if t < before]
 
