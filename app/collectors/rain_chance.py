@@ -22,10 +22,12 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, Optional
 
+import httpx
+
 from app import clock
 from app.collectors.grid import coord_str
 from app.collectors.meteo_gateway import in_piaf_box
-from app.collectors.open_meteo_hosts import get_for_a_shadow
+from app.collectors.open_meteo_hosts import SELF_HOSTED_CONNECT_TIMEOUT_S, get_for_a_shadow
 from app.models.schemas import DailyForecast, HourlyWeatherPoint
 
 if TYPE_CHECKING:
@@ -40,11 +42,17 @@ RAIN_CHANCE_TTL_S = 3600.0
 # A chance that could not be read again still stands for this long (as long as the hours of the forecast are kept), rather than giving
 # way to another ensemble's for a few minutes.
 RAIN_CHANCE_KEEP_S = 6 * 3600.0
-# A failed read is not made again before this delay in its cell.
+# An answer that cannot be used is not asked again before this delay in its cell.
 RAIN_CHANCE_RETRY_S = 300.0
-# The most a caller waits for the chance, the queue of the instance included: the weather is not held up for this one value. The read goes
-# on without the caller, for the next one. The instance is slow in the minutes after it rewrites a large model (``open_meteo_hosts.py``).
+# The weather is not held up for this one value, not even when the instance is slow, as in the minutes after it rewrites a large model
+# (``open_meteo_hosts.py``). A caller waits this long at most, every queue included; the read goes on without it, for the next one.
 RAIN_CHANCE_WAIT_S = 1.0
+# At most this many reads are made at once, of the six places the instance has for everything (``DEFAULT_LOCAL_CONCURRENCY``): the others
+# stay free for the weather. A read takes tens of milliseconds, and is given up after ``RAIN_CHANCE_TIMEOUT_S``.
+RAIN_CHANCE_AT_ONCE = 2
+RAIN_CHANCE_TIMEOUT_S = 2.0
+# After a read without an answer (late, or no connection) none is made for this long, in any cell: the slowness is the instance's.
+RAIN_CHANCE_PAUSE_S = 60.0
 # The cells kept, about 2 kB each: the 600 read ahead and those the visitors ask.
 RAIN_CHANCE_MAX_CELLS = 2048
 _WARN_EVERY_S = 3600.0
@@ -146,7 +154,8 @@ def with_rain_chance_of_hours(hourly: dict[str, Any], chance: Optional[RainChanc
 class RainChanceReader:
     """ECMWF's chance of rain by cell of the forecast grid, read on our own instance and kept (see the head of the file).
 
-    Apart from the cache and the circuit of the collector: a read that fails counts for neither, and does not set the instance aside."""
+    Apart from the cache and the circuit of the collector: a read that fails counts for neither, and does not set the instance aside. It has
+    a queue of its own, so that however many cells are asked, a slow instance keeps most of its places for the weather."""
 
     def __init__(self, collector: "OpenMeteoCollector", forecast_days: int, past_hours: int) -> None:
         self._collector = collector
@@ -156,6 +165,9 @@ class RainChanceReader:
         self._failed_until: dict[tuple[float, float], float] = {}
         self._reading: dict[tuple[float, float], asyncio.Task[None]] = {}
         self._warned_until = float("-inf")
+        self._paused_until = float("-inf")
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._places = asyncio.Semaphore(RAIN_CHANCE_AT_ONCE)
 
     async def at(self, lat: float, lon: float) -> Optional[RainChance]:
         """The chance of the cell ``lat, lon`` (a node of the grid), or ``None`` where it stays ``best_match``'s. Never raises, and never
@@ -165,7 +177,12 @@ class RainChanceReader:
         cell = (lat, lon)
         kept = self._kept.get(cell)
         now = clock.monotonic()
-        if (kept is None or now - kept.read_at >= RAIN_CHANCE_TTL_S) and now >= self._failed_until.get(cell, now):
+        due = kept is None or now - kept.read_at >= RAIN_CHANCE_TTL_S
+        if due and now >= max(self._paused_until, self._failed_until.get(cell, now)):
+            loop = asyncio.get_running_loop()
+            if self._loop is not loop:  # the reads of a loop that was closed never end
+                self._loop, self._places = loop, asyncio.Semaphore(RAIN_CHANCE_AT_ONCE)
+                self._reading.clear()
             reading = self._reading.get(cell)
             if reading is None:
                 reading = self._reading[cell] = asyncio.create_task(self._read(cell))
@@ -176,16 +193,28 @@ class RainChanceReader:
         return kept
 
     async def _read(self, cell: tuple[float, float]) -> None:
-        """One read of a cell, shared by its callers and made to the end without them; its failure is kept, never raised."""
+        """One read of a cell, shared by its callers and made to the end without them; never raises."""
         try:
-            params = rain_chance_params(*cell, self._forecast_days, self._past_hours)
-            client = self._collector._http_client()
-            response = await get_for_a_shadow(self._collector, client, self._collector.BASE_URL, params)
+            async with self._places:
+                if clock.monotonic() < self._paused_until:  # the instance was found slow while this read waited for its turn
+                    return
+                response = await get_for_a_shadow(
+                    self._collector,
+                    self._collector._http_client(),
+                    self._collector.BASE_URL,
+                    rain_chance_params(*cell, self._forecast_days, self._past_hours),
+                    httpx.Timeout(RAIN_CHANCE_TIMEOUT_S, connect=SELF_HOSTED_CONNECT_TIMEOUT_S),
+                )
             self._kept[cell] = parse_rain_chance(response.json(), clock.monotonic())
+        except ConnectionError:
+            pass  # nothing was sent: the weather has set the instance aside, for a few seconds
         except Exception as exc:
             now = clock.monotonic()
-            self._failed_until = {key: until for key, until in self._failed_until.items() if until > now}
-            self._failed_until[cell] = now + RAIN_CHANCE_RETRY_S
+            if isinstance(exc, httpx.TransportError):
+                self._paused_until = now + RAIN_CHANCE_PAUSE_S
+            else:
+                self._failed_until = {key: until for key, until in self._failed_until.items() if until > now}
+                self._failed_until[cell] = now + RAIN_CHANCE_RETRY_S
             if now >= self._warned_until:  # once an hour at most: an instance that does not have the model fails in every cell
                 self._warned_until = now + _WARN_EVERY_S
                 # The type alone for an error of the network: its text has the address and the place asked.

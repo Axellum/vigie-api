@@ -18,8 +18,10 @@ import pytest
 
 from app.collectors import open_meteo_hosts, rain_chance
 from app.collectors.rain_chance import (
+    RAIN_CHANCE_AT_ONCE,
     RAIN_CHANCE_KEEP_S,
     RAIN_CHANCE_MODEL,
+    RAIN_CHANCE_PAUSE_S,
     RAIN_CHANCE_RETRY_S,
     RAIN_CHANCE_TTL_S,
     parse_rain_chance,
@@ -226,14 +228,61 @@ async def test_a_slow_instance_does_not_hold_up_the_weather(own_instance: SimClo
     assert seen.count("chance") == 1 and seen.count("daily") == 1
 
 
-async def test_a_late_chance_does_not_set_the_instance_aside(own_instance: SimClock) -> None:
+async def test_a_slow_instance_keeps_its_places_for_the_weather(own_instance: SimClock, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Many cells at once while the chance hangs: two reads at most are sent, the weather of all of them and of a place elsewhere is served,
+    and once one is late the ones that waited for their turn are not sent."""
+    monkeypatch.setattr(rain_chance, "RAIN_CHANCE_WAIT_S", 0.02)
+    late, sent = asyncio.Event(), []
+
+    async def answer(request: httpx.Request) -> httpx.Response:
+        if part_of(request) == "chance":
+            sent.append(request)
+            await late.wait()
+            raise httpx.ReadTimeout("late", request=request)
+        return httpx.Response(200, json=recorded("best_match_daily"))
+
+    collector = OpenMeteoCollector(http_client=httpx.AsyncClient(transport=httpx.MockTransport(answer)))
+    cells = [(43.0 + step / 10, 1.0) for step in range(12)]
+    async with asyncio.timeout(5.0):
+        parts = await asyncio.gather(*(collector.fetch_daily(*cell) for cell in cells))
+        assert [of_days(part) for part in parts] == [recorded_days("best_match_daily")] * len(cells)
+        await collector.fetch_daily(35.7, 139.7)  # Tokyo, where the chance is not even asked
+        assert len(sent) == RAIN_CHANCE_AT_ONCE and len(collector.rain_chance._reading) == len(cells)
+        late.set()
+        await asyncio.gather(*collector.rain_chance._reading.values())
+    assert len(sent) == RAIN_CHANCE_AT_ONCE and not collector.rain_chance._reading
+
+
+async def test_a_late_chance_is_not_asked_again_for_a_minute_and_does_not_set_the_instance_aside(own_instance: SimClock) -> None:
     def late(request: httpx.Request) -> httpx.Response:
         raise httpx.ReadTimeout("late", request=request)
 
-    collector = OpenMeteoCollector(http_client=open_meteo(late).client())
+    provider = open_meteo(late)
+    collector = OpenMeteoCollector(http_client=provider.client())
     for step in range(6):
-        await collector.fetch_daily(48.4 + step, 2.0)
+        await collector.fetch_daily(43.4 + step, 2.0)
+    assert asked(provider) == 1  # the slowness is the instance's: no other cell is asked
+    for step in range(6):
+        own_instance.advance(RAIN_CHANCE_PAUSE_S)
+        await collector.rain_chance.at(43.4 + step, 2.0)
+    assert asked(provider) == 7
     assert not open_meteo_hosts._HOST_PAUSED_UNTIL and not collector.self_hosted_paused_until and not collector.self_hosted_late_in_a_row
+
+
+async def test_a_late_chance_leaves_the_one_that_is_kept(own_instance: SimClock) -> None:
+    slow = [False]
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if slow[0]:
+            raise httpx.ReadTimeout("late", request=request)
+        return httpx.Response(200, json=recorded("ecmwf"))
+
+    collector = OpenMeteoCollector(http_client=open_meteo(answer).client())
+    await collector.fetch_daily(*BREST)
+    slow[0] = True
+    own_instance.advance(RAIN_CHANCE_TTL_S + 1)
+    for _ in range(2):  # the read that is late, then the pause
+        assert of_days(await collector.fetch_daily(*BREST)) == recorded_days("ecmwf")
 
 
 async def test_when_the_instance_is_left_aside_the_chance_is_not_asked(own_instance: SimClock) -> None:
@@ -242,6 +291,30 @@ async def test_when_the_instance_is_left_aside_the_chance_is_not_asked(own_insta
     collector.self_hosted_paused_until[collector.BASE_URL] = own_instance.monotonic() + 60
     assert of_days(await collector.fetch_daily(*BREST)) == recorded_days("best_match_daily")  # the public API's
     assert asked(provider) == 0
+    own_instance.advance(60)
+    assert of_days(await collector.fetch_daily(*BREST)) == recorded_days("ecmwf")  # asked as soon as the instance is, not five minutes later
+
+
+def test_a_loop_that_was_closed_does_not_leave_its_cell_unread(own_instance: SimClock, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(rain_chance, "RAIN_CHANCE_WAIT_S", 0.02)
+    hanging = [True]
+
+    async def answer(request: httpx.Request) -> httpx.Response:
+        if hanging[0]:
+            await asyncio.Event().wait()
+        return httpx.Response(200, json=recorded("ecmwf"))
+
+    collector = OpenMeteoCollector(http_client=httpx.AsyncClient(transport=httpx.MockTransport(answer)))
+    chances = []
+    for _ in range(2):
+        loop = asyncio.new_event_loop()
+        chances.append(loop.run_until_complete(collector.rain_chance.at(*BREST)))
+        left = asyncio.all_tasks(loop)
+        for task in left:  # ended without a word, as with a loop that is dropped
+            task._log_destroy_pending = False  # type: ignore[attr-defined]
+        loop.close()
+        hanging[0] = False
+    assert chances[0] is None and chances[1] is not None
 
 
 # ------------------------------------------------------------------------------------------------ where and how it is asked
