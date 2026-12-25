@@ -38,11 +38,14 @@ ECMWF's was the better one too, by an amount that is clear at some of the ranges
 - It is one request per cell for both (one model, one variable), sent together with the parts of `best_match` and kept in an entry of its
   own, an hour. It is set on the days and on the hours each time they are read, joined by time: the day and its hours always say the same
   ensemble. Nothing else of the parts changes.
-- **The weather waits for it one second at most** (`RAIN_CHANCE_WAIT_S`), the queue of the instance included; the read goes on alone and serves
-  the next caller. The instance is slow in the minutes after it rewrites a large model, ECMWF's among them.
+- **The weather waits for it one second at most** (`RAIN_CHANCE_WAIT_S`), every queue included; the read goes on alone and serves the next
+  caller. The instance is slow in the minutes after it rewrites a large model, ECMWF's among them. So that the reads left behind do not take
+  the places of the weather, two at most are made at once, of the six the instance has for everything; one is given up after two seconds, and
+  no other is made for a minute, in any cell. Simulated with a chance that never comes, twelve cells asked eight at a time: a place asked right
+  after them waited 4.8 s without these limits, and 0.03 s with them.
 - **Only our own instance is asked, never the public API.** An install without one keeps `best_match`'s chance.
 - When a read fails, the last chance read stands for six hours (ECMWF runs every six), then `best_match`'s comes back, as for a time ECMWF
-  has no value for. The read is made again after five minutes. It counts neither for the breaker of the source nor for setting the instance
+  has no value for. An answer that cannot be used is asked again after five minutes. It counts neither for the breaker of the source nor for setting the instance
   aside; a warning says it in the log, once an hour at most.
 - No altitude is asked: the chance is the same at every altitude of a place.
 - The box is a rectangle: the places of the neighbouring countries inside it get ECMWF's chance too.
