@@ -631,8 +631,13 @@ class MarineConditions(BaseModel):
         "mouth, in a lagoon or in the surf it can differ by degrees",
     )
     sea_state_label: Optional[
-        Literal["CALM", "SMOOTH", "MODERATE", "ROUGH", "VERY_ROUGH", "HIGH", "PHENOMENAL"]
-    ] = Field(default=None, description="Sea state (simplified Douglas scale), from the wave height")
+        Literal["CALM", "SMOOTH", "SLIGHT", "MODERATE", "ROUGH", "VERY_ROUGH", "HIGH", "VERY_HIGH", "PHENOMENAL"]
+    ] = Field(
+        default=None,
+        description="State of the sea from the wave height, on the scale of the World Meteorological Organization (code table 3700): "
+        "CALM to 0.1 m, SMOOTH to 0.5, SLIGHT to 1.25, MODERATE to 2.5, ROUGH to 4, VERY_ROUGH to 6, HIGH to 9, VERY_HIGH to 14, "
+        "PHENOMENAL above",
+    )
     navigation_warning: bool = Field(
         default=False, description="True when a known value is dangerous (waves or swell >= 3.5 m, current >= 6 km/h)"
     )

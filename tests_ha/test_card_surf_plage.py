@@ -143,7 +143,7 @@ def test_the_beach_page_gives_the_sea_the_air_the_sand_and_what_comes() -> None:
     out = render(beach())
     page, words = out["plage"], text(out["plage"])
     assert "Plage des Corsaires Vendredi 27 novembre · 18 h 12 eau 16°" in words
-    assert "Mer agitée · 1,2 m" in words and "vent de terre de 3 km/h" in words and "Couvert · 11° ressenti 9°" in words
+    assert "Mer peu agitée · 1,2 m" in words and "vent de terre de 3 km/h" in words and "Couvert · 11° ressenti 9°" in words
     # The sand left by the tide, now and at the next high and low waters, from the survey.
     assert "31 m de sable maintenant" in words and "31 m à pleine mer 18 h 25" in words and "82 m à basse mer 0 h 27" in words
     assert "≈ 31 m de sable" in words and "pleine mer 1,7 m" in words and "basse mer −1,6 m" in words
@@ -167,7 +167,7 @@ def test_in_english_and_wide() -> None:
     assert 'class="duo"' in out["surf"] and 'class="duo"' in out["plage"]
     assert "The beach faces NW · 296°" in surf and "Breaks at ≈ 85 m" in surf and "Slope of the upper beach 2.2 %" in surf
     assert "Day by day" in surf and "best 09:00 · 8/8" in surf
-    assert "moderate sea · 1.2 m" in plage and "offshore wind of 3 km/h" in plage and "Overcast · 11° feels like 9°" in plage
+    assert "slight sea · 1.2 m" in plage and "offshore wind of 3 km/h" in plage and "Overcast · 11° feels like 9°" in plage
     assert "31 m of sand now" in plage and "The days to come" in plage and "rip currents in orange" in text(out["main"])
 
 
@@ -179,7 +179,7 @@ def test_without_a_survey_or_an_air_the_pages_give_what_they_have_and_no_more() 
     assert "Houle 1,1 m · 9 s" in surf and "Les prochaines heures" in surf
     assert "de sable" not in plage and "Coupe" not in plage and "PLAGE EN COUPE" not in out["plage"]
     # No air: no weather, no hours and no days of it; the sea, the tide and the tiles stay.
-    assert "Mer agitée" in plage and "Marée +1,6 m" in plage and "Les heures qui viennent" not in plage and "Les jours qui viennent" not in plage
+    assert "Mer peu agitée" in plage and "Marée +1,6 m" in plage and "Les heures qui viennent" not in plage and "Les jours qui viennent" not in plage
     assert "ressenti" not in plage
 
 

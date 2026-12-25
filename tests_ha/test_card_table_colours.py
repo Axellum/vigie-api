@@ -132,7 +132,7 @@ def test_one_table_of_scales() -> None:
         assert scales[kind]["light"] == ["#476B72", "#8A6A00", "#B45309", "#C42B2B", "#B3123F", "#A21CAF"]
     assert scales["waves"]["dark"] == ["#3a9bb5", "#4f7fd0", "#8d5fcf", "#d04a8c"]
     assert scales["waves"]["light"] == ["#3f9fb8", "#2f5fa8", "#6b3fa0", "#b0287a"]
-    assert scales["waves"]["from"] == [0.5, 1.25, 2.5, 4]  # the classes of Douglas, from "moderate"
+    assert scales["waves"]["from"] == [0.5, 1.25, 2.5, 4]  # the classes of Douglas, from "slight"
     assert scales["rain"]["from"] == [m for m, _ in out["rain_scale"]] and scales["rain"]["dark"] == [k for _, k in out["rain_scale"]]
     assert scales["temp"]["from"] == [-10, 0, 12, 24, 36] and scales["temp"]["ramp"] is True
     assert scales["iso0"]["station"] is True
@@ -183,7 +183,7 @@ def test_the_sea_table_colours_each_figure_by_its_step(theme: str) -> None:
     assert TONED.search(rain[2]).group(3) == "0,1"
     assert all(tone(x) for x in rain[2:]) and tone(rain[2]) == tone(rain[3])  # 0.1 and 0.4 mm: the same class
     assert len({tone(x) for x in rain[2:]}) == 6
-    # The waves: calm or slight (under 0.5 m) without colour, then by the classes of Douglas.
+    # The waves: calm or smooth (under 0.5 m) without colour, then by the classes of Douglas.
     assert [tone(x) is not None for x in waves] == [False, True, True, True, True, True, True, True, False]  # 0.49 is written 0,5
     assert tone(waves[3]) != tone(waves[4]) != tone(waves[5]) != tone(waves[6])
     # The air on the ramp of the temperature, every figure; the tide never.

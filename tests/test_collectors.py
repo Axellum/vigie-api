@@ -324,9 +324,24 @@ def test_rainviewer_parser_raises_without_a_past_frame() -> None:
 
 def test_marine_parser() -> None:
     parsed = OpenMeteoMarineCollector.parse_response(samples.marine_payload())
-    assert parsed.sea_state_label == "HIGH"
+    assert parsed.sea_state_label == "VERY_ROUGH"
     assert parsed.navigation_warning is True
     assert parsed.wave_height_m == 4.2
+
+
+def test_the_state_of_the_sea_is_the_scale_of_the_wmo_a_bound_taking_the_lower_state() -> None:
+    """World Meteorological Organization, code table 3700 (FM 13): 4 m is "rough", not "very rough"."""
+    from typing import get_args
+
+    from app.collectors.marine import SeaStateLabel, classify_sea_state_douglas
+    from app.models.schemas import MarineConditions
+
+    scale = {0.1: "CALM", 0.5: "SMOOTH", 1.25: "SLIGHT", 2.5: "MODERATE", 4.0: "ROUGH", 6.0: "VERY_ROUGH", 9.0: "HIGH", 14.0: "VERY_HIGH"}
+    assert classify_sea_state_douglas(0.0) == "CALM"
+    assert [classify_sea_state_douglas(height) for height in scale] == list(scale.values())
+    assert [classify_sea_state_douglas(height + 0.01) for height in scale] == [*list(scale.values())[1:], "PHENOMENAL"]
+    for label in get_args(SeaStateLabel):  # each of them is one the answer of the API may carry
+        assert MarineConditions(sea_state_label=label).sea_state_label == label
 
 
 def test_marine_parser_keeps_missing_values_unknown() -> None:
