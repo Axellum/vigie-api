@@ -675,7 +675,8 @@ class USGSVolcanoCollector(BaseCollector[list[HazardAlert]]):
                 color_code = str(level).strip().upper()
                 severity = _AVIATION_COLOR_TO_SEVERITY.get(color_code)
                 if severity is None:
-                    no_colour += 1  # UNASSIGNED, for a volcano without enough instruments
+                    if color_code == "UNASSIGNED":  # a volcano without enough instruments
+                        no_colour += 1
                     continue
 
                 ts_utc = _parse_utc_timestamp(_first_present(props, "sentUtc", "alertDate", "sent_utc"))
@@ -707,6 +708,6 @@ class USGSVolcanoCollector(BaseCollector[list[HazardAlert]]):
             except (ValueError, TypeError, KeyError):
                 continue
 
-        if raw_list and not alerts and not no_colour:  # none read is a changed format, not the calm of every volcano
-            raise ValueError(f"USGS volcanoes: {len(raw_list)} volcanoes, none could be read")
+        if len(raw_list) > no_colour and not alerts:  # none read is a changed format, not the calm of every volcano
+            raise ValueError(f"USGS volcanoes: {len(raw_list) - no_colour} volcanoes, none understood")
         return alerts

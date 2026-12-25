@@ -201,8 +201,8 @@ class GDACSCollector(BaseCollector[list[HazardAlert]]):
             except (ValueError, TypeError, KeyError):
                 continue
 
-        if features and not alerts and not ended:  # the types and the levels are asked for: none read is a changed format, not a calm world
-            raise ValueError(f"GDACS events: {len(features)} events, none could be read")
+        if len(features) > ended and not alerts:  # the types and the levels are asked for: none read is a changed format, not a calm world
+            raise ValueError(f"GDACS events: {len(features) - ended} current events, none understood")
         return alerts
 
 
@@ -322,7 +322,7 @@ class NOAANWSCollector(BaseCollector[list[HazardAlert]]):
         # cached one: the hazards and the vigilances always describe the same moment.
         vigilances = self.parse_vigilances(payload)
         if payload["features"] and not vigilances:  # only actual alerts are asked: none read is a changed format, not a calm country
-            raise ValueError(f"NWS alerts: {len(payload['features'])} alerts, none could be read")
+            raise ValueError(f"NWS alerts: {len(payload['features'])} alerts, none understood")
         self.last_vigilances = vigilances
         return hazards
 

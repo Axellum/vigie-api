@@ -167,14 +167,23 @@ def test_the_official_warnings_of_the_nws_are_not_emptied_by_an_answer_without_a
 def test_events_that_gdacs_no_longer_follows_and_volcanoes_without_a_colour_are_read_not_unreadable() -> None:
     ended = {**FLOOD, "properties": {**FLOOD["properties"], "iscurrent": "false"}}  # type: ignore[dict-item]
     assert GDACSCollector.parse_geojson({"features": [ended]}) == []
-    assert USGSVolcanoCollector.parse_volcanoes([{**VOLCANO, "colorCode": "UNASSIGNED"}]) == []
+    unassigned = {**VOLCANO, "colorCode": "UNASSIGNED"}
+    assert USGSVolcanoCollector.parse_volcanoes([unassigned]) == []
+    # Beside one of them, an event or a volcano that is not understood is not "nothing" either.
+    renamed = {**FLOOD, "properties": {**FLOOD["properties"], "alertlevel": None, "level": "Orange"}}  # type: ignore[dict-item]
+    with pytest.raises(ValueError, match="1 current events, none understood"):
+        GDACSCollector.parse_geojson({"features": [ended, renamed]})
+    with pytest.raises(ValueError, match="1 volcanoes, none understood"):
+        USGSVolcanoCollector.parse_volcanoes([unassigned, {"x": 1}])
 
 
 async def test_a_place_is_without_sea_only_when_the_marine_model_says_so(sim_clock: SimClock) -> None:
     provider = Answers({"error": True})
     marine = OpenMeteoMarineCollector(http_client=provider.client())
-    with pytest.raises(CollectorUnavailableError):
-        await marine.fetch_marine(48.4, -4.5)
+    for junk in ({"error": True}, {"current": {}}):
+        provider.payload = junk
+        with pytest.raises(CollectorUnavailableError):
+            await marine.fetch_marine(48.4, -4.5)
     provider.payload = {"current": {"time": "2026-10-18T12:00", "wave_height": None}}
     assert await marine.fetch_marine(48.4, -4.5) is None
 

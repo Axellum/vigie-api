@@ -120,7 +120,7 @@ class USGSCollector(BaseCollector[list[HazardAlert]]):
                 continue
 
         if features and not alerts:  # every event of the feed is an earthquake: none read is a changed format, not a quiet day
-            raise ValueError(f"USGS earthquakes: {len(features)} events, none could be read")
+            raise ValueError(f"USGS earthquakes: {len(features)} events, none understood")
         return alerts
 
 
@@ -207,7 +207,7 @@ class EMSCCollector(BaseCollector[list[HazardAlert]]):
                 continue
 
         if features and not alerts:  # every event of the feed is an earthquake: none read is a changed format, not a quiet day
-            raise ValueError(f"EMSC earthquakes: {len(features)} events, none could be read")
+            raise ValueError(f"EMSC earthquakes: {len(features)} events, none understood")
         return alerts
 
 

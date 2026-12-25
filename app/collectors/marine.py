@@ -156,11 +156,12 @@ class OpenMeteoMarineCollector(BaseCollector[MarineConditions]):
         """Normalize an Open-Meteo Marine response. Missing variables become ``None``.
 
         Raises ``NoMarineValueError`` (a ``ValueError``) when the response carries no marine value at all,
-        a plain ``ValueError`` when it has no ``current`` block: such an answer says nothing of the place.
+        a plain ``ValueError`` when it has none of the variables asked for: such an answer says nothing of the place.
         """
         curr = payload.get("current") if isinstance(payload, dict) else None
-        if not isinstance(curr, dict):  # not the answer of a place without sea, whose variables are there and null
-            raise ValueError("Open-Meteo Marine response has no current block")
+        if not isinstance(curr, dict) or not {"wave_height", "swell_wave_height", "ocean_current_velocity", "sea_surface_temperature"} & set(curr):
+            # not the answer of a place without sea, whose variables are there and null
+            raise ValueError("Open-Meteo Marine response has none of the variables asked for")
 
         wave_h = _rounded(curr.get("wave_height"), 2)
         swell_h = _rounded(curr.get("swell_wave_height"), 2)
