@@ -44,8 +44,8 @@ ECMWF's was the better one too, by an amount that is clear at some of the ranges
 - The box is a rectangle: the places of the neighbouring countries inside it get ECMWF's chance too.
 - Elsewhere (the overseas territories included) nothing changes: nothing was measured there.
 
-The chance stays the ensemble's own figure. It is not corrected here: the same measures say it is too high for one hour and too low for
-a whole day, but a corrected figure would be worked out by Vigie, no longer a source's, and is a decision of its own.
+The chance stays the ensemble's own figure. It is not corrected here: the same measures say that it is close for a whole day (rain of 0.5 mm or
+more) and too high for a single hour, but a corrected figure would be worked out by Vigie, no longer a source's, and is a decision of its own.
 
 ## Consequences
 
