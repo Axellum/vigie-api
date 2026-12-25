@@ -177,6 +177,10 @@ Two places of one node, or a place and a town of one node, share one reading.
 A row says what it is so that a map can treat it as a town and still tell it apart: `place_id` is the identifier of the place in its
 catalogue, which a client sends to the page of the beach or of the area (`GET /v1/beaches`, `GET /v1/ski/areas`).
 
+What a map can add to their pill comes in one answer for each kind, joined by `place_id`: the high and low waters of every beach by the sea
+over the next two days (`GET /v1/beaches/tides`, from which a client works out how full the sea is and whether it rises), and the snow of every
+ski area (`GET /v1/ski/snow-summary`).
+
 **How to draw them: a suggestion, not a rule of the API.** The towns have their population and the classes of the base map to decide from
 what zoom a pill appears; the beaches and the ski areas have neither. Vigie suggests, for a map of the size of a desktop window, and leaves
 each client free to do otherwise:

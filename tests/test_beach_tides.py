@@ -1,0 +1,115 @@
+"""The tide at the beaches of France in one answer (``GET /v1/beaches/tides``). Nothing here touches the network."""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import clock
+from app.main import app
+from app.services import beach_tides, beaches, tides, towns_weather
+
+NOW = 1798240275  # 2026-12-25 23:11 UTC
+
+
+@pytest.fixture(scope="module")
+def answer() -> dict:
+    import json
+
+    return json.loads(beach_tides.serialize(NOW)[0])
+
+
+@pytest.fixture
+def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    monkeypatch.setattr(clock, "_wall", lambda: float(NOW))
+    beach_tides.clear_cache()
+    yield TestClient(app)
+    beach_tides.clear_cache()
+
+
+def _places() -> dict[str, towns_weather.Town]:
+    return {town.place_id: town for town in towns_weather.load_towns() if town.kind == towns_weather.KIND_BEACH}
+
+
+def test_every_beach_of_the_list_has_a_row_in_its_order(answer: dict) -> None:
+    assert answer["fields"] == ["place_id", "lat", "lon", "curve"]
+    assert [tuple(row[:3]) for row in answer["beaches"]] == [(key, place.lat, place.lon) for key, place in _places().items()]
+    assert answer["count"] == len(answer["beaches"]) > 3000
+    used = {row[3] for row in answer["beaches"]} - {None}
+    assert used <= set(range(len(answer["curves"])))
+
+
+def test_the_window_holds_two_days_from_now_and_the_turns_around_it(answer: dict) -> None:
+    assert answer["start_utc"] % beach_tides.STEP_S == 0
+    assert answer["start_utc"] <= NOW < answer["start_utc"] + beach_tides.STEP_S
+    assert answer["end_utc"] - NOW >= 48 * 3600
+    last = (answer["end_utc"] - answer["start_utc"]) // 60
+    for curve in (answer["curves"][number] for *_, number in answer["beaches"] if number is not None):
+        minutes = [turn[0] for turn in curve]
+        assert minutes == sorted(minutes)
+        assert minutes[0] <= 0 < minutes[1] and minutes[-2] < last <= minutes[-1]
+        assert all(before[1] != after[1] for before, after in zip(curve, curve[1:], strict=False))
+        assert all((after[2] >= before[2]) == bool(after[1]) for before, after in zip(curve, curve[1:], strict=False))
+
+
+@pytest.mark.parametrize("some", range(6))
+def test_the_turns_are_those_of_the_tide_at_the_point(answer: dict, some: int) -> None:
+    places = _places()
+    rows = [row for row in answer["beaches"] if row[3] is not None][some * 97 :: 580]
+    assert len(rows) >= 5
+    for place_id, _, _, number in rows:
+        place = places[place_id]
+        single = tides.tides_at(place.lat, place.lon, answer["start_utc"], beach_tides.WINDOW_S / 86400, 60, NOW)
+        expected = [[(e.time_utc - answer["start_utc"]) // 60, int(e.kind == "high")] for e in single.extremes]
+        given = [turn[:2] for turn in answer["curves"][number] if 0 <= turn[0] <= beach_tides.WINDOW_S // 60]
+        assert given == expected, place_id
+
+
+def test_a_beach_of_a_lake_has_no_tide(answer: dict) -> None:
+    inland = {entry.beach.id for entry in beaches.beach_entries() if entry.beach.water == "inland"}
+    rows = [number for place_id, *_, number in answer["beaches"] if place_id in inland]
+    assert len(rows) > 100
+    assert set(rows) == {None}
+    assert sum(number is not None for *_, number in answer["beaches"]) > 3000
+
+
+def test_the_beaches_of_one_gauge_share_its_curve(answer: dict) -> None:
+    places = _places()
+    of_gauge: dict[str, set[int]] = {}
+    for place_id, *_, number in answer["beaches"]:
+        gauge = None if number is None else tides.harmonic_station_for(places[place_id].lat, places[place_id].lon)
+        if gauge is not None:
+            of_gauge.setdefault(gauge.station_id, set()).add(number)
+    assert len(of_gauge) > 10
+    assert all(len(numbers) == 1 for numbers in of_gauge.values())
+
+
+def test_the_route_serves_it_with_its_tag(client: TestClient) -> None:
+    first = client.get("/v1/beaches/tides")
+    assert first.status_code == 200
+    assert first.headers["cache-control"] == beach_tides.CACHE_CONTROL
+    body = first.json()
+    assert body["status"] == "ok"
+    assert "FES2022" in body["attribution"] and "REFMAR" in body["attribution"]
+    assert "not for navigation" in body["disclaimer"]
+    again = client.get("/v1/beaches/tides", headers={"If-None-Match": first.headers["etag"]})
+    assert again.status_code == 304 and not again.content
+    operation = app.openapi()["paths"]["/v1/beaches/tides"]["get"]
+    assert operation["tags"] == ["Sea"] and "304" in operation["responses"]
+
+
+def test_the_answer_is_worked_out_once_for_six_hours(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[float] = []
+    serialize = beach_tides.serialize
+    monkeypatch.setattr(beach_tides, "serialize", lambda now: calls.append(now) or serialize(now))
+    tag = client.get("/v1/beaches/tides").headers["etag"]
+    assert client.get("/v1/beaches/tides").headers["etag"] == tag
+    assert len(calls) == 1
+    monkeypatch.setattr(clock, "_wall", lambda: float(NOW + beach_tides.STEP_S))
+    assert client.get("/v1/beaches/tides").headers["etag"] != tag
+    assert len(calls) == 2
+
+
+def test_a_time_outside_the_table_is_a_503(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(clock, "_wall", lambda: 2_500_000_000.0)
+    assert client.get("/v1/beaches/tides").status_code == 503

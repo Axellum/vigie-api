@@ -145,6 +145,7 @@ des services émetteurs laissés tels quels, services nationaux du registre de l
 | `GET /v1/tides/field`, `GET /v1/tides/field/grid` | Les constantes de marée du large, pour un client qui dessine la marée sur une carte. |
 | `GET /v1/surf/spots/{spot_id}/seabed` | Le fond sous un spot de surf, en cinq profils (là où un levé le couvre). |
 | `GET /v1/beaches/map` | Toutes les plages du catalogue en une réponse compacte pour une carte. |
+| `GET /v1/beaches/tides` | Les pleines et basses mers des deux prochains jours à chaque plage de France, en une réponse compacte pour une carte. |
 | `GET /v1/sea/buoys` | Le dernier relevé des bouées ancrées de Météo-France. |
 | `GET /v1/radar/{area}`, `GET /v1/radar/{area}/tiles/...`, `GET /v1/radar/{area}/computed/...` | Les images radar d'une zone et leurs tuiles, mesurées, ou **calculées** entre deux mesures pour une animation. |
 | `GET /v1/scheduler/status` | L'état du planificateur qui lit les sources de lui-même. |

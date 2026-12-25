@@ -74,6 +74,7 @@ Endpoints:
 - ``GET    /v1/sea/places/{id}``   : One of them.
 - ``GET    /v1/beaches``           : The named beaches of France, overseas included (IGN BD TOPO, OpenStreetMap), and of sixteen other countries of Europe and North America (OpenStreetMap), by the sea or inland, near a point.
 - ``GET    /v1/beaches/map``       : Every beach of that catalogue in one compact positional-array answer, with `ETag` and `304 Not Modified` support.
+- ``GET    /v1/beaches/tides``     : The high and low waters of the next two days at every beach of France by the sea, in one answer.
 - ``GET    /v1/ski/areas``         : The named ski areas of France and of sixteen other countries of Europe and North America (OpenStreetMap) with their lifts and their lowest and highest points.
 - ``GET    /v1/ski/snowfall``      : The snowfall forecast of the next 24 and 48 hours at the top of every ski area, in one answer (ADR 0074).
 - ``GET    /v1/ski/snow-summary``  : Precomputed snow model summary (massif depths, snowline, fill ratio) and cached snowfall for every ski area, with `ETag` and `304 Not Modified` support.
@@ -189,6 +190,7 @@ from app.metrics import (
 )
 from app.models.activities import ActivitiesForecast, ActivitiesOverview, BoatCategory
 from app.models.avalanches import AvalancheResponse
+from app.models.beach_tides import BeachTidesResponse
 from app.models.beaches import BeachList, BeachMapResponse, SkiAreaList
 from app.models.buoys import SpotBuoyReading, SpotBuoys
 from app.models.catnat import CatNatHazardType, CatNatHistoryResponse
@@ -273,6 +275,7 @@ from app.routers.dashboard import router as dashboard_router
 from app.security import AdminTokenMiddleware, admin_token, document_admin_token
 from app.services import (
     activities,
+    beach_tides,
     beaches,
     buoys,
     cloud_field,
@@ -2663,6 +2666,27 @@ async def get_beaches_map(request: Request) -> Response:
     """Every beach of the catalogue in one compact positional-array answer."""
     body, etag = await clock.run_blocking(beaches.beach_map_answer)
     return ready_response(request, body, etag, PLACES_CACHE)
+
+
+@app.get(
+    "/v1/beaches/tides",
+    response_model=BeachTidesResponse,
+    tags=["Sea"],
+    responses=NOT_MODIFIED,
+    description=(
+        "The high and low waters of the next two days at every beach of France of `GET /v1/towns/weather`, overseas included, in one "
+        "compact answer for the pills of a map: how full the sea is, whether it rises, and the hour of the next turn. The same tide as "
+        "`GET /v1/tides` at the point of each beach, computed by Vigie; `null` for a beach of a lake or a river. Pre-serialized with `ETag` "
+        "and `304 Not Modified` support, the same for six hours. No request to any source is made when you ask. **Not for navigation.**"
+    ),
+)
+async def get_beaches_tides(request: Request) -> Response:
+    """The high and low waters of every beach of France by the sea."""
+    try:
+        body, etag = await clock.run_blocking(beach_tides.answer)
+    except ValueError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    return ready_response(request, body, etag, beach_tides.CACHE_CONTROL)
 
 
 @app.get(
