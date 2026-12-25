@@ -17,6 +17,9 @@ above (``app/services/rain_aloft.py``, ADR 0114), and the file holds both. Witho
 With ``VIGIE_RAIN_FORECASTS_SHADOW`` on as well, the chances of the first calculation are worked out again by trees told of what AROME-PI and
 ICON-D2-RUC forecast (``app/services/rain_forecasts.py``, ADR 0115), and added to the file too. Without a run of AROME-PI, they are not there.
 
+With ``VIGIE_RAIN_TOGETHER_SHADOW`` on besides both of them, a last calculation is told of all that at once, and of whether the showers on their way grow
+or fade (``app/services/rain_together.py``, ADR 0117). It reads nothing more: what the two others were told, and the numbers the gateway adds to its file.
+
 What is missing stays missing: without the five rains of the last 30 minutes (after a start, or a package that did not come), or
 without the image, that image has no file.
 """
@@ -32,6 +35,7 @@ import os
 import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
+from functools import cache
 from typing import Any, Optional
 
 import numpy as np
@@ -39,8 +43,9 @@ import numpy as np
 from app import clock
 from app.collectors.meteofrance_obs import GroundReading, MeteoFranceObsCollector, latest_6min_utc
 from app.collectors.meteofrance_radar import MeteoFranceRadarCollector
-from app.services import rain_aloft, rain_forecasts, rain_model
-from app.services.forecasts_ahead import ForecastsAhead
+from app.collectors.noaa_gfs import Hour
+from app.services import rain_aloft, rain_forecasts, rain_model, rain_together
+from app.services.forecasts_ahead import ForecastsAhead, Runs
 from app.services.gfs_ahead import GfsAhead
 from app.services.shadow_files import ShadowFiles, beside_the_database
 from app.services.station_wind import names
@@ -50,6 +55,7 @@ logger = logging.getLogger(__name__)
 ENV_FLAG = "VIGIE_RAIN_MODEL_SHADOW"
 ALOFT_FLAG = "VIGIE_RAIN_ALOFT_SHADOW"
 FORECASTS_FLAG = "VIGIE_RAIN_FORECASTS_SHADOW"
+TOGETHER_FLAG = "VIGIE_RAIN_TOGETHER_SHADOW"
 CHECK_EVERY_S = 30.0
 SLOT_S = 360
 KEEP_SLOTS_S = 3600
@@ -79,6 +85,7 @@ class RadarInputs:
     points: rain_model.Points
     inputs: np.ndarray
     seen: np.ndarray
+    change: Optional[np.ndarray] = None  # whether the showers on their way grow or fade; ``None`` from a gateway that does not say it
 
 
 def _altitudes(stations: Iterable[int]) -> np.ndarray:
@@ -93,10 +100,13 @@ def parse_radar_inputs(body: bytes) -> RadarInputs:
         epoch, station = int(z["epoch"]), z["station"].astype(np.int64)
         lat, lon = z["lat"].astype(np.float64), z["lon"].astype(np.float64)
         inputs, seen = z["inputs"].astype(np.float32), z["seen"].astype(bool)
+        change = z["change"] if "change" in z.files else None
     n = len(station)
     if inputs.shape != (n, rain_model.RADAR_INPUTS) or not lat.shape == lon.shape == seen.shape == (n,) or not np.isfinite(inputs).all():
         raise ValueError(f"unexpected inputs of the learned rain: {inputs.shape} for {n} gauges")
-    return RadarInputs(epoch, rain_model.Points(station, lat, lon, _altitudes(station.tolist())), inputs, seen)
+    if change is not None and (change.dtype != np.float32 or change.shape != (n, rain_together.CHANGES) or not np.isfinite(change).all()):
+        change = None  # only the last calculation reads it, and says that it is not there: the others go on
+    return RadarInputs(epoch, rain_model.Points(station, lat, lon, _altitudes(station.tolist())), inputs, seen, change)
 
 
 class StationMemory:
@@ -153,11 +163,13 @@ class RainShadowPilot:
         files: Optional[ShadowFiles] = None,
         sky: Optional[GfsAhead] = None,
         forecasts: Optional[ForecastsAhead] = None,
+        together: bool = False,
     ) -> None:
         self.radar = radar
         self.stations = stations
         self.sky = sky  # the air above, and the rain forecast by two models: without them, the first calculation alone
         self.forecasts = forecasts
+        self.together = together  # whether a last calculation is told of both at once
         self.files = ShadowFiles(beside_the_database("rain-shadow")) if files is None else files
         self.memory = StationMemory()
         stations.on_ground = self.memory.keep  # every read of the package feeds the memory, whoever asked for it
@@ -251,8 +263,11 @@ class RainShadowPilot:
             "seconds": time.perf_counter() - started,
         }
         self.files.write(radar.epoch, **stored)
-        self._add(radar.epoch, stored, "aloft", "the terrain and the air above were", lambda: self._aloft(radar, x))
-        self._add(radar.epoch, stored, "forecasts", "the rain forecasts were", lambda: self._forecasts(radar, chances))
+        above, ahead = cache(lambda: self._above(radar)), cache(lambda: self._ahead(radar))  # worked out once for the calculations told of them
+        self._add(radar.epoch, stored, "aloft", "the terrain and the air above were", lambda: self._aloft(above(), x))
+        self._add(radar.epoch, stored, "forecasts", "the rain forecasts were", lambda: self._forecasts(ahead(), radar.epoch, chances))
+        if self.together:
+            self._add(radar.epoch, stored, "together", "the three additions at once were", lambda: self._together(radar, x, above(), ahead()))
         return True
 
     def _add(self, epoch: int, stored: dict[str, Any], name: str, what: str, work: Callable[[], dict[str, Any]]) -> None:
@@ -272,22 +287,53 @@ class RainShadowPilot:
             self._left_out.pop(name, None)
             stored.update(more)
 
-    def _aloft(self, radar: RadarInputs, x: np.ndarray) -> dict[str, Any]:
+    def _above(self, radar: RadarInputs) -> Optional[tuple[Hour, np.ndarray]]:
+        """The terrain and the air above each gauge, with the hour of GFS they come from; ``None`` when it was not read."""
         above = None if self.sky is None else self.sky.at(radar.epoch)
         if above is None:
-            return {}
+            return None
         hour, fields = above
         motion = (radar.inputs[:, c].astype(np.float64) for c in (rain_model.NORTH_COLUMN, rain_model.EAST_COLUMN))
-        more = rain_aloft.inputs(radar.points.lat, radar.points.lon, *motion, fields, rain_aloft.load_terrain())
+        return hour, rain_aloft.inputs(radar.points.lat, radar.points.lon, *motion, fields, rain_aloft.load_terrain())
+
+    def _ahead(self, radar: RadarInputs) -> Optional[tuple[Runs, np.ndarray, np.ndarray]]:
+        """What each model forecasts around each gauge, with their runs; ``None`` without a run of AROME-PI."""
+        runs = None if self.forecasts is None else self.forecasts.at(radar.epoch)
+        if runs is None:
+            return None
+        around, n = rain_forecasts.Around(radar.points.lat, radar.points.lon), len(radar.points.lat)
+        french, german = (rain_forecasts.forecast_inputs(around, forecast, radar.epoch, n) for forecast in (runs.french, runs.german))
+        return runs, french, german
+
+    def _aloft(self, above: Optional[tuple[Hour, np.ndarray]], x: np.ndarray) -> dict[str, Any]:
+        if above is None:
+            return {}
+        hour, more = above
         chances = rain_model.probabilities(np.concatenate([x, more], axis=1), rain_aloft.MODEL_FILE)
         return {"chances_aloft": _as_bytes(chances), "gfs_run": hour.run, "gfs_hour": hour.valid}
 
-    def _forecasts(self, radar: RadarInputs, chances: np.ndarray) -> dict[str, Any]:
-        runs = None if self.forecasts is None else self.forecasts.at(radar.epoch)
-        if runs is None:
+    def _forecasts(self, ahead: Optional[tuple[Runs, np.ndarray, np.ndarray]], image: int, chances: np.ndarray) -> dict[str, Any]:
+        if ahead is None:
             return {}
-        around, n = rain_forecasts.Around(radar.points.lat, radar.points.lon), len(chances)
-        french, german = (rain_forecasts.forecast_inputs(around, forecast, radar.epoch, n) for forecast in (runs.french, runs.german))
-        x = rain_forecasts.inputs(chances, radar.epoch - runs.run, french, german)
+        runs, french, german = ahead
+        x = rain_forecasts.inputs(chances, image - runs.run, french, german)
         told = rain_model.probabilities(x, rain_forecasts.MODEL_FILE, rain_forecasts.ANSWERS)
         return {"chances_forecasts": _as_bytes(told), "forecast_run": runs.run, "forecast_german": runs.german is not None}
+
+    def _together(
+        self,
+        radar: RadarInputs,
+        x: np.ndarray,
+        above: Optional[tuple[Hour, np.ndarray]],
+        ahead: Optional[tuple[Runs, np.ndarray, np.ndarray]],
+    ) -> dict[str, Any]:
+        if radar.change is None:  # a gateway older than this calculation: worth a word in the logs, the owner asked for it
+            raise ValueError("the gateway does not say whether the showers grow or fade")
+        if above is None:
+            return {}
+        first = rain_together.chances(x, above[1], radar.change)
+        out = {"chances_change": _as_bytes(first)}  # before the forecasts, to tell later what each step brings
+        if ahead is not None:
+            runs, french, german = ahead
+            out["chances_together"] = _as_bytes(rain_together.corrected(first, radar.epoch - runs.run, french, german))
+        return out

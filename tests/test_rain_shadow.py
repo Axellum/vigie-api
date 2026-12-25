@@ -232,6 +232,7 @@ class Scene:
         self.clock, self.reference = clock, reference
         self.inputs_status = 200
         self.seen = np.arange(len(reference["station"])) % 10 > 0  # one gauge in ten at the edge of the radar
+        self.more: dict[str, np.ndarray] = {}  # what a newer gateway adds to its file
         self.asked_at: list[float] = []
         self.ahead = False  # whether a station of each package gives the hour of the next one
         self.portal_status: Callable[[int], int] = lambda slot: 200
@@ -250,7 +251,7 @@ class Scene:
             frames = [{**FRAMES["frames"][0], "epoch": self._newest() - 300 * k, "time": iso(self._newest() - 300 * k)} for k in (1, 0)]
             return httpx.Response(200, json={**FRAMES, "frames": frames})
         assert request.url.path == "/v1/rain-model/inputs"
-        return httpx.Response(self.inputs_status, content=gateway_file(self.reference, self._newest(), seen=self.seen))
+        return httpx.Response(self.inputs_status, content=gateway_file(self.reference, self._newest(), seen=self.seen, **self.more))
 
     def _portal(self, request: httpx.Request) -> httpx.Response:
         slot = int(datetime.fromisoformat(request.url.params["date"]).timestamp())

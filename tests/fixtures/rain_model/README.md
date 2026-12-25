@@ -15,3 +15,7 @@ column of the grid of `rain_aloft.py`); `expected_inputs`: the 34 inputs as the 
 
 `reference-forecasts.npz`: 400 cases drawn from the learning of the calculation told of two rain forecasts (ADR 0115). `inputs`: the 37 inputs of `rain_forecasts.py`, without
 the place nor the hour; `expected_chances`: the probabilities given by scikit-learn.
+
+`reference-together.npz`, for the calculation told of everything at once (ADR 0117). `moment_change`: the 12 numbers of the gateway at the moment above, worked out by SciPy; `moment_chances`: the four
+probabilities of the first step there. Then 400 cases drawn from the learning of the second step, without the place nor the hour. `inputs`: the 114 inputs of the first step (68, 34 and 12); `age_s`, `french`, `german`: the age
+of the forecasts and what they say around the place; `expected_first`, `expected`: the probabilities of the two steps. All of them given by scikit-learn.

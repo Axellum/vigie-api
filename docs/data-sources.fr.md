@@ -689,6 +689,10 @@ Aucune source nouvelle :
 | **ICON-D2-RUC du DWD** (`dwd_rain_forecast`), `opendata.dwd.de/weather/nwp/v1/m/icon-d2-ruc/p/TOT_PREC` | La pluie depuis le début du calcul à chaque quart d'heure de ses quatre premières heures | Chaque calcul, un par heure, 40 minutes après son heure : 16 requêtes, 384 par jour ; de nouveau cinq minutes plus tard s'il n'est pas là, et de moins en moins souvent si la lecture a été coupée | Environ 0,4 Mo par fichier, 150 Mo par jour ; 7 Mo par calcul en mémoire, deux calculs à la fois |
 | **Passerelle vigie-meteo** (`meteofrance_radar`) | `GET /v1/shortterm/grid` : les mêmes quarts d'heure d'AROME-PI, sur les blocs que la passerelle garde pour la carte de la pluie | La même | Aucune requête à Météo-France ; 7 Mo par calcul en mémoire |
 
+`VIGIE_RAIN_TOGETHER_SHADOW=1` en ajoute un dernier, qui connaît tout cela à la fois, et l'évolution des averses qui approchent : elles grossissent ou s'affaiblissent
+([ADR 0117](decisions/0117-the-three-additions-at-once-in-the-learned-rain.md) (en anglais) ; `app/services/rain_together.py` ; `app/data/rain-model-together.md`). Il demande les trois autres et n'ajoute aucune requête :
+l'évolution des averses tient en 12 nombres par pluviomètre, dans le fichier que la passerelle donne déjà.
+
 ## Minimum appris des prochains jours en France (calculé en ombre, éteint par défaut, montré à personne)
 
 `VIGIE_DAILY_MINIMUM_SHADOW=1` calcule, quatre fois par jour, la température la plus basse de chacun des trois jours suivants à 279 stations publiques
