@@ -51,3 +51,19 @@ class StaleAge(BaseModel):
                         placed["fetched_age_s"] = age
                 data = placed
         return data
+
+
+class StaleWhenOld(BaseModel):
+    """``stale`` and ``fetched_age_s`` of an answer that carried neither: both are absent from a fresh one, which reads as it always did."""
+
+    stale: bool = Field(default=False, description="True when the source failed and its last answer is served; absent when fresh")
+    fetched_age_s: Optional[int] = Field(default=None, ge=0, description="Age of the answer served when `stale` (seconds); absent when fresh")
+
+    @model_serializer(mode="wrap")
+    def _only_when_stale(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
+        data = handler(self)
+        if isinstance(data, dict):
+            held = {key: data.pop(key, None) for key in ("stale", "fetched_age_s")}
+            if self.stale:
+                data.update(held)
+        return data

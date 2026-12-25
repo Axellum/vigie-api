@@ -195,7 +195,7 @@ from app.collectors.vigieau import (
     VIGIEAU_COUNTRIES,
     VigiEauCollector,
     VigiEauZonesResult,
-    to_point_status,
+    point_status_of,
 )
 from app.collectors.vigieau import (
     filter_zones as filter_vigieau_zones,
@@ -204,6 +204,7 @@ from app.collectors.vigieau import (
     latest_as_of as latest_vigieau_as_of,
 )
 from app.collectors.weather import (
+    CLOUDS_STALE_MAX_AGE_S,
     MAX_FORECAST_DAYS,
     MetNorwayCollector,
     OpenMeteoCollector,
@@ -437,6 +438,12 @@ def _past_now(block: MarineConditions | AirQualityStatus) -> bool:
 def _servable(block: Optional[Block]) -> Optional[Block]:
     """The block, or ``None`` when the answer it comes from is older than ``BLOCK_STALE_MAX_AGE_S``: unknown, as with none held."""
     return None if block is None or (block.fetched_age_s or 0) > BLOCK_STALE_MAX_AGE_S else block
+
+
+NOT_READ_SINCE = (
+    "The source of the avalanche bulletins cannot be read right now and the last answer held has no bulletin in force here: "
+    "whether one is in force now is not known."
+)
 
 
 def _more_recent(bundle: dict[str, Any], other: dict[str, Any]) -> bool:
@@ -2243,6 +2250,8 @@ class AggregatorService:
             bundle = await self.met_norway.fetch_point(lat, lon, allow_stale_on_error=True)
         except Exception:
             return None, None, None
+        if (bundle.get("current_age_s") or 0) > CLOUDS_STALE_MAX_AGE_S:
+            return None, None, None
         return list(bundle.get("hourly_cloud_cover", [])), None, credit_text(*MET_NORWAY_WEATHER)
 
     async def get_space_weather_safe(self) -> SpaceWeatherStatus:
@@ -2290,7 +2299,7 @@ class AggregatorService:
             if found is None:
                 return None
             part, fetched = found
-            return to_point_status(fetched.value).model_copy(update={"cell_part": part})
+            return point_status_of(fetched).model_copy(update={"cell_part": part})
         return await _or_none(self.vigieau.fetch_point_status(lat, lon))
 
     def drought_cell_nodes(self, lat: float, lon: float, cell: float) -> list[DroughtCellPart]:
@@ -2569,13 +2578,13 @@ class AggregatorService:
                 version=__version__,
                 server_utc=now_utc,
                 query=query,
-                status=summary.status,
+                status="unavailable" if summary is None else summary.status,
                 covered_by="slf_avalanche",
-                note=note,
+                note=note if summary is not None else NOT_READ_SINCE,
                 region_id=reg_id,
                 region_name=reg_name,
-                max_danger_level=summary.max_danger_level,
-                max_danger_label=summary.max_danger_label,
+                max_danger_level=None if summary is None else summary.max_danger_level,
+                max_danger_label=None if summary is None else summary.max_danger_label,
                 bulletins=returned,
                 stale=fetched.stale,
                 fetched_age_s=fetched.age_s,
@@ -2631,13 +2640,13 @@ class AggregatorService:
             version=__version__,
             server_utc=now_utc,
             query=query,
-            status=summary.status,
+            status="unavailable" if summary is None else summary.status,
             covered_by="euregio_avalanche",
-            note=note,
+            note=note if summary is not None else NOT_READ_SINCE,
             region_id=reg_id,
             region_name=reg_name,
-            max_danger_level=summary.max_danger_level,
-            max_danger_label=summary.max_danger_label,
+            max_danger_level=None if summary is None else summary.max_danger_level,
+            max_danger_label=None if summary is None else summary.max_danger_label,
             bulletins=returned,
             stale=fetched.stale,
             fetched_age_s=fetched.age_s,
@@ -2711,13 +2720,13 @@ class AggregatorService:
             version=__version__,
             server_utc=now_utc,
             query=query,
-            status=summary.status,
+            status="unavailable" if summary is None else summary.status,
             covered_by="nve_avalanche",
-            note=note,
+            note=note if summary is not None else NOT_READ_SINCE,
             region_id=primary.region_id,
             region_name=primary.name,
-            max_danger_level=summary.max_danger_level,
-            max_danger_label=summary.max_danger_label,
+            max_danger_level=None if summary is None else summary.max_danger_level,
+            max_danger_label=None if summary is None else summary.max_danger_label,
             bulletins=returned,
             stale=fetched.stale,
             fetched_age_s=fetched.age_s,
@@ -2784,13 +2793,13 @@ class AggregatorService:
             version=__version__,
             server_utc=now_utc,
             query=query,
-            status=summary.status,
+            status="unavailable" if summary is None else summary.status,
             covered_by="meteofrance_bra",
-            note=note,
+            note=note if summary is not None else NOT_READ_SINCE,
             region_id=primary.region_id,
             region_name=primary.name,
-            max_danger_level=summary.max_danger_level,
-            max_danger_label=summary.max_danger_label,
+            max_danger_level=None if summary is None else summary.max_danger_level,
+            max_danger_label=None if summary is None else summary.max_danger_label,
             bulletins=returned,
             stale=fetched.stale,
             fetched_age_s=fetched.age_s,

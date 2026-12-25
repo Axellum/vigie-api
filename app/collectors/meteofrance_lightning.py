@@ -259,6 +259,7 @@ def storms_at(field: LightningField, lat: float, lon: float, now_unix: float, at
         area_km=AREA_KM,
         hours=hours[:HOURS_AHEAD],
         next_24h=span_of(hours, now_unix),
+        next_24h_until_utc=hours[-1].to_utc if hours[-1].to_utc < now_unix + 86400 else None,
         attribution=attribution,
         note=NOTE,
     )

@@ -150,7 +150,7 @@ class AvalancheStatus(StaleAge):
         ...,
         description="`active` when an in-validity bulletin covers this point; "
         "`confirmed_none` when the point lies in a covered territory with no currently active bulletin "
-        "(off-season, expired feed, or uncovered summer day).",
+        "(off-season, or uncovered summer day). The block is null when the source cannot be read and no bulletin held is in force.",
     )
     covered_by: AvalancheSourceId = Field(..., description="Authoritative bulletin provider matched for this coordinate.")
     region_id: Optional[str] = Field(

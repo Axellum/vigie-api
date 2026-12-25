@@ -128,6 +128,7 @@ def serialize_summary(
                 "snow_fill_ratio": snow_fill_ratio,
                 "snowfall_24h_cm": None if reading is None else reading.snowfall_24h_cm,
                 "snowfall_48h_cm": None if reading is None else reading.snowfall_48h_cm,
+                "snowfall_read_utc": None if reading is None else reading.read_utc,
             }
         )
     attribution = merge_credits(
@@ -152,7 +153,7 @@ def serialize_summary(
     return body, etag_of(body)
 
 
-_CacheKey = tuple[Optional[str], Optional[int], Optional[str]]
+_CacheKey = tuple[Optional[str], Optional[int], Optional[str], int]
 _cache_lock = threading.Lock()
 _cached_key: Optional[_CacheKey] = None
 _cached_answer: Optional[tuple[bytes, str]] = None
@@ -187,6 +188,7 @@ async def answer(
         None if day is None else day.date,
         None if day is None else id(day),
         snowfall_etag,
+        len(snowfall_by_id or ()),  # the readings grown too old leave one after the other
     )
     with _cache_lock:
         if _cached_key == key and _cached_answer is not None:

@@ -84,6 +84,8 @@ _VALID_LEVELS: frozenset[str] = frozenset({"vigilance", "alerte", "alerte_renfor
 # The three water types VigiEau answers for: drinking water, surface water, groundwater.
 WATER_TYPES: tuple[DroughtWaterType, ...] = ("AEP", "SUP", "SOU")
 _VALID_WATER_TYPES: frozenset[str] = frozenset(WATER_TYPES)
+# "No restriction" read longer ago than this is not repeated when VigiEau fails (ours).
+NONE_STALE_MAX_AGE_S = 24 * 3600
 _VALID_AVAILABILITY: frozenset[str] = frozenset({"available", "confirmed_none", "unavailable"})
 
 _PROFILE_FIELD: dict[DroughtProfile, str] = {
@@ -388,6 +390,18 @@ def filter_zones(
     return out
 
 
+def point_status_of(fetched: Fetched[VigiEauZonesResult]) -> DroughtStatus:
+    """``to_point_status`` of an answer that may be an old one: it then says so, and "no restriction" read more than
+    ``NONE_STALE_MAX_AGE_S`` ago is not known any more (a restriction read then stays, with its age)."""
+    status = to_point_status(fetched.value)
+    if not fetched.stale:
+        return status
+    update: dict[str, Any] = {"stale": True, "fetched_age_s": fetched.age_s}
+    if status.status == "confirmed_none" and (fetched.age_s or 0) > NONE_STALE_MAX_AGE_S:
+        update.update(status="unavailable", restrictions_in_force=None)
+    return status.model_copy(update=update)
+
+
 def to_point_status(result: VigiEauZonesResult) -> DroughtStatus:
     """Compress a full ``VigiEauZonesResult`` into the lightweight block embedded in ``/v1/point``."""
     zones = list(result.zones)
@@ -493,8 +507,7 @@ class VigiEauCollector(BaseCollector[Any]):
 
     async def fetch_point_status(self, lat: float, lon: float) -> DroughtStatus:
         """Return the compact ``DroughtStatus`` block for ``GET /v1/point``."""
-        fetched = await self.fetch_point(lat, lon)
-        return to_point_status(fetched.value)
+        return point_status_of(await self.fetch_point(lat, lon))
 
     def _collected(self, parsed: VigiEauZonesResult) -> Collected[Any]:
         """A parsed ``/api/zones/v2`` answer with its lifetime in the cache, counted by what the source says about its availability."""

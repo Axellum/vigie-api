@@ -57,6 +57,9 @@ class SkiAreaSnowSummary(BaseModel):
     snowfall_48h_cm: Optional[float] = Field(
         None, description="Cached 48-hour snowfall forecast at the top of the ski area (cm) from `GET /v1/ski/snowfall`; null when not ready"
     )
+    snowfall_read_utc: Optional[int] = Field(
+        None, description="When that forecast was read (Unix seconds): its 24 and 48 hours start then. Past 24 hours it is no longer given"
+    )
 
 
 class SkiSnowSummaryResponse(BaseModel):

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SerializerFunctionWrapHandler, model_serializer
 
 AuroraLevel = Literal["likely", "possible", "unlikely", "very_unlikely"]
 
@@ -128,6 +128,13 @@ class AuroraPlace(BaseModel):
     no_estimate_reason: Optional[str] = Field(default=None, description="Why `estimate` is null")
 
 
+class StaleProduct(BaseModel):
+    """A product whose last answer is served after its source failed."""
+
+    provider: str = Field(description="The product, as `/v1/health` names it")
+    fetched_age_s: int = Field(ge=0, description="Age of the answer served (seconds)")
+
+
 class AuroraResponse(BaseModel):
     """SWPC's aurora data, and for a place the estimate of Vigie."""
 
@@ -141,7 +148,10 @@ class AuroraResponse(BaseModel):
         default_factory=list, description="SWPC's geomagnetic messages of the last 72 hours, newest first"
     )
     place: Optional[AuroraPlace] = None
-    unavailable: list[str] = Field(default_factory=list, description="The SWPC products that could not be read (no copy cached)")
+    unavailable: list[str] = Field(default_factory=list, description="The SWPC products that could not be read (no copy held, or one too old: 6 hours, 24 for the Kp forecast): what they give is unknown, `messages` empty included")
+    stale_sources: list[StaleProduct] = Field(
+        default_factory=list, description="The SWPC products that failed and whose last answer is served, with its age; absent when there is none"
+    )
     derived: list[str] = Field(
         default_factory=lambda: [
             "place.magnetic_lat",
@@ -153,6 +163,13 @@ class AuroraResponse(BaseModel):
         description="The fields computed by Vigie: everything else is SWPC's",
     )
     attribution: Optional[str] = Field(default=None, description="Credit of SWPC (and of the weather source when clouds were used)")
+
+    @model_serializer(mode="wrap")
+    def _stale_only_when_some(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
+        data = handler(self)
+        if isinstance(data, dict) and not self.stale_sources:
+            data.pop("stale_sources", None)
+        return data
 
 
 class AuroraOvalFeature(BaseModel):
