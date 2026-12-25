@@ -1,4 +1,4 @@
-"""What the calculations in shadow share when they read forecasts at public stations, a few turns a day (ADR 0116, ADR 0121).
+"""What the calculations in shadow share when they read forecasts at public stations, a few turns a day (ADR 0116, 0121, 0122, 0124).
 
 The stations are the 279 of ``app/data/daily-minimum.npz``. They are asked by parts, of the vigie-meteo gateway and of our own Open-Meteo: **the
 public API is never asked**. A turn that fails is tried again every five minutes for two hours, then left: no file says that nothing is known. A
@@ -7,10 +7,11 @@ turn already written before a restart is not worked out again.
 
 from __future__ import annotations
 
+import logging
 import os
 import time
 from abc import abstractmethod
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import Optional
 
 from app import clock
@@ -98,3 +99,43 @@ class StationTurns(ReadAhead):
         self._done = turn
         self._failed.clear()
         return True
+
+
+class OneByOne(StationTurns):
+    """Asks each model alone, so that one that is missing does not stop the others, and asks again only for what is missing (ADR 0122)."""
+
+    sources: tuple[str, ...]
+    variable: str
+    forecast_days: int
+
+    def __init__(self, french: MeteoFranceWeatherCollector, world: OpenMeteoCollector, files: Optional[ShadowFiles] = None) -> None:
+        super().__init__(french, world, files)
+        self._turn: Optional[int] = None
+        self._answers: dict[tuple[str, int], bytes] = {}  # of the turn in progress: only what is missing is asked again
+        self._down: set[str] = set()  # models that failed at this attempt: not asked for the other places
+
+    async def check(self) -> bool:
+        turn = turn_of(clock.wall(), self.turns_utc)
+        if turn != self._turn:
+            self._turn, self._answers = turn, {}
+        self._down.clear()
+        return await super().check()
+
+    async def ask(self, places: dm.Places, part: slice) -> tuple[bytes, ...]:
+        """The answer of each model, empty when it could not be read."""
+        for source in self.sources:
+            if source in self._down or (source, part.start) in self._answers:
+                continue
+            server = self.french if source == dm.FRENCH else self.world
+            try:
+                asked = request(places, part, self.variable, (source,), self.forecast_days)
+                self._answers[source, part.start] = await server.hours_of_places(asked)
+            except Exception as error:  # a model that is missing does not stop the others
+                self._down.add(source)
+                log = logging.getLogger(type(self).__module__)
+                log.debug("%s, in shadow: %s was not read (%s)", self.about, source, self.redact(f"{type(error).__name__}: {error}"))
+        return tuple(self._answers.get((source, part.start), b"") for source in self.sources)
+
+    def keep_only(self, sources: Collection[str]) -> None:
+        """Forgets the answers of the other models: they are asked again at the next attempt."""
+        self._answers = {key: said for key, said in self._answers.items() if key[0] in sources}
