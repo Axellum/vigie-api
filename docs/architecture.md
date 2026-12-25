@@ -176,8 +176,8 @@ Every parser keeps the provider's `None` / missing value as `None`, skips an ite
 classify (for example a hazard without an event time), or raises so that the caller falls back.
 Nothing is padded, defaulted or copied from another field. At each layer:
 
-- Weather: Open-Meteo, then MET Norway, then the last cached Open-Meteo answer (labelled
-  `(stale cache)`), then **no weather**. The same order holds when the Open-Meteo call budget is
+- Weather: Open-Meteo, then MET Norway, then the more recent of the last answers held of the two (labelled
+  `(stale cache)`, its current conditions for 6 hours at most, its days as long as they are to come), then **no weather**. The same order holds when the Open-Meteo call budget is
   used up: MET Norway is asked before the expired Open-Meteo entry is served: a zone then has `current = null`, no nowcast and no
   forecast, and the frame sends its `ZONE` weather columns empty.
 - Air quality, river discharge, marine, radar, space weather: each is optional; a failure is

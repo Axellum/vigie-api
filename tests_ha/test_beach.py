@@ -262,6 +262,8 @@ def test_the_outlook_the_air_and_the_floor_are_trimmed_and_never_invented() -> N
     assert beach_outlook(blank, READ_UTC) == [{**dict.fromkeys(OUTLOOK_KEYS), "time_utc": READ_UTC}]
     air = beach_weather(POINT, READ_UTC)
     assert air and set(air["current"]) <= set(POINT["current"]) and beach_weather({"daily": []}, READ_UTC) is None
+    without_now = beach_weather({**POINT, "current": None}, READ_UTC)  # hours into an outage: no "now", the days to come stay
+    assert without_now is not None and without_now["current"] == {} and without_now["daily"] == air["daily"] != []
     assert beach_seabed(SEABED) and beach_seabed(NOT_SURVEYED) is None and beach_seabed(None) is None
     # The credit of the survey goes with its licence and « not for navigation », as the licence asks.
     kept = beach_seabed(SEABED)

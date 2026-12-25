@@ -128,7 +128,7 @@ class OpenMeteoMarineCollector(BaseCollector[MarineConditions]):
         fetched = await self.fetch_ex(cache_key=cache_key, lat=lat_r, lon=lon_r)
         if fetched.value is NO_SEA:
             return None
-        return fetched.value.model_copy(update={"stale": True}) if fetched.stale else fetched.value
+        return fetched.value.model_copy(update={"stale": True, "fetched_age_s": fetched.age_s}) if fetched.stale else fetched.value
 
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> MarineConditions | Collected[MarineConditions]:
         lat = float(kwargs["lat"])
