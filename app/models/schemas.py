@@ -363,7 +363,7 @@ class HourlyWeatherPoint(BaseModel):
     wind_deg: Optional[int] = Field(default=None, ge=0, le=360, description="Wind direction at 10 m (degrees)")
     cloud_cover_pct: Optional[int] = Field(default=None, ge=0, le=100, description="Total cloud cover (%)")
     cloud_low_pct: Optional[int] = Field(default=None, ge=0, le=100, description="Low-level cloud cover (%)")
-    cloud_mid_pct: Optional[int] = Field(default=None, ge=0, le=100, description="Mid-level cloud cover (%). Where the clouds of now follow the image of Meteosat (ADR 0134), a cloud the forecast lacks at every level is put here: its height is not known")
+    cloud_mid_pct: Optional[int] = Field(default=None, ge=0, le=100, description="Mid-level cloud cover (%). Where the clouds of now follow the image of Meteosat (ADR 0134), what the image adds is put here: its height is not known")
     cloud_high_pct: Optional[int] = Field(default=None, ge=0, le=100, description="High-level cloud cover (%)")
     pressure_hpa: Optional[float] = Field(default=None, ge=0.0, description="Mean sea-level pressure (hPa)")
     uv_index: Optional[float] = Field(
@@ -451,7 +451,7 @@ class SkyHourly(BaseModel):
     start_utc: int = Field(description="Start of the first hour (UTC epoch seconds): the hour in progress")
     interval_minutes: int = Field(default=60, description="Length of a step (minutes)")
     cloud_low_pct: list[Optional[int]] = Field(description="Low-level cloud cover (%) of each step, 336 at most")
-    cloud_mid_pct: list[Optional[int]] = Field(description="Mid-level cloud cover (%) of each step; a cloud Meteosat sees and the forecast lacks at every level is put here (ADR 0134)")
+    cloud_mid_pct: list[Optional[int]] = Field(description="Mid-level cloud cover (%) of each step; what the image of Meteosat adds is put here, its height not being known (ADR 0134)")
     cloud_high_pct: list[Optional[int]] = Field(description="High-level cloud cover (%) of each step")
     shortwave_wm2: list[Optional[int]] = Field(
         description="Mean shortwave solar radiation on a horizontal surface over each step (W/m2), 0 at night",

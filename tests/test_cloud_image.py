@@ -146,10 +146,10 @@ def test_the_clouds_the_image_adds_are_in_a_level() -> None:
         out = ci.hours_with([sky], share, NOW)[0]
         return out.cloud_low_pct, out.cloud_mid_pct, out.cloud_high_pct
 
-    assert levels(0, 0, 0, 0, 100.0) == (0, 100, 0)  # no level is known: the middle one
-    assert levels(40, 40, 0, 0, 60.0) == (60, 0, 0) and levels(40, 0, 0, 40, 60.0) == (0, 0, 60)  # the one the forecast has
+    assert levels(0, 0, 0, 0, 100.0) == (0, 100, 0)  # the height is not known: the middle one
+    assert levels(40, 40, 0, 0, 60.0) == (40, 20, 0) and levels(5, 5, 0, 0, 90.0) == (5, 85, 0)  # no low cloud is made up
     assert levels(100, 60, 20, 10, 95.0) == (60, 20, 10) and levels(100, 60, 20, 10, 30.0) == (30, 20, 10)
-    assert levels(50, 30, 30, 0, 51.0) == (30, 31, 0)  # a point more of cover is a point more of cloud, not a jump
+    assert levels(50, 30, 10, 0, 51.0) == (30, 11, 0)  # a point more of cover is a point more of cloud, not a jump
     assert ci.hours_with([hour(0, 0, 0)], 100.0, NOW)[0].cloud_mid_pct is None  # a model without levels gets none
 
 

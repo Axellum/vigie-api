@@ -48,7 +48,7 @@ The forecast compared is ARPEGE, read as it was published then. The stations are
 6. **What changes**: `current.weather_code`, and for the hours up to four ahead `cloud_cover_pct`, `weather_code` and the clouds by level (`hourly`, `sky_hourly`, `code_hourly`) of
    `/v1/point`, and the same fields of the places of `/v1/points` asked at an altitude, the only ones whose rain is read on the radar. No field is added. The credit of EUMETSAT is in
    `weather_attribution` (`attribution` of `/v1/points`) when the image changed something, and only then.
-7. **A level never covers more than the whole sky**: it is cut to the new cover. What the image adds goes to the most clouded level of the forecast, and to the middle one when the forecast has none:
+7. **A level never covers more than the whole sky**: it is cut to the new cover. What the image adds goes to the middle level:
    the image does not say the height, so this level is a guess, there so that a sky drawn from the levels has the clouds its icon has.
 8. `current.model_weather_code` stays null: it is the code the Home Assistant integration goes back to when it reads the radar again.
 9. **Two switches**, read at start: `VIGIE_CLOUD_IMAGE=1` puts the image in the answers; `VIGIE_CLOUD_IMAGE_SHADOW=1` stores the difference and shows nothing. With neither, nothing is read
@@ -69,8 +69,8 @@ The shadow does not read the radar: the hours when the station itself measured r
 
 - Load, measured on a PC: 9 ms to read an image, in a thread; 150 KB held; about 0.25 ms for a place. The shadow asks the gateway 3 requests an hour (72 a day).
 - A place at the edge of a shower, or an hour before rain, keeps the clouds of the forecast.
-- The card was drawn on made up answers, by day, in two of its styles: the clouds drawn follow the icon, both when the image adds a cover and when it clears it. **The sunshine and the light
-  (`sunshine_s`, `shortwave_wm2`) stay those of the forecast**: the gold of an hour's head and the dotted curve of the light can disagree with the icon for up to four hours.
+- The card was drawn on made up answers, by day, in two of its styles: the clouds drawn follow the icon, both when the image adds a cover and when it clears it. **The light
+  (`shortwave_wm2`, and `sunshine_h` of the day) stays that of the forecast**: the gold of an hour's head, the dotted curve of the light and, in the drawn sky, the blue or the grey behind the clouds can disagree with the icon for up to four hours.
 - **Mist is only seen where there is a station.** Some 157 stations give the visibility: over most of the country none is within 20 km, and the image is used there without this check. A station that is silent is not told from one that is not there. The shadow judges this check badly, few of its stations having a neighbour that near.
 - Between two readings of a place, the Home Assistant integration reads the radar alone: for some ten minutes it can keep the sky of the image beside a shower nearby.
 - When on, the visibility of the stations is read all the time (up to 240 requests a day), where it was read only for a visitor.
