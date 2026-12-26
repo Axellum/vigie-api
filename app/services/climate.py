@@ -4,7 +4,7 @@ The bundle (``app/data/meteofrance-climate-normals.json.gz``, built by ``tools/b
 station that has a sheet, the monthly normals and records the sheet gives. Nothing is fetched at run time.
 
 What Vigie adds, and names in ``derived``: the choice of the station (the nearest that still measures, within
-``max_distance_km``), its distance, and the comparison of a value the caller gives with the normal and the record of the
+``max_distance_km``, near the altitude of the place first when the caller gives it), its distance, and the comparison of a value the caller gives with the normal and the record of the
 month. A normal is a mean of the month: it is not the normal of one day, so a day of rain is only set against the record.
 """
 
@@ -35,6 +35,8 @@ from app.services.geodesy import haversine_km
 
 DATA_FILE = Path(__file__).resolve().parents[1] / "data" / "meteofrance-climate-normals.json.gz"
 DEFAULT_MAX_DISTANCE_KM = 50.0
+# A temperature is only set against a station at most this much higher or lower than the place (ADR 0027, amendment of 2026-12-27).
+MAX_ALTITUDE_GAP_M = 200
 # A station whose records end more than this before the latest edition of the sheets no longer measures.
 ACTIVE_WITHIN_DAYS = 45
 YEAR_COLUMN = 13
@@ -111,8 +113,15 @@ def _nearest(lat: float, lon: float, index: ClimateIndex) -> list[tuple[float, _
     return exact
 
 
-def choose_station(lat: float, lon: float, max_distance_km: float, index: ClimateIndex) -> tuple[Optional[_Station], float]:
-    """The nearest station that still measures within ``max_distance_km``, else the nearest one there; and the distance."""
+def _near_altitude(station: _Station, elevation_m: float) -> bool:
+    return abs(station.alt - elevation_m) <= MAX_ALTITUDE_GAP_M
+
+
+def choose_station(
+    lat: float, lon: float, max_distance_km: float, index: ClimateIndex, elevation_m: Optional[float] = None
+) -> tuple[Optional[_Station], float]:
+    """The nearest station that still measures within ``max_distance_km``, else the nearest one there; and the distance. With
+    ``elevation_m``, a station that measures near that altitude goes first."""
     ranked = _nearest(lat, lon, index)
     if not ranked:
         return None, math.inf
@@ -120,7 +129,8 @@ def choose_station(lat: float, lon: float, max_distance_km: float, index: Climat
     if not within:
         return None, ranked[0][0]
     active = [(d, s) for d, s in within if s.active]
-    distance, station = (active or within)[0]
+    level = [(d, s) for d, s in active if elevation_m is not None and _near_altitude(s, elevation_m)]
+    distance, station = (level or active or within)[0]
     return station, distance
 
 
@@ -177,13 +187,14 @@ def query_climate_normals(
     tmax: Optional[float] = None,
     tmin: Optional[float] = None,
     rain_mm: Optional[float] = None,
+    elevation_m: Optional[float] = None,
     index: Optional[ClimateIndex] = None,
 ) -> ClimateNormalsResponse:
     """The normals and records of the month at the station that answers for a position, and the comparison asked for."""
     idx = index or default_index()
     month = month or current_month()
     attribution = credit_text(*METEOFRANCE_CLIMATE)
-    station, distance = choose_station(lat, lon, max_distance_km, idx)
+    station, distance = choose_station(lat, lon, max_distance_km, idx, elevation_m)
     if station is None:
         nearest = None if math.isinf(distance) else round(distance, 1)
         return ClimateNormalsResponse(
@@ -214,6 +225,10 @@ def query_climate_normals(
     )
     records = _records(station, month)
 
+    # Several hundred metres apart, a warm day of the place goes past every record of the station: the temperatures are not compared.
+    altitude_near = None if elevation_m is None else _near_altitude(station, elevation_m)
+    if altitude_near is False:
+        tmax = tmin = None
     comparison: Optional[ClimateComparisons] = None
     if tmax is not None or tmin is not None or rain_mm is not None:
         comparison = ClimateComparisons(
@@ -225,6 +240,8 @@ def query_climate_normals(
         )
 
     derived = ["station", "station.distance_km", "station.active"]
+    if altitude_near is not None:
+        derived.append("station.altitude_near")
     if comparison is not None:
         derived.append("comparison")
     note = (
@@ -233,6 +250,11 @@ def query_climate_normals(
         "A normal is the mean of the whole month, not of one day; a station at another altitude than the position can differ by "
         "several degrees."
     )
+    if altitude_near is False:
+        note += (
+            f" No station that still measures is within {MAX_ALTITUDE_GAP_M} m of the altitude given ({elevation_m:g} m): "
+            "a temperature is not set against this one."
+        )
     if not station.active:
         note += f" This station no longer measures (records until {station.records_until}): a record is not set against a value."
     return ClimateNormalsResponse(
@@ -250,6 +272,7 @@ def query_climate_normals(
             sheet_edited=station.edited,
             records_until=station.records_until,
             active=station.active,
+            altitude_near=altitude_near,
         ),
         dataset_updated=idx.dataset_updated,
         normals=normals,

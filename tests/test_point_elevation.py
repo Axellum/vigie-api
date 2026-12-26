@@ -214,6 +214,7 @@ async def test_a_world_point_at_an_elevation_asks_every_part_there_and_says_so(s
 
     high = await service.build_point_response(*CHAMONIX, device_type=DeviceType.GENERIC, compact=False, elevation_m=2400)
     assert high.coordinates.elevation_m == 2400
+    assert high.forecast_elevation_m == 2400
     assert high.current is not None and high.daily and high.hourly
     assert len(provider.requests) == 4  # now, daily, hourly, and the freezing levels of GFS of the cell
     weather = [r for r in provider.requests if not is_freezing_request(r)]

@@ -570,6 +570,14 @@ async def _none_coro() -> None:
     return None
 
 
+def _forecast_elevation(asked_m: Optional[int], bundle: Optional[dict[str, Any]]) -> Optional[int]:
+    """The altitude the temperatures of ``bundle`` are given for (``forecast_elevation_m`` of ``/v1/point``); ``None`` when unknown."""
+    if not bundle:
+        return None
+    metres = first_known(asked_m, bundle.get("place_elevation_m"), bundle.get("node_elevation_m"))
+    return None if metres is None else round(metres)
+
+
 def _read_at(bundle: dict[str, Any], grid_deg: float) -> dict[str, Any]:
     """``bundle`` saying the step of the grid its provider read it at (``forecast_grid_deg`` of ``/v1/point``, ADR 0098): the
     provider's own, MET Norway's when MET Norway answered. A bundle that says it already (the gateway's) is left as it is; the
@@ -2003,6 +2011,8 @@ class AggregatorService:
         if bundle is not None:
             bundle["daily_age_s"] = public_daily.get("daily_age_s") if isinstance(public_daily, dict) else None
         hourly_part = public_hourly if isinstance(public_hourly, dict) else None
+        if bundle is not None and hourly_part is not None:
+            bundle["node_elevation_m"] = hourly_part.get("elevation_m")
         now_hour = int(clock.wall()) // 3600 * 3600
         # The days after the model's horizon (about 38 hours) are Open-Meteo's daily ones, which carry no direction and no gust: they
         # take them from the model's hours where at least 18 of a day are there, else from Open-Meteo's hourly part, as in France.
@@ -3357,6 +3367,7 @@ class AggregatorService:
             # The grid of the node the weather was read at, as the provider that answered says it (``_read_at``): the 0.01° node
             # only when the gateway gave it there (ADR 0098), else the cell of that provider's grid (``VIGIE_GRID_FORECAST_DEG``).
             forecast_grid_deg=(weather_bundle.get("forecast_grid_deg") or self.open_meteo.grid_deg) if weather_bundle else None,
+            forecast_elevation_m=_forecast_elevation(elevation_m, weather_bundle),
             weather_provider=str(weather_bundle["provider_name"]) if weather_bundle else None,
             fallback_used=bool(weather_bundle) and fallback_used,
             weather_attribution=(

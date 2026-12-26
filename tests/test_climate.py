@@ -146,3 +146,35 @@ def test_climate_normals_route_dispatches_through_clock_run_blocking(monkeypatch
     resp = client.get("/v1/climate/normals", params={"lat": 48.8566, "lon": 2.3522, "month": 11})
     assert resp.status_code == 200
     assert calls >= 1
+
+
+# --- the altitude of the place (ADR 0027, amendment of 2026-12-27) ---------------------------------------------------------------
+
+SAINT_DENIS = {"lat": -20.9, "lon": 55.45, "month": 12, "tmax": 30.0}  # the node of the page; the nearest station is 1,069 m up
+
+
+def test_by_the_sea_a_record_is_not_beaten_against_a_station_of_the_mountain() -> None:
+    before = client.get("/v1/climate/normals", params=SAINT_DENIS).json()
+    assert before["station"]["altitude_m"] == 1069 and before["station"]["altitude_near"] is None
+    body = client.get("/v1/climate/normals", params={**SAINT_DENIS, "elevation": 60}).json()
+    assert body["station"]["altitude_m"] == 8 and body["station"]["altitude_near"] is True
+    assert body["comparison"]["tmax_c"]["beats_record"] is False
+    assert "station.altitude_near" in body["derived"]
+
+
+def test_with_no_station_near_the_altitude_no_temperature_is_compared() -> None:
+    idx = _index(_station("00000001", 45.0, 5.0, until="2026-11-02"))  # 100 m
+    body = query_climate_normals(lat=45.0, lon=5.0, month=11, tmax=30.0, tmin=-20.0, rain_mm=50.0, elevation_m=301, index=idx)
+    assert body.station is not None and body.station.altitude_near is False and body.normals is not None
+    assert body.comparison is not None and body.comparison.tmax_c is None and body.comparison.tmin_c is None
+    assert body.comparison.rain_mm is not None and body.comparison.rain_mm.beats_record is True
+    assert "is not set against this one" in body.note
+    near = query_climate_normals(lat=45.0, lon=5.0, month=11, tmax=30.0, elevation_m=300, index=idx)
+    assert near.comparison is not None and near.comparison.tmax_c is not None and near.comparison.tmax_c.beats_record is True
+
+
+def test_a_stopped_station_at_the_altitude_does_not_win_over_one_that_measures() -> None:
+    high = {**_station("00000002", 45.1, 5.0, until="2026-11-02"), "alt": 900}
+    idx = _index(_station("00000001", 45.0, 5.0, until="2010-12-31"), high)
+    body = query_climate_normals(lat=45.0, lon=5.0, month=11, elevation_m=100, index=idx)
+    assert body.station is not None and body.station.id == "00000002" and body.station.altitude_near is False
