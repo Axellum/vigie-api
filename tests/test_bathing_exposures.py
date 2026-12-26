@@ -52,6 +52,10 @@ def test_the_sites_seen_in_calm_water_exist_and_have_no_answer() -> None:
         ("Vitrolles", "", {"sheltered"}),  # the lagoon of Berre
         ("Vannes", "conleau", {"sheltered"}),  # the gulf of Morbihan
         ("La Bernerie-en-Retz", "plan d eau", {None}),  # a basin behind a dyke
+        ("Ploubazlanec", "loguivy", {None}),  # the mouth of the Trieux, and the beach beside it
+        ("Lanmodez", "pors guyon", {None}),
+        ("La Barre-de-Monts", "fromentine", {None}),  # the strait of Noirmoutier
+        ("Les Trois-Îlets", "anse a l ane", {None}),  # two sites of one beach, one answer
         ("Agde", "lagon", {None}),  # a basin of the marina, behind the beach
     ],
 )

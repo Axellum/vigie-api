@@ -24,7 +24,7 @@ from app.services.geodesy import haversine_km
 PLACES_FILE = Path(__file__).resolve().parents[1] / "data" / "sea-places.json.gz"
 EXPOSURES_FILE = Path(__file__).resolve().parents[1] / "data" / "bathing-exposures.json"
 MAX_RADIUS_KM = 200.0
-LICENCE = "ODbL-1.0 (OpenStreetMap), Licence Ouverte (Sandre), Licence Ouverte 2.0 (bathing quality)"
+LICENCE = "ODbL-1.0 (OpenStreetMap), Licence Ouverte (Sandre), Licence Ouverte 2.0 (bathing quality; IGN, BD TOPO)"
 NOTE = (
     "A catalogue of places, not a forecast and not a statement that a place can be used: a slipway may be closed to the public in "
     "fact, an anchorage is not an authorisation to anchor, the class of a bathing site is the class of the water over the four years "
