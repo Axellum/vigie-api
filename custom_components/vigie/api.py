@@ -73,6 +73,8 @@ SNOW_DEPTH_PATH = "/v1/snow/depth"
 SKI_AREAS_PATH = "/v1/ski/areas"
 # Every ski area in short, its lifts and the lowest and the highest end of them among it: the size of the ski areas of the Map page.
 SKI_SNOW_SUMMARY_PATH = "/v1/ski/snow-summary"
+# The high and low waters of the next two days at every beach of France, one answer for all: the tide of the pills of the Map page.
+BEACH_TIDES_PATH = "/v1/beaches/tides"
 # The runs of a ski area, their heights and the way their slope faces (ADR 0109): `SKI_PISTES_PATH/{area_id}`.
 SKI_PISTES_PATH = "/v1/ski/pistes"
 # The beaches of the card's Sea page: the monitored bathing sites near a spot (its forecast is `SPOTS_PATH/{spot_id}`).
@@ -506,8 +508,14 @@ class VigieClient:
 
     async def ski_snow_summary(self) -> Any:
         """``GET /v1/ski/snow-summary``: every ski area of ``GET /v1/ski/areas`` in short, one answer for all, with its lifts
-        (``lifts``) and the lowest and the highest end of them (``foot_m``, ``top_m``). An instance older than this route answers 404."""
+        (``lifts``), the lowest and the highest end of them (``foot_m``, ``top_m``) and the snow there. An instance older than
+        this route answers 404."""
         return await self._get_json(SKI_SNOW_SUMMARY_PATH, None, SKI_SNOW_SUMMARY_TIMEOUT_S)
+
+    async def beach_tides(self) -> Any:
+        """``GET /v1/beaches/tides``: the high and low waters at every beach of France, the beaches of one gauge sharing their curve. An
+        instance older than this route answers 404."""
+        return await self._get_json(BEACH_TIDES_PATH, None, SKI_SNOW_SUMMARY_TIMEOUT_S)
 
     async def ski_pistes(self, area_id: str) -> Any:
         """``GET /v1/ski/pistes/{area_id}``: the runs of a ski area, each with its highest and lowest point and the way its slope faces

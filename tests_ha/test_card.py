@@ -102,9 +102,19 @@ def test_the_card_is_latin_1_so_a_browser_keeps_it_on_one_byte_a_character() -> 
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
-def test_the_card_is_valid_javascript() -> None:
-    result = subprocess.run(["node", "--check", str(CARD_FILE)], capture_output=True, text=True, check=False)
+def test_the_card_is_valid_javascript(tmp_path: Path) -> None:
+    """Checked as the module Home Assistant loads: two functions of one name are an error there, not in a plain script, and Node
+    reads a `.js` file without an import as a plain script."""
+
+    def checked(name: str, source: bytes) -> subprocess.CompletedProcess[str]:
+        (tmp_path / name).write_bytes(source)
+        return subprocess.run(["node", "--check", str(tmp_path / name)], capture_output=True, text=True, check=False)
+
+    result = checked("card.mjs", CARD_FILE.read_bytes())
     assert result.returncode == 0, result.stderr
+    # The check sees the case it is there for.
+    twice = b"function a() {}\nfunction a() {}\n"
+    assert checked("twice.mjs", twice).returncode != 0 and checked("twice.js", twice).returncode == 0
 
 
 def test_the_copy_leaves_out_the_lines_of_comments_only() -> None:

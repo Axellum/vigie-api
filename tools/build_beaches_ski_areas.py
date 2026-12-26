@@ -100,6 +100,9 @@ TERRITORIES = {
 }
 
 SEA_KM = 1.0
+# Beaches by the sea whose limit at high water is farther than ``SEA_KM`` from their point, by ``source:ref``: the Grande plage of
+# Gâvres, a long beach of the ocean whose next one, 1.1 km away, is by the sea.
+SEA_FARTHER = {"osm:relation/15787524"}
 SAME_NAME_KM = 1.5
 MERGE_KM = 0.2
 CLOSED_ACCESS = {"private", "no"}
@@ -308,7 +311,8 @@ def build_beaches(
     coast = coast_near(beaches, coast_lines)
     ids: dict[str, dict[str, Any]] = {}
     for beach in beaches:
-        beach["water"] = "sea" if coast.nearest(beach["at"], SEA_KM) is not None else "inland"
+        by_the_sea = f"{beach['source']}:{beach['ref']}" in SEA_FARTHER or coast.nearest(beach["at"], SEA_KM) is not None
+        beach["water"] = "sea" if by_the_sea else "inland"
         beach["id"] = f"beach-{slug(beach['name']) or 'unnamed'}-{_hash(beach['source'] + ':' + beach['ref'])}"
         if beach["id"] in ids:
             raise ValueError(f"two beaches with the id {beach['id']}: {beach['ref']} and {ids[beach['id']]['ref']}")

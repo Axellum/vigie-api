@@ -180,6 +180,10 @@ de la plage, un point dans le domaine) : la météo d'un domaine est celle du m
 Une ligne dit ce qu'elle est pour qu'une carte la traite comme une ville tout en la distinguant : `place_id` est l'identifiant du lieu dans son
 catalogue, qu'un client envoie à la page de la plage ou du domaine (`GET /v1/beaches`, `GET /v1/ski/areas`).
 
+Ce qu'une carte peut ajouter à leur pastille vient en une réponse par genre de lieu, à relier par `place_id` : les pleines et basses mers des deux
+prochains jours à chaque plage de mer (`GET /v1/beaches/tides`, d'où un client tire si la mer est haute et si elle monte), et la neige de chaque
+domaine skiable (`GET /v1/ski/snow-summary`).
+
 **Comment les dessiner : une proposition, pas une règle de l'API.** Les villes ont leur population et les classes du fond de carte pour décider à
 partir de quel zoom une pastille apparaît ; les plages et les domaines n'ont ni l'une ni les autres. Vigie propose, pour une carte de la taille
 d'une fenêtre de bureau, et laisse chaque client libre de faire autrement :
