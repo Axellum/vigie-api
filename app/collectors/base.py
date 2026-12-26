@@ -34,12 +34,16 @@ from typing import Any, ClassVar, Generic, Optional, TypeVar, get_args, get_orig
 import httpx
 
 from app import clock, freshness, metrics
+from app.callers import current_caller, note_refusal
 from app.collectors.budget import (
     QUOTAS,
     BudgetExhaustedError,
     CallBudget,
+    CallerRead,
+    CallerShareError,
     UsageWindow,
     budget_fraction_from_env,
+    caller_share_from_env,
 )
 from app.collectors.kept import TOUCH_EVERY_S, KeptAnswers, KeptCodec, KeptCopy, names_a_position
 from app.models.schemas import SELF_HOSTED_FALLBACK_REASONS, CircuitState, ProviderHealth, SelfHostedUse
@@ -185,6 +189,8 @@ CACHE_MAX_ENTRIES = 4096
 READ_AHEAD_HOLD_S = 3600.0
 
 _READING_AHEAD: contextvars.ContextVar[bool] = contextvars.ContextVar("vigie_reading_ahead", default=False)
+# In the task of an upstream request: the read of the caller that started it (``BaseCollector._start_upstream``), ``None`` for everyone's.
+_CALLER_READ: contextvars.ContextVar[Optional[CallerRead]] = contextvars.ContextVar("vigie_caller_read", default=None)
 
 
 @contextlib.contextmanager
@@ -288,6 +294,11 @@ class BaseCollector(ABC, Generic[T]):
     # For how long after the end of its lifetime an answer is still served at once while it is read again behind the caller (ADR 0112).
     # 0: the caller waits for the provider, the rule for everything a delay could matter to (the warnings, the hazards, the weather).
     refresh_behind_s: ClassVar[float] = 0.0
+    # ``True``: this collector reads the place a caller asks for (the weather of a position), and each caller has a share of the budget of
+    # the provider (``CallerShares``). ``False``: what it reads is a list or a map that serves everyone.
+    reads_a_place: ClassVar[bool] = False
+    # What one read of such a collector is expected to weigh, reserved in the share of its caller until its requests are counted.
+    read_weight: ClassVar[float] = 1.5
 
     def __init__(
         self,
@@ -355,7 +366,7 @@ class BaseCollector(ABC, Generic[T]):
         # Requests really sent over the last 24 hours, and the budget (shared with the providers that
         # share the same published quota, see ``share_budgets``)
         self.usage = UsageWindow()
-        self.budget = CallBudget(QUOTAS.get(provider_id), budget_fraction_from_env())
+        self.budget = CallBudget(QUOTAS.get(provider_id), budget_fraction_from_env(), caller_share_from_env())
         self.budget_refusals: int = 0
         # A self-hosted Open-Meteo asked first (``open_meteo_hosts.py``), counted since the start: requests sent to it, those it
         # did not answer in time (``late``) or that found no connection (``unreachable``), the kept answers served instead of a
@@ -746,7 +757,8 @@ class BaseCollector(ABC, Generic[T]):
         When the call budget of the provider is used up the request is not sent: the cached value is
         returned, even expired and whatever ``allow_stale_on_error`` says, and flagged stale; with no
         cached value ``CollectorUnavailableError`` is raised. A refused request is not a failure of the
-        provider: the circuit breaker does not see it.
+        provider: the circuit breaker does not see it. The same goes for a caller that used its share of that budget
+        (``CallerShareError``), whose read is not started; one another caller already started is waited for, as always.
 
         ``ttl_seconds`` (optional) replaces the TTL of the collector for the entry this call stores;
         a ``_collect`` that returns ``Collected(fresh_for_s=...)`` replaces it with what the provider said.
@@ -790,8 +802,11 @@ class BaseCollector(ABC, Generic[T]):
         if allow_stale and not force_refresh:
             expired = self._servable_while_read_again(cache_key)
             if expired is not None:
-                self._start_upstream(cache_key, ttl_seconds, kwargs)
                 failing = expired.read_failed_at is not None
+                try:
+                    self._start_upstream(cache_key, ttl_seconds, kwargs)
+                except CallerShareError:
+                    failing = True  # not being read again: said stale
                 metrics.record_provider_cache_outcome(self.provider_id, "stale" if failing else "behind")
                 return Fetched(expired.value, stale=failing)
 
@@ -842,31 +857,83 @@ class BaseCollector(ABC, Generic[T]):
     async def _coalesced_upstream(self, cache_key: str, ttl_seconds: float, kwargs: dict[str, Any]) -> T:
         """Return the answer of the upstream request for ``cache_key``, starting it only if none is running.
 
+        One that ends for want of a share was that of the caller that started it: who joined it asks again, in its own name, if it has
+        a share left (our own instance, which a caller without one may still ask, has just given no answer).
+
         The request runs in its own task, shared by every caller: a caller that is cancelled (a client
         that hangs up) leaves the others waiting for the answer, and the answer is cached even when
         nobody waits for it any more.
         """
-        return await asyncio.shield(self._start_upstream(cache_key, ttl_seconds, kwargs))
+        again = False
+        while True:
+            joined = self._running(cache_key) is not None
+            task = self._start_upstream(cache_key, ttl_seconds, kwargs, again)
+            try:
+                return await asyncio.shield(task)
+            except CallerShareError:
+                if not joined:
+                    raise
+                again = True
 
-    def _start_upstream(self, cache_key: str, ttl_seconds: float, kwargs: dict[str, Any]) -> "asyncio.Task[T]":
-        """The task of the upstream request for ``cache_key``: the one running, else a new one."""
-        loop = asyncio.get_running_loop()
+    def _running(self, cache_key: str) -> Optional["asyncio.Task[T]"]:
+        """The upstream request running for ``cache_key``, if any."""
         task = self._inflight.get(cache_key)
-        if task is not None and (task.done() or task.get_loop() is not loop):
+        if task is not None and (task.done() or task.get_loop() is not asyncio.get_running_loop()):
             # A leftover of a closed event loop (a test client, a restarted server): never wait for it.
             self._inflight.pop(cache_key, None)
-            task = None
+            return None
+        return task
+
+    def _start_upstream(self, cache_key: str, ttl_seconds: float, kwargs: dict[str, Any], again: bool = False) -> "asyncio.Task[T]":
+        """The task of the upstream request for ``cache_key``: the one running, else a new one.
+
+        A new one counts in the share of the caller it is started for (``reads_a_place``), and ``CallerShareError`` is raised when that
+        share is used up. Checked here, before the read and in the context of the caller, so that a refusal is only its own: it is not
+        noted on the entry, held for the place or shared with who joins, as the failure of a read is. With an instance of our own
+        (``asks_own_instance``) the read starts all the same: the refusal comes only if it is about to ask the public API (``_spend``);
+        not ``again``, after a read that met that refusal."""
+        loop = asyncio.get_running_loop()
+        task = self._running(cache_key)
         if task is None:
-            task = loop.create_task(self._upstream(cache_key, ttl_seconds, kwargs))
+            read = self._caller_read(own_instance=self.asks_own_instance and not again)
+            context = contextvars.copy_context()
+            context.run(_CALLER_READ.set, read)
+            task = loop.create_task(self._upstream(cache_key, ttl_seconds, kwargs), context=context)
+            if read is not None:
+                task.add_done_callback(lambda _done, ended=read: ended.end())
             self._inflight[cache_key] = task
             task.add_done_callback(lambda done, key=cache_key: self._upstream_done(key, done))
         return task
+
+    def _caller_read(self, own_instance: bool) -> Optional[CallerRead]:
+        """The read about to start, in the share of its caller; ``None`` when it has none (a read for everyone, or ahead of any
+        visitor, or a provider with no budget). ``CallerShareError`` when the share is used up, unless ``own_instance`` may answer."""
+        caller = current_caller()
+        shares = self.budget.callers
+        if not self.reads_a_place or caller is None or shares is None or _READING_AHEAD.get():
+            return None
+        try:
+            return shares.start(caller, self.read_weight, clock.monotonic())
+        except CallerShareError:
+            if own_instance:
+                return shares.start_free_only(caller)
+            self._note_caller_refusal()
+            raise
+
+    @property
+    def asks_own_instance(self) -> bool:
+        """Whether a read asks an instance of our own first, outside the budget of the provider (``open_meteo_hosts.py``)."""
+        return False
+
+    def _note_caller_refusal(self) -> None:
+        metrics.record_provider_caller_refusal(self.provider_id)
+        note_refusal()
 
     def _upstream_done(self, cache_key: str, task: "asyncio.Task[T]") -> None:
         """Forget a finished upstream request, mark its error as retrieved (every waiter may be gone) and note it on the entry held."""
         if self._inflight.get(cache_key) is task:
             del self._inflight[cache_key]
-        if not task.cancelled() and task.exception() is not None:
+        if not task.cancelled() and task.exception() is not None and not isinstance(task.exception(), CallerShareError):
             entry = self._cache.get(cache_key)
             if entry is not None:
                 entry.read_failed_at = clock.monotonic()
@@ -882,6 +949,8 @@ class BaseCollector(ABC, Generic[T]):
         self.reads_total += 1
         try:
             result = await self._collect(self._http_client(), previous=previous, **kwargs)
+        except CallerShareError:  # nor a refusal of the budget: it has room for the others
+            raise
         except BudgetExhaustedError as exc:
             self.budget_refusals += 1
             if not getattr(exc, "_counted_by_spend", False):
@@ -1054,12 +1123,21 @@ class BaseCollector(ABC, Generic[T]):
         if weight is None:
             weight = self.call_weight(params)
         now = clock.monotonic()
-        if not (self.budget if budget is None else budget).try_spend(weight, now):
+        spent = self.budget if budget is None else budget
+        read = _CALLER_READ.get()
+        if read is not None and read.shares is not spent.callers:
+            read = None  # a request in a budget of its own
+        if read is not None and read.free_only:
+            self._note_caller_refusal()
+            raise CallerShareError("the share of one caller (VIGIE_CALLER_SHARE) is used up")
+        if not spent.try_spend(weight, now):
             metrics.record_provider_budget_refusal(self.provider_id)
             metrics.record_provider_error(self.provider_id, "budget")
             exc = BudgetExhaustedError(f"{self.provider_id}: a request of weight {weight:g} does not fit in the budget")
             exc._counted_by_spend = True  # type: ignore[attr-defined]
             raise exc
+        if read is not None:
+            read.charge(weight, now)
         self.usage.add(now, weight)
         self.requests_total += 1
         metrics.record_provider_call(self.provider_id)

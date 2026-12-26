@@ -65,6 +65,10 @@ def climate_windows(month: int, day: int, last_year: int) -> list[tuple[str, str
 class EclipseCloudsCollector(BaseCollector[list[float]]):
     """The cloud covers (percent) of the ensemble members at one hour, or of the same hours of past years, at a place."""
 
+    reads_a_place = True
+    # The past years, one location of fifteen days a year (``call_weight``); the ensemble weighs about five.
+    read_weight = round(CLIMATE_YEARS * (2 * CLIMATE_DAYS_AROUND + 1) / DAYS_PER_CALL, 4)
+
     def __init__(self, http_client: Optional[httpx.AsyncClient] = None) -> None:
         super().__init__(
             provider_id="open_meteo_eclipse_clouds",

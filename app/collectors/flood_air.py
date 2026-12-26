@@ -133,6 +133,8 @@ class OpenMeteoFloodCollector(BaseCollector[Union[FloodRiskStatus, NullDischarge
 
     BASE_URL = "https://flood-api.open-meteo.com/v1/flood"
 
+    reads_a_place = True
+
     def __init__(
         self, http_client: Optional[httpx.AsyncClient] = None, grid_deg: Optional[float] = None
     ) -> None:
@@ -275,6 +277,8 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
 
     BASE_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 
+    reads_a_place = True
+
     def __init__(
         self, http_client: Optional[httpx.AsyncClient] = None, grid_deg: Optional[float] = None
     ) -> None:
@@ -294,6 +298,10 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
             if grid_deg is not None
             else grid_step_from_env("VIGIE_GRID_AIR_QUALITY_DEG", DEFAULT_AIR_QUALITY_GRID_DEG)
         )
+
+    @property
+    def asks_own_instance(self) -> bool:
+        return self.BASE_URL.rstrip("/") != DEFAULT_OPEN_METEO_AIR_QUALITY_URL.rstrip("/")
 
     def call_weight(self, params: Mapping[str, str]) -> float:
         """Weight of one request under the Open-Meteo rule (1.0 outside Europe, 1.4 in Europe with 6 pollens)."""

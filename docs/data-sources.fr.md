@@ -1231,7 +1231,9 @@ sont nuls. Les jours à venir sont gardés quel que soit leur âge, les jours pa
 cache, la donnée est inconnue. La météo fait exception : MET Norway est interrogé en premier (pas de quota journalier, 20 requêtes par seconde),
 et l'entrée expirée d'Open-Meteo n'est servie que quand MET Norway n'a pas de réponse fraîche ; la qualité de l'air, le débit
 de rivière et la marine n'ont pas de relais et gardent leur entrée expirée, marquée périmée. Le budget se libère à mesure que la fenêtre
-glisse, et une requête refusée n'est pas un échec du fournisseur : le disjoncteur ne la voit pas.
+glisse, et une requête refusée n'est pas un échec du fournisseur : le disjoncteur ne la voit pas. Un appelant derrière un proxy
+utilise au plus un cinquième du budget d'un fournisseur interrogé lieu par lieu (`VIGIE_CALLER_SHARE`, 65 % d'une limite de moins
+d'une heure), avec les mêmes réponses au-delà : [`architecture.fr.md`](architecture.fr.md).
 La limite mensuelle d'Open-Meteo (300 000 appels) est la limite journalière sur 30 jours et n'est pas suivie
 séparément. Une redirection suivie par le client HTTP n'est pas comptée.
 

@@ -45,6 +45,7 @@ from app.collectors.base import (
     BaseCollector,
     BudgetExhaustedError,
     CacheEntry,
+    CallerShareError,
     Collected,
     CollectorUnavailableError,
     Fetched,
@@ -601,6 +602,8 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
     # (https://open-meteo.com/en/docs, table "Update frequency"). The "now" part uses ``ttl_seconds``.
     DAILY_TTL_SECONDS = 3600
 
+    reads_a_place = True
+
     def __init__(
         self, http_client: Optional[httpx.AsyncClient] = None, grid_deg: Optional[float] = None
     ) -> None:
@@ -920,7 +923,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             return await super()._upstream(cache_key, ttl_seconds, kwargs)
         try:
             value = await super()._upstream(cache_key, ttl_seconds, kwargs)
-        except UseKeptAnswer:  # our own instance is late: not a failure (ADR 0039)
+        except (UseKeptAnswer, CallerShareError):  # our own instance is late (ADR 0039), or one caller has no share left: not a failure
             raise
         except Exception:
             self._hold_hourly_failure(cache_key)
@@ -943,7 +946,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             levels = await self._freezing_levels(
                 self._http_client(), float(kwargs["lat"]), float(kwargs["lon"]), kept=self._cache.get(cache_key)
             )
-        except UseKeptAnswer:
+        except (UseKeptAnswer, CallerShareError):
             raise
         except BudgetExhaustedError:  # not a failure of the provider (counted where it was refused, ``_get``), but held as one
             self.budget_refusals += 1
@@ -1045,6 +1048,10 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
     def self_hosted(self) -> bool:
         """Whether the forecasts are read on an instance of our own rather than on the public API."""
         return self.BASE_URL.rstrip("/") != DEFAULT_OPEN_METEO_FORECAST_URL
+
+    @property
+    def asks_own_instance(self) -> bool:
+        return self.self_hosted
 
     async def hours_of_places(self, params: Mapping[str, str]) -> bytes:
         """The answer of our own instance for a list of places, for what is worked out in shadow (ADR 0116, ADR 0121). Raises when it fails:

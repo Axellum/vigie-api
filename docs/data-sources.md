@@ -1303,7 +1303,9 @@ come are kept whatever their age, the days that are over never. These ceilings a
 unknown. The weather is the exception: MET Norway is asked first (no daily quota, 20 requests a second),
 and the expired Open-Meteo entry is served only when MET Norway has no fresh answer; air quality, river
 discharge and marine have no relay and keep their expired entry, marked stale. The budget frees itself as the window
-slides, and a refused request is not a failure of the provider: the circuit breaker does not see it.
+slides, and a refused request is not a failure of the provider: the circuit breaker does not see it. One caller behind a proxy
+gets at most a fifth of the budget of a provider asked place by place (`VIGIE_CALLER_SHARE`, 65 % of a limit of less than an
+hour), with the same answers past it: [`architecture.md`](architecture.md).
 The monthly limit of Open-Meteo (300,000 calls) is the daily one over 30 days and is not tracked
 separately. A redirect followed by the HTTP client is not counted.
 
