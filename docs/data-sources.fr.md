@@ -723,6 +723,15 @@ limites dans `app/data/daily-minimum.md`). Aucune source nouvelle, et aucune req
 | **Passerelle vigie-meteo** (`meteofrance_weather`) | `GET /v1/forecast` : la température horaire de `meteofrance_seamless`, aujourd'hui et les trois jours suivants, 50 stations par requête, à l'altitude de chacune | À 3, 9, 15 et 21 h UTC, neuf heures après chaque calcul ; après un échec, toutes les cinq minutes pendant deux heures | 24 par jour |
 | **Open-Meteo auto-hébergé** (`open_meteo_hd`) | La même chose, de `ecmwf_ifs`, `ncep_gfs013` et `dwd_icon_eu` | La même | 24 par jour ; jamais l'API publique, même si l'instance est en panne |
 
+## Température de deux des prochains jours en France dite par plusieurs modèles (éteinte par défaut)
+
+`VIGIE_TEMPERATURE_MEAN=1` : la température dans deux et trois jours, d'octobre à avril ([ADR 0129](decisions/0129-the-temperature-in-two-and-three-days-told-by-four-models.md) (en anglais) ; `app/services/temperature_mean_served.py`).
+
+| Source | Ce qui est lu | Fréquence | Requêtes |
+| --- | --- | --- | --- |
+| **Passerelle vigie-meteo** (`meteofrance_weather`) | Les heures de `meteofrance_seamless` déjà lues pour le point | Avec les jours du point | Aucune de plus |
+| **Open-Meteo auto-hébergé** (`open_meteo_hd`) | `hourly=temperature_2m` de `ecmwf_ifs`, `ncep_gfs013` et `dwd_icon_eu`, 5 jours | Une fois par heure au plus par maille de 0,05°, gardé 6 heures quand on ne peut pas le relire ; pas de mai à septembre | Une par maille ; jamais l'API publique |
+
 ## Pluie des prochains jours en France dite par plusieurs modèles (éteinte par défaut)
 
 `VIGIE_RAIN_MEAN=1` : la pluie de demain au cinquième jour ([ADR 0125](decisions/0125-the-rain-of-the-next-days-told-by-several-models.md) (en anglais) ; `app/collectors/rain_mean.py`).
