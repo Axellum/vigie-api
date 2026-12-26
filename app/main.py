@@ -158,8 +158,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 
-from app import __version__, clock, visitor_cells
-from app.callers import CallerMiddleware
+from app import __version__, clock, place_countries, visitor_cells
+from app.callers import CallerMiddleware, current_caller
 from app.client_usage import ClientCounter, ClientCountMiddleware, ClientCountPilot
 from app.client_usage import enabled as client_count_enabled
 from app.collectors.base import CollectorUnavailableError
@@ -692,6 +692,16 @@ near_stations_pilot = _make_near_stations_pilot()
 client_counter = ClientCounter() if client_count_enabled() else None
 client_count_pilot = ClientCountPilot(client_counter) if client_counter is not None else None
 
+# The countries of the places asked each day, never those of the callers (ADR 0085): off unless VIGIE_PLACE_COUNTRY_COUNT=1.
+place_country_counter = place_countries.PlaceCountryCounter() if place_countries.enabled() else None
+place_country_pilot = ClientCountPilot(place_country_counter) if place_country_counter is not None else None
+
+
+def _note_place_countries(places: list[tuple[float, float]]) -> None:
+    """Count the countries of ``places`` when the owner asked for it; a request that came through no proxy is one of our own."""
+    if place_country_counter is not None:
+        place_country_counter.note(places, current_caller())
+
 
 async def _attach_ski_snowfall() -> None:
     """Build the fresh snow of the ski areas (ADR 0074) at the start rather than at its first request (the list of areas is read
@@ -731,6 +741,10 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         prealert_pilot.start()
     if client_count_pilot is not None:
         client_count_pilot.start()
+    if place_country_pilot is not None:
+        place_country_pilot.start()
+    else:
+        await clock.run_blocking(place_countries.forget_old)  # turned off, the days it wrote still go when they are too old
     if rain_shadow_pilot is not None:
         rain_shadow_pilot.start()
     if lightning_shadow_pilot is not None:
@@ -772,6 +786,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             await near_stations_pilot.stop()
         if client_count_pilot is not None:
             await client_count_pilot.stop()  # writes what was counted since the last write
+        if place_country_pilot is not None:
+            await place_country_pilot.stop()
         await aggregator.aclose()
 
 
@@ -1595,6 +1611,7 @@ async def get_point_weather_and_hazards(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     visitor_cells.note(lat, lon)
+    _note_place_countries([(lat, lon)])
     return await aggregator.build_point_response(
         lat=lat,
         lon=lon,
@@ -1681,6 +1698,7 @@ async def get_points_weather(
     place asked without one reads as it always did."""
     places, heights = _parse_places_at_heights(at)
     visitor_cells.note_all(places)
+    _note_place_countries(places)
     # How many of these cells the towns summary (GET /v1/towns/weather) holds: a count by reason, no place kept (ADR 0089). A
     # place at an altitude is never one the summary, read at the altitude of its cell, could give: counted apart from it, once a
     # cell and an altitude.

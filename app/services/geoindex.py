@@ -78,6 +78,8 @@ class CountryIndex:
         self._borders = borders
         self._names = names or {}
         self._bounds = {country: geometry.bounds for country, geometry in borders.items()}
+        self._codes = list(borders)
+        self._tree: Optional[STRtree] = None  # built at the first ``country_at``
 
     @classmethod
     def from_file(cls, path: Path = DATA_DIR / "countries.geojson.gz") -> "CountryIndex":
@@ -115,6 +117,19 @@ class CountryIndex:
         if near and near[0][0] <= COAST_MARGIN_DEG:
             return [near[0][1]]
         return []
+
+    def country_at(self, lat: float, lon: float) -> Optional[str]:
+        """The one country a place is counted in: the one it lies in, else the nearest of ``countries_for_point``; ``None`` far from all.
+
+        ``countries_for_point`` measures the distance to every country around and names the neighbours of a border too; this one
+        stops at the country the place lies in, about ten times faster (a tree of the borders)."""
+        if self._tree is None:
+            self._tree = STRtree([self._borders[code] for code in self._codes])
+        found = self._tree.query(Point(lon, lat), predicate="intersects")
+        if len(found):
+            return min(self._codes[i] for i in found)
+        near = self.countries_for_point(lat, lon)
+        return near[0] if near else None
 
     def distance_to_country_deg(self, country: str, lat: float, lon: float) -> Optional[float]:
         """Planar distance in degrees from ``(lat, lon)`` to ``country``'s bundled border (``0.0`` inside); ``None`` if unknown."""
