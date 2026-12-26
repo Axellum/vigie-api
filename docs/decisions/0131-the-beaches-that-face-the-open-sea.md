@@ -21,6 +21,9 @@ were given the tide of the ocean outside, and the maps showed its waves with it.
    (`CALM_ON_THE_PHOTOGRAPH`) and have no answer. A new beach overseas is to be looked at in the same way.
 5. `GET /v1/beaches/tides` gives a curve to the `open` beaches only. The website, the card and the released app show the waves of a beach with its tide and neither without it, so they need no new version.
    For the same reason a `sheltered` beach has no tide, even near a gauge: it would bring back the waves of the ocean.
+6. **The bathing sites have an answer of their own** (`exposure` of `GET /v1/sea/places` and of the places of `GET /v1/sea/communes`). It was that of the beach beside the site, and 569 of the 2,054 sites have no beach within 300 m, Le Tréport among them.
+   Now it is that of the beach beside when it has one, else that of the same rule asked at the site itself; nothing when the two contradict each other. The file is `app/data/bathing-exposures.json` (`tools/build_bathing_exposures.py`).
+   Every site the rule alone called `open` was looked at on the aerial photographs, the mainland included. Those that have calm water, or may have it, are listed in the tool and have no answer. A new one is left out of the file until somebody has looked at it.
 
 ## What was checked
 
@@ -46,6 +49,20 @@ a review found lagoons of the West Indies, La Réunion and Mayotte called `open`
 
 With the rule as it is, 48 beaches of mainland France and Corsica drawn at random, none of them looked at before, were judged on aerial photographs and a map before reading the answer. Of the 30 `open` ones, 25 were judged open and 5 could be argued
 either way, none sheltered. Of the 8 `sheltered` ones, 7 were judged sheltered and one arguable. Of the 10 without an answer, 2 were judged open and one sheltered.
+
+The bathing sites, by what the beach beside them says:
+
+| beach beside | sites | now `open` | now `sheltered` | now no answer |
+|---|---|---|---|---|
+| `open` | 1,074 | 1,065 | 0 | 9 |
+| `sheltered` | 66 | 0 | 66 | 0 |
+| no answer | 345 | 18 | 2 | 325 |
+| none within 300 m | 569 | 397 | 34 | 138 |
+| **all** | **2,054** | **1,480** | **102** | **472** |
+
+The rule was first tried on 72 sites of the mainland and Corsica drawn at random, judged on the photograph before reading the answer. Of its 50 `open` ones, 44 were judged open, 5 arguable and one sheltered: a basin of sea water behind a dyke at La Bernerie-en-Retz.
+Its 14 `sheltered` ones were judged sheltered. One mistake in fifty was too many, so all of its 493 `open` answers without an `open` beach beside were looked at, and 78 were taken out, more than half of them overseas. The 9 sites that lose their answer are in a harbour,
+a basin or a closed cove although the beach beside faces the sea. The photographs were read by one reader.
 
 ## Consequences
 

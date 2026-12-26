@@ -982,7 +982,9 @@ La Réunion, Mayotte: the only kind of place listed there); a slipway marked
 private, closed, for customers or destination only, and an anchorage or mooring marked private, are left out; two places of one kind closer
 than 150 m (slipways) to 600 m (marinas) are one. A place has `near`, the nearest named locality of OpenStreetMap within 6 km, which is
 worked out by Vigie (`derived`) and is what an unnamed slipway or anchorage is called after (most are unnamed). `quality` of a bathing site
-is the class of the water over the four years 2021 to 2024, not the water of today. **No fee, depth, state or authorisation is given**: no
+is the class of the water over the four years 2021 to 2024, not the water of today. `exposure` of a bathing site says whether it faces the open
+sea, as that of a beach (below): the answer of the beach beside it, else that of the same rule at the site itself, kept in
+`app/data/bathing-exposures.json` ([ADR 0131](decisions/0131-the-beaches-that-face-the-open-sea.md)). **No fee, depth, state or authorisation is given**: no
 source says them; an anchorage is a charted area, not a permission to anchor. The filters (`type`, `near_lat`/`near_lon`/`radius_km`, `bbox`,
 `q`, `limit`, `offset`) and the answer are in the OpenAPI description. The answer is the same for a day.
 

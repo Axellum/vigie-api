@@ -919,7 +919,9 @@ Mayotte : seul genre de lieu listé là-bas) ; une cale marquée
 privée, fermée, réservée aux clients ou à la destination, et un mouillage ou un corps-mort marqué privé, sont écartés ; deux lieux d'un même genre distants de moins
 de 150 m (cales) à 600 m (marinas) n'en font qu'un. Un lieu a `near`, la localité nommée la plus proche d'OpenStreetMap à moins de 6 km, qui est
 calculée par Vigie (`derived`) et d'après laquelle une cale ou un mouillage sans nom est appelé (la plupart n'ont pas de nom). `quality` d'un site de baignade
-est la classe de l'eau sur les quatre années 2021 à 2024, non l'eau d'aujourd'hui. **Aucun tarif, aucune profondeur, aucun état ni aucune autorisation n'est donné** : aucune
+est la classe de l'eau sur les quatre années 2021 à 2024, non l'eau d'aujourd'hui. `exposure` d'un site de baignade dit s'il donne sur la mer
+ouverte, comme celui d'une plage (plus bas) : la réponse de la plage à côté, sinon celle de la même règle au point du site, gardée dans
+`app/data/bathing-exposures.json` ([ADR 0131](decisions/0131-the-beaches-that-face-the-open-sea.md) (en anglais)). **Aucun tarif, aucune profondeur, aucun état ni aucune autorisation n'est donné** : aucune
 source ne les dit ; un mouillage est une zone cartographiée, non une permission de mouiller. Les filtres (`type`, `near_lat`/`near_lon`/`radius_km`, `bbox`,
 `q`, `limit`, `offset`) et la réponse sont dans la description OpenAPI. La réponse est la même pendant une journée.
 

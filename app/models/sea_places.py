@@ -40,6 +40,12 @@ class Place(BaseModel):
         description="a bathing site: the sanitary class of its water over the four years 2021 to 2024 (a rolling four-year class), not the water of today. "
         "It does not say whether it is safe to swim now.",
     )
+    exposure: Optional[Literal["open", "sheltered"]] = Field(
+        None,
+        description="a bathing site: `open` when it faces the open sea, `sheltered` when it does not (a marine lake, a lagoon, a ria, a "
+        "closed bay), `null` when neither is sure. The waves and the tide of the open sea are those of an `open` site only. That of the "
+        "beach of `GET /v1/beaches` beside it, else worked out in the same way at the site itself",
+    )
     source: Literal["sandre", "osm", "qsb"] = Field(
         description="`sandre` (Sandre, ports), `osm` (OpenStreetMap), `qsb` (sanitary quality of the bathing sites)"
     )
