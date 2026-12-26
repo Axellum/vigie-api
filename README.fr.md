@@ -673,6 +673,8 @@ GET /v1/sea/places?near_lat=44.66&near_lon=-1.17&radius_km=10&limit=5   les lieu
 GET /v1/sea/places?type=slipway&type=port&bbox=-2,47,-1,48            les cales et les ports d'un cadre (ouest,sud,est,nord)
 GET /v1/sea/places?q=joinville                                          par un mot du nom, de la localité voisine ou de la commune
 GET /v1/sea/places/{id}                                                 un lieu
+GET /v1/sea/communes?min_bathing=3                                      les communes qui ont au moins trois sites de baignade
+GET /v1/sea/communes/{commune_id}                                       une commune (soorts-hossegor-40304) : ses sites de baignade et ses ports
 ```
 
 ## Plages et domaines skiables

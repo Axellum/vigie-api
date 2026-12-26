@@ -656,6 +656,8 @@ GET /v1/sea/places?near_lat=44.66&near_lon=-1.17&radius_km=10&limit=5   the near
 GET /v1/sea/places?type=slipway&type=port&bbox=-2,47,-1,48            the slipways and ports of a box (west,south,east,north)
 GET /v1/sea/places?q=joinville                                          by a word of the name, the nearest locality or the commune
 GET /v1/sea/places/{id}                                                 one place
+GET /v1/sea/communes?min_bathing=3                                      the communes with at least three bathing sites
+GET /v1/sea/communes/{commune_id}                                       one commune (soorts-hossegor-40304): its bathing sites and its ports in one answer
 ```
 
 ## Beaches and ski areas

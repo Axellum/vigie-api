@@ -1064,6 +1064,16 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-08",
         ),
         CommercialUse(
+            "geo_communes",
+            "allowed",
+            "Licence Ouverte 2.0 (Etalab): any use, with the source and the date of the data.",
+            (
+                "https://www.data.gouv.fr/dataservices/api-decoupage-administratif-api-geo",
+                "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+            ),
+            "2026-12-26",
+        ),
+        CommercialUse(
             "sandre_ports",
             "allowed",
             "Licence Ouverte (`fr-lo`, the dataset page of data.gouv.fr read on 2026-11-08): any use, with the source and the date of the "

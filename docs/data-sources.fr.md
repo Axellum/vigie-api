@@ -922,6 +922,12 @@ est la classe de l'eau sur les quatre années 2021 à 2024, non l'eau d'aujourd'
 source ne les dit ; un mouillage est une zone cartographiée, non une permission de mouiller. Les filtres (`type`, `near_lat`/`near_lon`/`radius_km`, `bbox`,
 `q`, `limit`, `offset`) et la réponse sont dans la description OpenAPI. La réponse est la même pendant une journée.
 
+`GET /v1/sea/communes` et `GET /v1/sea/communes/{id}` donnent les mêmes lieux par **commune** ([ADR 0130](decisions/0130-the-bathing-sites-and-ports-of-a-commune-in-one-answer.md) (en anglais)) :
+les communes qui ont un site de baignade et, pour l'une d'elles, ses sites de baignade et ses ports en une seule réponse. La commune d'un site de
+baignade est dans la référence de sa source ; son nom, son département et la commune de chaque port viennent de l'**API Découpage Administratif**
+(Licence Ouverte 2.0), lue une fois par `tools/build_sea_communes.py`. Un port dont le point tombe dans l'eau reçoit la commune de la terre à moins de
+500 m, et aucune quand il y en a deux. Chaque site de baignade a la plage de `GET /v1/beaches` la plus proche à moins de 300 m, ou `null`.
+
 ## Plages et domaines skiables
 
 `GET /v1/beaches` et `GET /v1/ski/areas` lisent `app/data/beaches.json.gz` et `app/data/ski-areas.json.gz`, construits par
