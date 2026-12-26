@@ -797,6 +797,15 @@ the change of the showers is 12 numbers a gauge in the file the gateway already 
 | **vigie-meteo gateway** (`meteofrance_weather`) | The hours of `meteofrance_seamless` already read for the point | With the days of the point | None more |
 | **Self-hosted Open-Meteo** (`open_meteo_hd`) | `hourly=temperature_2m` of `ecmwf_ifs`, `ncep_gfs013` and `dwd_icon_eu`, 5 days | Once an hour at most by cell of 0.05°, kept 6 hours when it cannot be read again; not from May to September | One by cell; never the public API |
 
+## Direction of the wind of the next three days in France told by several models (off by default)
+
+`VIGIE_WIND_DIRECTION_MEAN=1`: the direction from tomorrow to the third day; the speed and the gusts do not change ([ADR 0133](decisions/0133-the-direction-of-the-wind-told-by-three-models.md); `app/services/wind_direction_mean.py`).
+
+| Source | What is read | How often | Requests |
+| --- | --- | --- | --- |
+| **vigie-meteo gateway** (`meteofrance_weather`) | The hours of `meteofrance_seamless` already read for the point | With the days of the point | None more |
+| **Self-hosted Open-Meteo** (`open_meteo_hd`) | `hourly=wind_speed_10m,wind_direction_10m` of `ecmwf_ifs` and `dwd_icon_eu`, 5 days | Once an hour at most by cell of 0.05°, kept 6 hours when it cannot be read again; not for a compact answer | One by cell; never the public API |
+
 ## Rain of the next days in France told by several models (off by default)
 
 `VIGIE_RAIN_MEAN=1`: the rain of tomorrow to the fifth day ([ADR 0125](decisions/0125-the-rain-of-the-next-days-told-by-several-models.md); `app/collectors/rain_mean.py`).
