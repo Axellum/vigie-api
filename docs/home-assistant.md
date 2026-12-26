@@ -267,7 +267,7 @@ at the median and up to 19). It changes the rain sensors and the condition of th
   one step is unknown**, never 0. The steps are the hour from the 5-minute boundary at which the API read the rain with
   Météo-France PIAF; with Open-Meteo (outside France, or when PIAF gives no full hour) the first step is a quarter-hour already
   over, the one that ended when Open-Meteo answered ("Times of the steps" in [the frame contract](embedded-frame.md#rain5m)).
-  The card's "rain in N min" counts from now and skips the steps already over. In metropolitan France
+  The card's "rain in about N min" counts from now and skips the steps already over. In metropolitan France
   the attributes also give the twelve 5-minute rates of Météo-France PIAF (`rate_5m_mm_h`, mm/h, read at about 1 km of the
   place) and `slots`, the nine slots of the former Météo-France "rain in the hour" (5 minutes for the first half hour, then 10;
   each `start`, `minutes`, `mm_h`, the 10-minute slots keep the stronger of their two rates); elsewhere both are null.
@@ -286,7 +286,7 @@ at the median and up to 19). It changes the rain sensors and the condition of th
   In Martinique and Guadeloupe the API gives only the **next half hour** (Météo-France's radar extended by Vigie,
   `horizon_minutes` 30 in the attributes, ADR 0050): the sensor and the Météo-France-style "next rain" sensor stay **unknown**
   (the hour is not known), the attributes give the two quarter-hours and the six 5-minute rates, and the card says
-  "no rain in the next half hour" or "rain in N min", its Day page "within the half hour", credited to the radar extended
+  "no rain in the next half hour" or "rain in about N min", its Day page "within the half hour", credited to the radar extended
   by Vigie.
 - **Strongest gust of the next hours** (km/h): the strongest gust of the next 6 hours of `hourly` when the instance gives them,
   else of the short-term forecast (`short_term`, AROME-PI in France, its own horizon); attributes `at`, `forecast` (`hourly` or
