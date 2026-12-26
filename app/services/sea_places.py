@@ -2,7 +2,8 @@
 
 The places are ``app/data/sea-places.json.gz`` (``tools/build_places.py``: the Sandre ports, OpenStreetMap, the sanitary quality of
 the bathing sites; nothing is read from them at run time). A place has **no forecast** here: the catalogue says where things are, and
-what the sources say of each. ``near`` and ``distance_km`` are worked out by Vigie (``derived``).
+what the sources say of each. ``near``, ``distance_km`` and ``exposure`` are worked out by Vigie (``derived``); the last one is
+``app/data/bathing-exposures.json`` (``tools/build_bathing_exposures.py``, ADR 0131).
 """
 
 from __future__ import annotations
@@ -21,14 +22,15 @@ from app.models.sea_places import Place, PlaceAnswer, PlaceList, PlaceType
 from app.services.geodesy import haversine_km
 
 PLACES_FILE = Path(__file__).resolve().parents[1] / "data" / "sea-places.json.gz"
+EXPOSURES_FILE = Path(__file__).resolve().parents[1] / "data" / "bathing-exposures.json"
 MAX_RADIUS_KM = 200.0
-LICENCE = "ODbL-1.0 (OpenStreetMap), Licence Ouverte (Sandre), Licence Ouverte 2.0 (bathing quality)"
+LICENCE = "ODbL-1.0 (OpenStreetMap), Licence Ouverte (Sandre), Licence Ouverte 2.0 (bathing quality; IGN, BD TOPO)"
 NOTE = (
     "A catalogue of places, not a forecast and not a statement that a place can be used: a slipway may be closed to the public in "
     "fact, an anchorage is not an authorisation to anchor, the class of a bathing site is the class of the water over the four years "
-    "2021 to 2024 and not the water of today. `near` and `distance_km` are worked out by Vigie."
+    "2021 to 2024 and not the water of today. `near`, `distance_km` and `exposure` are worked out by Vigie."
 )
-DERIVED = ["id", "near", "distance_km"]
+DERIVED = ["id", "near", "distance_km", "exposure"]
 SOURCE_CREDITS = {"sandre": "sandre_ports", "qsb": "qsb_bathing"}
 
 
@@ -56,10 +58,16 @@ def place_file() -> dict[str, Any]:
 
 
 @lru_cache(maxsize=1)
+def exposures() -> dict[str, str]:
+    """``open`` or ``sheltered`` by the id of the bathing site; a site that is not there has no answer."""
+    return json.loads(EXPOSURES_FILE.read_text(encoding="utf-8"))["exposure"]
+
+
+@lru_cache(maxsize=1)
 def entries() -> tuple[Entry, ...]:
     found = []
     for raw in place_file()["places"]:
-        place = Place(**raw)
+        place = Place(**raw, exposure=exposures().get(raw["id"]))
         found.append(Entry(place, fold(" ".join(p for p in (place.name, place.near, place.commune) if p))))
     return tuple(found)
 
@@ -77,6 +85,8 @@ def parse_bbox(text: str) -> tuple[float, float, float, float]:
 
 def _credit(places: list[Place]) -> str:
     keys = ["osm_places"] + [SOURCE_CREDITS[s] for s in SOURCE_CREDITS if any(p.source == s for p in places)]
+    if any(p.exposure for p in places):
+        keys.append("ign_bdtopo")  # its coastline
     return credit_text(*keys)
 
 

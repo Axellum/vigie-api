@@ -982,7 +982,9 @@ La Réunion, Mayotte: the only kind of place listed there); a slipway marked
 private, closed, for customers or destination only, and an anchorage or mooring marked private, are left out; two places of one kind closer
 than 150 m (slipways) to 600 m (marinas) are one. A place has `near`, the nearest named locality of OpenStreetMap within 6 km, which is
 worked out by Vigie (`derived`) and is what an unnamed slipway or anchorage is called after (most are unnamed). `quality` of a bathing site
-is the class of the water over the four years 2021 to 2024, not the water of today. **No fee, depth, state or authorisation is given**: no
+is the class of the water over the four years 2021 to 2024, not the water of today. `exposure` of a bathing site says whether it faces the open
+sea, as that of a beach (below): the answer of the beach beside it, else that of the same rule at the site itself, kept in
+`app/data/bathing-exposures.json` ([ADR 0131](decisions/0131-the-beaches-that-face-the-open-sea.md)). **No fee, depth, state or authorisation is given**: no
 source says them; an anchorage is a charted area, not a permission to anchor. The filters (`type`, `near_lat`/`near_lon`/`radius_km`, `bbox`,
 `q`, `limit`, `offset`) and the answer are in the OpenAPI description. The answer is the same for a day.
 
@@ -1008,7 +1010,7 @@ covers are kept (metropolitan France with Corsica, the French West Indies, Frenc
 otherwise; the Grande plage of Gâvres, a little farther, is set to `sea` by hand. These distances are settings of ours.
 `exposure` says whether a beach by the sea faces the open sea: `open`, `sheltered` (a marine lake, a lagoon, a ria, a closed bay), or `null`
 when neither is sure. It is worked out from the shape of the same limit, and from the reefs of OpenStreetMap in the West Indies, La Réunion
-and Mayotte, never from the name; 61 beaches, 55 of them overseas, seen in calm water on the IGN's aerial photographs have none ([ADR 0131](decisions/0131-the-beaches-that-face-the-open-sea.md)).
+and Mayotte, never from the name; 133 beaches, 56 of them overseas, seen in calm water on the IGN's aerial photographs have none ([ADR 0131](decisions/0131-the-beaches-that-face-the-open-sea.md)).
 
 **Ski areas**: the named `landuse=winter_sports` of OpenStreetMap with an outline (a way or a multipolygon). The lifts in service of the
 BD TOPO (`transport_par_cable`: drag lifts, chairlifts, gondolas and cable cars, other lifts and moving carpets; not the cables for goods

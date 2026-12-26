@@ -919,7 +919,9 @@ Mayotte : seul genre de lieu listé là-bas) ; une cale marquée
 privée, fermée, réservée aux clients ou à la destination, et un mouillage ou un corps-mort marqué privé, sont écartés ; deux lieux d'un même genre distants de moins
 de 150 m (cales) à 600 m (marinas) n'en font qu'un. Un lieu a `near`, la localité nommée la plus proche d'OpenStreetMap à moins de 6 km, qui est
 calculée par Vigie (`derived`) et d'après laquelle une cale ou un mouillage sans nom est appelé (la plupart n'ont pas de nom). `quality` d'un site de baignade
-est la classe de l'eau sur les quatre années 2021 à 2024, non l'eau d'aujourd'hui. **Aucun tarif, aucune profondeur, aucun état ni aucune autorisation n'est donné** : aucune
+est la classe de l'eau sur les quatre années 2021 à 2024, non l'eau d'aujourd'hui. `exposure` d'un site de baignade dit s'il donne sur la mer
+ouverte, comme celui d'une plage (plus bas) : la réponse de la plage à côté, sinon celle de la même règle au point du site, gardée dans
+`app/data/bathing-exposures.json` ([ADR 0131](decisions/0131-the-beaches-that-face-the-open-sea.md) (en anglais)). **Aucun tarif, aucune profondeur, aucun état ni aucune autorisation n'est donné** : aucune
 source ne les dit ; un mouillage est une zone cartographiée, non une permission de mouiller. Les filtres (`type`, `near_lat`/`near_lon`/`radius_km`, `bbox`,
 `q`, `limit`, `offset`) et la réponse sont dans la description OpenAPI. La réponse est la même pendant une journée.
 
@@ -945,7 +947,7 @@ couvre sont gardés (France métropolitaine avec la Corse, Antilles françaises,
 sinon ; la Grande plage de Gâvres, un peu plus loin, est mise à `sea` à la main. Ces distances sont des réglages à nous.
 `exposure` dit si une plage de mer donne sur la mer ouverte : `open`, `sheltered` (un lac marin, une lagune, une ria, une baie fermée), ou `null`
 quand rien n'est sûr. Il est calculé d'après la forme de la même limite, et d'après les récifs d'OpenStreetMap aux Antilles, à La Réunion
-et à Mayotte, jamais d'après le nom ; 61 plages, dont 55 outre-mer, vues en eau calme sur les photographies aériennes de l'IGN n'en ont pas ([ADR 0131](decisions/0131-the-beaches-that-face-the-open-sea.md) (en anglais)).
+et à Mayotte, jamais d'après le nom ; 133 plages, dont 56 outre-mer, vues en eau calme sur les photographies aériennes de l'IGN n'en ont pas ([ADR 0131](decisions/0131-the-beaches-that-face-the-open-sea.md) (en anglais)).
 
 **Domaines skiables** : les `landuse=winter_sports` nommés d'OpenStreetMap avec un contour (une voie ou un multipolygone). Les remontées en service de la
 BD TOPO (`transport_par_cable` : téléskis, télésièges, télécabines et téléphériques, autres remontées et tapis roulants ; pas les câbles de marchandises
