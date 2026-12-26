@@ -39,6 +39,8 @@ LAT_STEP, LON_STEP = 0.03, 0.04
 ROWS, COLUMNS = 360, 410
 CLEAR, CLOUD, UNKNOWN = 0, 1, 255
 COLOURS = {(255, 255, 255): CLOUD, (0, 192, 0): CLEAR, (0, 0, 255): CLEAR}
+#: An image with fewer clouds than this, from the Atlantic to the Alps and the North Sea, is not believed.
+EMPTY = 0.01
 #: An image dated later than this is not believed.
 AHEAD_S = 60
 TIMEOUT = httpx.Timeout(30.0, connect=10.0)
@@ -83,6 +85,9 @@ def cells_of(png: bytes) -> np.ndarray:
     cells: np.ndarray = meaning[np.frombuffer(b"".join(_unfilter(raw, COLUMNS, ROWS)), np.uint8).reshape(ROWS, COLUMNS)]
     if (cells == UNKNOWN).mean() > 0.5:
         raise ValueError("the colours of the cloud image are not those of the cloud mask")
+    # Three images of some 1,600 of 2026 came without a single cloud, the one before and the one after having 90 %. The clearest true one had 16 %.
+    if (cells == CLOUD).mean() < EMPTY:
+        raise ValueError("no cloud in the whole cloud image: it is empty, not a clear sky")
     return cells
 
 

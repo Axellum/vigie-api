@@ -693,7 +693,7 @@ def _make_cloud_image() -> tuple[Optional[Any], Optional[Any]]:
     """The clouds Meteosat sees now (ADR 0134): the reader of the image, when ``VIGIE_CLOUD_IMAGE`` or ``VIGIE_CLOUD_IMAGE_SHADOW`` is on, and what is
     worked out in shadow, when the second is (both read at start). Only the first puts the image in the answers."""
     if os.environ.get("VIGIE_CLOUD_IMAGE") is None and os.environ.get("VIGIE_CLOUD_IMAGE_SHADOW") is None:
-        return None, None  # nothing imported by an instance that never heard of it
+        return None, None
     from app.collectors.eumetsat_cloud_mask import EumetsatCloudMaskCollector, ServedCloudMaskCollector
     from app.services import cloud_image, cloud_image_shadow
     from app.services.station_turns import flag_is_on

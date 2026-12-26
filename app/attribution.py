@@ -531,7 +531,7 @@ CREDITS: dict[str, Credit] = {
             "eumetsat_cloud_mask",
             "EUMETSAT, clouds seen by Meteosat",
             "Contains modified EUMETSAT Meteosat Cloud Mask [Year] (https://view.eumetsat.int, CC BY 4.0). The cloud cover of now and of "
-            "the next two hours is worked out by Vigie from this image and the forecast",
+            "the next hours is worked out by Vigie from this image and the forecast",
             "ours",
         ),
         Credit(

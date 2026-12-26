@@ -1,4 +1,4 @@
-"""The clouds Meteosat sees now, put in the sky of now and of the next two hours (ADR 0134).
+"""The clouds Meteosat sees now, put in the sky of now and of the next hours (ADR 0134).
 
 No test touches the network. ``tests/fixtures/eumetsat_cloud_mask`` holds the image of 2026-11-05 at 12:00 UTC, as EUMETView gave it.
 """
@@ -34,6 +34,7 @@ from tests.test_points_elevation import lapse_router
 ROOT = Path(__file__).resolve().parents[1]
 PNG = (Path(__file__).resolve().parent / "fixtures" / "eumetsat_cloud_mask" / "20261105T1200Z.png").read_bytes()
 HOUR = 3600
+DRY_STEPS = RainNowcast(mm_per_step=[0.0] * 4, rain_expected_60m=False)
 NOW = int(SimClock.EPOCH) // HOUR * HOUR + 1200  # twenty past
 FIRST = NOW - 1200
 PARIS, TOULOUSE, BRUSSELS = (48.8566, 2.3522), (43.6045, 1.444), (50.8503, 4.3517)  # vie-privee-ok: the centres of three cities
@@ -74,6 +75,11 @@ def test_what_is_not_the_image_is_refused(wrong: bytes) -> None:
         em.cells_of(wrong)
 
 
+def test_an_image_without_a_cloud_is_refused() -> None:
+    with pytest.raises(ValueError, match="empty"):
+        em.cells_of(PNG.replace(b"\xff\xff\xff", b"\x00\xc0\x00", 1))
+
+
 def test_a_colour_that_is_not_known_is_unknown_not_clear() -> None:
     cells = em.cells_of(PNG.replace(b"\x00\x00\xff\x00\xc0\x00", b"\x00\x00\xfe\x00\xc0\x00"))
     assert (cells == em.UNKNOWN).sum() == 6842  # the sea, whose blue has changed
@@ -105,23 +111,24 @@ def test_the_share_is_the_one_within_10_km() -> None:
 # ------------------------------------------------------------------------------------------------ the sky of an answer
 
 
-def test_the_weight_of_the_image_fades_and_stops_after_two_hours() -> None:
-    assert [round(ci.weight_at(h * HOUR), 3) for h in (0, 0.5, 1, 1.5, 2, 2.01, 3)] == [1.0, 0.9, 0.8, 0.725, 0.65, 0.0, 0.0]
+def test_the_weight_of_the_image_fades_to_nothing_at_four_hours() -> None:
+    assert [round(ci.weight_at(h * HOUR), 3) for h in (0, 0.5, 1, 1.5, 2, 3, 3.5, 4, 9)] == [1.0, 0.9, 0.8, 0.725, 0.65, 0.35, 0.175, 0.0, 0.0]
+    assert ci.weight_at(4 * HOUR - 60) < 0.01  # no step at the end
 
 
 def test_the_clouds_and_the_code_change_together_and_the_later_hours_stay() -> None:
     hours = [hour(-1, 100, 3), *(hour(h, 100, 3, low=90) for h in range(6))]
     out = ci.hours_with(hours, 0.0, NOW)
-    assert [h.cloud_cover_pct for h in out] == [100, 0, 13, 30, 100, 100, 100]  # weights 1, 0.867 and 0.7 at 0, 40 and 100 minutes
-    assert [h.weather_code for h in out] == [3, 0, 1, 3, 3, 3, 3]  # the code of an hour is the sky at its end
-    assert [h.cloud_low_pct for h in out] == [None, 0, 13, 30, 90, 90, 90]  # no level covers more than the whole sky
-    assert hours[1].cloud_cover_pct == 100 and out[4] is hours[4] and out[0] is hours[0]
+    assert [h.cloud_cover_pct for h in out] == [100, 0, 13, 30, 55, 88, 100]  # weights 1, 0.867, 0.7, 0.45 and 0.117 at 0, 40, 100, 160 and 220 minutes
+    assert [h.weather_code for h in out] == [3, 0, 1, 2, 3, 3, 3]  # the code of an hour is the sky at its end
+    assert [h.cloud_low_pct for h in out] == [None, 0, 13, 30, 55, 88, 90]  # no level covers more than the whole sky
+    assert hours[1].cloud_cover_pct == 100 and out[6] is hours[6] and out[0] is hours[0]
 
 
-def test_clouds_the_forecast_lacks_are_added_to_the_whole_sky_only() -> None:
-    out = ci.hours_with([hour(h, 0, 0, low=0) for h in range(4)], 100.0, NOW)
-    assert [h.cloud_cover_pct for h in out] == [100, 87, 70, 0] and {h.cloud_low_pct for h in out} == {0}
-    assert [h.weather_code for h in out] == [3, 2, 0, 0]
+def test_clouds_the_forecast_lacks_have_no_known_level() -> None:
+    out = ci.hours_with([hour(h, 0, 0, low=0) for h in range(6)], 100.0, NOW)
+    assert [h.cloud_cover_pct for h in out] == [100, 87, 70, 45, 12, 0] and [h.weather_code for h in out] == [3, 2, 1, 0, 0, 0]
+    assert [h.cloud_low_pct for h in out] == [None] * 5 + [0]  # unknown, not "no cloud at any level" under an overcast sky
 
 
 @pytest.mark.parametrize("wet", [{"code": 61}, {"code": 95}, {"code": 45}, {"code": None}, {"code": 3, "mm": 0.1}])
@@ -148,11 +155,13 @@ def test_a_code_the_radar_set_stays() -> None:
     assert ci.current_with(told, 0.0) is told
 
 
-def test_dry_is_only_said_when_the_radar_was_read() -> None:
-    assert ci.dry_around(RainNowcast(), DRY)
-    assert not ci.dry_around(RainNowcast(), None)
+def test_dry_is_only_said_when_the_radar_and_the_next_minutes_are_known() -> None:
+    assert ci.dry_around(DRY_STEPS, DRY) and not ci.dry_around(DRY_STEPS, None)
+    assert not ci.dry_around(RainNowcast(), DRY)  # no step was read: not known is not dry
+    assert ci.dry_around(RainNowcast(mm_per_step=[0.0, 0.0]), DRY)  # the radar's half hour, which says nothing of the hour
+    assert not ci.dry_around(RainNowcast(mm_per_step=[0.0, 0.01]), DRY)
     assert not ci.dry_around(RainNowcast(rain_expected_60m=True), DRY) and not ci.dry_around(RainNowcast(wet_now=True), DRY)
-    assert not ci.dry_around(RainNowcast(), RainNow(image_utc=NOW, at_mm_h=0.0, near_mm_h=0.1, far_mm_h=0.1))
+    assert not ci.dry_around(DRY_STEPS, RainNow(image_utc=NOW, at_mm_h=0.0, near_mm_h=0.1, far_mm_h=0.1))
 
 
 # ------------------------------------------------------------------------------------------------ what leaves the answer as it is
@@ -272,9 +281,13 @@ class Held(ci.CloudImageReader):
         self.mask, self.mist = sky, ci.Mist(readings)
 
 
+service_rain: dict[str, Any] = {}
+
+
 @pytest.fixture
 def service(sim_clock: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AggregatorService:
     sim_clock.now = NOW - SimClock.EPOCH
+    service_rain["next"] = [0.0] * 4
 
     async def dry(*_: Any) -> RainNow:
         return DRY
@@ -288,16 +301,13 @@ def service(sim_clock: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
         """The recorded forecast with an overcast and dry sky, dated from now."""
         bundle, fallback = await real(*args, **more)
         out = {**bundle, "current": bundle["current"].model_copy(update={"weather_code": 3})}
-        for key in ("rain_15m", "minutely_15", "rain_steps", "rain_nowcast"):
-            out.pop(key, None)
+        out["rain_next_60m"] = service_rain["next"]
         if out.get("hourly_all"):
             update = {"weather_code": 3, "cloud_cover_pct": 100, "cloud_low_pct": 100, "precipitation_mm": 0.0}
             out["hourly_all"] = [h.model_copy(update={**update, "time_utc": FIRST + HOUR * i}) for i, h in enumerate(out["hourly_all"])]
         return out, fallback
 
     monkeypatch.setattr(built, "fetch_weather_with_fallback", dry_hours)
-    # The recorded forecast has rain within the hour: only what the radar says is read here (``dry_around`` has its own test).
-    monkeypatch.setattr(aggregator_module, "dry_around", lambda rain, rain_now: rain_now is not None and not rain_now.near_mm_h)
     return built
 
 
@@ -316,17 +326,23 @@ async def test_the_point_and_the_points_say_the_same_clear_sky_and_name_eumetsat
     plain, high = places.places
     assert full.current is not None and compact.current is not None and high.current is not None and plain.current is not None
     assert {(c.weather_code, c.model_weather_code) for c in (full.current, compact.current, high.current)} == {(0, None)}
-    assert full.hourly is not None and [h.cloud_cover_pct for h in full.hourly[:4]] == [0, 13, 30, 100]
-    assert [h.weather_code for h in full.hourly[:4]] == [0, 1, 3, 3]
-    assert [h.weather_code for h in high.hourly[:4]] == [0, 1, 3, 3]
-    assert full.sky_hourly is not None and full.sky_hourly.cloud_low_pct[:4] == [0, 13, 30, 100]
-    assert full.code_hourly is not None and full.code_hourly.code[:4] == [0, 1, 3, 3]
+    assert full.hourly is not None and [h.cloud_cover_pct for h in full.hourly[:6]] == [0, 13, 30, 55, 88, 100]
+    assert [h.weather_code for h in full.hourly[:4]] == [0, 1, 2, 3]
+    assert [h.weather_code for h in high.hourly[:4]] == [0, 1, 2, 3]
+    assert full.sky_hourly is not None and full.sky_hourly.cloud_low_pct[:4] == [0, 13, 30, 55]
+    assert full.code_hourly is not None and full.code_hourly.code[:4] == [0, 1, 2, 3]
     assert plain.current.weather_code == 3 and [h.weather_code for h in plain.hourly[:3]] == [3, 3, 3]  # no radar there: as before
     for credit in (full.weather_attribution, compact.weather_attribution, places.attribution):
         assert credit is not None and "Contains modified EUMETSAT Meteosat Cloud Mask 2026" in credit
 
 
 async def test_without_a_usable_image_the_answers_are_the_same_to_the_byte(service: AggregatorService, monkeypatch: pytest.MonkeyPatch) -> None:
+    for rain in ([0.0, 0.0, 0.0, 0.4], None):  # rain announced within the hour, or nothing known of it
+        service_rain["next"], service.cloud_image = rain, None
+        plain = await answers(service)
+        service.cloud_image = Held(mask(0.0), seen(20000))
+        assert await answers(service) == plain
+    service_rain["next"], service.cloud_image = [0.0] * 4, None
     before = await answers(service)
     clear, good = mask(0.0), seen(20000)
     for held in (Held(None, good), Held(mask(0.0, NOW - 51 * 60), good), Held(clear), Held(clear, seen(800)), Held(mask(1.0), good)):
@@ -353,10 +369,20 @@ async def test_the_bundle_the_caches_share_is_not_changed(service: AggregatorSer
     bundle: dict[str, Any] = {"hourly_all": [hour(h, 100, 3) for h in range(4)], "attribution": "a"}
     kept = {**bundle, "hourly_all": list(bundle["hourly_all"])}
     service.cloud_image = Held(mask(0.0), seen(20000))
-    out, _ = service._with_cloud_image(*PARIS, NOW, bundle, None, RainNowcast(), DRY)
+    out, _ = service._with_cloud_image(*PARIS, NOW, bundle, None, DRY_STEPS, DRY)
     assert out is not bundle and bundle == kept
     for now in (CurrentWeather(weather_code=51), CurrentWeather(weather_code=45), CurrentWeather(weather_code=3, model_weather_code=61)):
-        assert service._with_cloud_image(*PARIS, NOW, bundle, now, RainNowcast(), DRY)[0] is bundle  # no clear hour under a drizzle of now
+        assert service._with_cloud_image(*PARIS, NOW, bundle, now, DRY_STEPS, DRY)[0] is bundle  # no clear hour under a drizzle of now
+    for hours in ([hour(0, 100, 61, 2.0), hour(1, 100, 3)], [hour(1, 100, 3)]):  # an hour of rain in progress, or not known
+        wet, sky = {**bundle, "hourly_all": hours}, CurrentWeather(weather_code=3)
+        assert service._with_cloud_image(*PARIS, NOW, wet, sky, DRY_STEPS, DRY) == (wet, sky)
+
+
+async def test_eumetsat_is_not_named_for_hours_the_answer_does_not_give(service: AggregatorService) -> None:
+    bundle: dict[str, Any] = {"hourly_all": [hour(h, 100, 3) for h in range(4)], "attribution": "a"}
+    service.cloud_image = Held(mask(0.85), seen(20000))
+    sky = CurrentWeather(weather_code=3)
+    assert service._with_cloud_image(*PARIS, NOW, bundle, sky, DRY_STEPS, DRY, False) == (bundle, sky)
 
 
 # ------------------------------------------------------------------------------------------------ the shadow, and the switches
@@ -383,14 +409,32 @@ async def test_the_shadow_writes_what_is_served_beside_what_would_be(sim_clock: 
         assert len(used) == 117 and used.sum() + z["in_mist"].sum() == 117 and z["in_mist"].any()
         assert z["image_utc"] == FIRST - 1800 and bool(z["visibility_known"])
         assert (z["served_cover"] == 100).all() and (z["served_code"] == 3).all()
-        assert z["image_cover"][used].tolist() == [[0, 20, 35]] * int(used.sum())
-        assert z["image_code"][used].tolist() == [[1, 1, 3]] * int(used.sum()) and (z["image_code_now"][used] == 0).all()
+        assert z["image_cover"][used].tolist() == [[0, 20, 35, 65, 100]] * int(used.sum())
+        assert z["image_code"][used].tolist() == [[1, 1, 2, 3, 3]] * int(used.sum()) and (z["image_code_now"][used] == 0).all()
         assert (z["image_cover"][~used] == 100).all() and (z["image_code_now"][~used] == 3).all()
     assert files.path(FIRST).stat().st_size < 12_000
     again = shadow.CloudImageShadow(pilot.french, held, files)
     assert not await again.check() and provider.count == 3  # already written before a restart
     sim_clock.now = FIRST + HOUR + 16 * 60 - SimClock.EPOCH
     assert not await pilot.check()  # too late for that hour
+
+
+async def test_the_shadow_waits_for_the_first_image_after_a_start_then_says_there_was_none(sim_clock: SimClock, tmp_path: Path) -> None:
+    provider = Provider(answer=gateway_answer)
+    french = MeteoFranceWeatherCollector("http://gateway.test", http_client=provider.client())
+    held, files = Held(None), ShadowFiles(tmp_path, 400)
+    pilot = shadow.CloudImageShadow(french, held, files)
+    sim_clock.now = FIRST + 30 - SimClock.EPOCH
+    assert not await pilot.check() and provider.count == 0
+    sim_clock.now = FIRST + 90 - SimClock.EPOCH
+    held.mask, held.mist = mask(0.0, FIRST - 1800), ci.Mist([seen(20000, at=FIRST)])
+    assert await pilot.check()
+    held.mask, sim_clock.now = None, FIRST + HOUR + shadow.WAIT_S - 30 - SimClock.EPOCH
+    assert not await pilot.check()
+    sim_clock.advance(30)
+    assert await pilot.check()
+    with np.load(files.path(FIRST + HOUR), allow_pickle=False) as z:
+        assert z["image_utc"] == 0 and np.isnan(z["share"]).all()
 
 
 def test_the_stations_are_public_ones_in_the_image() -> None:

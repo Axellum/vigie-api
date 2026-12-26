@@ -662,7 +662,7 @@ les 12 semaines au plus de la phase fantôme de l'ADR 0011 et le temps de la not
 
 ## Nuages vus par Meteosat (éteint par défaut)
 
-`VIGIE_CLOUD_IMAGE=1` les met dans le ciel de maintenant et des deux heures suivantes en France métropolitaine, `VIGIE_CLOUD_IMAGE_SHADOW=1` garde l'écart à 117 stations et ne montre rien
+`VIGIE_CLOUD_IMAGE=1` les met dans le ciel de maintenant et des heures suivantes en France métropolitaine, `VIGIE_CLOUD_IMAGE_SHADOW=1` garde l'écart à 117 stations et ne montre rien
 ([ADR 0134](decisions/0134-the-clouds-of-now-seen-by-meteosat.md) (en anglais) ; `app/collectors/eumetsat_cloud_mask.py`, `app/services/cloud_image.py`, `app/services/cloud_image_shadow.py`).
 
 | Source | Ce qui est lu | Fréquence | Volume |

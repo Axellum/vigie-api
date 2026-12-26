@@ -300,7 +300,7 @@ from app.models.watch import WatchedPointsStatus, WatchedSource
 from app.services import activities as activities_service
 from app.services import surf as surf_service
 from app.services.aurora import AuroraService
-from app.services.cloud_image import CloudImageReader, current_with, dry_around, hours_with, is_sky
+from app.services.cloud_image import CloudImageReader, current_with, dry_around, dry_now, hours_with, is_sky
 from app.services.earthquakes import build_earthquakes, ids_within, is_felt_only
 from app.services.eclipses import EclipseService
 from app.services.embedded_frame import serialize_embedded_frame
@@ -3230,7 +3230,7 @@ class AggregatorService:
                 current_weather, rain_now, forecast_step_now(rain_nowcast.start_utc, rain_nowcast.rate_5m_mm_h, now_s)
             )
         if weather_bundle:
-            weather_bundle, current_weather = self._with_cloud_image(lat, lon, now_s, weather_bundle, current_weather, rain_nowcast, rain_now)
+            weather_bundle, current_weather = self._with_cloud_image(lat, lon, now_s, weather_bundle, current_weather, rain_nowcast, rain_now, not compact)
         hourly_points = None
         medium_hourly = None
         pressure_history = None
@@ -3357,9 +3357,11 @@ class AggregatorService:
         current: Optional[CurrentWeather],
         rain: RainNowcast,
         rain_now: Optional[RainNow],
+        hours_served: bool = True,
     ) -> tuple[dict[str, Any], Optional[CurrentWeather]]:
         """The weather of a place in metropolitan France with the clouds Meteosat sees now (ADR 0134), or the very same objects when they
-        do not apply. The bundle, which the caches share, is never changed: a copy is."""
+        do not apply. The bundle, which the caches share, is never changed: a copy is. ``hours_served``: whether the answer gives the hours
+        (EUMETSAT is named only for what the answer says)."""
         if self.cloud_image is None or not in_france_box(lat, lon) or not dry_around(rain, rain_now):
             return bundle, current
         if current is not None and not is_sky(current):  # drizzle or fog now: its clouds stay with it
@@ -3368,8 +3370,10 @@ class AggregatorService:
         # By country: the box holds Brussels, Turin and Barcelona too.
         if share is None or "FR" not in self.vigilances.countries.countries_for_point(lat, lon):
             return bundle, current
-        hours = bundle.get("hourly_all")
-        seen = hours_with(hours, share, now_s) if hours else hours
+        hours = bundle.get("hourly_all") or []
+        if hours and not dry_now(hours, now_s):  # a compact answer read from Open-Meteo has none: its weather of now says enough
+            return bundle, current
+        seen = hours_with(hours, share, now_s) if hours_served else hours
         sky = current_with(current, share) if current is not None else None
         if seen == hours and sky is current:
             return bundle, current

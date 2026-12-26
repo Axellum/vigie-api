@@ -1,4 +1,4 @@
-"""The clouds Meteosat sees now, put in the sky of now and of the next two hours in metropolitan France (ADR 0134).
+"""The clouds Meteosat sees now, put in the sky of now and of the next hours in metropolitan France (ADR 0134).
 
 Off unless ``VIGIE_CLOUD_IMAGE`` is ``1`` / ``true`` / ``yes`` / ``on``. **One image is read every 15 minutes for the whole country**
 (``CloudImageReader``) and held in memory (about 150 KB): an answer never waits for it, and asks nothing.
@@ -42,8 +42,9 @@ DELAY_S = 20 * 60
 #: One image may be missing (its age is 34 minutes at most when none is), not two.
 MAX_AGE_S = 50 * 60
 RADIUS_KM = 10.0
-#: The weight of the image from now to two hours ahead, the rest being the forecast's; none later. Learned on 20 days of 2026 (ADR 0134).
-WEIGHTS = ((0.0, 1.0), (HOUR_S, 0.8), (2.0 * HOUR_S, 0.65))
+#: The weight of the image from now on, the rest being the forecast's. Those of 1 and 2 hours were learned on 20 days of 2026; the end is set to reach
+#: nothing at 4 hours without a step (ADR 0134).
+WEIGHTS = ((0.0, 1.0), (HOUR_S, 0.8), (2.0 * HOUR_S, 0.65), (3.0 * HOUR_S, 0.35), (4.0 * HOUR_S, 0.0))
 MIST_BELOW_M = 5000
 MIST_KM = measured_fog.MAX_DISTANCE_KM
 MIST_AGE_S = measured_fog.MAX_AGE_S
@@ -74,8 +75,6 @@ def share_of(mask: CloudMask, lat: float, lon: float) -> Optional[float]:
 
 def weight_at(ahead_s: float) -> float:
     """The part of the image in the sky ``ahead_s`` after now."""
-    if ahead_s > WEIGHTS[-1][0]:
-        return 0.0
     return float(np.interp(ahead_s, [at for at, _ in WEIGHTS], [weight for _, weight in WEIGHTS]))
 
 
@@ -83,16 +82,30 @@ def _dry(hour: HourlyWeatherPoint) -> bool:
     return hour.weather_code in SKY_CODES and not hour.precipitation_mm
 
 
+def dry_now(hours: Sequence[HourlyWeatherPoint], now_s: float) -> bool:
+    """Whether the forecast has the hour in progress, without rain nor fog."""
+    first = int(now_s // HOUR_S) * HOUR_S
+    return any(hour.time_utc == first and _dry(hour) for hour in hours)
+
+
+def _levels(hour: HourlyWeatherPoint, cover: int) -> dict[str, Optional[int]]:
+    """The clouds by level under a new cover: none covers more than the whole sky, and they are unknown when together they cannot make it."""
+    names = ("cloud_low_pct", "cloud_mid_pct", "cloud_high_pct")
+    known = [level for name in names if (level := getattr(hour, name)) is not None]
+    if sum(known) < cover:
+        return dict.fromkeys(names)
+    return {name: None if getattr(hour, name) is None else min(getattr(hour, name), cover) for name in names}
+
+
 def hours_with(hours: Sequence[HourlyWeatherPoint], share: float, now_s: float) -> list[HourlyWeatherPoint]:
-    """The hours with the image in those from the one in progress to two hours ahead.
+    """The hours with the image in those from the one in progress to four hours ahead.
 
     The cover of an hour is the one at its start, its code the one of the sky at its end (``HourlyWeatherPoint``): the code follows the cover of the next
-    hour. A cover is left alone beside an hour of rain or fog. A level of clouds never covers more than the whole sky: it is cut to the new
-    cover; the image does not say at which level a cloud it adds is, so none is raised."""
+    hour. A cover is left alone beside an hour of rain or fog. The image does not say at which level a cloud is: see ``_levels``."""
     out = list(hours)
     index = {hour.time_utc: i for i, hour in enumerate(hours)}
     first = int(now_s // HOUR_S) * HOUR_S
-    for time_utc in range(first, first + 4 * HOUR_S, HOUR_S):
+    for time_utc in range(first, first + 5 * HOUR_S, HOUR_S):
         i, weight = index.get(time_utc), weight_at(max(0.0, time_utc - now_s))
         if i is None or not weight:
             continue
@@ -101,12 +114,8 @@ def hours_with(hours: Sequence[HourlyWeatherPoint], share: float, now_s: float) 
         if hour.cloud_cover_pct is None or not _dry(hour) or (time_utc > first and (before is None or not _dry(hours[before]))):
             continue
         cover = round(weight * share + (1 - weight) * hour.cloud_cover_pct)
-        levels = {
-            name: min(level, cover)
-            for name in ("cloud_low_pct", "cloud_mid_pct", "cloud_high_pct")
-            if (level := getattr(hour, name)) is not None
-        }
-        out[i] = out[i].model_copy(update={"cloud_cover_pct": cover, **levels})
+        if cover != hour.cloud_cover_pct:
+            out[i] = out[i].model_copy(update={"cloud_cover_pct": cover, **_levels(hour, cover)})
         if before is not None and time_utc > first:
             out[before] = out[before].model_copy(update={"weather_code": sky_code(cover)})
     return out
@@ -127,8 +136,10 @@ def current_with(current: CurrentWeather, share: float) -> CurrentWeather:
 
 
 def dry_around(rain: RainNowcast, rain_now: Optional[RainNow]) -> bool:
-    """Whether the radar was read, measures nothing within a kilometre, and nothing is announced within the hour. Unknown is not dry."""
-    return rain_now is not None and not rain_now.near_mm_h and not rain.wet_now and not rain.rain_expected_60m
+    """Whether the radar was read and measures nothing within a kilometre, and the steps of the next minutes are known and dry. Unknown is not dry."""
+    if rain_now is None or rain_now.near_mm_h or rain.wet_now or rain.rain_expected_60m:
+        return False
+    return rain.mm_per_step is not None and not any(rain.mm_per_step)
 
 
 class Mist:

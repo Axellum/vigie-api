@@ -2,9 +2,10 @@
 
 On when ``VIGIE_CLOUD_IMAGE_SHADOW`` is ``1`` / ``true`` / ``yes`` / ``on`` (off by default). At each round hour, the forecast that is served is read at the
 stations of ``app/data/cloud-stations.json``, which measure the cloud cover, and goes through the very functions of ``app/services/cloud_image.py``. The file of
-the hour (``cloud-image-shadow/<day>/<hour>.npz``) holds both, for the hour and the two that follow, with the age of the image and where mist left it out.
+the hour (``cloud-image-shadow/<day>/<hour>.npz``) holds both, for the hour and the four that follow, with the age of the image and where mist left it out.
 
-Two things are not those of an answer: the radar is not read (only the rain of the forecast leaves an hour alone), and a station is never told its own mist.
+Two things are not those of an answer: the radar is not read (only the rain of the forecast leaves an hour alone: the hours when the station itself measures
+rain are to be left out of the comparison), and a station is never told its own mist.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ from app.collectors.meteofrance_weather import MeteoFranceWeatherCollector
 from app.collectors.weather import OpenMeteoCollector
 from app.models.schemas import CurrentWeather, HourlyWeatherPoint
 from app.services import daily_minimum as dm
-from app.services.cloud_image import CloudImageReader, Mist, current_with, hours_with, share_at
+from app.services.cloud_image import MAX_AGE_S, CloudImageReader, Mist, current_with, dry_now, hours_with, share_at
 from app.services.read_ahead import ReadAhead
 from app.services.shadow_files import ShadowFiles, beside_the_database
 from app.services.station_turns import PLACES_A_REQUEST, request
@@ -33,9 +34,11 @@ STATIONS = Path(__file__).resolve().parents[1] / "data" / "cloud-stations.json"
 HOUR_S = 3600
 #: An hour not worked out by then is left: the forecast and the image would no longer be those of the hour.
 LATE_S = 15 * 60
+#: Until then a recent image is waited for (after a start, the first one takes a moment); later the file says there was none.
+WAIT_S = 10 * 60
 KEEP_DAYS = 400
 VARIABLES = "cloud_cover,weather_code,precipitation"
-HOURS = 3  # the one of the turn and the two that follow
+HOURS = 5  # the one of the turn and the four that follow
 UNKNOWN = 255
 
 
@@ -86,6 +89,8 @@ class CloudImageShadow(ReadAhead):
         if await clock.run_blocking(self.files.path(turn).exists):
             self._done = turn
             return False
+        if now - turn < WAIT_S and (self.reader.mask is None or now - self.reader.mask.image_utc > MAX_AGE_S or not self.reader.mist.known(now)):
+            return False
         started = time.perf_counter()
         # What is held now is what an answer would use: read before the forecast, which can take a while.
         mask, mist = self.reader.mask, self.reader.mist
@@ -110,6 +115,7 @@ class CloudImageShadow(ReadAhead):
         for number, lat, lon, hours in zip(places.station, places.lat, places.lon, served, strict=True):
             share = share_at(mask, mist, float(lat), float(lon), turn, but=f"{int(number):08d}")
             shares.append(np.nan if share is None else share)
+            share = share if dry_now(hours, turn) else None
             seen.append(hours if share is None else hours_with(hours, share, turn))
             # The code of now is not in this request: the one of the hour stands for it.
             told = CurrentWeather(weather_code=hours[0].weather_code)

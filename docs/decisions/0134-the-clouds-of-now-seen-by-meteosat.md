@@ -1,4 +1,4 @@
-# 0134. The clouds of now and of the next two hours in France, from the image of Meteosat
+# 0134. The clouds of now and of the next hours in France, from the image of Meteosat
 
 - Status: proposed. Off by default, in the answers as in shadow; the owner decides whether an instance turns either on.
 - Date: 2026-12-26
@@ -21,6 +21,9 @@ classes, those of the icons (under 20 %, 20 to 79 %, 80 % and more).
 | Part of the gain of the last column | 0 | 41 % | 84 % | 100 % |
 | Clear to overcast, or back, between now and 1 hour (measured: 3.5 %) | 0.5 % | 8.3 % | 0.0 % | 2.3 % |
 
+- With the mix stopped dead at 2 hours, the cover moved by more than 60 points from one hour to the next 6.8 % of the time at a round hour, and 10.7 % at the end of an hour (measured: 7 %; forecast: 1 %).
+  Fading it to nothing at 4 hours leaves 0.1 %, and the error in 3 hours goes from 23.8 to 22.2, but the icon is right a little less often then (59.3 % against 60.7 %): the price of having no jump. The two last weights were set by hand, not learned.
+- Three of 1,595 images came without a single cloud, between two others at 90 %. The clearest true one had 16 %.
 - The gain now is 28 % of the error (95 % interval 22 to 34), 42 % by day and 20 % by night: both are clear, so there is no rule for the night.
 - In mist (the nearest other station sees less than 5 km) the image does worse than the forecast: 18.4 points against 14.3, on 529 pairs.
 - AROME-PI was tried too: it does better than the forecast served, but not better than ICON with its limits set again, and stops at 5 hours.
@@ -31,40 +34,44 @@ The forecast compared is ARPEGE, read as it was published then. The stations are
 ## Decision
 
 1. **The simplest version that keeps three quarters of the gain, without a jump**, a rule written before the figures above: the image as it is for now, then mixed
-   with the forecast already served, 0.8 of the image in 1 hour and 0.65 in 2 hours, in a straight line between, **nothing after 2 hours**. No image is
+   with the forecast already served, 0.8 of the image in 1 hour, 0.65 in 2 hours, 0.35 in 3 hours and **nothing from 4 hours on**, in a straight line between. No image is
    moved, no other model is asked for. The part of the image is that of the cloudy cells within 10 km.
 2. **One reading for everyone.** The image of metropolitan France (410 by 360 cells, about 9 KB) is asked for once every 15 minutes, 20 minutes after its
    time, by a task of its own: 96 requests a day, 320 at most. An answer only looks at what is in memory. It never waits.
 3. **50 minutes at most.** The image is 34 minutes old at the latest when all goes well: one may be missing, not two. The time is the one the answer
-   says, as the server gives the nearest image it has without an error. A new time on the same image is refused.
+   says, as the server gives the nearest image it has without an error. A new time on the same image is refused, and so is an image with less than 1 % of clouds.
 4. **When in doubt, the answer of today**: no image or an old one, a cell of an unknown colour, the visibility of the stations not known, mist at the
-   nearest station within 20 km, the radar not read, rain, snow or fog now, rain measured within 1 km or announced within the hour. Outside metropolitan France
+   nearest station within 20 km, the radar not read, rain, snow or fog now or in the hour in progress of the forecast, rain measured within 1 km, rain announced in the next minutes (the hour, or the half hour where only the radar is read) or not known. Outside metropolitan France
    (by country), nothing changes.
 5. **The icon and the cover move together.** The code of a sky without rain nor fog (0 to 3) is worked out again from the new cover at the limits its source uses
    (20, 50 and 80 %). A code of rain, snow, thunderstorm or fog is never touched, nor the cover at the start and at the end of its hour: no clear sky under a shower.
-6. **What changes**: `current.weather_code`, and for the hours up to two ahead `cloud_cover_pct`, `weather_code` and the clouds by level (`hourly`, `sky_hourly`, `code_hourly`) of
+6. **What changes**: `current.weather_code`, and for the hours up to four ahead `cloud_cover_pct`, `weather_code` and the clouds by level (`hourly`, `sky_hourly`, `code_hourly`) of
    `/v1/point`, and the same fields of the places of `/v1/points` asked at an altitude, the only ones whose rain is read on the radar. No field is added. The credit of EUMETSAT is in
    `weather_attribution` (`attribution` of `/v1/points`) when the image changed something, and only then.
-7. **A level never covers more than the whole sky**: it is cut to the new cover. When the image adds clouds, their level is not known and none is raised.
+7. **A level never covers more than the whole sky**: it is cut to the new cover. When the image adds clouds the levels cannot make, all three are null (unknown), as where the model does not give them: not an overcast sky with no cloud at any level.
 8. `current.model_weather_code` stays null: it is the code the Home Assistant integration goes back to when it reads the radar again.
 9. **Two switches**, read at start: `VIGIE_CLOUD_IMAGE=1` puts the image in the answers; `VIGIE_CLOUD_IMAGE_SHADOW=1` stores the difference and shows nothing. With neither, nothing is read
    and the answers are, byte for byte, those of before.
 
 ## How it will be judged, written before the first file
 
-In shadow, at each round hour, the forecast served at the 117 stations goes through the same functions, and both are stored for the hour and the two that follow
-(`cloud-image-shadow/`, 400 days). January and February 2027 are compared with the public measures of the stations. It is worth turning on when, over the two months:
+In shadow, at each round hour, the forecast served at the 117 stations goes through the same functions, and both are stored for the hour and the four that follow
+(`cloud-image-shadow/`, 400 days). January and February 2027 are compared with the public measures of the stations.
+The shadow does not read the radar: the hours when the station itself measured rain, in the hour before or after, are left out, as an answer would have left the image out. It is worth turning on when, over the two months:
 
-- the error of the cover now is at least 10 % smaller than that of the forecast served, the interval by days staying above zero, and at 1 hour not larger;
-- "same sky" is not lower, by day nor by night;
-- clear to overcast or back between now, 1 hour and 2 hours is not more than one point above what is measured;
+- the error of the cover now is at least 10 % smaller than that of the forecast served, the interval by days staying above zero, and at 1 to 3 hours not larger;
+- "same sky" is not lower now, in 1 hour and in 2 hours, by day nor by night;
+- a change of the cover of more than 60 points from one hour to the next, up to 5 hours, is not more frequent than what is measured;
 - an image was there for at least 95 % of the hours.
 
 ## Consequences
 
 - Load, measured on a PC: 9 ms to read an image, in a thread; 150 KB held; about 0.25 ms for a place. The shadow asks the gateway 3 requests an hour (72 a day).
 - A place at the edge of a shower, or an hour before rain, keeps the clouds of the forecast.
-- The clouds by level can say less than the whole sky when the image adds a cloud.
+- The clouds by level are missing for up to four hours when the image adds a cloud: the graphs that draw them have a gap there. How they look was not checked in the app, the site or the card.
+- **Mist is only seen where there is a station.** Some 157 stations give the visibility: over most of the country none is within 20 km, and the image is used there without this check. A station that is silent is not told from one that is not there. The shadow judges this check badly, few of its stations having a neighbour that near.
+- Between two readings of a place, the Home Assistant integration reads the radar alone: for some ten minutes it can keep the sky of the image beside a shower nearby.
+- When on, the visibility of the stations is read all the time (up to 240 requests a day), where it was read only for a visitor.
 - The towns of the map, the compact snapshot and the places of `/v1/points` without an altitude keep the forecast, as they do for the rain of the radar.
 - Snow on the ground or a thin veil can be taken for the other; the stations at altitude are few.
 - EUMETSAT's licence allows the use, a paid one included. No page read says how often its map service may be read by a program: the owner can ask before turning this on.

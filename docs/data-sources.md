@@ -727,7 +727,7 @@ Storing a run deletes the runs more than 120 days older (`VIGIE_PREALERT_TR_KEEP
 
 ## Clouds seen by Meteosat (off by default)
 
-`VIGIE_CLOUD_IMAGE=1` puts them in the sky of now and of the next two hours in metropolitan France, `VIGIE_CLOUD_IMAGE_SHADOW=1` stores the difference at 117 stations and shows nothing
+`VIGIE_CLOUD_IMAGE=1` puts them in the sky of now and of the next hours in metropolitan France, `VIGIE_CLOUD_IMAGE_SHADOW=1` stores the difference at 117 stations and shows nothing
 ([ADR 0134](decisions/0134-the-clouds-of-now-seen-by-meteosat.md); `app/collectors/eumetsat_cloud_mask.py`, `app/services/cloud_image.py`, `app/services/cloud_image_shadow.py`).
 
 | Source | What is read | How often | Volume |
