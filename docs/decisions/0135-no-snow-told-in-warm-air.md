@@ -1,0 +1,37 @@
+# 0135. No snow told in air at 4 °C or more
+
+- Status: proposed. The owner decides, on the icons before and after.
+- Date: 2026-12-27
+- Relates to: [ADR 0127](0127-the-weather-code-of-a-day-is-that-of-its-daytime.md), [ADR 0125](0125-the-rain-of-the-next-days-told-by-several-models.md)
+
+## Context
+
+On 2026-12-26 Saint-Malo had "snow showers" for 2027-01-01, between 6 and 9 °C, and Brest "0.1 cm of snow" for a day of 5 to 8 °C. Both
+came as the source gives them: from the fourth day the weather of France is Open-Meteo's `best_match`. Open-Meteo gives a code of snow as soon
+as the model has 0.01 cm of snow in the hour, whatever the rain beside it and the air near the ground (`WeatherCode.swift`, read on
+2026-12-27). At Saint-Malo that was 0.2 cm of snow in 10 mm of water. As the icon of a day is the most severe code of its daytime
+and the codes of snow showers are above those of rain, three such hours made a day of snow.
+
+What is known of the air near the ground: rain and snow are as frequent as each other at 1.0 °C on average, from -0.4 to 2.4 °C at 95 % of the
+stations of the northern hemisphere (Jennings et al. 2018, Nature Communications 9:1148); over land, snow is more than 5 % of what falls up to
+3.8 °C only (Dai 2008, Geophysical Research Letters 35, L12802). Both read in their abstracts, not in full.
+
+## Decision
+
+1. An hour whose code says snow, and whose temperature is **4 °C or more** at its start and at its end, takes the code of rain of the same
+   strength: 71, 73, 75 to 61, 63, 65; 77 to 61; 85, 86 to 80, 82. An unknown temperature changes nothing.
+2. A day whose minimum is 4 °C or more has no snow: same codes, `snowfall_cm` 0. The water stays in `rain_mm`, which counted it already.
+3. Another day keeps its amount of snow. Its icon follows its hours when they are all known and none from 8:00 to 20:00 is of snow any more.
+4. It is applied last, to `/v1/point`, `/v1/points`, the snapshot and the frame alike (`app/collectors/warm_snow.py`): no request more, and
+   neither the amounts of rain nor what the rules of ADR 0125 read are changed. The rain of the night (ADR 0128) is worked out after it, and
+   so counts these hours as rain.
+
+4 °C is far on the side of the source: between 2 and 4 °C, where wet snow happens, nothing changes.
+
+## Consequences
+
+- The temperature is that of the ground of the grid point, or of the altitude asked: over a ski area asked at its altitude, snow stays snow.
+- The compact answer, which reads no hour, goes by the minimum alone: a day with a cold night and a warm afternoon may keep an icon of snow
+  there that `compact=false` does not have.
+- What this does not show: no gauge or observer was read for it. The bound comes from the publications, and is not tuned on France.
+- The current conditions are left alone: their rain is judged by the radar and the stations.

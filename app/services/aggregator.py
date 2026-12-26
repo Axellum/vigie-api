@@ -213,6 +213,7 @@ from app.collectors.vigieau import (
 from app.collectors.vigieau import (
     latest_as_of as latest_vigieau_as_of,
 )
+from app.collectors.warm_snow import without_warm_snow
 from app.collectors.weather import (
     CLOUDS_STALE_MAX_AGE_S,
     MAX_FORECAST_DAYS,
@@ -1834,7 +1835,7 @@ class AggregatorService:
             forecast_grid_deg=forecast_grid_deg,
         )
         if bundle is not None:
-            bundle = _without_what_is_over(bundle, utc_offset_s, clock.wall())
+            bundle = without_warm_snow(_without_what_is_over(bundle, utc_offset_s, clock.wall()))
         bundle = await self._with_piaf_rain(bundle, lat, lon)
         return (await self._with_radar_half_hour(bundle, lat, lon) if half_hour else bundle), fallback_used
 
