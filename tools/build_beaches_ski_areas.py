@@ -107,10 +107,13 @@ SEA_KM = 1.0
 # Gâvres, a long beach of the ocean whose next one, 1.1 km away, is by the sea.
 SEA_FARTHER = {"osm:relation/15787524"}
 FARTHER_SHORE_KM = 2.0  # how far the shore of those is looked for
-# Beaches overseas that the shape of the coast calls open and that have calm water all the same: the reef or the bank that closes them is
-# not in OpenStreetMap, or they lie in a harbour or a creek. Every open beach overseas was looked at on the IGN's aerial photographs on
-# 2026-12-26; these, by ``source:ref``, have no exposure.
+# Beaches that the shape of the coast calls open and that have, or may have, calm water all the same: a reef or a bank that is not in
+# OpenStreetMap, breakwaters that leave a view between them, a harbour, a pond behind a bar of shingle. Seen on the IGN's aerial photographs
+# on 2026-12-26 (every open beach overseas was looked at, those of the mainland were not); these, by ``source:ref``, have no exposure.
 CALM_ON_THE_PHOTOGRAPH = {
+    "ign:PAIOROGR0000000024229399",  # Plage de la Saline
+    "ign:PAIOROGR0000000324386235",  # Plage de Piantarella
+    "ign:PAIOROGR0000000336503641",  # Grève de Porz Don
     "ign:PAIOROGR0000001169868522",  # Plage de l'Autre Bord
     "ign:PAIOROGR0000001169868635",  # Plage des Raisins Clairs
     "ign:PAIOROGR0000001169868646",  # Plage de Gros Sable
@@ -143,19 +146,23 @@ CALM_ON_THE_PHOTOGRAPH = {
     "ign:PAIOROGR0000002341953239",  # Plage de l'Anse Feuillère
     "ign:PAIOROGR0000002341953242",  # Plage de Grande Anse
     "ign:PAIOROGR0000002500239434",  # Pointe Faula
+    "osm:node/12222615171",  # Bouée de la zone de baignade plage
     "osm:node/13873717803",  # Petite Anse
     "osm:relation/14614364",  # Plage de l'Anse Rivière
     "osm:relation/4055819",  # Les Trois Roches
     "osm:relation/9574880",  # Plage des Grandes Cayes
+    "osm:way/1196098598",  # Plage du Cruckin
     "osm:way/1302857742",  # Plage de Maréchal
     "osm:way/136316760",  # Plage de Grand Cul-de-Sac
     "osm:way/136316762",  # Plage de Petit Cul-de-Sac
+    "osm:way/18893856",  # Grande Plage
     "osm:way/475876732",  # Plage de l'Anse Tabarin
     "osm:way/480873469",  # Plage de Cosmy
     "osm:way/481039982",  # Plage de l'Anse Bonneville
     "osm:way/481041976",  # Plage de l'Anse Azerot
     "osm:way/482242769",  # Plage de Baie Coco
     "osm:way/482991934",  # Plage de la Petite Anse Macabou
+    "osm:way/483033029",  # Plage de l'Anse Mitan
     "osm:way/483215640",  # Plage d'Anse Grosse Roche
     "osm:way/483230029",  # Plage de l'Anse aux Bois
     "osm:way/483230281",  # Plage de l'Anse Michel
@@ -163,6 +170,7 @@ CALM_ON_THE_PHOTOGRAPH = {
     "osm:way/483639033",  # Plage de la Cherry
     "osm:way/485581693",  # Plage d'Anse La Balle
     "osm:way/487931695",  # Plages des Galets
+    "osm:way/576075962",  # Grèves de Kerroc'h
     "osm:way/645333835",  # Plage d'Antigues
 }
 SAME_NAME_KM = 1.5

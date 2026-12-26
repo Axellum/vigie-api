@@ -49,6 +49,20 @@ def test_what_is_not_sure_has_no_answer() -> None:
     assert exposure(10, -4.95) is None  # in front of the channel: a few looks reach the sea
 
 
+def notch(depth: float) -> list[tuple[float, float]]:
+    """The island with a creek 1 km wide in its north shore, its beach at the bottom."""
+    return ring((-35, 0), (-0.5, 0), (-0.5, -depth), (0.5, -depth), (0.5, 0), (35, 0), (35, -60), (-35, -60))
+
+
+def test_a_creek_is_open_when_it_sees_enough_of_the_sea() -> None:
+    def at_the_bottom(depth: float) -> Optional[str]:
+        at = (45.0 - (depth + 0.05) * KM_LAT, 0.5, tool.SHORE_KM)
+        return tool.exposures([at], [notch(depth)], borders=(), others=[])[0]
+
+    assert at_the_bottom(1.13) == "open"  # 65 degrees
+    assert at_the_bottom(1.8) is None  # 35 degrees
+
+
 def test_a_reef_in_front_leaves_the_beach_without_an_answer() -> None:
     assert exposure(0, -0.05, reefs=[REEF]) is None
     assert exposure(-28, -0.05, reefs=[REEF]) == "open"  # far along the shore from it
@@ -88,6 +102,14 @@ def test_the_build_writes_it_on_the_beaches_by_the_sea_that_have_an_answer(monke
     # the beach whose shore is known to be farther is looked at from farther; the coast is given longitude first
     assert asked == [([(45.0, 0.1, build.FARTHER_SHORE_KM), (45.0, 0.3, tool.SHORE_KM)], [[(0.1, 45.0), (0.2, 45.0)]])]
     assert [build.beach_record(b).get("exposure", "none") for b in found] == ["open", "none", "none"]
+
+
+def test_a_beach_seen_calm_on_the_photographs_has_no_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(build, "exposures", lambda places, coast, reefs: ["open"] * len(places))
+    source, ref = min(build.CALM_ON_THE_PHOTOGRAPH).split(":")
+    found = [{"at": (45.0, 0.1), "water": "sea", "source": source, "ref": r} for r in (ref, "another")]
+    build.set_exposures(found, [], [])
+    assert [b.get("exposure") for b in found] == [None, "open"]
 
 
 def _of(name: str, box: tuple[float, float, float, float]) -> set[Optional[str]]:
