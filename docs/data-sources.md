@@ -793,7 +793,7 @@ the change of the showers is 12 numbers a gauge in the file the gateway already 
 
 | Source | What is read | How often | Requests |
 | --- | --- | --- | --- |
-| **vigie-meteo gateway** (`meteofrance_weather`) | 25 hours more of the hourly part of `meteofrance_seamless` | With the days of the point | None more |
+| **vigie-meteo gateway** (`meteofrance_weather`) | 25 hours more of the hourly part of `meteofrance_seamless` | With the days of the point; asked without `VIGIE_RAIN_MEAN` too, for the weather code of the third day ([ADR 0127](decisions/0127-the-weather-code-of-a-day-is-that-of-its-daytime.md)) | None more |
 | **Self-hosted Open-Meteo** (`open_meteo_hd`) | `hourly=precipitation,snowfall,weather_code,cloud_cover` of `best_match`, `ecmwf_ifs`, `ncep_gfs013` and `dwd_icon_eu`, 8 days | Once an hour at most by cell of 0.05°, kept 6 hours when it cannot be read again | One by cell; never the public API |
 
 ## Mean of several models for the rain in France (worked out in shadow, off by default, shown to nobody)
@@ -857,7 +857,7 @@ minutes on 2026-10-28) and sends them with `max-age=60`; the cache lifetimes bel
 | **NOAA SWPC Kp forecast**, `products/noaa-planetary-k-index-forecast.json` (`noaa_swpc_kp_forecast`) | The Kp of each 3-hour interval, observed, estimated, then predicted for three days. | 900 s: 3-hour intervals, a 3-day forecast. 7 KB. | 96 a day at most |
 | **NOAA SWPC solar wind**, `products/geospace/propagated-solar-wind-1-hour.json` (`noaa_swpc_solar_wind`) | The latest row of the last hour (speed, density, Bt, Bz), shown as it is; the estimate does not use it. | 300 s. 6.5 KB. | 288 a day at most |
 | **NOAA SWPC alerts**, `products/alerts.json` (`noaa_swpc_alerts`) | The geomagnetic messages of the last 72 hours, text untouched. | 300 s: messages are issued when something happens. 58 KB, 5.6 KB compressed. | 288 a day at most |
-| **Clouds**: the hourly cloud cover of the next 48 hours, in the **daily** request of the Open-Meteo forecast (`hourly=cloud_cover&forecast_hours=48`), MET Norway's `cloud_area_fraction` when Open-Meteo fails | The cloud factor of the estimate. | The daily part's hour, shared with `/v1/point` for the same cell. | **None more**: one variable in a request that already exists (10 variables, the weight stays 1.0); a place asked only by the aurora route costs the daily request alone, never the "now" one. |
+| **Clouds**: the hourly cloud cover of the next 48 hours, in the **daily** request of the Open-Meteo forecast (`hourly=cloud_cover,weather_code`, whole days; 48 hours of clouds are kept), MET Norway's `cloud_area_fraction` when Open-Meteo fails | The cloud factor of the estimate. | The daily part's hour, shared with `/v1/point` for the same cell. | **None more**: one variable in a request that already exists (10 variables, the weight stays 1.0); a place asked only by the aurora route costs the daily request alone, never the "now" one. |
 
 The Sun and the Moon of every hour are computed by `astronomy-engine` (MIT), the magnetic latitude is read from
 `app/data/apex-latitudes.json.gz` (IGRF-14, `tools/build_magnetic_latitudes.py`): nothing is asked for them. The estimate itself, its
@@ -1261,7 +1261,7 @@ The chance of rain of France is asked of ECMWF by its name too, of a self-hosted
 | --- | --- | --- |
 | Forecast, as one request (before) | 10 current + 1 15-minute + 7 daily = 18 | 10 | **1.8** |
 | Forecast, "now" part (after) | 10 current + 1 15-minute = 11 | default | **1.1** |
-| Forecast, "daily" part (after) | 7 daily, then 9 daily + 1 hourly (the cloud cover) = 10 | 10, then 14 | **1.0** |
+| Forecast, "daily" part (after) | 7 daily, then 9 daily + 1 hourly (the cloud cover), then 8 daily + 2 hourly (the weather code, by the hour instead of by the day, ADR 0127) = 10 | 10, then 14 | **1.0** |
 | Forecast, "hourly" part (`compact=false`, kept 6 hours) | 17 hourly, then 18 (the freezing level), then 17 again and GFS's freezing level in a request of its own, one per cell (ADR 0103) | 72 + 24 hours, then 14 days + 24 hours (the rain of `rain_hourly`, the clouds and the radiation of `sky_hourly`, the temperature of `temp_hourly`, the weather code of `code_hourly`); the freezing level 78 + 24 hours | 1.7, then 1.8, then **1.7 + 1** |
 | Air quality | 6 current | default | 1.0 |
 | River discharge | 3 daily | 7 | 1.0 |

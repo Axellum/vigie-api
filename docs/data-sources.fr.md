@@ -729,7 +729,7 @@ limites dans `app/data/daily-minimum.md`). Aucune source nouvelle, et aucune req
 
 | Source | Ce qui est lu | Fréquence | Requêtes |
 | --- | --- | --- | --- |
-| **Passerelle vigie-meteo** (`meteofrance_weather`) | 25 heures de plus de la partie horaire de `meteofrance_seamless` | Avec les jours du point | Aucune de plus |
+| **Passerelle vigie-meteo** (`meteofrance_weather`) | 25 heures de plus de la partie horaire de `meteofrance_seamless` | Avec les jours du point ; demandées aussi sans `VIGIE_RAIN_MEAN`, pour le code météo du troisième jour ([ADR 0127](decisions/0127-the-weather-code-of-a-day-is-that-of-its-daytime.md), en anglais) | Aucune de plus |
 | **Open-Meteo auto-hébergé** (`open_meteo_hd`) | `hourly=precipitation,snowfall,weather_code,cloud_cover` de `best_match`, `ecmwf_ifs`, `ncep_gfs013` et `dwd_icon_eu`, 8 jours | Une fois par heure au plus par maille de 0,05°, gardé 6 heures quand il ne peut pas être relu | Une par maille ; jamais l'API publique |
 
 ## Moyenne de plusieurs modèles pour la pluie en France (calculée en ombre, éteinte par défaut, montrée à personne)
@@ -793,7 +793,7 @@ minutes le 28/10/2026) et les envoie avec `max-age=60` ; les durées de cache c
 | **NOAA SWPC, prévision du Kp**, `products/noaa-planetary-k-index-forecast.json` (`noaa_swpc_kp_forecast`) | Le Kp de chaque intervalle de 3 heures, observé, estimé, puis prédit pour trois jours. | 900 s : intervalles de 3 heures, prévision de 3 jours. 7 KB. | 96 par jour au plus |
 | **NOAA SWPC, vent solaire**, `products/geospace/propagated-solar-wind-1-hour.json` (`noaa_swpc_solar_wind`) | La dernière ligne de la dernière heure (vitesse, densité, Bt, Bz), montrée telle quelle ; l'estimation ne l'utilise pas. | 300 s. 6,5 KB. | 288 par jour au plus |
 | **NOAA SWPC, alertes**, `products/alerts.json` (`noaa_swpc_alerts`) | Les messages géomagnétiques des dernières 72 heures, texte intact. | 300 s : les messages sont émis quand quelque chose se passe. 58 KB, 5,6 KB compressés. | 288 par jour au plus |
-| **Nuages** : la nébulosité horaire des 48 prochaines heures, dans la requête **journalière** des prévisions Open-Meteo (`hourly=cloud_cover&forecast_hours=48`), le `cloud_area_fraction` de MET Norway quand Open-Meteo échoue | Le facteur nuageux de l'estimation. | L'heure de la partie journalière, partagée avec `/v1/point` pour la même maille. | **Aucune de plus** : une variable dans une requête qui existe déjà (10 variables, le poids reste 1,0) ; un lieu demandé seulement par la route des aurores ne coûte que la requête journalière, jamais celle du « maintenant ». |
+| **Nuages** : la nébulosité horaire des 48 prochaines heures, dans la requête **journalière** des prévisions Open-Meteo (`hourly=cloud_cover,weather_code`, journées entières ; 48 heures de nuages sont gardées), le `cloud_area_fraction` de MET Norway quand Open-Meteo échoue | Le facteur nuageux de l'estimation. | L'heure de la partie journalière, partagée avec `/v1/point` pour la même maille. | **Aucune de plus** : une variable dans une requête qui existe déjà (10 variables, le poids reste 1,0) ; un lieu demandé seulement par la route des aurores ne coûte que la requête journalière, jamais celle du « maintenant ». |
 
 Le Soleil et la Lune de chaque heure sont calculés par `astronomy-engine` (MIT), la latitude magnétique est lue dans
 `app/data/apex-latitudes.json.gz` (IGRF-14, `tools/build_magnetic_latitudes.py`) : rien n'est demandé pour eux. L'estimation elle-même, ses
@@ -1189,7 +1189,7 @@ quota de l'API publique ([ADR 0119](decisions/0119-the-european-chance-of-rain-i
 | --- | --- | --- |
 | Prévision, en une seule requête (avant) | 10 actuelles + 1 à 15 minutes + 7 journalières = 18 | 10 | **1,8** |
 | Prévision, partie « maintenant » (après) | 10 actuelles + 1 à 15 minutes = 11 | défaut | **1,1** |
-| Prévision, partie « journalière » (après) | 7 journalières, puis 9 journalières + 1 horaire (la nébulosité) = 10 | 10, puis 14 | **1,0** |
+| Prévision, partie « journalière » (après) | 7 journalières, puis 9 journalières + 1 horaire (la nébulosité), puis 8 journalières + 2 horaires (le code météo, demandé à l'heure et non plus au jour, ADR 0127) = 10 | 10, puis 14 | **1,0** |
 | Prévision, partie « horaire » (`compact=false`, gardée 6 heures) | 17 horaires, puis 18 (l'isotherme 0), puis de nouveau 17 et l'isotherme 0 de GFS dans une requête à part, une par maille (ADR 0103) | 72 + 24 heures, puis 14 jours + 24 heures (la pluie de `rain_hourly`, les nuages et le rayonnement de `sky_hourly`, la température de `temp_hourly`, le code météo de `code_hourly`) ; l'isotherme 0 78 + 24 heures | 1,7, puis 1,8, puis **1,7 + 1** |
 | Qualité de l'air | 6 actuelles | défaut | 1,0 |
 | Débit de rivière | 3 journalières | 7 | 1,0 |
