@@ -274,7 +274,7 @@ est gardé comme « rien là » pendant le même temps).
   dans les attributs. **Inconnue quand un pas est inconnu**, jamais 0. Les pas sont l'heure à partir de la limite de 5 minutes
   où l'API a lu la pluie avec le PIAF de Météo-France ; avec Open-Meteo (hors de France, ou quand le PIAF ne donne pas une
   heure entière), le premier pas est un quart d'heure déjà écoulé, celui qui s'est terminé quand Open-Meteo a répondu (« Heures des pas » dans
-  [le contrat de la trame](embedded-frame.fr.md#rain5m)). Le « pluie dans N min » de la carte
+  [le contrat de la trame](embedded-frame.fr.md#rain5m)). Le « pluie dans environ N min » de la carte
   compte à partir de maintenant et saute les pas déjà écoulés. En France métropolitaine, les attributs donnent aussi les douze
   intensités par 5 minutes du PIAF de Météo-France (`rate_5m_mm_h`, mm/h, lues à environ 1 km du lieu) et `slots`, les neuf
   créneaux de l'ancienne « pluie dans l'heure » de Météo-France (5 minutes pendant la première demi-heure, puis 10 ; chacun

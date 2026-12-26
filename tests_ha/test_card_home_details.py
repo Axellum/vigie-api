@@ -632,7 +632,7 @@ def test_a_snow_of_arome_pi_is_said_as_snow() -> None:
 
 
 def test_a_rain_within_the_hour_adds_the_amount_of_arome_pi() -> None:
-    point = with_amounts(ANGOULEME, {4: 0.5, 5: 0.3})
+    point = with_amounts(ANGOULEME, {1: 0.5, 2: 0.3})
     point["rain_nowcast"].update({"rate_5m_mm_h": [0.0, 0.0, 1.2, 2.0] + [0.0] * 8, "start_utc": EVENING - EVENING % 300})
     home = text(render(point)["home"])
     assert "Pluie dans environ 10 min" in home and "· 0,8 mm" in home

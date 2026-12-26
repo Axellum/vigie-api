@@ -12,6 +12,7 @@ import json
 import re
 import shutil
 import subprocess
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -27,13 +28,15 @@ NOW = 1_795_378_800  # 2026-11-22 20:20 UTC, 5 minutes into a quarter-hour
 QUARTER = NOW - NOW % 900  # 20:15
 
 
-def render(rain: dict[str, Any]) -> dict[str, Any]:
+def render(rain: dict[str, Any], *, width: int = 374, now: int = NOW, change: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
     point = copy.deepcopy(recorded("point_biarritz_2026-11-22.json"))
     point["rain_nowcast"].update(rain)
+    if change:
+        change(point)
     data = {"point": point, "forest_fire": None, "warnings": None, "earthquakes": None, "tides": None, "normals": None}
     result = subprocess.run(
         ["node", str(HARNESS), str(CARD_FILE)],
-        input=json.dumps({"lang": "fr", "width": 374, "now_ms": NOW * 1000, "data": data}),
+        input=json.dumps({"lang": "fr", "width": width, "now_ms": now * 1000, "data": data}),
         capture_output=True, text=True, encoding="utf-8", check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -66,9 +69,9 @@ def test_piaf_counts_its_five_minute_rates_from_their_start() -> None:
     assert out["nowcast"] == 15
 
 
-def said(rates: list[float]) -> str:
+def said(rates: list[float], **how: Any) -> str:
     """The words of the rain tile alone."""
-    home = render({**DRY_PIAF, "rate_5m_mm_h": rates + [0.0] * (12 - len(rates))})["home"]
+    home = render({**DRY_PIAF, "rate_5m_mm_h": rates + [0.0] * (12 - len(rates))}, **how)["home"]
     return text(re.findall(r'<button class="tuile".*?</button>', home, re.S)[0])
 
 
@@ -94,6 +97,53 @@ def test_weak_steps_alone_say_a_few_drops_with_no_time_and_no_strength() -> None
     home = said(drops)
     assert "Quelques gouttes possibles dans l’heure" in home
     assert "environ" not in home and "probable" not in home and "faible" not in home and band(drops) == []
+
+
+@pytest.mark.parametrize(("ahead", "window"), [(16, "probable d’ici 21 h 51"), (17, "probable d’ici 21 h 57"),
+                                               (36, "probable de 21 h 36 à 22 h 16"), (37, "probable de 21 h 27 à 22 h 27")])
+def test_the_margin_changes_after_16_and_36_minutes(ahead: int, window: str) -> None:
+    """The rain is the second step of an answer whose steps start 5 minutes before it, so that each minute can be tried."""
+    rates = {**DRY_PIAF, "rate_5m_mm_h": [0.0, 1.2] + [0.0] * 10, "start_utc": NOW + ahead * 60 - 300}
+    assert window in text(render(rates)["home"])
+
+
+def test_the_band_starts_at_now_when_the_words_say_from_now() -> None:
+    rates = {**DRY_PIAF, "rate_5m_mm_h": [0.0] * 5 + [1.2] + [0.0] * 6}
+    home = render(rates, now=NOW + 60)["home"]  # 24 minutes ahead, 20 either way: from 4 minutes ahead, so from now
+    assert "probable d’ici 22 h 05" in text(home) and '<u style="left:1.7%;' in home
+
+
+def shower(quarter: int, mm: float) -> Callable[[dict[str, Any]], None]:
+    """AROME-PI dry but for one quarter hour, counted from now (made up)."""
+    def change(point: dict[str, Any]) -> None:
+        point["short_term"] = {"interval_minutes": 15, "steps": [
+            {"time_utc": QUARTER + 900 * (i + 1), "precipitation": "rain" if i == quarter else "none", "rain_mm": mm if i == quarter else 0.0}
+            for i in range(24)]}  # fmt: skip
+    return change
+
+
+def test_the_amount_is_that_of_a_shower_in_the_window_not_of_another_rain() -> None:
+    rates = [0.0, 0.0, 0.0, 0.8]  # in 15 minutes: until 21:50
+    assert "faible · 6 mm" in said(rates, change=shower(1, 6.0))
+    assert "mm" not in said(rates, change=shower(16, 6.0))  # four hours later
+
+
+def test_a_narrow_tile_says_it_shorter() -> None:
+    tile = said([0.0] * 8 + [1.2, 2.4], width=300, change=shower(3, 0.3))
+    assert "Pluie dans ~40 min" in tile and "à 22 h 30 · modérée" in tile and "faible" not in tile and "mm" not in tile
+
+
+def test_snow_and_a_storm_follow_the_same_rule() -> None:
+    def snow(point: dict[str, Any]) -> None:
+        shower(1, 0.3)(point)
+        point["short_term"]["steps"][1]["precipitation"] = "snow"
+    assert "Neige dans environ 15 min" in said([0.0] * 3 + [1.2], change=snow)
+    assert "Quelques flocons possibles dans l’heure" in said([0.0] * 3 + [0.3], change=snow)
+
+    def storm(point: dict[str, Any]) -> None:
+        point["storms"] = {"hours": [{"to_utc": NOW - NOW % 3600 + 3600, "lightning_per_100km2": 0.5, "level": "possible"}]}
+    tile = said([0.0] * 3 + [1.2], change=storm)
+    assert "Orage possible" in tile and "Pluie dans environ 15 min · probable d’ici 21 h 50" in tile
 
 
 def test_no_window_where_the_margins_were_not_measured() -> None:

@@ -754,7 +754,7 @@ const TEXT = {
     warning: '{level} warning', level_yellow: 'Yellow', level_orange: 'Orange', level_red: 'Red',
     fog_at: 'Fog measured {km}&nbsp;km away, at {t}', fog_near: 'Fog measured less than 1&nbsp;km away, at {t}',
     rain_in: 'Rain in {n}&nbsp;min', about: 'about {n}', rain_drops: 'A few drops possible within the hour', snow_drops: 'A few flakes possible within the hour',
-    rain_by: 'likely by {b}', rain_between: 'likely {a} to {b}', rain_now: 'Raining', rain_none: 'No rain in the next hour', rain_none_half: 'No rain in the next half hour',
+    rain_by: 'likely by {b}', rain_between: 'likely {a}\u2013{b}', rain_now: 'Raining', rain_none: 'No rain in the next hour', rain_none_half: 'No rain in the next half hour',
     until: 'until {t}', from: 'from {t}',
     no_warning: 'No warning in force', warnings_unknown: 'Warnings unknown', dry: 'dry',
     data: 'Data', relayed: 'relayed by Vigie', warning_of: '{level} {p}',
@@ -4229,8 +4229,8 @@ function rainSaid(c) {
   if (!bars.length || bars[0].minutes !== 5 || !bars[0].known || halfHour(c.point?.rain_nowcast)) return { at: c.now + first * 60, minutes: about(first) };
   const step = bars.find((b) => b.at > c.now && b.r > RAIN_SAID_FROM);
   if (!step) return { at: c.now + first * 60, minutes: about(first), light: true };
-  const min = Math.ceil((step.at - c.now) / 60), margin = (min <= 16 ? 15 : min <= 36 ? 20 : 30) * 60;
-  return { at: step.at, minutes: about(min), from: Math.max(c.now, step.at - margin), to: step.at + margin, by: step.at - margin < c.now + 300 };
+  const min = Math.ceil((step.at - c.now) / 60), margin = (min <= 16 ? 15 : min <= 36 ? 20 : 30) * 60, by = step.at - margin < c.now + 300;
+  return { at: step.at, minutes: about(min), from: by ? c.now : step.at - margin, to: step.at + margin, by };
 }
 // Its words; `short`, for a narrow tile: « Pluie dans ~20 min ».
 const rainSaidWords = (c, said, short) => {
@@ -4436,7 +4436,8 @@ function rainTile(c, w) {
       if (wet[0].noRate) sub = c.t('then_on', { b: sub });
     }
     const sh = nextShower(c, c.now);
-    if (sh && sh.mm >= 0.05 && !(short && said?.to)) sub = [sub, mmText(c, sh.mm)].filter(Boolean).join(' · ');
+    // Beside a window, the amount of a shower of AROME-PI that falls in it only, never of another rain.
+    if (sh && sh.mm >= 0.05 && (!said?.to || (!short && sh.from < said.to && sh.to > said.from))) sub = [sub, mmText(c, sh.mm)].filter(Boolean).join(' · ');
   } else {
     const sh = nextShower(c, hourEnd);
     if (sh) {
@@ -4458,7 +4459,7 @@ function rainTile(c, w) {
   const marks = bars.length && bars[0].known ? [...new Set([0, Math.floor((bars.length - 1) / 2), bars.length - 1])] : [];
   const go = c.config._pages.includes('home') && touchOf(c.config) !== TOUCH_NONE ? ' data-day-open' : ''; // the sheet of a town (no page) opens nothing
   return `<button class="tuile"${go} style="background:${alpha(P.pluie, 0.12)};border-color:${alpha(P.pluie, 0.45)}">${glyph('parapluie', 22, P.pluie, 2.2)}` +
-    `<span class="tt${said?.to ? ' said' : ''}" style="max-width:${Math.round(w * 0.6)}px"><b${said?.light ? ' class="two"' : ''}>${head}</b>${sub ? `<small>${sub}</small>` : ''}</span>` +
+    `<span class="tt${said?.to ? (short ? ' said' : ' said roomy') : ''}" style="max-width:${Math.round(w * 0.6)}px"><b${said?.light ? ' class="two"' : ''}>${head}</b>${sub ? `<small>${sub}</small>` : ''}</span>` +
     `<span class="tb"><span class="bars"${bars.length > 14 ? ' style="gap:2px"' : ''}>${band}${bars.map((x) => (x.noRate ? noRateMark(P) : `<i style="height:${x.r > 0 ? r1(5 + Math.sqrt(Math.min(x.r, 4) / 4) * 25) : 3}px;background:${x.r > 0 ? rainColour(P, x.r) : P.creux}"></i>`)).join('')}</span>` +
     (marks.length > 1 ? `<span class="tl">${marks.map((i) => `<span>${c.hm(bars[i].at)}</span>`).join('')}</span>` : '') + '</span></button>';
 }
@@ -8086,6 +8087,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .tuile .tt{display:flex;flex-direction:column;gap:1px;flex:0 1 auto;min-width:0}
 .tuile .tt b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tuile .tt.said small{width:0;min-width:100%}
+.tuile .tt.roomy small{min-width:max(100%,176px)}
 .tuile .tt b.two{white-space:normal;line-height:1.15}
 .tuile .tt small{font-size:11px;color:var(--vc-t2);font-weight:500;line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .tuile .tb{flex:1 1 auto;display:flex;flex-direction:column;gap:3px;min-width:60px;container-type:inline-size}
