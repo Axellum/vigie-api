@@ -4,8 +4,8 @@ Off unless ``VIGIE_CLOUD_IMAGE`` is ``1`` / ``true`` / ``yes`` / ``on``. **One i
 (``CloudImageReader``) and held in memory (about 150 KB): an answer never waits for it, and asks nothing.
 
 What is served now stays, to the last digit, when the image is missing or older than ``MAX_AGE_S``, when the radar cannot be read, when it rains or
-rain is announced within the hour, where the nearest station sees less than 5 km (the image takes mist for a cloud, or misses it), and for each hour
-with rain, snow, thunderstorm or fog.
+rain is announced within the hour, where the nearest station sees less than 5 km (the image takes mist for a cloud, or misses it), where the image
+would clear, by night, a sky the forecast says overcast (``night_keeps_overcast``), and for each hour with rain, snow, thunderstorm or fog.
 """
 
 from __future__ import annotations
@@ -32,6 +32,7 @@ from app.collectors.eumetsat_cloud_mask import (
 from app.collectors.meteofrance_obs import MAX_AHEAD_S, MeteoFranceObsCollector, VisibilityReading
 from app.models.schemas import CurrentWeather, HourlyWeatherPoint, RainNowcast
 from app.services import measured_fog
+from app.services.aurora_method import sun_and_moon
 from app.services.rain_now import RainNow
 from app.services.read_ahead import ReadAhead
 
@@ -50,13 +51,15 @@ MIST_KM = measured_fog.MAX_DISTANCE_KM
 MIST_AGE_S = measured_fog.MAX_AGE_S
 VISIBILITY_EVERY_S = 360
 KM_PER_DEGREE = 111.2
+#: From this cover on a sky is overcast: the limit of its code and of its icon.
+OVERCAST_PCT = 80
 #: The WMO codes of a sky without rain nor fog, from clear to overcast: the only ones the image can change.
 SKY_CODES = frozenset({0, 1, 2, 3})
 
 
 def sky_code(cover_pct: float) -> int:
     """The WMO code of a sky by its cloud cover, at the limits of Open-Meteo, which the codes that are served already follow."""
-    return 0 if cover_pct < 20 else 1 if cover_pct < 50 else 2 if cover_pct < 80 else 3
+    return 0 if cover_pct < 20 else 1 if cover_pct < 50 else 2 if cover_pct < OVERCAST_PCT else 3
 
 
 def share_of(mask: CloudMask, lat: float, lon: float) -> Optional[float]:
@@ -86,6 +89,20 @@ def dry_now(hours: Sequence[HourlyWeatherPoint], now_s: float) -> bool:
     """Whether the forecast has the hour in progress, without rain nor fog."""
     first = int(now_s // HOUR_S) * HOUR_S
     return any(hour.time_utc == first and _dry(hour) for hour in hours)
+
+
+def night_keeps_overcast(lat: float, lon: float, now_s: float, share: float, hours: Sequence[HourlyWeatherPoint], current: Optional[CurrentWeather]) -> bool:
+    """Whether the sun is down where the forecast says an overcast sky and the image does not: the image is then wrong more often than the forecast
+    (low clouds are as warm as the ground), and what is served stays. By day, and to add clouds, the image is the better one (ADR 0134)."""
+    if share >= OVERCAST_PCT:
+        return False
+    first = int(now_s // HOUR_S) * HOUR_S
+    cover = next((hour.cloud_cover_pct for hour in hours if hour.time_utc == first), None)
+    if cover is None:  # no hour, or a cover that is not known: the weather of now says enough
+        overcast = current is not None and current.weather_code == 3
+    else:
+        overcast = cover >= OVERCAST_PCT
+    return overcast and sun_and_moon(lat, lon, now_s)[0] < 0
 
 
 def _levels(hour: HourlyWeatherPoint, cover: int) -> dict[str, Optional[int]]:

@@ -300,7 +300,15 @@ from app.models.watch import WatchedPointsStatus, WatchedSource
 from app.services import activities as activities_service
 from app.services import surf as surf_service
 from app.services.aurora import AuroraService
-from app.services.cloud_image import CloudImageReader, current_with, dry_around, dry_now, hours_with, is_sky
+from app.services.cloud_image import (
+    CloudImageReader,
+    current_with,
+    dry_around,
+    dry_now,
+    hours_with,
+    is_sky,
+    night_keeps_overcast,
+)
 from app.services.earthquakes import build_earthquakes, ids_within, is_felt_only
 from app.services.eclipses import EclipseService
 from app.services.embedded_frame import serialize_embedded_frame
@@ -3442,6 +3450,8 @@ class AggregatorService:
             return bundle, current
         hours = bundle.get("hourly_all") or []
         if hours and not dry_now(hours, now_s):  # a compact answer read from Open-Meteo has none: its weather of now says enough
+            return bundle, current
+        if night_keeps_overcast(lat, lon, now_s, share, hours, current):
             return bundle, current
         end = math.inf if hours_served is None else (now_s // 3600 + hours_served) * 3600
         seen = [new if old.time_utc < end else old for old, new in zip(hours, hours_with(hours, share, now_s), strict=True)]
