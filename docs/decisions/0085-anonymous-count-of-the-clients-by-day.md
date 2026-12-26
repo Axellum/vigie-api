@@ -48,4 +48,60 @@ anybody: no address, no header, no path, no position may reach the disk.
 - The address is read from a header that a client can forge when the API is reached without the proxy. That only skews the owner's own
   counts; nothing else reads it. A public instance should be behind a proxy that sets `X-Forwarded-For`.
 - Not done, on purpose: a count of versions of Home Assistant or of the integration, which would need the rest of the `User-Agent`;
-  a count of places or countries asked, which would put positions in the database.
+  a count of places asked, which would put positions in the database. The countries of the places asked are the complement below.
+
+## Complement of 2026-12-26: the countries of the places asked
+
+- Status: proposed, off by default. Nothing is counted until the owner sets `VIGIE_PLACE_COUNTRY_COUNT=1`, and the text below is on
+  the privacy page of the site before that.
+
+The count above says which kind of client reads the API, not what part of the world it is used for. That second question helps to
+choose which sources to look after. It is answered by the country of the **place** asked, which is not the country of the caller:
+somebody in Canada who reads the weather of Lyon adds one to France. The country of the callers is not worked out anywhere.
+
+1. **What is observed** (`app/place_countries.py`): an accepted `GET` of `/v1/point` or `/v1/points`. The country comes from the
+   borders bundled with the API, with no request to anybody. A request that names several places adds one to each country among them.
+2. **What is left out.** The read-ahead of the towns (ADR 0087) goes through no route. A request without `X-Forwarded-For` did not come
+   through the public proxy: it is the site's server, which asks for its visitors, or a check on the machine (the same rule as
+   `app/callers.py`). So the visitors of the site are not in this count, and an instance with no proxy counts nothing. The daily check
+   of the public instance (`tools/check_served_points.py`, 12 places, from GitHub) comes as anybody does and is counted, as one caller.
+3. **A country is named only once five different callers asked about it that day**; until then its reads go to `other`. A threshold on
+   the reads was tried first and dropped: the Home Assistant integration reads about 144 times a day, so one home would have named its
+   country. Five and not two, because one person can be three callers: the home over IPv4, over IPv6, and the phone outside.
+4. **What is held in memory**, per country of the borders file at most: a number, and up to four hashes of callers. The hash is the one
+   `app/callers.py` already makes of each address, under a key drawn at the start of the process and never written. The hashes of a
+   country go as soon as it is named, the others within ten minutes after midnight (UTC), even when the
+   database cannot be written. No position.
+5. **What is stored**, in `place_country_usage` (`day`, `country`, `segment`, `reads_at_least`): a power of ten (`100` is "100 to 999").
+   The exact numbers never reach the disk; `segment` is a number drawn at random at each start, which no other table holds. No metric,
+   log line or route carries a country. A day is deleted after thirteen months, by the running count or, once it is turned off, at
+   each start of the server; the copies of the database made by the owner's backups live as long as those backups
+   (check that length against the text below before putting it online).
+6. **Not crossed with the family of the client.** A software read by one person, crossed with a country, says where that person looks.
+   With a threshold on the callers, the crossing would hide the small projects, the only ones it would be for.
+
+What stays, and what it costs: the two tables share the day, so somebody who holds the database can see that a software and a country
+appear on the same days; the country then has at least five callers. Five addresses may be fewer than five people. In exchange,
+on an instance with few readers most countries stay in `other`. The figures are lower bounds: a restart starts the day and its
+callers again.
+
+Measured on a PC (Windows, Python 3.12, not the server): one place takes 0.02 ms in France and 0.06 ms at random over the world (0.25
+and 0.44 ms at the 99th percentile). Forty places in one `/v1/points` take 1 to 3 ms, and 17 to 29 ms in the worst cases found (forty
+points at sea along a coast such as Baffin Island's). The borders are read once, at the start.
+
+### Text for the privacy page, to put online before turning it on
+
+After the sentence about the count of addresses ("L'API Vigie compte aussi combien d'adresses…" / "The Vigie API also counts how many
+addresses…"):
+
+> Elle compte aussi, chaque jour, de quels pays les applis et les écrans qui la lisent directement lui demandent la météo : le pays
+> du lieu demandé (souvent le vôtre), sans chercher où vous êtes. Les visites de ce site n'y sont pas. Ce compte ne garde ni le lieu,
+> ni l'adresse, ni le logiciel : seulement un ordre de grandeur par pays (« 100 à 999 demandes »), pendant treize mois, et jusqu'à
+> trois mois de plus dans les sauvegardes. Un pays demandé depuis moins de cinq adresses dans la journée n'est pas nommé ; pour le savoir, une empreinte
+> de l'adresse reste en mémoire, au plus jusqu'au lendemain.
+
+> It also counts, each day, which countries the apps and displays that read it directly ask the weather of: the country of the place
+> asked (often yours), without working out where you are. Visits to this site are not in it. This count keeps neither the place, nor
+> the address, nor the software: only an order of magnitude per country ("100 to 999 requests"), for thirteen months, and up to three
+> months more in the backups. A country asked about from fewer than five addresses in the day is not named; to know that, a fingerprint of the
+> address stays in memory, until the next day at most.

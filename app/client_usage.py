@@ -32,7 +32,7 @@ from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, Optional, Protocol
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -175,10 +175,16 @@ class ClientCountMiddleware:
         await self.app(scope, receive, send)
 
 
+class Flushed(Protocol):
+    """A count held in memory and written from time to time (``ClientCounter``, ``PlaceCountryCounter``)."""
+
+    def flush(self) -> int: ...
+
+
 class ClientCountPilot:
     """Writes the counts every ``FLUSH_EVERY_S`` while the application runs, and once more when it stops."""
 
-    def __init__(self, counter: ClientCounter, every_s: float = FLUSH_EVERY_S) -> None:
+    def __init__(self, counter: Flushed, every_s: float = FLUSH_EVERY_S) -> None:
         self.counter = counter
         self.every_s = every_s
         self._task: Optional[asyncio.Task[None]] = None
@@ -201,7 +207,7 @@ class ClientCountPilot:
         try:
             await asyncio.to_thread(self.counter.flush)
         except Exception:  # a database that cannot be written loses a count, not the API
-            logger.warning("client count: the counts could not be written", exc_info=True)
+            logger.warning("client count: the counts of %s could not be written", type(self.counter).__name__, exc_info=True)
 
     async def _loop(self) -> None:
         while True:
