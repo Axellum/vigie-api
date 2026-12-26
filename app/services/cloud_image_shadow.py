@@ -102,7 +102,7 @@ class CloudImageShadow(ReadAhead):
                 asked = {**request(places, part, VARIABLES, (dm.FRENCH,), 2), "timeformat": "iso8601"}  # as the parser of the answers reads it
                 said = await self.french.hours_of_places(asked)
                 hours += await clock.run_blocking(hours_of, said, len(places.station[part]), turn)
-            await clock.run_blocking(self.store, turn, places, hours, mask, mist, started)
+            await clock.run_blocking(self.store, turn, places, hours, mask, mist, now, started)
         except Exception:
             self.note_failure(turn, 1, cheap=1)
             raise
@@ -110,10 +110,10 @@ class CloudImageShadow(ReadAhead):
         self._failed.clear()
         return True
 
-    def store(self, turn: int, places: dm.Places, served: list[list[HourlyWeatherPoint]], mask: Optional[CloudMask], mist: Mist, started: float) -> None:
+    def store(self, turn: int, places: dm.Places, served: list[list[HourlyWeatherPoint]], mask: Optional[CloudMask], mist: Mist, now_s: float, started: float) -> None:
         seen, now, shares = [], [], []
         for number, lat, lon, hours in zip(places.station, places.lat, places.lon, served, strict=True):
-            share = share_at(mask, mist, float(lat), float(lon), turn, but=f"{int(number):08d}")
+            share = share_at(mask, mist, float(lat), float(lon), now_s, but=f"{int(number):08d}")
             shares.append(np.nan if share is None else share)
             share = share if dry_now(hours, turn) else None
             seen.append(hours if share is None else hours_with(hours, share, turn))
@@ -131,6 +131,6 @@ class CloudImageShadow(ReadAhead):
             image_code=table([[hour.weather_code for hour in hours[:HOURS]] for hours in seen]),
             image_code_now=table([[code] for code in now]),
             in_mist=np.array([mist.near(float(a), float(o), turn, f"{int(n):08d}") for n, a, o in zip(places.station, places.lat, places.lon, strict=True)]),
-            visibility_known=mist.known(turn),
+            visibility_known=mist.known(now_s),
             seconds=time.perf_counter() - started,
         )

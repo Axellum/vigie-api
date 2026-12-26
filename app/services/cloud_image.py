@@ -89,10 +89,10 @@ def dry_now(hours: Sequence[HourlyWeatherPoint], now_s: float) -> bool:
 
 
 def _levels(hour: HourlyWeatherPoint, cover: int) -> dict[str, Optional[int]]:
-    """The clouds by level under a new cover: none covers more than the whole sky, and they are unknown when together they cannot make it."""
+    """The clouds by level under a new cover: none covers more than the whole sky. A cloud the image adds to a sky
+    without any has no known level: the three are then unknown, not clear."""
     names = ("cloud_low_pct", "cloud_mid_pct", "cloud_high_pct")
-    known = [level for name in names if (level := getattr(hour, name)) is not None]
-    if sum(known) < cover:
+    if cover > (hour.cloud_cover_pct or 0) and not any(getattr(hour, name) for name in names):
         return dict.fromkeys(names)
     return {name: None if getattr(hour, name) is None else min(getattr(hour, name), cover) for name in names}
 

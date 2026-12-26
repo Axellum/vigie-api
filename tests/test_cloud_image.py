@@ -140,6 +140,11 @@ def test_an_hour_of_rain_or_fog_and_the_cover_at_its_end_stay(wet: dict[str, Any
     assert out[0].weather_code == 3  # the sky at the end of this hour is the one the rain comes with
 
 
+def test_a_level_the_forecast_has_is_kept_when_the_image_adds_clouds() -> None:
+    assert [h.cloud_low_pct for h in ci.hours_with([hour(h, 40, 1, low=40) for h in range(3)], 60.0, NOW)] == [40, 40, 40]
+    assert ci.hours_with([hour(0, 100, 3, low=60)], 95.0, NOW)[0].cloud_low_pct == 60
+
+
 def test_an_unknown_cover_stays_unknown() -> None:
     assert ci.hours_with([hour(0, None, 3), hour(1, None, 3)], 0.0, NOW) == [hour(0, None, 3), hour(1, None, 3)]
 
@@ -380,9 +385,18 @@ async def test_the_bundle_the_caches_share_is_not_changed(service: AggregatorSer
 
 async def test_eumetsat_is_not_named_for_hours_the_answer_does_not_give(service: AggregatorService) -> None:
     bundle: dict[str, Any] = {"hourly_all": [hour(h, 100, 3) for h in range(4)], "attribution": "a"}
-    service.cloud_image = Held(mask(0.85), seen(20000))
-    sky = CurrentWeather(weather_code=3)
-    assert service._with_cloud_image(*PARIS, NOW, bundle, sky, DRY_STEPS, DRY, False) == (bundle, sky)
+    sky, most = CurrentWeather(weather_code=3), mask(1.0)
+    most.cells[:, ::8] = em.CLEAR  # still overcast, a little less than the forecast
+    service.cloud_image = Held(most, seen(20000))
+
+    def named(bundle: dict[str, Any], served: Optional[int]) -> bool:
+        out, now = service._with_cloud_image(*PARIS, NOW, bundle, sky, DRY_STEPS, DRY, served)
+        assert now is sky
+        return "EUMETSAT" in out["attribution"]
+
+    assert named(bundle, None) and named(bundle, 1) and not named(bundle, 0)
+    later: dict[str, Any] = {**bundle, "hourly_all": [hour(0, None, 3), hour(1, 100, 3)]}  # only the second hour can change
+    assert named(later, 2) and not named({**later, "hourly_all": [hour(0, None, 3), hour(1, None, 3), hour(2, 100, 3)]}, 2)
 
 
 # ------------------------------------------------------------------------------------------------ the shadow, and the switches

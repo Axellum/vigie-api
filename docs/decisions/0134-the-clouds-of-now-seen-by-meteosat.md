@@ -22,8 +22,8 @@ classes, those of the icons (under 20 %, 20 to 79 %, 80 % and more).
 | Clear to overcast, or back, between now and 1 hour (measured: 3.5 %) | 0.5 % | 8.3 % | 0.0 % | 2.3 % |
 
 - With the mix stopped dead at 2 hours, the cover moved by more than 60 points from one hour to the next 6.8 % of the time at a round hour, and 10.7 % at the end of an hour (measured: 7 %; forecast: 1 %).
-  Fading it to nothing at 4 hours leaves 0.1 %, and the error in 3 hours goes from 23.8 to 22.2, but the icon is right a little less often then (59.3 % against 60.7 %): the price of having no jump. The two last weights were set by hand, not learned.
-- Three of 1,595 images came without a single cloud, between two others at 90 %. The clearest true one had 16 %.
+  Fading it to nothing at 4 hours leaves 0.1 %, and the error in 3 hours goes from 23.7 to 22.1, but the icon is right a little less often then (59.3 % against 60.7 %): the price of having no jump. The two last weights were set by hand, not learned.
+- Two of 1,595 images came without a single cloud, between two others at more than 90 %. The clearest true one had 16 %.
 - The gain now is 28 % of the error (95 % interval 22 to 34), 42 % by day and 20 % by night: both are clear, so there is no rule for the night.
 - In mist (the nearest other station sees less than 5 km) the image does worse than the forecast: 18.4 points against 14.3, on 529 pairs.
 - AROME-PI was tried too: it does better than the forecast served, but not better than ICON with its limits set again, and stops at 5 hours.
@@ -48,7 +48,7 @@ The forecast compared is ARPEGE, read as it was published then. The stations are
 6. **What changes**: `current.weather_code`, and for the hours up to four ahead `cloud_cover_pct`, `weather_code` and the clouds by level (`hourly`, `sky_hourly`, `code_hourly`) of
    `/v1/point`, and the same fields of the places of `/v1/points` asked at an altitude, the only ones whose rain is read on the radar. No field is added. The credit of EUMETSAT is in
    `weather_attribution` (`attribution` of `/v1/points`) when the image changed something, and only then.
-7. **A level never covers more than the whole sky**: it is cut to the new cover. When the image adds clouds the levels cannot make, all three are null (unknown), as where the model does not give them: not an overcast sky with no cloud at any level.
+7. **A level never covers more than the whole sky**: it is cut to the new cover. When the image adds clouds to a sky where the forecast has none at any level, all three are null (unknown); otherwise they stay those of the forecast, even if they make less than the new cover.
 8. `current.model_weather_code` stays null: it is the code the Home Assistant integration goes back to when it reads the radar again.
 9. **Two switches**, read at start: `VIGIE_CLOUD_IMAGE=1` puts the image in the answers; `VIGIE_CLOUD_IMAGE_SHADOW=1` stores the difference and shows nothing. With neither, nothing is read
    and the answers are, byte for byte, those of before.
@@ -61,14 +61,14 @@ The shadow does not read the radar: the hours when the station itself measured r
 
 - the error of the cover now is at least 10 % smaller than that of the forecast served, the interval by days staying above zero, and at 1 to 3 hours not larger;
 - "same sky" is not lower now, in 1 hour and in 2 hours, by day nor by night;
-- a change of the cover of more than 60 points from one hour to the next, up to 5 hours, is not more frequent than what is measured;
+- a change of the cover of more than 60 points from one hour to the next, up to 4 hours, is not more frequent than what is measured;
 - an image was there for at least 95 % of the hours.
 
 ## Consequences
 
 - Load, measured on a PC: 9 ms to read an image, in a thread; 150 KB held; about 0.25 ms for a place. The shadow asks the gateway 3 requests an hour (72 a day).
 - A place at the edge of a shower, or an hour before rain, keeps the clouds of the forecast.
-- The clouds by level are missing for up to four hours when the image adds a cloud: the graphs that draw them have a gap there. How they look was not checked in the app, the site or the card.
+- **To do before turning it on in the answers**: the drawn sky of the card, of the Android app and of the Méridien display takes an unknown level for no cloud. Where the image adds clouds to a clear forecast, they would draw a clear sky beside an icon of clouds, until they fall back on `cloud_cover_pct`. The graphs of the site have a gap there. None of this was looked at on a screen.
 - **Mist is only seen where there is a station.** Some 157 stations give the visibility: over most of the country none is within 20 km, and the image is used there without this check. A station that is silent is not told from one that is not there. The shadow judges this check badly, few of its stations having a neighbour that near.
 - Between two readings of a place, the Home Assistant integration reads the radar alone: for some ten minutes it can keep the sky of the image beside a shower nearby.
 - When on, the visibility of the stations is read all the time (up to 240 requests a day), where it was read only for a visitor.

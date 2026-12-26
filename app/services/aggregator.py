@@ -3230,7 +3230,7 @@ class AggregatorService:
                 current_weather, rain_now, forecast_step_now(rain_nowcast.start_utc, rain_nowcast.rate_5m_mm_h, now_s)
             )
         if weather_bundle:
-            weather_bundle, current_weather = self._with_cloud_image(lat, lon, now_s, weather_bundle, current_weather, rain_nowcast, rain_now, not compact)
+            weather_bundle, current_weather = self._with_cloud_image(lat, lon, now_s, weather_bundle, current_weather, rain_nowcast, rain_now, 0 if compact else None)
         hourly_points = None
         medium_hourly = None
         pressure_history = None
@@ -3357,11 +3357,11 @@ class AggregatorService:
         current: Optional[CurrentWeather],
         rain: RainNowcast,
         rain_now: Optional[RainNow],
-        hours_served: bool = True,
+        hours_served: Optional[int] = None,
     ) -> tuple[dict[str, Any], Optional[CurrentWeather]]:
         """The weather of a place in metropolitan France with the clouds Meteosat sees now (ADR 0134), or the very same objects when they
-        do not apply. The bundle, which the caches share, is never changed: a copy is. ``hours_served``: whether the answer gives the hours
-        (EUMETSAT is named only for what the answer says)."""
+        do not apply. The bundle, which the caches share, is never changed: a copy is. ``hours_served``: how many hours from the one in
+        progress the answer gives, ``None`` for all (EUMETSAT is named only for what the answer says)."""
         if self.cloud_image is None or not in_france_box(lat, lon) or not dry_around(rain, rain_now):
             return bundle, current
         if current is not None and not is_sky(current):  # drizzle or fog now: its clouds stay with it
@@ -3373,7 +3373,8 @@ class AggregatorService:
         hours = bundle.get("hourly_all") or []
         if hours and not dry_now(hours, now_s):  # a compact answer read from Open-Meteo has none: its weather of now says enough
             return bundle, current
-        seen = hours_with(hours, share, now_s) if hours_served else hours
+        end = math.inf if hours_served is None else (now_s // 3600 + hours_served) * 3600
+        seen = [new if old.time_utc < end else old for old, new in zip(hours, hours_with(hours, share, now_s), strict=True)]
         sky = current_with(current, share) if current is not None else None
         if seen == hours and sky is current:
             return bundle, current
@@ -3461,7 +3462,7 @@ class AggregatorService:
                     current = _with_measured_rain(
                         current, rain_now, forecast_step_now(nowcast.start_utc, nowcast.rate_5m_mm_h, now_wall)
                     )
-                bundle, current = self._with_cloud_image(lat, lon, now_wall, bundle, current, nowcast, rain_now)
+                bundle, current = self._with_cloud_image(lat, lon, now_wall, bundle, current, nowcast, rain_now, hours)
             forecast, _ = (
                 split_hourly_series(list(bundle["hourly_all"]), reference_utc=now_s) if bundle.get("hourly_all") else (None, None)
             )
