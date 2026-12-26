@@ -319,6 +319,9 @@ from app.services.provider_history import ProviderHistory
 from app.services.rain_now import RainNow, forecast_step_now, measured_rain_now, weather_code_now
 from app.services.rain_soon import read_steps
 from app.services.storage_wal import DEFAULT_WATCHLIST_SEED, SQLiteWALStorage
+from app.services.temperature_mean_served import TemperatureMeanReader, TemperaturesOfModels, with_mean_temperature
+from app.services.temperature_mean_served import days_of as temperature_mean_days
+from app.services.temperature_mean_served import enabled as temperature_mean_enabled
 from app.services.towns_weather import TownsWeatherService, load_towns, self_hosted_forecast_url
 from app.services.travel import TravelService
 from app.services.travel_store import TravelStore
@@ -799,6 +802,8 @@ class AggregatorService:
         self.open_meteo = open_meteo or OpenMeteoCollector()
         # The rain of the next days in France told by several models (ADR 0125): off unless ``VIGIE_RAIN_MEAN`` is on, read at start.
         self.rain_mean = RainMeanReader(self.open_meteo) if rain_mean_enabled() and self.open_meteo.self_hosted else None
+        # The temperature of two of the next days in France as the mean of several models (ADR 0129): off unless ``VIGIE_TEMPERATURE_MEAN`` is on.
+        self.temperature_mean = TemperatureMeanReader(self.open_meteo) if temperature_mean_enabled() and self.open_meteo.self_hosted else None
         self.met_norway = met_norway or MetNorwayCollector()
         self.rainviewer = rainviewer or RainViewerCollector()
         self.marine = marine or OpenMeteoMarineCollector()
@@ -922,7 +927,7 @@ class AggregatorService:
         if meteofrance_weather is None and gateway_url is not None and meteo_weather_enabled_from_env():
             meteofrance_weather = MeteoFranceWeatherCollector(gateway_url, grid_deg=self.open_meteo.grid_deg)
         self.meteofrance_weather = meteofrance_weather
-        if meteofrance_weather is not None and self.rain_mean is not None:
+        if meteofrance_weather is not None and (self.rain_mean is not None or self.temperature_mean is not None):
             meteofrance_weather.with_later_hours = True
         uv_key, uv_problem = meteofrance_uv_key_from_env()
         if uv_problem is not None:
@@ -1892,12 +1897,13 @@ class AggregatorService:
             return None
         # Asked together: a cold point costs the slowest of them, not their sum. Open-Meteo's daily and hourly parts are the ones
         # the public fallback below would ask for anyway (same cache entries), so nothing is wasted when the gateway fails.
-        france, public_daily, uv, public_hourly, rain_of_models = await asyncio.gather(
+        france, public_daily, uv, public_hourly, rain_of_models, temperatures = await asyncio.gather(
             self.meteofrance_weather.fetch_point(lat, lon, elevation_m=elevation_m, grid_deg=grid_deg),
             _or_none(self.open_meteo.fetch_daily(lat, lon, elevation_m=elevation_m)),
             self._uv_grids(),
             _or_none(self.open_meteo.fetch_hourly(lat, lon, elevation_m=elevation_m, expired_fallback=False)) if include_hourly else _none_coro(),
             self._rain_of_models(lat, lon),
+            self._temperatures_of_models(lat, lon) if elevation_m is None else _none_coro(),
             return_exceptions=True,
         )
         if isinstance(france, BaseException):
@@ -1928,6 +1934,9 @@ class AggregatorService:
             ),
             hourly_part,
         )
+        if bundle is not None and isinstance(temperatures, TemperaturesOfModels):
+            french_hours = [*(france.get("hourly_all") or []), *(france.get("later_hours") or [])]
+            bundle = with_mean_temperature(bundle, temperatures, french_hours, france.get("elevation_m"), clock.wall())
         if bundle is None or not isinstance(rain_of_models, tuple):
             return bundle
         return with_mean_rain(bundle, *rain_of_models, france.get("later_hours") or [], clock.wall())
@@ -1940,6 +1949,15 @@ class AggregatorService:
         cell = snap_to_grid(lat, lon, self.open_meteo.grid_deg)
         forecast, chance = await asyncio.gather(self.rain_mean.at(*cell), self.open_meteo.rain_chance.at(*cell))
         return forecast, chance
+
+    async def _temperatures_of_models(self, lat: float, lon: float) -> Optional[TemperaturesOfModels]:
+        """What the models of the mean say of the temperature of a place of France (ADR 0129); ``None`` elsewhere, when it is switched off and out
+        of its season (nothing is asked then)."""
+        if self.temperature_mean is None or not temperature_mean_days(clock.wall(), 7200):  # summer time at both ends of the season
+            return None
+        if "FR" not in self.vigilances.countries.countries_for_point(lat, lon):
+            return None
+        return await self.temperature_mean.at(*snap_to_grid(lat, lon, self.open_meteo.grid_deg))
 
     async def _overseas_bundle(self, lat: float, lon: float, include_hourly: bool = False) -> Optional[dict[str, Any]]:
         """The weather of a point of the overseas territories from AROME-OM (``merge_overseas_bundle``); ``None`` when this is not configured,
