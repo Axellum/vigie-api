@@ -554,6 +554,7 @@ async def _or_none(awaitable: Awaitable[T]) -> Optional[T]:
 # nine nodes of 0.02°; near a border the nearest ones may be in no zone (Halluin, 2026-12-18: the third).
 CELL_PART_MAX_NODES = 3
 CELLS_IN_NO_ZONE_MAX = 4096  # the cells of the coast remembered as holding no zone; past it the memory starts again
+NODE_JUST_ASKED_S = 60.0  # an answer of the node this recent was given in the same state of VigiEau as the rest of the cell
 
 
 def _grid_values(low: float, high: float, step: float) -> list[float]:
@@ -1093,8 +1094,8 @@ class AggregatorService:
         self.hubeau_piezometry = hubeau_piezometry or HubEauPiezometryCollector()
         self.vigicrues = vigicrues or VigicruesCollector()
         self.vigieau = vigieau or VigiEauCollector()
-        # The cells of the coast read without a zone, and until when (monotonic) they are not read again (``_drought_at_node``).
-        self._cells_in_no_zone: dict[tuple[float, float, float], float] = {}
+        # The cells of the coast read without a zone, with the answer of their node they were read with (``_drought_at_node``).
+        self._cells_in_no_zone: dict[tuple[float, float, float], VigiEauZonesResult] = {}
         self.slf_avalanche = slf_avalanche or SLFAvalancheCollector()
         self.euregio_avalanche = euregio_avalanche or EuregioAvalancheCollector()
         # NVE's avalanche warnings for Norway: one request for every region, asked when a client asks for a point in one of them.
@@ -2388,27 +2389,31 @@ class AggregatorService:
         restriction", as for a point of a department checked and free of any (Dinard, 2026-12-26: "no restriction" in a town in crisis).
         Inland the node is on the ground, and its answer without a zone is VigiEau's word: nothing more is asked.
 
-        A cell read without a zone is not read again for as long as an answer of VigiEau is kept: the nodes without a zone say
-        "unavailable", which the collector keeps five minutes only. When the part of the cell cannot be read, a node on the ground keeps
-        its answer; for a node in the water the failure is raised, never "no restriction"."""
+        A cell read without a zone is not read again while the answer of its node is the one it was read with: the nodes without a zone
+        say "unavailable", which the collector keeps five minutes only. It is remembered only when the node was asked in the same
+        minute and says "no restriction": an older answer says nothing of the health of VigiEau now, and an empty answer of a bad
+        moment would hide a zone for an hour. When the part of the cell cannot be read, a node on the ground keeps its answer; for a
+        node in the water the failure is raised, never "no restriction"."""
+        asked_at = clock.monotonic()
         fetched = await self.vigieau.fetch_point(lat, lon)
         if cell is None or fetched.value.zones or not self._cell_reaches_the_sea(lat, lon, cell):
             return None, fetched
-        key, now = (lat, lon, cell), clock.monotonic()
-        if now < self._cells_in_no_zone.get(key, now):
+        key = (lat, lon, cell)
+        if not fetched.stale and self._cells_in_no_zone.get(key) is fetched.value:
             return None, fetched
         try:
-            found = await self._drought_of_cell_part(lat, lon, cell)
+            found = await self._drought_of_cell_part(lat, lon, cell, old_none_is_a_failure=True)
         except CollectorUnavailableError:
             if self._in_the_water(*snap_to_grid(lat, lon, self.vigieau.grid_step_deg)):
                 raise
             return None, fetched
         if found is not None:
             return found
-        if fetched.value.status == "confirmed_none":  # else VigiEau may be unwell: read again with the node
+        just_asked = not fetched.stale and self.vigieau.point_stored_since(lat, lon, asked_at - NODE_JUST_ASKED_S)
+        if just_asked and fetched.value.status == "confirmed_none":
             if len(self._cells_in_no_zone) >= CELLS_IN_NO_ZONE_MAX:
                 self._cells_in_no_zone.clear()
-            self._cells_in_no_zone[key] = now + self.vigieau.ttl_seconds
+            self._cells_in_no_zone[key] = fetched.value
         return None, fetched
 
     def drought_cell_nodes(self, lat: float, lon: float, cell: float) -> list[DroughtCellPart]:
@@ -2429,16 +2434,19 @@ class AggregatorService:
         return [DroughtCellPart(lat=node_lat, lon=node_lon, country=country) for _, node_lat, node_lon, country in found]
 
     async def _drought_of_cell_part(
-        self, lat: float, lon: float, cell: float
+        self, lat: float, lon: float, cell: float, *, old_none_is_a_failure: bool = False
     ) -> Optional[tuple[DroughtCellPart, Fetched[VigiEauZonesResult]]]:
         """VigiEau's answer in the covered part of the cell of a node outside its territories, or in the water: at the nearest nodes of its grid there
         (``CELL_PART_MAX_NODES`` at most, each asked alone), the first VigiEau places in a zone. An answer without a zone
         is never taken: VigiEau says the same of a point outside France, so it would turn "not known" into "no restriction". None when
-        no node is in a zone; a request that fails raises, as for a position."""
+        no node is in a zone; a request that fails raises, as for a position, and with ``old_none_is_a_failure`` so does one whose old
+        answer without a zone is served in its place."""
         for part in self.drought_cell_nodes(lat, lon, cell)[:CELL_PART_MAX_NODES]:
             fetched = await self.vigieau.fetch_point(part.lat, part.lon, with_commune=False)
             if fetched.value.zones:
                 return part, fetched
+            if fetched.stale and old_none_is_a_failure:
+                raise CollectorUnavailableError("VigiEau did not answer for a part of the cell")
         return None
 
     async def get_short_term_safe(self, lat: float, lon: float) -> Optional[ShortTerm]:

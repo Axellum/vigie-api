@@ -104,9 +104,10 @@ The other side of the choice: in a cell of the coast, a node on the ground in no
 place free of any restriction may read its neighbour's. The bundled borders are too coarse to do better (the nodes of Cancale,
 Perros-Guirec, Douarnenez and Boulogne-sur-Mer are "on the ground" there), and `cell_part` says where the answer was read.
 
-A cell of the coast with no zone costs up to three requests more an hour: that no zone was found is remembered as long as an answer of
-VigiEau, whose nodes without a zone are otherwise kept five minutes. It is not remembered while the node itself is `unavailable`. When
-the part of the cell cannot be read, a node on the ground keeps its answer, and a node in the water has none: it never says "no
+A cell of the coast with no zone costs up to three requests more an hour: that no zone was found is remembered as long as the
+answer of the node it was read with, while the nodes without a zone are otherwise kept five minutes. It is remembered only when that
+node was asked in the same minute and says `confirmed_none`, so that an empty answer of a bad moment of VigiEau does not hide a zone for
+an hour. When the part of the cell cannot be read, or only an old answer without a zone stands in for it, a node on the ground keeps its answer, and a node in the water has none: it never says "no
 restriction".
 
 Left as it is: a client that sends a cell of 0.01 degree, which mostly holds no other node of VigiEau's grid (the Android app), and a

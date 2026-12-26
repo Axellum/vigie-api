@@ -29,7 +29,7 @@ import httpx
 import pytest
 
 from app.collectors.avalanches import get_euregio_index, parse_euregio_json
-from app.collectors.base import Fetched
+from app.collectors.base import CollectorUnavailableError, Fetched
 from app.collectors.grid import coord_str, snap_to_grid
 from app.collectors.meteofrance_bra import MeteoFranceBRACollector
 from app.collectors.vigieau import VigiEauCollector
@@ -356,6 +356,50 @@ async def test_a_cell_of_the_coast_without_any_zone_keeps_the_answer_of_its_node
     sim_clock.advance(301)  # past the hour, all is read again
     await service.get_drought_zones(lat=DINARD_NODE[0], lon=DINARD_NODE[1], cell=CELL)
     assert provider.count == 10
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad_moment", ["empty after the node", "empty with the node", "failing"])
+async def test_a_bad_moment_of_vigieau_does_not_hide_a_zone_for_an_hour(tmp_path: Path, sim_clock: SimClock, bad_moment: str) -> None:
+    """The zone of Dinard is back in the answer five minutes after VigiEau gives it again, not when the hour of the node ends."""
+    state = "well"
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        params = request.url.params
+        node, zone = (params["lat"], params["lon"]), ("48.64", "-2.06")
+        if state == "failing" and node == zone:
+            return httpx.Response(500)
+        if state == "well" and node == zone:
+            return _vigieau_at_dinard(request)
+        # Unwell, VigiEau answers 200 without a zone nor a date, with a commune too.
+        confirms = "commune" in params and state != "empty with the node"
+        name = "zones_v2_lyon_latlon_commune.json" if confirms else "zones_v2_lyon_latlon.json"
+        return httpx.Response(200, content=(VIGIEAU / name).read_bytes())
+
+    service = make_service(tmp_path / "bad.db", vigieau=VigiEauCollector(http_client=Provider(answer=answer).client()))
+
+    async def read() -> tuple[str, Any]:
+        detail = await service.get_drought_zones(lat=DINARD_NODE[0], lon=DINARD_NODE[1], cell=CELL)
+        return detail.status, detail.max_level
+
+    if bad_moment == "empty after the node":
+        await service.get_drought_zones(lat=DINARD_NODE[0], lon=DINARD_NODE[1])  # the node alone, well before the bad moment
+        sim_clock.advance(40 * 60)
+        state = bad_moment
+        await read()
+    elif bad_moment == "empty with the node":
+        state = bad_moment
+        assert (await read())[0] == "unavailable"
+    else:
+        state = "no zone yet"
+        assert (await read())[0] == "confirmed_none"
+        sim_clock.advance(61 * 60)
+        state = bad_moment
+        with pytest.raises(CollectorUnavailableError):  # the old "no zone" of the ground does not vouch for a node in the water
+            await read()
+    state = "well"
+    sim_clock.advance(301)
+    assert await read() == ("available", "vigilance")
 
 
 @pytest.mark.asyncio
