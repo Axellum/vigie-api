@@ -134,7 +134,7 @@ class DroughtCellPart(BaseModel):
 
 CELL_PART_DESCRIPTION = (
     "Set only when `cell` was given and the position is outside VigiEau's territories while its cell reaches into one, or in "
-    "no zone in a cell of the coast: the answer was read at this node of the covered part of the cell, and may not be the zone of every point of the cell. With a `cell` of 0.01 the node may lie up to 0.03° from the position, outside the cell. Null otherwise."
+    "no zone in a cell of the coast: the answer was read at this node of the covered part of the cell, and may not be the zone of every point of the cell. With a `cell` of 0.01 the node may lie up to 0.03° from the position in latitude and in longitude, outside the cell. Null otherwise."
 )
 
 
