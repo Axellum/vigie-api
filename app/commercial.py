@@ -629,6 +629,18 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-29",
         ),
         CommercialUse(
+            "meteofrance_snow_posts",
+            "allowed",
+            "Licence Ouverte 2.0 (Etalab), as the page of the dataset on data.gouv.fr states it (read on 2026-12-26): reuse, commercial "
+            "included, with the source named, the date of the data given and the data not altered. The choice of the posts and their "
+            "distance are Vigie's.",
+            (
+                "https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-quotidiennes",
+                "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+            ),
+            "2026-12-26",
+        ),
+        CommercialUse(
             "georisques",
             "allowed",
             "Licence Ouverte 2.0 (Etalab), as the terms of use of Géorisques state it (CGU, « Propriété intellectuelle », read on 2026-11-29): "

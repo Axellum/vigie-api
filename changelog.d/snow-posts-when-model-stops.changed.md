@@ -1,0 +1,1 @@
+- Snow on the ground (`GET /v1/snow/depth`, `/v1/ski/snow-summary`): a snow model more than 14 days old is no longer shown; `/v1/snow/depth` then gives the dated readings of the climatological posts of Météo-France near the place (`measures`).

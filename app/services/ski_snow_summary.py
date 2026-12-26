@@ -25,7 +25,7 @@ from app.etag import etag_of
 from app.models.beaches import SkiArea
 from app.models.ski_snow_summary import SnowModelStatus
 from app.services import beaches, ski_snowfall
-from app.services.snow import CREDIT_MODEL, levels_between
+from app.services.snow import CREDIT_MODEL, levels_between, model_too_old
 
 CACHE_CONTROL = "public, max-age=900, stale-while-revalidate=3600"
 NOTE = "Massif flat-ground snow model depth, not piste snowpack and not resort opening status. Not for safety."
@@ -93,6 +93,7 @@ def serialize_summary(
     """Build and serialize the full snow-summary response as UTF-8 JSON bytes and its ETag."""
     items, osm_data_utc, ign_read_utc = _catalog_with_massifs()
     now = int(clock.wall())
+    shown = None if day is None or model_too_old(day.date, now) else day  # a model that stopped is not drawn (ADR 0132)
     rows: list[dict[str, Any]] = []
     for item in items:
         area = item.area
@@ -100,7 +101,7 @@ def serialize_summary(
             massif=item.massif_code,
             foot_m=area.foot_m,
             top_m=area.top_m,
-            day=day,
+            day=shown,
         )
         reading = snowfall_by_id.get(area.id) if snowfall_by_id is not None else None
         rows.append(
@@ -153,7 +154,7 @@ def serialize_summary(
     return body, etag_of(body)
 
 
-_CacheKey = tuple[Optional[str], Optional[int], Optional[str], int]
+_CacheKey = tuple[Optional[str], Optional[int], Optional[str], int, bool]
 _cache_lock = threading.Lock()
 _cached_key: Optional[_CacheKey] = None
 _cached_answer: Optional[tuple[bytes, str]] = None
@@ -189,6 +190,7 @@ async def answer(
         None if day is None else id(day),
         snowfall_etag,
         len(snowfall_by_id or ()),  # the readings grown too old leave one after the other
+        day is not None and model_too_old(day.date, clock.wall()),
     )
     with _cache_lock:
         if _cached_key == key and _cached_answer is not None:

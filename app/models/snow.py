@@ -38,6 +38,18 @@ class SnowStation(BaseModel):
     fresh_cm: Optional[int] = Field(default=None, ge=0, description="Fresh snow the station reported; null when it gave none")
 
 
+class SnowMeasure(BaseModel):
+    """A depth of snow written down by a climatological post of Météo-France, given when the snow model has stopped (ADR 0132)."""
+
+    name: str = Field(description="The post's name as Météo-France writes it")
+    lat: float
+    lon: float
+    elevation_m: int
+    distance_km: float = Field(description="From the position asked, calculated by Vigie")
+    observed_utc: int = Field(description="The day of the reading at 06:00 UTC (epoch seconds)")
+    depth_cm: int = Field(ge=0, description="Depth of snow on the ground at the post")
+
+
 class SnowDepthResponse(BaseModel):
     """The snow on the ground from the base to the top of a place: the snow model of its massif, and the nearest snow station that measured."""
 
@@ -55,6 +67,11 @@ class SnowDepthResponse(BaseModel):
         default=None,
         description="The nearest snow station within 15 km, that measured in the last 36 hours, at an altitude between the base and the top "
         "(300 m of margin); null when none did",
+    )
+    measures: list[SnowMeasure] = Field(
+        default_factory=list,
+        description="Only when the model is more than 14 days old or cannot be read (`levels` is then empty): up to 3 readings of "
+        "climatological posts within 15 km, at most 3 days old, between the base and the top (300 m of margin), the highest first",
     )
     derived: list[str] = Field(default_factory=list, description="The fields worked out by Vigie")
     note: Optional[str] = None
