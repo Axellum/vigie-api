@@ -42,6 +42,10 @@ curl "https://vigie.auxfilsdesidees.fr/v1/vigilances/countries"                #
 C'est un petit serveur personnel, avec une limite par adresse : de quoi essayer l'API ou alimenter un écran chez
 soi, pas de quoi bâtir un service. Pour ça, [lancez la vôtre](#lancer) (image Docker, ou Python sous Windows et Linux).
 
+Vous utilisez l'API Vigie dans un projet ? [Dites-le-nous dans une issue](https://github.com/Axellum/vigie-api/issues), si vous le
+voulez bien : cela aide à savoir à quoi elle sert, et à quoi faire attention quand quelque chose change. Les issues sont publiques :
+n'y mettez ni clé ni la position de votre maison.
+
 ## Ce qu'elle rassemble
 
 Elle rassemble des dangers naturels dans le monde (séismes, tsunamis, volcans, cyclones, tornades,
