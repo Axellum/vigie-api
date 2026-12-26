@@ -5,8 +5,9 @@ one (``GET /v1/tides``), that is one request per beach in view. Here the 3,624 b
 out together: the same tide as ``GET /v1/tides`` at the point of the beach (the harmonic constants of the REFMAR gauge that covers it,
 else the cells of FES2022b around it, ADR 0105), its turns only, over two days and more.
 
-Beaches of one gauge share one curve, so the curves are listed apart and a beach names its own. A beach inland has no curve, nor has
-one with no sea cell near: ``null``, never a tide borrowed from elsewhere. A coast that hardly has a tide keeps its small figures:
+Beaches of one gauge share one curve, so the curves are listed apart and a beach names its own. Only a beach that faces the open sea
+(``exposure``, ADR 0131) has a curve: the tide of the ocean is not that of a marine lake or a lagoon, and the clients show the waves of
+the open sea with the tide. A beach inland has none, nor has one with no sea cell near: ``null``, never a tide borrowed from elsewhere. A coast that hardly has a tide keeps its small figures:
 whether they are worth drawing is the client's choice.
 
 Nothing is asked of a provider. The answer is worked out once per ``STEP_S`` and kept serialized.
@@ -68,7 +69,7 @@ class _Coast:
 def _coast() -> _Coast:
     """Which constants each beach reads. They depend on the bundled files only: worked out once."""
     model = tides.model()
-    by_the_sea = {entry.beach.id for entry in beaches.beach_entries() if entry.beach.water == "sea"}
+    facing_the_sea = {entry.beach.id for entry in beaches.beach_entries() if entry.beach.exposure == "open"}
     curves: list[_Curve] = []
     of_gauge: dict[str, int] = {}
     rows: list[tuple[str, float, float, Optional[int]]] = []
@@ -76,7 +77,7 @@ def _coast() -> _Coast:
         if town.kind != towns_weather.KIND_BEACH or town.place_id is None:
             continue
         number: Optional[int] = None
-        if town.place_id in by_the_sea:
+        if town.place_id in facing_the_sea:
             gauge = tides.harmonic_station_for(town.lat, town.lon)
             if gauge is not None:
                 if gauge.station_id not in of_gauge:

@@ -20,6 +20,12 @@ class Beach(BaseModel):
         "In France the distance is from the beach's point to the IGN's land and sea limit at high water; elsewhere from the beach's "
         "outline to OpenStreetMap's coastline"
     )
+    exposure: Optional[Literal["open", "sheltered"]] = Field(
+        None,
+        description="for a beach of France by the sea: `open` when it faces the open sea, `sheltered` in a marine lake, a lagoon, a ria or "
+        "a closed bay, where the waves and the tide of the open sea are not those of the beach (worked out by Vigie from the shape of the "
+        "coast); `null` when neither is sure, inland and in the other countries",
+    )
     distance_km: Optional[float] = Field(
         None, description="from the point asked with `near_lat` and `near_lon`; only then"
     )

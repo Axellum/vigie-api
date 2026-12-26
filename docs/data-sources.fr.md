@@ -937,6 +937,9 @@ tronçon entier de côte que la BD TOPO range comme une plage (« Côte d'Opale
 couvre sont gardés (France métropolitaine avec la Corse, Antilles françaises, Guyane, La Réunion, Mayotte, Saint-Pierre-et-Miquelon).
 `water` vaut `sea` à moins de 1 km de la limite terre-mer de l'IGN aux plus hautes eaux (`limite_terre_mer` de niveau `Plus hautes eaux`), `inland`
 sinon ; la Grande plage de Gâvres, un peu plus loin, est mise à `sea` à la main. Ces distances sont des réglages à nous.
+`exposure` dit si une plage de mer donne sur la mer ouverte : `open`, `sheltered` (un lac marin, une lagune, une ria, une baie fermée), ou `null`
+quand rien n'est sûr. Il est calculé d'après la forme de la même limite, et d'après les récifs d'OpenStreetMap aux Antilles, à La Réunion
+et à Mayotte, jamais d'après le nom ; 61 plages, dont 55 outre-mer, vues en eau calme sur les photographies aériennes de l'IGN n'en ont pas ([ADR 0131](decisions/0131-the-beaches-that-face-the-open-sea.md) (en anglais)).
 
 **Domaines skiables** : les `landuse=winter_sports` nommés d'OpenStreetMap avec un contour (une voie ou un multipolygone). Les remontées en service de la
 BD TOPO (`transport_par_cable` : téléskis, télésièges, télécabines et téléphériques, autres remontées et tapis roulants ; pas les câbles de marchandises

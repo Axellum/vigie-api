@@ -22,7 +22,7 @@ class BeachTidesResponse(BaseModel):
     fields: list[str] = Field(description="The columns of each row of `beaches`: place_id, lat, lon, curve")
     beaches: list[tuple[str, float, float, Optional[int]]] = Field(
         description="One row per beach of `GET /v1/towns/weather`, in its order: its `place_id`, its point, and the position of its curve in `curves` "
-        "(`null`: a beach of a lake or a river, or no tide known there)"
+        "(`null`: a beach of a lake or a river, one that does not face the open sea for sure, or no tide known there)"
     )
     derived: list[str]
     note: str
