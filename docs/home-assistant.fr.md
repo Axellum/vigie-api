@@ -324,12 +324,12 @@ Cette mesure, ces réponses, les normales et les verdicts d'un spot (`/v1/activi
 seulement quand une carte demande un spot à moins de 60 km, et gardés 30 minutes) vont à la carte du tableau de bord, pas à des
 entités : ils sont trop gros pour les attributs d'un état.
 
-**Pour la carte**, l'intégration répond à vingt-six commandes sur le WebSocket de Home Assistant lui-même : `vigie/card/entries`
+**Pour la carte**, l'intégration répond à vingt-sept commandes sur le WebSocket de Home Assistant lui-même : `vigie/card/entries`
 et `vigie/card/spots` (pour l'éditeur de la carte), `vigie/card/data` (ce que la carte montre pour une entrée, avec les
 verdicts de `spot`, un identifiant ou `auto` pour le spot le plus proche à moins de 20 km), `vigie/card/beach` (une plage de
 la page Mer : `spot`, n'importe quel spot de l'instance), `vigie/card/mountain` (une station de la page Montagne : `lat`,
 `lon`, et `top_m`, `base_m`, `ski_area` et `name`, tous facultatifs), `vigie/card/ski_areas` (les domaines skiables près d'une
-station, pour l'éditeur), `vigie/card/place` (la page Lieu), `vigie/card/map`, `vigie/card/places`, `vigie/card/towns`, `vigie/card/town_places` (les plages et domaines skiables de France d'un cadre, tirés du résumé des villes), `vigie/card/wind_field`, `vigie/card/tide_field`, `vigie/card/tide_ports`,
+station, pour l'éditeur), `vigie/card/place` (la page Lieu), `vigie/card/map`, `vigie/card/places`, `vigie/card/towns`, `vigie/card/towns_now` (le résumé des villes en entier), `vigie/card/town_places` (les plages et domaines skiables de France d'un cadre, tirés du résumé des villes), `vigie/card/wind_field`, `vigie/card/tide_field`, `vigie/card/tide_ports`,
 `vigie/card/wind`, `vigie/card/radar` et `vigie/card/basemap` (la page Carte), et `vigie/card/favorites`, `vigie/card/favorites/set` et
 `vigie/card/favorites/subscribe` (les plages gardées pour la page Mer), `vigie/card/saved_places`, `vigie/card/saved_places/set` et
 `vigie/card/saved_places/subscribe` (les lieux gardés depuis la page Carte), `vigie/card/data_at` (la carte montrée pour l'un
@@ -423,6 +423,14 @@ n'ajoute rien), puis les heures du modèle après elle, prises par leur heure. L
 quand les deux sont dessinées. Les autres moments de la barre et la fiche d'une ville lisent la maille en entier, comme avant. Le résumé
 est une requête de plus dans la zone générale de l'API d'un serveur public (300 par minute pour une adresse), pas dans celle de
 `/v1/points`.
+
+**Les villes restent à leur place quand la carte bouge.** La carte demande ce résumé en entier (`vigie/card/towns_now` : toutes les
+lignes, environ 4 900 mailles et 0,4 Mo sur le réseau de Home Assistant, une fois pour toutes les cartes de la page, puis seulement
+quand l'intégration en a un plus récent, reconnu à son `tag`), si bien qu'une ville où la carte arrive a aussitôt sa météo. Son nom
+s'affiche d'abord dans tous les cas, sa météo dès qu'elle est connue. Chaque ville a un zoom à partir duquel elle est dessinée, calculé
+une fois d'après l'importance des villes et la place de leurs pastilles, jamais d'après la vue : déplacer la carte n'en retire aucune,
+s'approcher ne fait qu'en ajouter, s'éloigner retire chacune une seule fois. Une intégration sans cette commande est interrogée pour
+les villes de chaque vue, comme avant.
 
 **Le vent de la page Carte** fait deux calques de plus, éteints au départ, allumés dans le menu des calques. **Le vent
 prévu**, dessiné en traînées qui bougent avec lui comme sur la carte du site : la carte demande la liste des grilles de

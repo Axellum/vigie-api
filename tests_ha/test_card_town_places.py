@@ -50,14 +50,12 @@ PLACES = r"""
   const map = { getZoom: () => zoom, project, getBounds: bounds, getSource: (id) => sources[id], hasImage: (id) => id in images, addImage: (id) => { images[id] = 1; },
     getStyle: () => ({ layers: [{ id: 'label_village', type: 'symbol', source: 'openmaptiles', 'source-layer': 'place' }] }),
     querySourceFeatures: (source, o) => (source === 'openmaptiles' && o.sourceLayer === 'place' ? features : []) };
-  let html = '';
-  const kids = [];
-  const box = { clientWidth: 400, clientHeight: 500, get children() { return kids; },
-    set innerHTML(h) { html = h; kids.length = 0; for (let n = h.split('<button').length - 1; n > 0; n--) kids.push({ style: {} }); } };
+  const box = townsBox(400, 500), kids = box.kids;
   const card = Object.create(VigieCard.prototype);
   Object.assign(card, { _gl: map, _lang: 'fr', _page: 'map', _mapBox: { querySelector: (s) => (s === '.carte-towns' ? box : null) },
     _config: { type: 'custom:vigie-card', entry_id: 'e1' }, _renderSoon() {}, _render() {},
     _hass: { callWS: async (m) => {
+      if (m.type === 'vigie/card/towns_now') throw { code: 'unknown_command' };
       asked.push(m);
       if (m.type === 'vigie/card/town_places') {
         if (i.old) throw { code: 'unknown_command' };
@@ -71,7 +69,7 @@ PLACES = r"""
   card._mapC = makeContext('fr', true, 480, { point: null }, { type: 'custom:vigie-card' });
   const settle = () => new Promise((r) => setTimeout(r, 0));
   const shot = () => ({ asked: asked.map((m) => (m.type === 'vigie/card/town_places' ? { bbox: m.bbox, kinds: m.kinds } : { at: m.at })),
-    ids: [...html.matchAll(/data-town="([^"]+)"/g)].map((m) => m[1]), labels: [...html.matchAll(/aria-label="([^"]+)"/g)].map((m) => m[1]), html });
+    ids: box.seen().map((k) => k.id), labels: box.seen().map((k) => k.label), html: box.html });
   const out = [];
   card._mapTowns(); await settle(); await settle();
   out.push(shot());
@@ -102,8 +100,7 @@ def test_the_beaches_and_ski_areas_are_pills_of_the_list_of_the_towns() -> None:
     first = run(PLACES, places(zoom=10))["out"][0]
     # one ask for the places around the view (twice the view), then one for the weather of the pills kept, as for towns
     assert first["asked"][0] == {"bbox": [-2.5, 42.125, -0.5, 44.625], "kinds": ["ski_area", "beach"]}
-    # the towns of the background drawn at once, then again with the places once they came
-    assert [a for a in first["asked"] if "at" in a] == [{"at": [[43.5, -1.45], [43.4, -1.65]]}, {"at": [[43.5, -1.45], [43.4, -1.65], [43.05, -1.05]]}]
+    assert [a for a in first["asked"] if "at" in a] == [{"at": [[43.5, -1.45], [43.4, -1.65], [43.05, -1.05]]}]
     # Bayonne first (a town), the village of Ciboure, then the ski area of Iraty; a place never takes a town's room, so the beach
     # of Hendaye, whose pill would touch Ciboure's, is left out, as the beach of the Corsaires, which touches Bayonne's
     assert first["ids"] == ["Baiona@43.520,-1.475", "Ciboure@43.380,-1.670", IRATY[0]]

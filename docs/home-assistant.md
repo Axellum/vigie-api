@@ -318,11 +318,11 @@ is the place's (summer time may have started or ended by then), else in UTC. Tha
 spot (`/v1/activities/{spot_id}`, read only when a card asks for a spot within 60 km, and kept 30 minutes) go to the dashboard
 card, not to entities: they are too large for the attributes of a state.
 
-**For the card**, the integration answers twenty-six commands on Home Assistant's own WebSocket: `vigie/card/entries` and
+**For the card**, the integration answers twenty-seven commands on Home Assistant's own WebSocket: `vigie/card/entries` and
 `vigie/card/spots` (for the card's editor), `vigie/card/data` (what the card shows for one entry, with the verdicts of
 `spot`, an identifier or `auto` for the nearest spot within 20 km), `vigie/card/beach` (a beach of the Sea page: `spot`, any
 spot of the instance), `vigie/card/mountain` (a station of the Mountain page: `lat`, `lon`, and `top_m`, `base_m`, `ski_area` and `name`,
-all optional), `vigie/card/ski_areas` (the ski areas near a station, for the editor), `vigie/card/place` (the Place page), `vigie/card/map`, `vigie/card/places`, `vigie/card/towns`, `vigie/card/town_places` (the beaches and ski areas of France in a box, from the summary of the towns), `vigie/card/wind_field`, `vigie/card/tide_field`, `vigie/card/tide_ports`, `vigie/card/wind`, `vigie/card/radar` and `vigie/card/basemap` (the Map page), and `vigie/card/favorites`, `vigie/card/favorites/set`
+all optional), `vigie/card/ski_areas` (the ski areas near a station, for the editor), `vigie/card/place` (the Place page), `vigie/card/map`, `vigie/card/places`, `vigie/card/towns`, `vigie/card/towns_now` (the summary of the towns whole), `vigie/card/town_places` (the beaches and ski areas of France in a box, from the summary of the towns), `vigie/card/wind_field`, `vigie/card/tide_field`, `vigie/card/tide_ports`, `vigie/card/wind`, `vigie/card/radar` and `vigie/card/basemap` (the Map page), and `vigie/card/favorites`, `vigie/card/favorites/set`
 and `vigie/card/favorites/subscribe` (the beaches kept for the Sea page), `vigie/card/saved_places`, `vigie/card/saved_places/set` and
 `vigie/card/saved_places/subscribe` (the places kept from the Map page), `vigie/card/data_at` (the card shown for one of them:
 `lat`, `lon`), and `vigie/card/stations`, `vigie/card/stations/set` and `vigie/card/stations/subscribe` (the stations kept for the
@@ -419,6 +419,13 @@ kept at once and reads it again behind), the pill is drawn from it, as on the we
 taken by their time. The credit under the map names the sources of both when both are drawn. The other moments of the bar
 and the sheet of a town read the cell in full, as before. The summary is one more request of the API's general zone on a
 public server (300 a minute for an address), not of `/v1/points`'s.
+
+**The towns stay where they are when the map moves.** The card asks for that summary whole (`vigie/card/towns_now`: every row, about
+4,900 cells and 0.4 MB on Home Assistant's own network, once for every card of the page, then only when the integration holds a
+newer one, told by its `tag`), so that a town the map comes to has its weather at once. Its name is drawn first in any case, its
+weather when it is known. Each town has a zoom from which it is drawn, worked out once from the importance of the towns and the room
+of their pills, never from the view: moving the map takes none away, coming closer only adds some, going away takes each away once.
+An integration without this command is asked for the towns of each view, as before.
 
 **The wind of the Map page** is two more layers, off at first, turned on in the layers' menu. **The forecast wind**, drawn as
 trails that move with it as on the website's map: the card asks the list of the grids of the hour (`vigie/card/wind_field`,

@@ -8433,6 +8433,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .carte-towns{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
 .vigie-town{position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--s-ink);font-size:11px;font-weight:600;line-height:1;text-align:center}
 .vigie-town .tpl{display:flex;align-items:center;gap:3px;height:28px;box-sizing:border-box;padding:0 8px 0 3px;border:1px solid var(--s-line);border-radius:14px;background:color-mix(in srgb,var(--s-surface) 94%,transparent);box-shadow:0 1px 3px rgba(0,0,0,.22);white-space:nowrap;font-variant-numeric:tabular-nums}
+.carte-towns .vigie-town{animation:vt-in .16s linear;transition:opacity .16s linear,visibility .16s linear}.carte-towns .vigie-town.fresh .tpl{animation:vt-in .16s linear}@keyframes vt-in{from{opacity:0}}
+.carte-towns .out,.carte-towns .veil{opacity:0;visibility:hidden;pointer-events:none}.vigie-town .tpl.none{visibility:hidden}
 .vigie-town .pl-beach{--mark:#2f93d6;--band:#3f7f96}.vigie-town .pl-ski_area{--mark:#6f8fc6;--band:linear-gradient(#6f8fc6,#4d6ba6)}
 .vigie-town .pl-beach,.vigie-town .pl-ski_area{padding-left:0;border-color:var(--mark)}
 .vigie-town .pm{position:relative;align-self:stretch;flex:none;box-sizing:border-box;width:27px;padding-left:3px;display:flex;align-items:center;justify-content:center;gap:1px;border-radius:13px 0 0 13px;background:var(--band);overflow:hidden}
@@ -8825,7 +8827,7 @@ function mapCredit(c) {
 
 // ------------------------------------------------------------------------------------------------ the weather of the towns
 // The pills of the website's home map (its "Weather" layer, vigie-web#164, sketch B of 2026-11-28), drawn the same way: for each
-// town the background names in view (40 at most, the most important first, none over another), the sky and the temperature in
+// town the background names in view (the most important first, none over another), the sky and the temperature in
 // its colour; a drop and the millimetres when rain is due within 3 hours; the gust when the wind blows hard. A bar picks the
 // moment shown; a touch opens the town's sheet. The weather comes through the integration (`vigie/card/towns`), which asks the
 // instance's `/v1/points` for every screen of the house at the pace the public server allows (`towns.py`).
@@ -8940,6 +8942,8 @@ const MAP_LAYERS_ON = { towns: true }; // the layers shown at first
 const MAP_LAYERS_KEY = 'vigie-card-map-layers'; // the layers chosen, kept by the browser of each screen
 const townsKept = new Map(); // `entry|cell`: { at, weather, readAt } of the towns read, for every card of the page
 const townsNowKept = new Map(); // `entry|cell`: { at, row } of the summary of the towns, the moment "now" only
+const townsAllKept = new Map(); // `entry`: the whole summary (`vigie/card/towns_now`): { rows, of its cells, tag, at, nextAt, attribution, asking }
+let townsRev = 0; // counts the changes of what is kept of the towns: their pills are worked out again when it moved
 const TOWN_NOW_MAX_S = 2 * 3600; // a row of the summary read longer ago draws nothing (vigie-web `TOWNS_NOW_MAX_AGE_S`)
 function townCell(lat, lon) {
   const snap = (v) => Math.round(Math.round(v / TOWN_GRID) * TOWN_GRID * 1e4) / 1e4 + 0;
@@ -8953,6 +8957,7 @@ const cellKey = (cell) => `${cell[0].toFixed(2)},${cell[1].toFixed(2)}`;
 // row alone keeps no forecast here, so that another moment or its sheet asks for it. `readAt` is when the instance was read for it
 // (`age_s` of the integration, which serves a cell it kept at once and reads it again behind; without it, when it came).
 function keepTowns(key, towns, at, withNow = false) {
+  townsRev++;
   for (const t of towns) {
     if (!t || !num(t.lat) || !num(t.lon)) continue;
     const k = `${key}|${cellKey([t.lat, t.lon])}`, was = townsKept.get(k);
@@ -8963,6 +8968,16 @@ function keepTowns(key, towns, at, withNow = false) {
     if (t.weather && typeof t.weather === 'object') townsKept.set(k, { at, weather: t.weather, readAt: num(t.age_s) && t.age_s > 0 ? at - t.age_s * 1000 : at });
     else townsKept.set(k, { at: was?.weather ? was.at : at, weather: was?.weather || null, readAt: was?.weather ? was.readAt : at }); // kept as it was, asked again when it says
   }
+}
+// The row of the summary kept for a cell: the one of the whole summary, or of a later answer about the towns of a view.
+function townRow(key, k) {
+  const all = townsAllKept.get(key), row = all?.rows.get(k), one = townsNowKept.get(`${key}|${k}`);
+  return row && !(one && one.at > all.at) ? { at: all.at, row } : one;
+}
+// Until when a cell needs no question: that of what is kept of it, its row too for the moment "now".
+function townHeldUntil(key, k, withNow) {
+  const e = townsKept.get(`${key}|${k}`), s = withNow ? townRow(key, k) : null;
+  return Math.max(e ? e.at + TOWN_FRESH_MS : 0, s ? s.at + TOWN_FRESH_MS : 0);
 }
 // A town of the background (OpenMapTiles' `place` layer): its name as the map writes it, in the card's language when the tiles
 // have it; null for a country, a region, a suburb or a hamlet (vigie-web `townOf`).
@@ -9050,11 +9065,61 @@ function townReadNow(row, nowS) {
 function townsStaleAt(key, cellKeys, at) {
   let soonest = Infinity;
   for (const k of cellKeys) {
-    const e = townsKept.get(`${key}|${k}`), end = e?.weather && townsNowKept.has(`${key}|${k}`) ? (e.readAt ?? e.at) + TOWN_FRESH_MS + 1 : Infinity;
+    const e = townsKept.get(`${key}|${k}`), end = e?.weather && townRow(key, k) ? (e.readAt ?? e.at) + TOWN_FRESH_MS + 1 : Infinity;
     if (end > at) soonest = Math.min(soonest, end);
   }
   return soonest;
 }
+// The zoom each town comes in at, `minz`, as if the map came closer from the whole world: from the one it is named from (`from`),
+// once its pill has room beside those already there, the most important first (`list`: in that order; `x`, `y`: where it is at `zoom`,
+// px; `w`, `h`: its pill). It hangs on the towns alone, never on the view: a map that moves takes no town away, and one that comes
+// closer only adds some, since what is apart only gets farther apart. The beaches and the ski areas come after every town and leave it
+// its room: each has the zooms at which one more important is in its place too (`no`: from, to). The list, in the order it is drawn.
+const TOWN_REACH = 200, TOWN_STEP = 50, TOWN_TILL = 16; // px past which two pills never touch; steps of a zoom; the zoom past which none comes in
+function townZooms(list, zoom) {
+  const grids = [], steps = [], size = (z) => TOWN_REACH * 2 ** (zoom - z), cell = (x, y) => x * 4194304 + y;
+  const near = (t, z) => {
+    const grid = grids[z], s = size(z), x = Math.floor(t.x / s), y = Math.floor(t.y / s), found = [];
+    if (grid) for (let i = 0; i < 9; i++) found.push(...(grid.get(cell(x + (i % 3) - 1, y + Math.floor(i / 3) - 1)) || []));
+    return found;
+  };
+  // The zoom from which two pills no longer touch (the lower one's height parts them).
+  const apart = (t, k) => zoom + Math.min(Math.log2(((k.w + t.w) / 2 + TOWN_APART) / Math.abs(k.x - t.x)), Math.log2(((k.y > t.y ? k.h : t.h) + PILL_GAP) / Math.abs(k.y - t.y)));
+  const wait = (t, step) => { if (step <= TOWN_TILL * TOWN_STEP) (steps[step] ||= []).push(t); };
+  const enter = (t, z) => {
+    t.minz = z;
+    for (let at = Math.floor(z); at <= TOWN_TILL; at++) { const s = size(at), c = cell(Math.floor(t.x / s), Math.floor(t.y / s)), grid = (grids[at] ||= new Map()), had = grid.get(c); if (had) had.push(t); else grid.set(c, [t]); }
+  };
+  list.forEach((t, i) => { t.nth = i; t.no = []; t.minz = Infinity; if (!t.kind) wait(t, Math.ceil(t.from * TOWN_STEP)); });
+  for (let i = 0; i < steps.length; i++) {
+    const z = i / TOWN_STEP;
+    for (const t of (steps[i] || []).sort((a, b) => a.nth - b.nth)) {
+      const until = near(t, Math.floor(z)).reduce((far, k) => Math.max(far, apart(t, k)), z);
+      if (until > z) wait(t, Math.max(i + 1, Math.ceil(until * TOWN_STEP))); else enter(t, z);
+    }
+  }
+  for (const p of list) {
+    if (!p.kind) continue;
+    for (let at = Math.floor(p.from); at <= TOWN_TILL; at++) {
+      for (const k of near(p, at)) {
+        let from = Math.max(p.from, k.minz);
+        if (Math.floor(from) !== at) continue;
+        const to = apart(p, k);
+        // A place takes no room from another while a town has its own.
+        for (const [gone, back] of k.no) { if (gone >= to) break; if (gone > from) p.no.push([from, gone]); from = Math.max(from, back); }
+        if (to > from) p.no.push([from, to]);
+      }
+    }
+    let z = p.from;
+    for (const [from, to] of p.no.sort((a, b) => a[0] - b[0])) if (from <= z && z < to) z = to;
+    p.no = p.no.filter(([from]) => from > z);
+    if (z <= TOWN_TILL) enter(p, z);
+  }
+  return list.filter((t) => !t.kind).sort((a, b) => a.minz - b.minz || a.nth - b.nth).concat(list.filter((t) => t.kind));
+}
+const townFits = (t, z) => z >= t.minz && !t.no.some(([from, to]) => z >= from && z < to);
+// Whether a town out of the map at a zoom has its room again a little closer (a beach or a ski area gives it to a town for a while).
+const townSoon = (t, z) => t.from <= z && !townFits(t, z) && [t.minz, ...t.no.map((no) => no[1])].some((to) => to > z && to <= z + TOWN_SOON);
 // What a town shows at a moment (vigie-web `TownLayer`): at "now", its forecast read in full while it is fresh (read from the
 // instance less than `TOWN_FRESH_MS` ago, not merely received: a cell the integration kept is older), else the row of the summary
 // while it is not too old, else the forecast read before; at another moment, its forecast.
@@ -9083,6 +9148,17 @@ const mapButtonsBox = (c) => [0, 0, 46, c?.savedReady ? 90 : 46]; // the button 
 // counted from the bottom they hold to, so that it stays true when the height of the card changes.
 const partsRoom = (els) => els.filter((el) => el?.offsetWidth).map((el) => { const low = (el.offsetParent?.clientHeight || 0) - el.offsetTop - el.offsetHeight; return [el.offsetLeft, el.offsetLeft + el.offsetWidth, low + el.offsetHeight, low]; });
 const pillBox = (x, y, w, h = PILL_H) => [x - w / 2, y + PILL_POINT - h, x + w / 2, y + PILL_POINT];
+const TOWN_APART = 8; // px between two pills side by side at the zoom the second one comes in
+const TOWN_STAYS = 0.12; // of zoom: a town goes a little later than it came, so that a finger that hesitates does not make it blink
+const TOWN_BACK = 0.3; // of zoom: how much closer the map comes before a town that left in the same gesture is drawn again
+const TOWNS_AROUND = 0.35; // of the view: the towns this far around it are ready before they come in
+const TOWN_SOON = 0.6; // of zoom: a town this near to have its room may come once the weather of the others makes their pills narrower
+const TOWNS_KEPT = 4000; // of the towns the tiles named, held; past it, those far from the view are forgotten
+const TOWN_WET = { rain: 1, wind: null, low: null }; // the room of a town whose weather is not known: that of a wet one
+// The tile of a zoom a point is in, as the background names it.
+const tileKey = (z, lat, lon) => { const n = 2 ** z, r = (lat * Math.PI) / 180; return `${z}/${Math.floor(((lon + 180) / 360) * n)}/${Math.floor(((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2) * n)}`; };
+const inView = (p, W, H, share = 0) => p.x >= -W * share && p.y >= -H * share && p.x <= W * (1 + share) && p.y <= H * (1 + share); // or around it, by a share of its size
+const boxesOver = (a, b) => a[0] + 2 < b[2] - 2 && b[0] + 2 < a[2] - 2 && a[1] + 2 < b[3] - 2 && b[1] + 2 < a[3] - 2;
 const boxesTouch = (a, b) => a[0] < b[2] + PILL_GAP && b[0] < a[2] + PILL_GAP && a[1] < b[3] + PILL_GAP && b[1] < a[3] + PILL_GAP;
 const PILL_DROP = '<svg class="dr" viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1C6 1 1 7.5 1 10.5a5 5 0 0 0 10 0C11 7.5 6 1 6 1Z"/></svg>';
 const pillArrow = (from) => (num(from) ? `<svg class="ar" viewBox="0 0 16 16" style="transform:rotate(${Math.round(from + 180)}deg)" aria-hidden="true"><path d="M8 1.5 L12.5 12 L8 9.6 L3.5 12 Z"/></svg>` : '');
@@ -11195,7 +11271,7 @@ class VigieCard extends HTMLElement {
     this._keptOff = this._savedOff = this._stationsOff = this._placeOff = false;
     for (const [key, kept] of placesKept) if (kept.refused) placesKept.delete(key);
     if (this._townPlacesOff && this._townPlaces) this._townPlaces.kinds = []; // those around the view are asked again, the list held meanwhile
-    this._townsOff = this._townPlacesOff = this._townsNowOff = this._flowOff = this._windOff = this._tideOff = this._radarOff = false;
+    this._townsOff = this._townPlacesOff = this._townsNowOff = this._townsAllOff = this._flowOff = this._windOff = this._tideOff = this._radarOff = false;
     if (this._tidePorts?.off) this._tidePorts.at = 0;
     this._mapError = null;
   }
@@ -11227,6 +11303,7 @@ class VigieCard extends HTMLElement {
   _idle() {
     this._clockSync();
     if (this._page === 'map' && this._gl && this._mapLayersDrawn().towns && Date.now() >= (this._townsNextAt || Infinity) && !document.hidden) this._fetchTowns(true);
+    if (this._page === 'map' && this._gl && this._mapLayersDrawn().towns && !this._momentNow() && !document.hidden) this._fetchTownsNow();
     if (this._gl) { this._flowSync(); this._windSync(); this._tideSync(); this._radarSync(); } // the wind, the tide, the radar's images; stopped off the page
     if (this._page === 'map' && this._gl && !document.hidden) this._fetchMine(); // each cell at its own time
     const idle = this._config?.idle || 'return'; // a word it does not know (YAML) stays on the page, as it always did
@@ -11570,7 +11647,8 @@ class VigieCard extends HTMLElement {
   }
   // The credits of what the pills show: the towns and the places of the list while their layer is `drawn`, and the user's own places.
   _pillsCredit(drawn) {
-    return [...new Set([...(drawn ? [this._townsAttr, this._placesAttr] : []), ...this._ownMarksCredits()])].filter(Boolean).join(' ') || null;
+    const all = this._momentNow() ? null : townsAllKept.get(this._mapKey())?.attribution;
+    return [...new Set([...(drawn ? [all, this._townsAttr, this._placesAttr] : []), ...this._ownMarksCredits()])].filter(Boolean).join(' ') || null;
   }
   // A double click, a long press or a right click on the map: the weather of that point, in its sheet.
   _mapPick(lngLat) {
@@ -11971,7 +12049,6 @@ class VigieCard extends HTMLElement {
     this._roomKey = null;
     this._thinKey = null;
     this._townsKey = null; // a new style: the towns read again from its tiles
-    this._pillKey = null;
     this._placeSource = placeSourceOf(map); // known at once: the towns are read when it is loaded, not when the map rests
     this._mapThin();
     this._drawn = this._mapDrawKey();
@@ -12038,20 +12115,17 @@ class VigieCard extends HTMLElement {
         const text = mapPinText(c, s, act) || s.name || '';
         const n = s.now || {}, wind = (act === 'kite' || act === 'boat') && num(n.wind_from_deg), tide = MAP_TIDE[n.tide_trend]; // the arrow of the tide on every pin, as on the website
         const w = Math.round(26 + Math.min(text.length, 22) * 7.2 + (wind ? 16 : 0) + (tide ? 14 : 0));
-        const r = { x0: p.x - 9 - w, x1: p.x - 9, y0: p.y - 13, y1: p.y + 13 };
-        let right = true;
-        if (r.x0 < 4) { r.x0 = p.x + 9; r.x1 = p.x + 9 + w; right = false; }
+        const x0 = Math.max(4, p.x - 9 - w), r = { x0, x1: x0 + w, y0: p.y - 13, y1: p.y + 13 }; // to the left of its point, where the sea is; stopped by the side of the map, not thrown over the towns
         if (r.x1 > W - 4 || r.y0 < 2 || r.y1 > H - 2 - (this._mapFoot || 0) || (r.x0 < 50 && r.y0 < 50) || (this._mapTabs && boxesTouch(this._mapTabs, [r.x0, r.y0, r.x1, r.y1]))) continue; // nor under the layers' button, the views of the tides or the bar of moments
         if (s.id !== sel && (this._mineBoxes || []).some((q) => boxesTouch(q, [r.x0, r.y0, r.x1, r.y1]))) continue; // a place of the user's own comes first
         if (taken.some((q) => !(r.x1 + 4 < q.x0 || r.x0 > q.x1 + 4 || r.y1 + 3 < q.y0 || r.y0 > q.y1 + 3))) continue;
         taken.push(r);
-        room.push([s, w, 26, right ? 'right' : 'left', [right ? -9 : 9, 0]]);
+        room.push([s, w, 26, 'right', [Math.round(r.x1 - p.x), 0]]);
         const band = mapBand(s, act);
         const dot = `<span class="pd${band < 0 ? ' none' : ''}"${band < 0 ? '' : ` style="background:${S.q[band]}"`}></span>`;
         const arrowSvg = wind ? `<svg class="pi" viewBox="0 0 16 16" style="transform:rotate(${Math.round(n.wind_from_deg + 180)}deg)">${MAP_ARROW}</svg>` : '';
         const tideSvg = tide ? `<svg class="pi ptd" viewBox="0 0 16 16">${tide}</svg>` : '';
-        const at = right ? `right:${Math.round(W - r.x1)}px` : `left:${Math.round(r.x0)}px`;
-        html += `<button class="vigie-pin${s.id === sel ? ' selected' : ''}" data-pin="${esc(s.id)}" aria-label="${esc(s.name || s.id)}" style="${at};top:${Math.round(r.y0)}px">${dot}<span class="pt">${esc(text)}</span>${arrowSvg}${tideSvg}</button>`;
+        html += `<button class="vigie-pin${s.id === sel ? ' selected' : ''}" data-pin="${esc(s.id)}" aria-label="${esc(s.name || s.id)}" style="right:${Math.round(W - r.x1)}px;top:${Math.round(r.y0)}px">${dot}<span class="pt">${esc(text)}</span>${arrowSvg}${tideSvg}</button>`;
       }
     }
     for (const id of kept) {
@@ -12066,7 +12140,7 @@ class VigieCard extends HTMLElement {
     this._pinRoom = room;
     this._pinBoxes = room.map(([s, w, h, anchor, off]) => {
       const p = map.project([s.lon, s.lat]), x = p.x + off[0], y = p.y + off[1];
-      return anchor === 'right' ? [x - w, y - h / 2, x, y + h / 2] : anchor === 'left' ? [x, y - h / 2, x + w, y + h / 2] : [x, y - h, x + w, y];
+      return anchor === 'right' ? [x - w, y - h / 2, x, y + h / 2] : [x, y - h, x + w, y];
     });
     this._mapRoom([...room, ...(this._mineRoom || []), ...(this._windRoom || []), ...(this._townRoom || []), ...(this._portRoom || [])]);
   }
@@ -12079,7 +12153,7 @@ class VigieCard extends HTMLElement {
       if (!map.hasImage(img)) map.addImage(img, { width, height: h, data: new Uint8Array(width * h * 4) });
       return { type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] }, properties: { img, anchor, off } };
     });
-    const key = JSON.stringify(features.map((f) => [f.geometry.coordinates, f.properties.img, f.properties.anchor]));
+    const key = JSON.stringify(features.map((f) => [f.geometry.coordinates, f.properties.img, f.properties.anchor, map.isMoving?.() ? 0 : f.properties.off])); // one a side stops shifts at each frame: told once the map rests
     if (key === this._roomKey) return;
     this._roomKey = key;
     source.setData({ type: 'FeatureCollection', features });
@@ -12102,7 +12176,6 @@ class VigieCard extends HTMLElement {
     if (kind !== 'point' && kind !== 'mine') { this._naming = null; this._removing = null; }
     if (kind) this._placesOpen = false;
     this._savedError = null;
-    this._pillKey = null; // the pill of the sheet is drawn chosen
     this._windKey = null;
     this._portKey = null;
     this._mapPanned = null;
@@ -12151,7 +12224,7 @@ class VigieCard extends HTMLElement {
     try { this._gl?.remove(); } catch (err) { /* already gone */ }
     this._mapSeen?.disconnect(); this._mapSeen = null; this._mapAway = false;
     this._gl = null; this._glReady = false; this._mapBox = null; this._drawn = null; this._shown = null;
-    clearTimeout(this._townsTimer); this._towns = []; this._pills = []; this._townsKey = null; this._pillKey = null; this._townRoom = []; this._pinRoom = []; this._pinBoxes = [];
+    clearTimeout(this._townsTimer); clearTimeout(this._townsSoon); clearTimeout(this._roomSoon); this._townsSoon = this._roomSoon = null; this._towns = []; this._pills = []; this._townsKey = null; this._townEls = null; this._townRoom = []; this._pinRoom = []; this._pinBoxes = [];
     this._mineRoom = []; this._mineBoxes = []; this._mineShown = []; this._mineKey = null; clearTimeout(this._mineTimer); clearTimeout(this._press?.timer); this._press = null;
     this._flowEngine?.destroy(); this._flowEngine = null; this._windShown = []; this._windBoxes = []; this._windRoom = []; this._windKey = null;
     this._tideStop(); this._tidePainter?.destroy(); this._tidePainter = null; this._tideDrawn = null; this._portRoom = []; this._portShown = []; this._portTaken = []; this._portKey = null; this._heldBack = false;
@@ -12199,7 +12272,7 @@ class VigieCard extends HTMLElement {
     if (!map || held === !!this._heldBack) return;
     this._heldBack = held;
     for (const id of ['bath-dot', 'place-dot', 'spot-dot', 'spot-label', 'bath-label']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', held ? 'none' : 'visible');
-    this._townsKey = null; this._windKey = null; this._pillKey = null;
+    this._townsKey = null; this._windKey = null;
     this._mapMineLayout(); this._mapPinsLayout(); this._mapWindLayout(); this._mapTowns(); this._mapTownsLayout();
     this._flowSync(); this._windSync(); this._radarSync();
   }
@@ -12220,59 +12293,92 @@ class VigieCard extends HTMLElement {
     this._render();
     if (id === 'tide' && on.tide) this._tideStepBack(); // once the map has the size it keeps
   }
-  // The towns read as soon as the background has the tiles of the view, whatever the other layers still load; not during a
-  // gesture (its end asks), nor before the first frame after it, until which a source answers for the view left.
-  _townsLoaded() {
-    const map = this._gl, id = this._placeSource;
-    if (!map || !id || this._page !== 'map' || map.isMoving?.()) return;
-    try { if (!map.isSourceLoaded(id)) return; } catch (err) { return; } // a style being changed
-    this._mapTowns();
+  // Whether the background has the tiles of the view (a source answers for the view left until the first frame after a gesture).
+  _townsReady() {
+    try { return !this._placeSource || this._gl.isSourceLoaded?.(this._placeSource) !== false; } catch (err) { return false; } // a style being changed
   }
-  // The towns the background names in view at this zoom, the most important first (the capital, the cities, the towns, the
-  // villages), none whose pill would touch another's (vigie-web `TownMarkers.inView`); their weather asked when one is new.
+  // The towns read as soon as the background has the tiles of the view, whatever the other layers still load; before that and
+  // during a gesture, those of the tiles that came, a few times a second.
+  _townsLoaded() {
+    const map = this._gl;
+    if (!map || !this._placeSource || this._page !== 'map') return;
+    if (!map.isMoving?.() && this._townsReady()) { this._mapTowns(); return; }
+    this._townsSoon ??= setTimeout(() => { this._townsSoon = null; if (this._page === 'map' && this._gl) this._mapTowns(); }, 150);
+  }
+  // The towns the tiles held name are known once and for all (`_townPool`), each with the zoom it is named from (that of the widest
+  // tile that has it, `_townTiles`: those read, so that the map shows the same towns whatever was seen before); which ones are drawn
+  // hangs on the zoom alone (`townZooms`). A town is told by its name and its place, which a tile rounds to its own zoom: the closest tile is right.
+  // The beaches and the ski areas in view come in the same list, once the towns there are known: a place never takes a town's room.
   _mapTowns() {
     const map = this._gl, box = this._mapBox?.querySelector('.carte-towns');
     if (!map || !box) return;
-    const W = box.clientWidth, H = box.clientHeight, zoom = map.getZoom(), seen = new Map();
     if (this._placeSource === undefined) this._placeSource = placeSourceOf(map);
-    const on = this._mapLayersDrawn().towns && !this._townsOff, source = on ? this._placeSource : null;
-    if (source && W && H) {
-      for (const f of map.querySourceFeatures(source, { sourceLayer: 'place' })) {
+    if (this._townsLang !== this._lang) { this._townsLang = this._lang; this._townPool = this._townTiles = null; } // named in the language of the card
+    const zoom = map.getZoom(), on = this._mapLayersDrawn().towns && !this._townsOff, pool = (this._townPool ??= new Map()), tiles = (this._townTiles ??= new Set());
+    if (!on || !box.clientWidth || !box.clientHeight) { this._mapTownsLayout(); return; }
+    let more = false;
+    if (this._placeSource) {
+      for (const f of map.querySourceFeatures(this._placeSource, { sourceLayer: 'place' })) {
         const p = f.properties || {}, cls = String(p.class);
-        if (!(cls in TOWN_FROM_ZOOM) || zoom < TOWN_FROM_ZOOM[cls] || f.geometry?.type !== 'Point' || typeof p.name !== 'string') continue;
+        if (num(f.tile?.z)) tiles.add(`${f.tile.z}/${f.tile.x}/${f.tile.y}`);
+        if (!(cls in TOWN_FROM_ZOOM) || f.geometry?.type !== 'Point' || typeof p.name !== 'string') continue;
         const town = townOf(p, f.geometry.coordinates, this._lang);
         if (!town) continue;
-        const xy = map.project([town.lon, town.lat]);
-        if (xy.x < 0 || xy.y < PILL_H || xy.x > W || xy.y > H) continue;
-        const id = `${p.name}@${town.lat.toFixed(3)},${town.lon.toFixed(3)}`;
-        if (seen.has(id)) continue;
-        seen.set(id, { id, name: town.name, lat: town.lat, lon: town.lon, x: xy.x, y: xy.y,
-          order: (p.capital === 2 ? 0 : 1) * 1e6 + TOWN_ORDER[cls] * 1e4 + (num(p.rank) ? p.rank : 99) * 10 });
+        const tile = num(f.tile?.z) ? f.tile.z : 0, from = Math.max(TOWN_FROM_ZOOM[cls], tile);
+        const same = pool.get(p.name) || [], had = same.find((x) => Math.abs(x.lat - town.lat) < 0.03 && Math.abs(x.lon - town.lon) < 0.04);
+        const order = (p.capital === 2 ? 0 : 1) * 1e6 + TOWN_ORDER[cls] * 1e4 + (num(p.rank) ? p.rank : 99) * 10;
+        if (!had) {
+          pool.set(p.name, [...same, { ...town, id: `${p.name}@${town.lat.toFixed(3)},${town.lon.toFixed(3)}`, of: p.name, from, order, tile }]);
+          more = true;
+          continue;
+        }
+        if (from < had.from) { Object.assign(had, { from, order }); more = true; }
+        if (tile > had.tile) { Object.assign(had, { lat: town.lat, lon: town.lon, tile }); more = true; }
       }
     }
-    if (on && W && H) { // the beaches and the ski areas in view, from their zoom, in the same list
-      const kinds = Object.keys(TOWN_PLACES).filter((k) => zoom >= TOWN_PLACES[k].from);
-      if (kinds.length) this._askTownPlaces(map, kinds);
+    const kinds = Object.keys(TOWN_PLACES).filter((k) => zoom >= TOWN_PLACES[k].from);
+    if (kinds.length) this._askTownPlaces(map, kinds);
+    if (kinds.length && this._townsReady()) {
+      const W = box.clientWidth, H = box.clientHeight;
       for (const p of this._townPlaces?.list || []) {
-        if (!kinds.includes(p.kind) || seen.has(p.id)) continue;
-        const xy = map.project([p.lon, p.lat]);
-        if (xy.x < 0 || xy.y < PILL_H || xy.x > W || xy.y > H) continue;
-        seen.set(p.id, { ...p, x: xy.x, y: xy.y, order: TOWN_PLACE_ORDER[p.kind] });
+        if (!kinds.includes(p.kind)) continue;
+        const had = pool.get(p.id)?.[0];
+        if (had ? had.lifts === p.lifts && had.drop === p.drop && had.name === p.name : !inView(map.project([p.lon, p.lat]), W, H)) continue;
+        pool.set(p.id, [{ ...p, of: p.id, from: TOWN_PLACES[p.kind].from, order: TOWN_PLACE_ORDER[p.kind] }]);
+        more = true;
       }
     }
-    const kept = [];
-    for (const t of [...seen.values()].sort(townsFirst)) {
-      const b = pillBox(t.x, t.y, pillWidth(null, t.name, bandWidth(t.kind, true)), t.kind ? PILL_TWO_H : PILL_H); // a place with its second line
-      if (kept.some((k) => boxesTouch(k.b, b))) continue;
-      kept.push({ t, b });
-      if (kept.length >= TOWNS_PER_ASK) break;
-    }
-    const key = kept.map((k) => k.t.id).join('|');
-    if (key === this._townsKey) return;
-    this._townsKey = key;
-    this._towns = kept.map(({ t }) => ({ id: t.id, name: t.name, lat: t.lat, lon: t.lon, ...(t.kind ? { kind: t.kind } : {}) }));
-    this._fetchTowns();
+    if (more) this._townList = null;
     this._mapTownsLayout();
+  }
+  // What the pill of a town shows at the moment chosen, and its size; the room of a wet one until its weather is known.
+  _townRead(t, m, key, nowS) {
+    const c = this._mapC, k = cellKey(townCell(t.lat, t.lon));
+    t.r = townAt(townsKept.get(`${key}|${k}`), townRow(key, k), m, nowS, Date.now(), t);
+    t.mark = t.kind ? placeAt(this._placeMarks?.get(t.id), t, m, nowS) : null;
+    t.line = t.mark ? placeLine(c, t, t.mark) : '';
+    t.h = t.line ? PILL_TWO_H : PILL_H;
+    t.w = pillWidth(t.r || TOWN_WET, t.name, bandWidth(t.kind, t.mark?.tide), null, t.line);
+  }
+  // The list of the towns known, with the zoom each is drawn from: worked out again when there are more of them, when their weather
+  // changed or at another moment.
+  _townsRank() {
+    const map = this._gl, key = this._mapKey(), at = this._momentNow(), stamp = `${key}|${at}|${townsRev}`;
+    if (this._townList && stamp === this._townsStamp) return;
+    this._townsStamp = stamp;
+    const nowS = Math.floor(Date.now() / 1000), m = townMoments(nowS)[at], zoom = map.getZoom(), pool = this._townPool || new Map();
+    let list = [...pool.values()].flat();
+    const place = (t) => { const p = map.project([t.lon, t.lat]); t.x = p.x; t.y = p.y; };
+    list.forEach(place);
+    if (list.length > TOWNS_KEPT && !map.isMoving?.()) {
+      const box = this._mapBox.querySelector('.carte-towns');
+      list = list.filter((t) => t.from < TOWN_FROM_ZOOM.town || inView(t, box.clientWidth, box.clientHeight, 3));
+      pool.clear();
+      for (const t of list) pool.set(t.of, [...(pool.get(t.of) || []), t]);
+    }
+    for (const t of list) this._townRead(t, m, key, nowS);
+    list.sort(townsFirst);
+    this._townList = townZooms(list, zoom);
   }
   // The beaches and the ski areas around the view (`vigie/card/town_places`): asked for a box twice the view when the view leaves
   // the one asked or a kind more is wanted (a beach, from a village's zoom), and when the integration said (`retry_s`).
@@ -12306,6 +12412,7 @@ class VigieCard extends HTMLElement {
     const list = ok ? townPlacesOf(answer) : this._townPlaces?.list || [], again = ok && num(answer.refresh_s) ? clamp(answer.refresh_s, 60, 86400) : 0;
     this._townPlaces = { box, kinds, list, retryAt: wait && !this._townPlacesOff ? Date.now() + 1000 * wait : 0, oldAt: again ? Date.now() + 1000 * again : Infinity };
     if (ok) for (const p of list) (this._placeMarks ||= new Map()).set(p.id, { tide: p.tide, sea: p.sea, snow: p.snow });
+    if (ok) townsRev++;
     if (ok) this._placesAttr = typeof answer.attribution === 'string' ? answer.attribution : null;
     clearTimeout(this._townPlacesTimer);
     if (this._townPlaces.retryAt || again) this._townPlacesTimer = setTimeout(() => { if (this._page === 'map') this._mapTowns(); }, 1000 * (this._townPlaces.retryAt ? wait : again) + 50);
@@ -12426,10 +12533,7 @@ class VigieCard extends HTMLElement {
     const key = this._mapKey(), now = Date.now(), cells = new Map(this._towns.map((t) => { const cell = townCell(t.lat, t.lon); return [cellKey(cell), cell]; }));
     const withNow = !this._momentNow() && !this._townsNowOff; // "now": the summary first
     // Until when each cell is fresh in what the cards keep (another card of the page may have read it).
-    const until = [...cells.keys()].map((k) => {
-      const e = townsKept.get(`${key}|${k}`), s = withNow ? townsNowKept.get(`${key}|${k}`) : null;
-      return Math.max(e ? e.at + TOWN_FRESH_MS : 0, s ? s.at + TOWN_FRESH_MS : 0);
-    });
+    const until = [...cells.keys()].map((k) => townHeldUntil(key, k, withNow));
     const old = until.some((u) => now > u);
     if (!old && !(due && now >= (this._townsNextAt || 0))) {
       this._townsNextAt = Math.min(this._townsNextAt || Infinity, Math.min(...until)); // woken when the first one is old
@@ -12459,7 +12563,6 @@ class VigieCard extends HTMLElement {
       if (withNow) this._townsNextAt = Math.min(this._townsNextAt, townsStaleAt(key, cells.keys(), at)); // drawn again then
     } else this._townsNextAt = at + 60 * 1000;
     if (this._townsAgain) { this._townsAgain = false; this._fetchTowns(); }
-    this._pillKey = null;
     this._mapTownsLayout();
     if (this._page === 'map') this._render();
   }
@@ -12487,40 +12590,148 @@ class VigieCard extends HTMLElement {
     }
     if (this._page === 'map') this._renderSoon();
   }
-  // The pills drawn: the towns whose weather reaches the moment chosen, none over another, a pin, a star or a spot's point, nor
-  // past the edge; their room given to MapLibre with the pins', so that no name of the background is written under them (a pill
-  // writes its town's name under it). Their elements are made again only when what they show changed.
+  // The whole summary of the towns, for the moment "now", once for every card of the page, then when the integration says: a town the
+  // map comes to has its weather at once. An integration without it (`_townsAllOff`) is asked for the towns of each view, as before.
+  async _fetchTownsNow() {
+    if (!this._hass || !this._config || this._townsOff || this._townsAllOff || this._waitsTownsNow) return;
+    const key = this._mapKey();
+    let all = townsAllKept.get(key);
+    if (!all) townsAllKept.set(key, all = { rows: new Map(), at: 0, nextAt: 0 });
+    if (!all.asking) {
+      if (Date.now() < all.nextAt) return;
+      const msg = { type: 'vigie/card/towns_now' };
+      if (this._config.entry_id) msg.entry_id = this._config.entry_id;
+      if (all.tag && all.rows.size) msg.tag = all.tag;
+      all.asking = this._hass.callWS(msg).then((a) => {
+        const at = Date.now(), f = Array.isArray(a?.fields) ? a.fields : [], la = f.indexOf('lat'), lo = f.indexOf('lon');
+        all.nextAt = at + 1000 * (num(a?.retry_s) ? clamp(a.retry_s, 5, 900) : 300);
+        if (Array.isArray(a?.rows) && la >= 0 && lo >= 0) {
+          all.rows = new Map(a.rows.filter((r) => Array.isArray(r) && num(r[la]) && num(r[lo])).map((r) => [cellKey([r[la], r[lo]]), Object.fromEntries(f.map((name, i) => [name, r[i]]))]));
+          townsRev++;
+        }
+        Object.assign(all, { at, off: false, tag: a?.tag, attribution: typeof a?.attribution === 'string' ? a.attribution : null, asking: null });
+      }, (err) => { Object.assign(all, { asking: null, off: ['unknown_command', 'not_found'].includes(err?.code), nextAt: Date.now() + 60 * 1000 }); });
+    }
+    this._waitsTownsNow = true;
+    await all.asking;
+    this._waitsTownsNow = false;
+    if (all.off) this._townsAllOff = true;
+    this._mapTownsLayout();
+    if (this._page === 'map') this._renderSoon();
+  }
+  // The towns whose weather is to be asked for: those drawn, and when one of them has none yet, those about to be (`soon`) with them, so
+  // that one question is enough, `TOWNS_PER_ASK` at most; at "now", only those the whole summary does not hold, once it has been read.
+  _townsAsk(drawn, soon) {
+    const key = this._mapKey(), nowS = Math.floor(Date.now() / 1000), now = !this._momentNow(), whole = now && !this._townsAllOff;
+    if (whole) this._fetchTownsNow();
+    const all = whole ? townsAllKept.get(key) : null, cellOf = (t) => cellKey(townCell(t.lat, t.lon));
+    if (all?.asking && !all.at) return;
+    const lacks = (t) => !all || !townReadNow(all.rows.get(cellOf(t)), nowS);
+    let asked = drawn.filter(lacks);
+    if (asked.some((t) => Date.now() > townHeldUntil(key, cellOf(t), now))) asked = asked.concat(soon.filter(lacks));
+    asked = asked.slice(0, TOWNS_PER_ASK);
+    const ids = `${key}|${this._momentNow()}|${asked.map((t) => t.id).join('|')}`;
+    if (ids === this._townsKey) return;
+    this._townsKey = ids;
+    this._towns = asked;
+    this._fetchTowns();
+  }
+  // The pills drawn, and where: all that the pills hang on may have changed (`_mapTownsLayout`), or only the view, at each frame
+  // of a gesture (`_mapTownsMove`).
   _mapTownsLayout() {
+    if (!this._gl || !this._mapC || !this._mapBox?.querySelector('.carte-towns')) return;
+    this._townsRank();
+    this._townsDraw(!this._gl.isMoving?.());
+  }
+  _mapTownsMove() { if (this._townList && this._mapC) this._townsDraw(false); }
+  // The towns that have their room at this zoom, those just around the view too. A pill is there under its name before its weather
+  // is known. One that a button, a bar or a side of the map would cut, or over a pin, a place of the user's own, a gauge, a port or
+  // the point of a spot, is not seen (`veil`); near a side it is moved in while its point stays under it (a narrow card cut Bayonne
+  // at 412 px). The room of those seen is given to MapLibre with the pins', so that no name of the background is written under them.
+  _townsDraw(still) {
     const map = this._gl, box = this._mapBox?.querySelector('.carte-towns'), c = this._mapC;
     if (!map || !box || !c) return;
-    const key = this._mapKey(), nowS = Math.floor(Date.now() / 1000), m = townMoments(nowS)[this._momentNow()];
-    const W = box.clientWidth, H = box.clientHeight, sel = this._mapSel?.kind === 'town' ? this._mapSel.id : null;
-    const spots = Array.isArray(this._mapData?.spots) ? this._mapData.spots.filter((s) => s && this._shown?.has(s.id) && num(s.lat) && num(s.lon)) : [];
-    const taken = [...(this._pinBoxes || []), ...(this._mineBoxes || []), ...(this._windBoxes || []), ...(this._portTaken || []), ...spots.map((s) => { const p = map.project([s.lon, s.lat]); return [p.x - 7, p.y - 7, p.x + 7, p.y + 7]; }),
-      ...this._mapCovers(W, H)];
-    const shown = [], room = [];
+    const W = box.clientWidth, H = box.clientHeight;
+    if (!W || !H) return; // not on the screen
+    const zoom = map.getZoom(), key = this._mapKey(), nowS = Math.floor(Date.now() / 1000), m = townMoments(nowS)[this._momentNow()];
+    const els = (this._townEls ??= new Map()), sel = this._mapSel?.kind === 'town' ? this._mapSel.id : null, look = `${c.dark}|${c.lang}|${c.P.iconStyle || ''}`;
+    // While the map goes away, a town that would leave again within a zoom and a half does not come in, and one drawn stays until
+    // the wider tile that may name it too is read. (A zoom asked is reached to a hair.) One that gave its room away does not come
+    // back in the same gesture (`_townsGone`: at which zoom it left), but for a map that comes closer again.
+    const away = !still && zoom < (this._townsZoom ?? zoom) - 1e-4, wide = Math.max(0, Math.floor(zoom + 0.01)), ready = still && this._townsReady();
+    const comes = (t) => townFits(t, zoom + 0.01) && (!away || townFits(t, zoom - 1.5));
+    const stays = (t) => townFits(t, zoom) || townFits(t, zoom + TOWN_STAYS) || (!t.kind && zoom < t.from && !ready && !this._townTiles?.has(tileKey(wide, t.lat, t.lon)));
+    this._townsZoom = zoom;
+    if (still || !this._townsGone) this._townsGone = new Map();
+    const gone = this._townsGone, back = (t) => !gone.has(t.id) || (!t.kind && zoom > gone.get(t.id) + TOWN_BACK);
+    const b = map.getBounds?.(), lat = b ? (b.getNorth() - b.getSouth()) * TOWNS_AROUND : 0, lon = b ? (b.getEast() - b.getWest()) * TOWNS_AROUND : 0;
+    const around = (t) => !b || (t.lat >= b.getSouth() - lat && t.lat <= b.getNorth() + lat && t.lon >= b.getWest() - lon && t.lon <= b.getEast() + lon);
+    const covers = this._mapCovers(W, H), rows = [], drawn = [], room = [], boxes = [], wanted = new Set();
+    let pins = null, changed = false;
+    const pinned = (q) => {
+      pins ??= [...(this._pinBoxes || []), ...(this._mineBoxes || []), ...(this._windBoxes || []), ...(this._portTaken || []),
+        ...(Array.isArray(this._mapData?.spots) ? this._mapData.spots.filter((s) => s && this._shown?.has(s.id) && num(s.lat) && num(s.lon)) : []).map((s) => { const p = map.project([s.lon, s.lat]); return [p.x - 7, p.y - 7, p.x + 7, p.y + 7]; })];
+      return pins.some((o) => boxesTouch(o, q));
+    };
     if (this._mapLayersDrawn().towns && !this._townsOff) {
-      for (const t of this._towns || []) {
-        const k = `${key}|${cellKey(townCell(t.lat, t.lon))}`, r = townAt(townsKept.get(k), townsNowKept.get(k), m, nowS, Date.now(), t);
-        if (!r) continue;
-        const p = map.project([t.lon, t.lat]), mark = t.kind ? placeAt(this._placeMarks?.get(t.id), t, m, nowS) : null, line = mark ? placeLine(c, t, mark) : '', h = line ? PILL_TWO_H : PILL_H, w = pillWidth(r, t.name, bandWidth(t.kind, mark?.tide), null, line);
-        // A town near a side keeps its pill whole: moved in, its point still under it (a narrow card cut Bayonne at 412 px).
-        const dx = clamp(clamp(p.x, 2 + w / 2, W - 2 - w / 2) - p.x, -(w / 2 - 12), w / 2 - 12), b = pillBox(p.x + dx, p.y, w, h);
-        if (b[0] < 2 || b[2] > W - 2 || b[1] < 2 || b[3] > H - 2 || taken.some((q) => boxesTouch(q, b))) continue;
-        taken.push(b);
-        shown.push({ t: { ...t, dx: Math.round(dx) }, r, mark, line });
-        room.push([t, Math.ceil(w), h, 'bottom', [Math.round(dx), PILL_POINT]]);
+      for (const t of this._townList || []) {
+        let e = els.get(t.id);
+        if (e ? !stays(t) : !comes(t) || !back(t)) { if (e) gone.set(t.id, zoom); continue; }
+        if (!around(t)) continue;
+        const p = map.project([t.lon, t.lat]);
+        if (!inView(p, W, H, TOWNS_AROUND)) continue;
+        wanted.add(t.id);
+        if (still) this._townRead(t, m, key, nowS);
+        if (!e) {
+          box.insertAdjacentHTML('beforeend', `<button class="vigie-town" data-town="${esc(t.id)}"></button>`);
+          els.set(t.id, e = { el: box.lastElementChild });
+          changed = true;
+        }
+        if (still || e.rev !== townsRev) {
+          e.rev = townsRev;
+          const now = `${look}|${JSON.stringify([t.name, t.r, t.mark, t.line])}`;
+          if (now !== e.look) {
+            e.el.classList.toggle('fresh', !!t.r && e.full === false);
+            e.look = now; e.full = !!t.r;
+            e.el.innerHTML = t.r ? pillHtml(c, t.name, t.r, t.kind, null, t.mark, t.line) : `<span class="tpl none"></span><span class="nm">${esc(t.name)}</span>`;
+            e.el.setAttribute('aria-label', pillLabel(c, t.name, t.r, t.kind, false, t.r && t.mark ? placeLine(c, t, t.mark, true) : ''));
+          }
+        }
+        const w = t.w;
+        rows.push({ t, e, p, x: Math.round(clamp(clamp(p.x, 2 + w / 2, W - 2 - w / 2) - p.x, -(w / 2 - 12), w / 2 - 12)) });
+      }
+      // Those a side moves in come last: they never hide one that is whole.
+      for (const { t, e, p, x } of rows.filter((r) => !r.x).concat(rows.filter((r) => r.x))) {
+        const w = t.w, q = pillBox(p.x + x, p.y, w, t.h), over = boxes.some((o) => boxesOver(o, q));
+        if (over && !x && !still) { gone.set(t.id, zoom); wanted.delete(t.id); continue; }
+        if (still || e.pinned === undefined) e.pinned = pinned(q); // a pin comes and goes with the view: not looked at while it moves
+        const veil = over || e.pinned || q[0] < 1 || q[2] > W - 1 || q[1] < 2 || q[3] > H - 2 || covers.some((o) => boxesTouch(o, q));
+        if (veil !== e.veil) { e.veil = veil; e.el.classList.toggle('veil', veil); changed = true; }
+        if (e.selected !== (t.id === sel)) { e.selected = t.id === sel; e.el.classList.toggle('selected', e.selected); }
+        const at = `translate(${Math.round(p.x + x)}px,${Math.round(p.y + PILL_POINT)}px) translate(-50%,-100%)`;
+        if (at !== e.at) e.el.style.transform = e.at = at;
+        if (veil) continue;
+        boxes.push(q);
+        drawn.push(t);
+        room.push([t, Math.ceil(w), t.h, 'bottom', [x, PILL_POINT]]);
       }
     }
-    this._townRoom = room;
-    this._mapRoom([...(this._pinRoom || []), ...(this._mineRoom || []), ...(this._windRoom || []), ...room, ...(this._portRoom || [])]);
-    const look = `${c.dark}|${c.lang}|${c.P.iconStyle || ''}|${sel}|${JSON.stringify(shown.map((s) => [s.t.id, s.t.dx, s.r, s.mark, s.line]))}`;
-    if (look !== this._pillKey) {
-      this._pillKey = look;
-      this._pills = shown.map((s) => s.t);
-      box.innerHTML = shown.map(({ t, r, mark, line }) => `<button class="vigie-town${t.id === sel ? ' selected' : ''}" data-town="${esc(t.id)}" aria-label="${esc(pillLabel(c, t.name, r, t.kind, false, mark ? placeLine(c, t, mark, true) : ''))}">${pillHtml(c, t.name, r, t.kind, null, mark, line)}</button>`).join('');
+    for (const [id, e] of els) {
+      if (wanted.has(id)) continue;
+      els.delete(id);
+      e.el.classList.add('out');
+      setTimeout(() => e.el.remove(), 200); // once it has faded
+      changed = true;
     }
-    this._mapTownsMove();
+    if (!still && !changed) return;
+    this._pills = drawn.map((t) => ({ id: t.id, name: t.name, lat: t.lat, lon: t.lon, ...(t.kind ? { kind: t.kind } : {}) }));
+    this._townRoom = room;
+    const give = () => this._mapRoom([...(this._pinRoom || []), ...(this._mineRoom || []), ...(this._windRoom || []), ...this._townRoom, ...(this._portRoom || [])]);
+    if (still) {
+      give();
+      this._townsAsk(this._pills, (this._townList || []).filter((t) => townSoon(t, zoom) && inView(map.project([t.lon, t.lat]), W, H)));
+    }
+    else this._roomSoon ??= setTimeout(() => { this._roomSoon = null; if (this._gl) give(); }, 120);
   }
   // ---- the wind of the map
   _windColours() { return WIND_COLOURS[this._dark ? 'dark' : 'light']; }
@@ -13135,16 +13346,6 @@ class VigieCard extends HTMLElement {
     if (slider && slider.value !== String(r.index)) slider.value = String(r.index);
     if (button) button.outerHTML = radarButton(c, r);
   }
-  // The pills follow the map at each frame of a gesture: only their place changes.
-  _mapTownsMove() {
-    const map = this._gl, box = this._mapBox?.querySelector('.carte-towns'), list = this._pills || [];
-    if (!map || !box) return;
-    const els = box.children;
-    for (let i = 0; i < els.length && i < list.length; i++) {
-      const p = map.project([list[i].lon, list[i].lat]);
-      els[i].style.transform = `translate(${Math.round(p.x + (list[i].dx || 0))}px,${Math.round(p.y + PILL_POINT)}px) translate(-50%,-100%)`;
-    }
-  }
 
   // A row of the list of the places: the map on it (at once), and the sheet of a place kept.
   _placeGo(id) {
@@ -13498,7 +13699,7 @@ class VigieCard extends HTMLElement {
         const ly = ev.target.closest('[data-layer]');
         if (ly) { ev.stopPropagation(); this._mapToggle(ly.dataset.layer); return; }
         const mo = ev.target.closest('[data-moment]');
-        if (mo) { ev.stopPropagation(); this._townMoment = Number(mo.dataset.moment) || 0; this._touched = Date.now(); this._pillKey = null; this._render(); this._fetchTowns(); return; }
+        if (mo) { ev.stopPropagation(); this._townMoment = Number(mo.dataset.moment) || 0; this._touched = Date.now(); this._render(); this._mapTownsLayout(); return; }
         const kp = ev.target.closest('[data-keep]');
         if (kp) { ev.stopPropagation(); this._keep(kp.dataset.keep); return; }
         const os = ev.target.closest('[data-open-sea]');

@@ -32,6 +32,20 @@ WEATHER = {f"{p['lat']:.2f},{p['lon']:.2f}": town_weather(p) for p in POINTS["pl
 BIARRITZ = WEATHER["43.50,-1.55"]
 PARIS = {"utc_offset_s": 3600}  # the clock of the place of the card: the labels of the bar do not hang on the machine's
 
+# The layer of the pills, without a browser: what the card puts in it and takes away, `html` what is seen of it.
+TOWNS_BOX = r"""
+globalThis.townsBox = (clientWidth, clientHeight) => {
+  const kids = [], seen = () => kids.filter((k) => !k.classes.has('out') && !k.classes.has('veil'));
+  return { clientWidth, clientHeight, kids, seen, get lastElementChild() { return kids[kids.length - 1]; },
+    get html() { return seen().map((k) => `<button data-town="${k.id}" aria-label="${k.label}">${k.innerHTML}</button>`).join(''); },
+    insertAdjacentHTML(where, h) {
+      const el = { id: h.match(/data-town="([^"]*)"/)[1], innerHTML: '', label: '', style: {}, classes: new Set(), setAttribute(k, v) { this.label = v; }, remove() { kids.splice(kids.indexOf(el), 1); } };
+      el.classList = { add: (c) => el.classes.add(c), toggle: (c, on) => { if (on) el.classes.add(c); else el.classes.delete(c); } };
+      kids.push(el);
+    } };
+};
+"""
+
 
 def run(script: str, data: dict[str, Any]) -> Any:
     """Run ``script`` (an async function body, ``i`` its input) in the card's context, at ``i.now_ms``."""
@@ -43,10 +57,11 @@ context.window = context;
 vm.createContext(context);
 vm.runInContext(`var __now = ${Number(input.now_ms)}; Date.now = () => __now;`, context);
 vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context, { filename: 'vigie-card.js' });
+vm.runInContext(process.argv[3], context);
 context.__input = input;
 Promise.resolve(vm.runInContext(`(async (i) => {` + process.argv[2] + `})(__input)`, context)).then((out) => process.stdout.write(JSON.stringify(out)));
 """
-    result = subprocess.run(["node", "-e", runner, str(CARD_FILE), script], input=json.dumps({"now_ms": NOW * 1000, **data}),
+    result = subprocess.run(["node", "-e", runner, str(CARD_FILE), script, TOWNS_BOX], input=json.dumps({"now_ms": NOW * 1000, **data}),
                             capture_output=True, text=True, encoding="utf-8", check=False)
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
@@ -190,25 +205,22 @@ TOWNS = r"""
     getStyle: () => ({ layers: [{ id: 'water_name', type: 'symbol', source: 'openmaptiles', 'source-layer': 'water_name' },
       { id: 'label_village', type: 'symbol', source: 'openmaptiles', 'source-layer': 'place' }] }),
     querySourceFeatures: (source, o) => (source === 'openmaptiles' && o.sourceLayer === 'place' ? features : []) };
-  let html = '';
-  const kids = [];
-  const box = { clientWidth: 400, clientHeight: 500, get children() { return kids; },
-    set innerHTML(h) { html = h; kids.length = 0; for (let n = h.split('<button').length - 1; n > 0; n--) kids.push({ style: {} }); } };
+  const box = townsBox(400, 500), kids = box.kids;
   const card = Object.create(VigieCard.prototype);
   Object.assign(card, { _gl: map, _lang: 'fr', _mapBox: { querySelector: (s) => (s === '.carte-towns' ? box : null) },
     _config: { type: 'custom:vigie-card', entry_id: 'e1' },
-    _hass: { callWS: async (m) => { asked.push(m); return { language: 'fr', attribution: 'Source: Météo-France', retry_s: 120, paused: false,
+    _hass: { callWS: async (m) => { if (m.type === 'vigie/card/towns_now') throw { code: 'unknown_command' }; asked.push(m); return { language: 'fr', attribution: 'Source: Météo-France', retry_s: 120, paused: false,
       towns: m.at.map(([lat, lon]) => ({ lat, lon, weather: i.weather[`${lat.toFixed(2)},${lon.toFixed(2)}`] || null })) }; } } });
   card._mapC = makeContext('fr', true, 480, { point: null }, { type: 'custom:vigie-card' });
   const settle = () => new Promise((r) => setTimeout(r, 0));
   card._mapTowns(); await settle();
-  const first = { asked: asked.map((m) => m.at), html, room: sources.pins.data?.features.map((f) => f.properties), moved: kids.map((k) => k.style.transform) };
+  const first = { asked: asked.map((m) => m.at), html: box.html, room: sources.pins.data?.features.map((f) => f.properties), moved: box.seen().map((k) => k.style.transform) };
   card._mapTowns(); await settle();                 // the same towns in view: not asked again
   card._fetchTowns(true); await settle();           // nor before the time the integration said
   const before = asked.length;
   __now += 121 * 1000; card._fetchTowns(true); await settle();
   card._townMoment = 6; card._mapTownsLayout();     // the day after tomorrow: the highest and the lowest
-  return { first, before, after: asked.length, entry: asked[0].entry_id, day: html, attribution: card._townsAttr };
+  return { first, before, after: asked.length, entry: asked[0].entry_id, day: box.html, attribution: card._townsAttr };
 """
 
 
@@ -221,7 +233,7 @@ def test_the_towns_in_view_asked_once_and_drawn_apart() -> None:
         place("city", "Baiona", -1.4748, 43.52, rank=4, **{"name:fr": "Bayonne"}),     # the same, from another tile
         place("town", "Anglet", -1.5150, 43.4850, rank=8),                              # its pill would touch Bayonne's
         place("city", "Dax", -1.0536, 43.676, rank=5),                                  # near the right side: its pill moved in
-        place("town", "Hossegor", -1.4300, 43.6600, rank=10),                           # a cell the API did not read: no pill
+        place("town", "Hossegor", -1.43, 43.66, rank=10),                           # a cell the API did not read: its name alone
         place("village", "Ciboure", -1.6700, 43.3800, rank=12),
         place("hamlet", "Ilbarritz", -1.5700, 43.4600),                                 # not a town
         place("city", "Pau", -0.3700, 43.3000, rank=5),                                 # out of view
@@ -229,18 +241,17 @@ def test_the_towns_in_view_asked_once_and_drawn_apart() -> None:
     ]
     out = run(TOWNS, {"features": features, "weather": WEATHER})
     first = out["first"]
-    # one request: the cells of the four towns kept in view, the most important first
-    assert first["asked"] == [[[43.5, -1.45], [43.7, -1.05], [43.65, -1.45], [43.4, -1.65]]] and out["entry"] == "e1"
+    # one request: the cells of the four towns drawn, the most important first, those a side moves in (Dax) last
+    assert first["asked"] == [[[43.5, -1.45], [43.65, -1.45], [43.4, -1.65], [43.7, -1.05]]] and out["entry"] == "e1"
     pills = first["html"]
-    assert [p.split('"')[0] for p in pills.split('data-town="')[1:]] == ["Baiona@43.520,-1.475", "Dax@43.676,-1.054", "Ciboure@43.380,-1.670"]
+    assert [p.split('"')[0] for p in pills.split('data-town="')[1:]] == ["Baiona@43.520,-1.475", "Dax@43.676,-1.054", "Hossegor@43.660,-1.430", "Ciboure@43.380,-1.670"]  # names and places of towns: vie-privee-ok
     temps = [round(WEATHER[k]["current"]["temp_c"]) for k in ("43.50,-1.45", "43.70,-1.05", "43.40,-1.65")]
-    assert re.findall(r'aria-label="([^"]+)"', pills) == [f"Bayonne : {temps[0]}°", f"Dax : {temps[1]}°", f"Ciboure : {temps[2]}°"]
-    assert '<span class="nm">Bayonne</span>' in pills and "Anglet" not in pills and "Hossegor" not in pills
+    assert re.findall(r'aria-label="([^"]+)"', pills) == [f"Bayonne : {temps[0]}°", f"Dax : {temps[1]}°", "Hossegor", f"Ciboure : {temps[2]}°"]
+    assert '<span class="nm">Bayonne</span>' in pills and "Anglet" not in pills and '<span class="tpl none"></span><span class="nm">Hossegor</span>' in pills
     # each pill above its point (7 px under its name), Dax moved in from the side by 12 px; their room kept on the map, so that
     # no name of the background goes under them
-    assert first["moved"] == ["translate(210px,199px) translate(-50%,-100%)", "translate(367px,137px) translate(-50%,-100%)",
-                              "translate(132px,255px) translate(-50%,-100%)"]
-    assert first["room"] == [{"img": "vigie-room-64x44", "anchor": "bottom", "off": off} for off in ([0, 7], [-12, 7], [0, 7])]
+    assert first["moved"] == [f"translate({x}px,{y}px) translate(-50%,-100%)" for x, y in ((210, 199), (367, 137), (228, 143), (132, 255))]
+    assert first["room"] == [{"img": f"vigie-room-{w}x44", "anchor": "bottom", "off": off} for w, off in ((64, [0, 7]), (104, [0, 7]), (64, [0, 7]), (64, [-12, 7]))]
     # asked again only when the integration said (`retry_s`: 120 s)
     assert out["before"] == 1 and out["after"] == 2 and out["attribution"] == "Source: Météo-France"
     assert out["day"].count('<span class="lo"') == 3

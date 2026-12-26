@@ -35,6 +35,9 @@ card's demand, and kept for 30 minutes.
   weather grid of each, in their order (``towns.py``: kept 15 minutes, asked at the pace the public server allows; ``retry_s``
   says when to ask again for the cells still missing). With ``now`` (the moment "now" of the card), each town also has ``now``:
   the row of its cell in the API's summary of the towns (``GET /v1/towns/weather``), and a cell it holds is not read for "now".
+- ``vigie/card/towns_now``: that summary whole (``rows``, each as ``fields`` names it), so that the towns a map comes to while it moves
+  have their weather at once; ``rows`` is ``null`` for a card that already holds those of the ``tag`` it gives back, and ``retry_s``
+  says when to ask again. Nothing more is asked of the API than for ``vigie/card/towns``.
 - ``vigie/card/town_places``: the beaches and the ski areas of France in a box of the Map page (``bbox``: west, south, east,
   north; ``kinds``: ``beach``, ``ski_area`` or both; ``limit``, ``PLACES_PER_ASK`` at most and by default), as the API's summary of
   the towns lists them (ADR 0095 of the API), read with it (``towns.py``): their identifier in ``GET /v1/beaches`` or
@@ -110,6 +113,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_places)
     websocket_api.async_register_command(hass, ws_basemap)
     websocket_api.async_register_command(hass, ws_towns)
+    websocket_api.async_register_command(hass, ws_towns_now)
     websocket_api.async_register_command(hass, ws_town_places)
     websocket_api.async_register_command(hass, ws_wind_field)
     websocket_api.async_register_command(hass, ws_tide_field)
@@ -319,6 +323,19 @@ async def ws_towns(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
         return
     answer = await towns_reader(hass, entry.runtime_data.client).read(msg["at"], summary=msg["now"])
     connection.send_result(msg["id"], {"language": hass.config.language, **answer})
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "vigie/card/towns_now", vol.Optional("entry_id"): str, vol.Optional("tag"): str}
+)
+@websocket_api.async_response
+async def ws_towns_now(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The summary of the towns whole, for the moment "now" of the Map page (one reader per instance, ``towns.py``)."""
+    entry = _entry(hass, msg.get("entry_id"))
+    if entry is None or not _with_weather(entry):
+        connection.send_error(msg["id"], "not_found", NO_WEATHER)
+        return
+    connection.send_result(msg["id"], await towns_reader(hass, entry.runtime_data.client).everywhere(msg.get("tag")))
 
 
 @websocket_api.websocket_command({vol.Required("type"): "vigie/card/wind_field", vol.Optional("entry_id"): str})

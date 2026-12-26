@@ -8,8 +8,8 @@
 // `.../subscribe`) are a list of this page, for each place, kept until it is closed. The card's clock starts at the time of the
 // record and runs from there, so "now", "the next hours" and "the rain in the hour" read as they did then. Nothing is asked of
 // a Vigie instance from this page; the background of the Map page is OpenFreeMap's, as on the Vigie website (the page says it).
-// The weather of the towns of the Map page (`vigie/card/towns`) comes from `data/towns.json`, read when the card asks for it:
-// "now" for the towns of the API's summary (the main ones of the world), the coming hours and days for the towns around the
+// The weather of the towns of the Map page (`vigie/card/towns_now`, `vigie/card/towns`) comes from `data/towns.json`, read when the card
+// asks for it: "now" for the towns of the API's summary (the main ones of the world), the coming hours and days for the towns around the
 // three places. Its wind is not recorded: the card leaves that layer out, as with an older integration.
 
 const PLACES = [
@@ -158,6 +158,12 @@ async function townsOf(message) {
   return { towns, attribution: [...new Set(parts)].join(' | ') || null, retry_s: 900, paused: false };
 }
 
+// The summary whole, for "now": the rows as recorded, none for a card that holds them.
+async function townsNowOf(message) {
+  const rec = await record(TOWNS_RECORD), tag = String(rec.recorded_utc);
+  return { tag, fields: rec.fields, rows: message.tag === tag ? null : rec.now, attribution: rec.attribution, retry_s: 900 };
+}
+
 const connection = {
   // Home Assistant's subscription: the result first, then the list as it is, then each change, until the card lets go.
   async subscribeMessage(callback, message) {
@@ -183,6 +189,7 @@ function fakeHass() {
       if (message?.type === 'vigie/card/map') return { language: state.lang, ...(await record(MAP_RECORD)).map };
       if (message?.type === 'vigie/card/places') return (await record(MAP_RECORD)).places;
       if (message?.type === 'vigie/card/towns') return townsOf(message);
+      if (message?.type === 'vigie/card/towns_now') return townsNowOf(message);
       if (message?.type === 'vigie/card/favorites') return { entry_id: entryOf(message), spots: keptOf(entryOf(message)) };
       if (message?.type === 'vigie/card/favorites/set') return keepBeaches(message);
       if (message?.type === 'vigie/card/entries') return [{ entry_id: current.answer.entry_id, title: current.place.name }];

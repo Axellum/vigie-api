@@ -24,6 +24,10 @@ cannot be used (not ``ok``, ``stale``, without ``rain_3h_mm``, on another grid) 
 summary is the API's other zone of the public server (300 a minute for an address), not ``/v1/points``'s: it does not count in
 ``GAP_S`` nor ``PER_HOUR``.
 
+**The card may hold the whole summary** (``everywhere``): every row of it at once, so that a town drawn while the map moves has its
+weather without another question. Nothing more is asked of the API for it; a card that holds the rows of the last answer (its ``tag``)
+is told so, and gets no row again.
+
 **The beaches and the ski areas of France come with it** (``places``, ADR 0095 of the API): the same answer has them after the towns,
 each with its ``kind`` and its identifier in ``GET /v1/beaches`` or ``GET /v1/ski/areas`` (``place_id``). The reader keeps them with
 the summary, without a request of their own, so that the Map page can draw them as it draws a town: their weather is that of their
@@ -60,6 +64,7 @@ KEPT_S = 3 * 3600  # a cell nobody asked for so long is forgotten
 MAX_CELLS = 3000
 SUMMARY_FRESH_S = 300  # the summary's own max-age (the API's docs/towns-weather.md): asked again no sooner
 SUMMARY_RETRY_S = 60  # a summary that could not be read, asked again after a minute (what was read stays served meanwhile)
+SUMMARY_BEHIND_S = 5  # a card given the summary held while a newer one is read behind asks again after this
 SUMMARY_MAX_AGE_S = 7200  # a row read longer ago is not drawn (vigie-web `TOWNS_NOW_MAX_AGE_S`): its cell is read as before
 PLACE_KINDS = ("beach", "ski_area")  # the places of the summary that are not towns (its `kind`, ADR 0095 of the API)
 # A box of a Map page in a region of beaches mostly fits (about 300 in view at zoom 9 in Brittany), the 3,875 do not, nor the 1,157
@@ -103,6 +108,8 @@ SUMMARY_FIELDS = (
     ("gust_kmh", "gust_kmh"),
     ("rain_3h_mm", "rain_3h_mm"),
 )
+# What the card gets of each cell when it asks for the whole summary (``everywhere``): the cell, then its row.
+EVERYWHERE_FIELDS = ("lat", "lon", *(name for _, name in SUMMARY_FIELDS))
 
 
 def cell_of(lat: float, lon: float) -> tuple[float, float]:
@@ -374,6 +381,7 @@ class TownsReader:
         # The summary of the towns (the moment "now"): its rows by cell, its tag, when it was last asked (monotonic) and whether that failed.
         self._summary: dict[tuple[float, float], dict[str, Any]] = {}
         self._summary_etag: str | None = None
+        self._summary_tag = ""  # which answer the rows held come from, for a card that holds them too (``everywhere``)
         self._summary_asked: float | None = None
         self._summary_failed = False
         self._summary_not_before = 0.0
@@ -479,6 +487,22 @@ class TownsReader:
             "attribution": join_credits(*credits),
             "retry_s": max(1, round(retry)),
             "paused": soonest <= 0 and len(self._sent) >= PER_HOUR,
+        }
+
+    async def everywhere(self, have: str | None = None) -> dict[str, Any]:
+        """Every row of the summary, for the moment "now" of a card that keeps them all: ``rows``, each as ``fields`` names it, those
+        read less than ``SUMMARY_MAX_AGE_S`` ago; ``None`` when the card already holds those of this answer (``have``, the ``tag`` it was
+        given with them). Read as for ``read(..., summary=True)``: waited for the first time, then behind. ``retry_s``: when to ask again,
+        in a few seconds while a newer one is being read behind."""
+        await self._ask_summary()
+        same = bool(self._summary) and have == self._summary_tag
+        rows = None if same else [[*cell, *row.values()] for cell, row in self._rows(list(self._summary)).items()]
+        return {
+            "tag": self._summary_tag,
+            "fields": list(EVERYWHERE_FIELDS),
+            "rows": rows,
+            "attribution": self.summary_attribution,
+            "retry_s": SUMMARY_BEHIND_S if self._summary_again is not None and not self._summary_again.done() else max(1, round(self._summary_due_in(self._clock()))),
         }
 
     async def places(self, box: tuple[float, float, float, float], kinds: tuple[str, ...] = PLACE_KINDS, limit: int = PLACES_PER_ASK) -> dict[str, Any]:
@@ -621,6 +645,7 @@ class TownsReader:
         rows = summary_rows(body)
         self._summary = rows or {}  # an answer the API says cannot be used is dropped at once: those cells are read as before
         self._summary_etag = etag if rows else None
+        self._summary_tag = etag or f"{self._wall():.3f}"
         credit = body.get("attribution") if isinstance(body, dict) else None
         self.summary_attribution = credit if isinstance(credit, str) and rows else None
 
