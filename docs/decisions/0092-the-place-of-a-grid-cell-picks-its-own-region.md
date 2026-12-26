@@ -96,9 +96,18 @@ at the node (24 of them on the coast), 8 had a zone that the node hid: Dinard an
 Douarnenez, Quiberon, Lorient and Boulogne-sur-Mer (vigilance).
 
 With `cell`, when VigiEau places the node in no zone and a node of its grid in the cell, or the position itself, is in the water (in no
-country's bundled borders), the answer is read in the part of the cell on the ground, as in point 3: three nodes at most, those on the
+country's bundled borders, nor in the gap these simplified borders leave between two countries), the answer is read in the part of the cell on the ground, as in point 3: three nodes at most, those on the
 ground first, the first in a zone is the answer, with `cell_part`. With none in a zone, the node's answer stands. The 25 towns then all
-read the level of the town hall. Inland nothing changes: the node is on the ground, and a neighbour's zone is not borrowed. A cell of
-the coast with no zone costs up to three requests more an hour.
+read the level of the town hall. Inland nothing changes: the node is on the ground, and a neighbour's zone is not borrowed.
 
-Left as it is: a client whose cell of 0.01 degree holds no other node of VigiEau's grid, and a position sent without `cell`.
+The other side of the choice: in a cell of the coast, a node on the ground in no zone also gives way to the first zone of the cell, so a
+place free of any restriction may read its neighbour's. The bundled borders are too coarse to do better (the nodes of Cancale,
+Perros-Guirec, Douarnenez and Boulogne-sur-Mer are "on the ground" there), and `cell_part` says where the answer was read.
+
+A cell of the coast with no zone costs up to three requests more an hour: that no zone was found is remembered as long as an answer of
+VigiEau, whose nodes without a zone are otherwise kept five minutes. It is not remembered while the node itself is `unavailable`. When
+the part of the cell cannot be read, a node on the ground keeps its answer, and a node in the water has none: it never says "no
+restriction".
+
+Left as it is: a client that sends a cell of 0.01 degree, which mostly holds no other node of VigiEau's grid (the Android app), and a
+position sent without `cell`.

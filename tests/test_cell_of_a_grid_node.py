@@ -54,6 +54,7 @@ HALLUIN_NODE_HALF_UP = (50.8, 3.15)  # the node it sent before
 PARIS_NODE = (48.85, 2.35)
 BRUSSELS_NODE = (50.85, 4.35)
 DINARD_NODE = (48.65, -2.05)  # in the water, off a town on the ground
+NICE_NODE = (43.7, 7.25)  # on the ground, in a cell of the coast
 CELL = 0.05
 
 
@@ -338,7 +339,7 @@ async def test_a_node_in_the_water_reads_the_zone_of_the_ground_never_no_restric
 
 
 @pytest.mark.asyncio
-async def test_a_cell_of_the_coast_without_any_zone_keeps_the_answer_of_its_node(tmp_path: Path) -> None:
+async def test_a_cell_of_the_coast_without_any_zone_keeps_the_answer_of_its_node(tmp_path: Path, sim_clock: SimClock) -> None:
     def no_zone(request: httpx.Request) -> httpx.Response:
         name = "zones_v2_lyon_latlon_commune.json" if "commune" in request.url.params else "zones_v2_lyon_latlon.json"
         return httpx.Response(200, content=(VIGIEAU / name).read_bytes())
@@ -348,8 +349,40 @@ async def test_a_cell_of_the_coast_without_any_zone_keeps_the_answer_of_its_node
     detail = await service.get_drought_zones(lat=DINARD_NODE[0], lon=DINARD_NODE[1], cell=CELL)
     assert detail.status == "confirmed_none" and detail.cell_part is None
     assert provider.count == 2 + 3  # the node, alone then with a commune; three nodes at most, each asked once and kept
-    await service.get_drought_zones(lat=DINARD_NODE[0], lon=DINARD_NODE[1], cell=CELL)
+    for _ in range(11):  # 55 minutes of a page left open: the nodes in no zone are not asked every five minutes
+        sim_clock.advance(301)
+        await service.get_drought_zones(lat=DINARD_NODE[0], lon=DINARD_NODE[1], cell=CELL)
     assert provider.count == 5
+    sim_clock.advance(301)  # past the hour, all is read again
+    await service.get_drought_zones(lat=DINARD_NODE[0], lon=DINARD_NODE[1], cell=CELL)
+    assert provider.count == 10
+
+
+@pytest.mark.asyncio
+async def test_a_part_of_the_cell_that_cannot_be_read_costs_a_node_on_the_ground_nothing(tmp_path: Path) -> None:
+    """Only the node is read, the others fail: on the ground (Nice) its answer stands; in the water (Dinard) nothing is known."""
+    for name, node, node_stands in (("nice", NICE_NODE, True), ("dinard", DINARD_NODE, False)):
+        asked = tuple(coord_str(v) for v in snap_to_grid(node[0], node[1], 0.02))
+
+        def answer(request: httpx.Request, asked: tuple[str, ...] = asked) -> httpx.Response:
+            params = request.url.params
+            if (params["lat"], params["lon"]) != asked:
+                return httpx.Response(500)
+            file = "zones_v2_lyon_latlon_commune.json" if "commune" in params else "zones_v2_lyon_latlon.json"
+            return httpx.Response(200, content=(VIGIEAU / file).read_bytes())
+
+        service = make_service(tmp_path / f"{name}.db", vigieau=VigiEauCollector(http_client=Provider(answer=answer).client()))
+        point = await service.build_point_response(lat=node[0], lon=node[1], cell=CELL)
+        if node_stands:
+            assert point.drought is not None and point.drought.status == "confirmed_none"
+        else:
+            assert point.drought is None
+
+
+@pytest.mark.parametrize("node", [(46.15, 6.05), (46.2, 6.2), (47.6, 7.6), (49.95, 4.4)])
+def test_the_gap_between_two_simplified_borders_is_not_the_sea(world: World, node: tuple[float, float]) -> None:
+    assert not world.aggregator._cell_reaches_the_sea(node[0], node[1], CELL)
+    assert world.aggregator._cell_reaches_the_sea(DINARD_NODE[0], DINARD_NODE[1], CELL)
 
 
 @pytest.mark.asyncio
