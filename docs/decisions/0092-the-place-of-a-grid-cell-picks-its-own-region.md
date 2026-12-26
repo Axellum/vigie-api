@@ -111,5 +111,19 @@ an hour. When another client had the same node read earlier, nothing is remember
 zone are read every five minutes meanwhile. When the part of the cell cannot be read, or only an old answer without a zone stands in for it, a node on the ground keeps its answer, and a node in the water has none: it never says "no
 restriction".
 
-Left as it is: a client that sends a cell of 0.01 degree, which mostly holds no other node of VigiEau's grid (the Android app), and a
-position sent without `cell`.
+Left as it is: a client that sends a cell of 0.01 degree, which mostly holds no other node of VigiEau's grid (the Android app; see the
+next amendment), and a position sent without `cell`.
+
+## Amendment (2026-12-27): the small cell of the Android app, on the coast
+
+The app sends a cell of 0.01 degree. VigiEau's grid here is 0.02 degree: the position is read at the nearest of its nodes, which may be
+in the water while the place is on the ground, and the small cell holds no other node to read instead. On the coast, a cell narrower
+than two steps of VigiEau's grid is therefore read as far as one step (0.02 degree, about 2 km) around its node, by the rule of the
+amendment above: three nodes at most, those on the ground first, the first in a zone is the answer, with `cell_part`. `cell_part` may
+then lie just outside the small cell. The avalanches keep the cell as sent, and so does a node outside VigiEau's territories.
+
+Read against VigiEau on 2026-12-27, at the town hall and at the point the site's search gives, for the 25 towns of the amendment
+above: 41 of the 49 points were right before, 49 after (Perros-Guirec, Roscoff, Douarnenez and Lorient were wrong in the app). For 85
+other towns, nearly all on the coast: 156 of 170 before, 167 after. The three left: Agde (two points), wrong before and after, the
+nearest node being in the zone of a neighbour, and one point of Port-Vendres, right before, wrong after. A place
+free of any restriction may read its neighbour's zone, as above.

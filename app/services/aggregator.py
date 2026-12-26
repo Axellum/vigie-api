@@ -2396,16 +2396,22 @@ class AggregatorService:
         say "unavailable", which the collector keeps five minutes only. It is remembered only when the node was asked in the same
         minute and says "no restriction": an older answer says nothing of the health of VigiEau now, and an empty answer of a bad
         moment would hide a zone for an hour. When the part of the cell cannot be read, a node on the ground keeps its answer; for a
-        node in the water the failure is raised, never "no restriction"."""
+        node in the water the failure is raised, never "no restriction".
+
+        A cell finer than VigiEau's grid (0.01°, the Android app) is read as far as one step of that grid around its node: alone, it
+        mostly holds no node of that grid, or only the one already asked."""
         asked_at = clock.monotonic()
         fetched = await self.vigieau.fetch_point(lat, lon)
-        if cell is None or fetched.value.zones or not self._cell_reaches_the_sea(lat, lon, cell):
+        if cell is None or fetched.value.zones:
+            return None, fetched
+        read_width = max(cell, 2.0 * self.vigieau.grid_step_deg)
+        if not self._cell_reaches_the_sea(lat, lon, read_width):
             return None, fetched
         key = (lat, lon, cell)
         if not fetched.stale and self._cells_in_no_zone.get(key) is fetched.value:
             return None, fetched
         try:
-            found = await self._drought_of_cell_part(lat, lon, cell, old_none_is_a_failure=True)
+            found = await self._drought_of_cell_part(lat, lon, read_width, old_none_is_a_failure=True)
         except CollectorUnavailableError:
             if self._in_the_water(*snap_to_grid(lat, lon, self.vigieau.grid_step_deg)):
                 raise

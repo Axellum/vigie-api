@@ -56,6 +56,7 @@ BRUSSELS_NODE = (50.85, 4.35)
 DINARD_NODE = (48.65, -2.05)  # in the water, off a town on the ground
 NICE_NODE = (43.7, 7.25)  # on the ground, in a cell of the coast
 CELL = 0.05
+APP_CELL = 0.01  # the cell the Android app sends
 
 
 def _set_now(sim_clock: SimClock, when: datetime) -> None:
@@ -336,6 +337,29 @@ async def test_a_node_in_the_water_reads_the_zone_of_the_ground_never_no_restric
     point = await service.build_point_response(lat=DINARD_NODE[0], lon=DINARD_NODE[1], cell=CELL)
     assert point.drought is not None and point.drought.max_level == "vigilance"
     assert point.drought.cell_part == detail.cell_part
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("node", [(48.63, -2.05), (48.64, -2.04)])  # the second is itself a node of VigiEau's grid, in the water
+async def test_a_small_cell_of_the_coast_is_read_one_step_of_vigieau_around(tmp_path: Path, node: tuple[float, float]) -> None:
+    """The Android app sends a cell of 0.01°, finer than VigiEau's grid (0.02°): it holds no other node than the one in the water."""
+    provider = Provider(answer=_vigieau_at_dinard)
+    service = make_service(tmp_path / "app.db", vigieau=VigiEauCollector(http_client=provider.client()))
+    detail = await service.get_drought_zones(lat=node[0], lon=node[1], cell=APP_CELL)
+    assert (detail.status, detail.max_level) == ("available", "vigilance")
+    assert detail.cell_part is not None and (detail.cell_part.lat, detail.cell_part.lon) == (48.64, -2.06)
+    point = await service.build_point_response(lat=node[0], lon=node[1], cell=APP_CELL)
+    assert point.drought is not None and point.drought.max_level == "vigilance"
+    assert point.drought.cell_part == detail.cell_part
+
+
+@pytest.mark.asyncio
+async def test_a_small_cell_inland_in_no_zone_asks_nothing_more(tmp_path: Path) -> None:
+    provider = Provider(answer=_vigieau_at_dinard)
+    service = make_service(tmp_path / "small-inland.db", vigieau=VigiEauCollector(http_client=provider.client()))
+    detail = await service.get_drought_zones(lat=PARIS_NODE[0], lon=PARIS_NODE[1], cell=APP_CELL)
+    assert detail.status == "confirmed_none" and detail.cell_part is None
+    assert provider.count == 2  # the node, alone then with a commune
 
 
 @pytest.mark.asyncio
