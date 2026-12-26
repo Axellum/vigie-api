@@ -151,6 +151,20 @@ def test_bathing_sites_are_the_coastal_ones_of_france_and_its_overseas_departmen
     assert sites["Anse Dufour"]["quality"] == "good" and sites["Anse Dufour"]["near"] == "Les Anses-d'Arlet"
 
 
+def test_a_bathing_site_the_file_puts_far_from_its_commune_is_put_back() -> None:
+    """Pors Don of Ploubazlanec, whose position in the file is 35 km away by Ploumanac'h."""
+    (ref, (at, near)), = tool.MOVED.items()
+    commune, number = ref.split("/")
+    row = {**bathing_row(int(number), "PORS DON", 48.8289, -3.4954, department="22"), "code_geographique": commune}
+    fresh = tool.read_bathing([row])
+    assert [(site["ref"], site["at"]) for site in fresh] == [(ref, at)]
+    old = {"places": [{"type": "bathing", "ref": ref, "near": "Ploumanac'h"}]}
+    assert [site["near"] for site in tool.with_new_bathing(old, fresh, tool.Grid())] == [near]
+    with gzip.open(tool.OUTPUT, "rt", encoding="utf-8") as handle:
+        [place] = [p for p in json.load(handle)["places"] if p["ref"] == ref]
+    assert (place["lat"], place["lon"], place["near"]) == (*at, near)
+
+
 def test_only_the_bathing_sites_are_kept_overseas() -> None:
     assert tool.read_ports({"features": [port("4", "port lointain", 14.6, -61.07, "Plaisance")]}) == []
     marina = node(10, 14.6, -61.07, leisure="marina", name="Marina du Marin")
