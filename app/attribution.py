@@ -746,6 +746,14 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "meteofrance_snow_posts",
+            "Météo-France (daily climatology), snow on the ground at its posts",
+            "Source: Météo-France, données climatologiques de base quotidiennes "
+            "(https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-quotidiennes, Licence Ouverte 2.0), depth of snow read at the "
+            "posts, dated as in the answer (observed_utc); the choice of the posts and their distance are calculated by Vigie",
+            "ours",
+        ),
+        Credit(
             "georisques",
             "Géorisques (BRGM for the State), the known risks of a place",
             "Source: Géorisques (https://www.georisques.gouv.fr, BRGM for the State, Licence Ouverte 2.0), report of the risks of the position, "

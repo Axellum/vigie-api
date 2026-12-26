@@ -136,7 +136,11 @@ from app.collectors.meteofrance_rain_field import MeteoFranceRainFieldCollector,
 from app.collectors.meteofrance_rain_nowcast import MeteoFranceRainNowcastCollector, nowcast_key_from_env
 from app.collectors.meteofrance_shortterm import MeteoFranceShortTermCollector
 from app.collectors.meteofrance_sim import MeteoFranceSimCollector
-from app.collectors.meteofrance_snow import MeteoFranceNivoCollector, MeteoFranceSnowModelCollector
+from app.collectors.meteofrance_snow import (
+    MeteoFranceNivoCollector,
+    MeteoFranceSnowModelCollector,
+    MeteoFranceSnowPostsCollector,
+)
 from app.collectors.meteofrance_station_daily import MeteoFranceStationDailyCollector
 from app.collectors.meteofrance_uv import MeteoFranceUvCollector, meteofrance_uv_key_from_env
 from app.collectors.meteofrance_weather import (
@@ -745,6 +749,7 @@ class AggregatorService:
         meteofrance_forests: Optional[MeteoFranceForestsCollector] = None,
         meteofrance_snow_model: Optional[MeteoFranceSnowModelCollector] = None,
         meteofrance_nivo: Optional[MeteoFranceNivoCollector] = None,
+        meteofrance_snow_posts: Optional[MeteoFranceSnowPostsCollector] = None,
         meteofrance_sim: Optional[MeteoFranceSimCollector] = None,
         atmo_pollen: Optional[AtmoPollenCollector] = None,
         madininair_sargassum: Optional[MadininairSargassumCollector] = None,
@@ -1068,6 +1073,7 @@ class AggregatorService:
         # `GET /v1/snow/depth` only, and are asked when a client asks.
         self.meteofrance_snow_model = meteofrance_snow_model or MeteoFranceSnowModelCollector()
         self.meteofrance_nivo = meteofrance_nivo or MeteoFranceNivoCollector()
+        self.meteofrance_snow_posts = meteofrance_snow_posts or MeteoFranceSnowPostsCollector()
         # The moisture of the soil (Météo-France SIM2) and the pollen index of the communes (Atmo France), ADR 0058: two national files
         # without a key, read whole and kept; they feed `GET /v1/soil-moisture` and `GET /v1/pollen-index` only, asked when a client asks.
         self.meteofrance_sim = meteofrance_sim or MeteoFranceSimCollector()
@@ -1431,6 +1437,7 @@ class AggregatorService:
             collectors.append(self.meteofrance_forests)
         collectors.append(self.meteofrance_snow_model)
         collectors.append(self.meteofrance_nivo)
+        collectors.append(self.meteofrance_snow_posts)
         collectors.append(self.meteofrance_sim)
         collectors.append(self.atmo_pollen)
         collectors.append(self.madininair_sargassum)

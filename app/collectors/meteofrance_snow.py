@@ -1,4 +1,4 @@
-"""The snow on the ground in the French massifs, from two open files of Météo-France on data.gouv.fr (Licence Ouverte 2.0, ADR 0053).
+"""The snow on the ground in the French massifs, from open files of Météo-France on data.gouv.fr (Licence Ouverte 2.0, ADR 0053 and 0132).
 
 - **The snow model** (``meteofrance_snow_model``), "Données de Modèle de Simulation Nivologique": one row a day per massif, per altitude (every
   300 m from 0 to 4,800 m), per aspect and per slope, with the total depth of snow (``neigetot``, cm). One gzipped CSV a year, rewritten every
@@ -17,6 +17,7 @@ before is read then. The parsers run in a thread (``clock.run_blocking``): the m
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import gzip
 import io
@@ -31,15 +32,24 @@ from app.collectors.base import BaseCollector, CacheEntry, Collected, parse_iso_
 
 MODEL_PROVIDER_ID = "meteofrance_snow_model"
 NIVO_PROVIDER_ID = "meteofrance_nivo"
+POSTS_PROVIDER_ID = "meteofrance_snow_posts"
 STORAGE = "https://meteofrance.s3.sbg.io.cloud.ovh.net/data"
 MODEL_URL = STORAGE + "/REF_CC/NIVO/donnees_nivologiques_{year}.csv.gz"
 NIVO_URL = STORAGE + "/OBS/NIVOSE/nivo_{year}.csv.gz"
+# The daily climatology of Météo-France's posts, one file a department for the year before and the year (ADR 0132).
+POSTS_URL = STORAGE + "/synchro_ftp/BASE/QUOT/Q_{department}_latest-{before}-{year}_autres-parametres.csv.gz"
+# The departments the 35 massifs of the avalanche bulletins stand in (Corsica's two share the files of "20").
+POSTS_DEPARTMENTS = ("04", "05", "06", "09", "11", "20", "26", "31", "38", "64", "65", "66", "73", "74")
+POSTS_MAX_BYTES = 5_000_000
+POSTS_DAYS_KEPT = 7
 # The model file grows through the year (11 MB at the end of November 2026); the cap keeps a wrong answer from filling the memory.
 MODEL_MAX_BYTES = 40_000_000
 NIVO_MAX_BYTES = 8_000_000
 MODEL_LEVEL_STEP_M = 300
 MODEL_COLUMNS = ("num_massif", "dat", "altitude", "exposition", "pente", "neigetot")
 NIVO_COLUMNS = ("lat", "lon", "Altitude", "name", "validity_time", "ht_neige", "ssfrai")
+POSTS_COLUMNS = ("NUM_POSTE", "NOM_USUEL", "LAT", "LON", "ALTI", "AAAAMMJJ", "NEIGETOT06", "QNEIGETOT06")
+DOUBTFUL = "2"  # Météo-France's quality code of a value its controls doubt
 MISSING = ("", "-99", "mq")
 
 
@@ -138,6 +148,46 @@ def parse_nivo(content: bytes) -> list[NivoObservation]:
     return sorted(newest.values(), key=lambda obs: obs.name)
 
 
+@dataclass(frozen=True)
+class PostReading:
+    """The newest depth of snow on the ground a climatological post wrote down (``NEIGETOT06``, read at 06:00 UTC, already in cm)."""
+
+    name: str
+    lat: float
+    lon: float
+    elevation_m: int
+    observed_utc: int
+    depth_cm: int
+
+
+def parse_posts(content: bytes, *, since: str) -> list[PostReading]:
+    """The newest reading of every post of a department's file, from ``since`` (YYYYMMDD) on; a doubtful or empty value is not used."""
+    newest: dict[str, tuple[str, dict[str, str]]] = {}
+    for row in _reader(content, POSTS_COLUMNS):
+        post, day = row["NUM_POSTE"].strip(), row["AAAAMMJJ"].strip()
+        if day < since or row["NEIGETOT06"].strip() in MISSING or row["QNEIGETOT06"].strip() == DOUBTFUL:
+            continue
+        if post not in newest or newest[post][0] < day:
+            newest[post] = (day, row)
+    readings = []
+    for day, row in newest.values():
+        depth = round(float(row["NEIGETOT06"]))
+        if depth < 0:
+            raise ValueError("a depth of snow is negative")
+        observed = datetime(int(day[:4]), int(day[4:6]), int(day[6:]), 6, tzinfo=UTC)
+        readings.append(
+            PostReading(
+                name=row["NOM_USUEL"].strip(),
+                lat=float(row["LAT"]),
+                lon=float(row["LON"]),
+                elevation_m=round(float(row["ALTI"])),
+                observed_utc=int(observed.timestamp()),
+                depth_cm=depth,
+            )
+        )
+    return sorted(readings, key=lambda r: r.name)
+
+
 def _conditional(previous: Optional[CacheEntry[Any]]) -> dict[str, str]:
     if previous is not None and previous.validators and previous.validators.get("ETag"):
         return {"If-None-Match": previous.validators["ETag"]}
@@ -153,12 +203,12 @@ class _YearFileCollector(BaseCollector[Any]):
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Collected[Any]:
         previous: Optional[CacheEntry[Any]] = kwargs.get("previous")
         year = datetime.fromtimestamp(clock.wall(), tz=UTC).year
-        url = self.URL.format(year=year)
+        url = self.URL.format(year=year, before=year - 1, **kwargs.get("fields", {}))
         validators = previous.validators if previous is not None else None
         headers = _conditional(previous) if validators and validators.get("url") == url else {}
         response = await self._get_capped(client, url, max_bytes=self.MAX_BYTES, headers=headers)
         if response.status_code == 404:
-            url = self.URL.format(year=year - 1)
+            url = self.URL.format(year=year - 1, before=year - 2, **kwargs.get("fields", {}))
             headers = _conditional(previous) if validators and validators.get("url") == url else {}
             response = await self._get_capped(client, url, max_bytes=self.MAX_BYTES, headers=headers)
         if response.status_code == 304:
@@ -227,3 +277,39 @@ class MeteoFranceNivoCollector(_YearFileCollector):
 
     async def fetch_stations(self) -> list[NivoObservation]:
         return await self.fetch("stations")
+
+
+class MeteoFranceSnowPostsCollector(_YearFileCollector):
+    """The newest depth of snow of Météo-France's climatological posts in the departments of the massifs (ADR 0132). Read only when the
+    snow model has stopped."""
+
+    URL = POSTS_URL
+    MAX_BYTES = POSTS_MAX_BYTES
+
+    def __init__(self, http_client: Optional[httpx.AsyncClient] = None) -> None:
+        super().__init__(
+            provider_id=POSTS_PROVIDER_ID,
+            name="Météo-France daily climatology, snow on the ground at the posts (data.gouv.fr)",
+            domain="weather",
+            # Rewritten once a day (07:02 UTC on 2026-12-26): asked every 3 hours, a 304 when nothing changed.
+            ttl_seconds=3 * 3600,
+            failure_threshold=3,
+            recovery_timeout_seconds=600,
+            timeout_seconds=30.0,
+            http_client=http_client,
+        )
+
+    @staticmethod
+    def parse(content: bytes) -> list[PostReading]:
+        since = datetime.fromtimestamp(clock.wall() - POSTS_DAYS_KEPT * 86400, tz=UTC)
+        return parse_posts(content, since=f"{since:%Y%m%d}")
+
+    async def fetch_readings(self) -> list[PostReading]:
+        """The readings of every department that could be read; the error of the first one when none could."""
+        answers = await asyncio.gather(
+            *(self.fetch(d, fields={"department": d}) for d in POSTS_DEPARTMENTS), return_exceptions=True
+        )
+        read = [a for a in answers if not isinstance(a, BaseException)]
+        if not read:
+            raise next(a for a in answers if isinstance(a, BaseException))
+        return [reading for department in read for reading in department]
