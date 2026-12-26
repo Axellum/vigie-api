@@ -53,18 +53,18 @@ def lines(nights: dict[str, Any], **options: Any) -> list[str]:
 @pytest.mark.parametrize("width", [374, 900])
 def test_it_names_the_two_days_and_about_how_much(style: str, width: int) -> None:
     config = {"forecast_style": style}
-    assert lines({"2026-11-24": night(11.2)}, config=config, width=width) == ["Forte pluie dans la nuit de mardi à mercredi, environ 11 mm"]
-    assert lines({"2026-11-24": night(11.2)}, config=config, width=width, lang="en") == ["Heavy rain on the night of Tuesday to Wednesday, about 11 mm"]
+    assert lines({"2026-11-24": night(11.2)}, config=config, width=width) == ["Nuit pluvieuse de mardi à mercredi, environ 11 mm"]
+    assert lines({"2026-11-24": night(11.2)}, config=config, width=width, lang="en") == ["Rainy night from Tuesday to Wednesday, about 11 mm"]
 
 
 @pytest.mark.parametrize("style", ["clouds", "sky"])
 def test_several_nights_share_one_sentence_the_coming_one_first(style: str) -> None:
     nights = {"2026-11-23": night(2.5), "2026-11-24": night(11.2), "2026-11-26": night(20)}
     assert lines(nights, config={"forecast_style": style}) == [
-        "Forte pluie dans les nuits de lundi à mardi (environ 3 mm), de mardi à mercredi (environ 11 mm) et de jeudi à vendredi (environ 20 mm)"
+        "Nuits pluvieuses de lundi à mardi (environ 3 mm), de mardi à mercredi (environ 11 mm) et de jeudi à vendredi (environ 20 mm)"
     ]
     assert lines(nights, config={"forecast_style": style}, lang="en") == [
-        "Heavy rain on the nights of Monday to Tuesday (about 3 mm), Tuesday to Wednesday (about 11 mm) and Thursday to Friday (about 20 mm)"
+        "Rainy nights: Monday to Tuesday (about 3 mm), Tuesday to Wednesday (about 11 mm) and Thursday to Friday (about 20 mm)"
     ]
 
 
@@ -87,9 +87,10 @@ def test_without_the_days_the_line_goes_too() -> None:
 
 def test_a_page_with_no_room_left_says_it_short() -> None:
     nights = {"2026-11-23": night(2.5), "2026-11-24": night(11.2), "2026-11-26": night(20)}
-    assert lines({"2026-11-24": night(11.2)}, squeeze=200) == ["Forte pluie, nuit de mardi à mercredi"]
-    assert lines(nights, squeeze=200) == ["Forte pluie, nuits de lun., mar. et jeu."]
-    assert lines(nights, squeeze=200, lang="en") == ["Heavy rain, nights of Mon, Tue and Thu"]
+    assert lines({"2026-11-24": night(11.2)}, squeeze=200) == ["Nuit pluvieuse de mardi à mercredi"]
+    assert lines({"2026-11-24": night(11.2)}, squeeze=200, lang="en") == ["Rainy night from Tuesday to Wednesday"]
+    assert lines(nights, squeeze=200) == ["Nuits pluvieuses de lun., mar. et jeu."]
+    assert lines(nights, squeeze=200, lang="en") == ["Rainy nights: Mon, Tue and Thu"]
 
 
 @pytest.mark.parametrize("width", [374, 900])

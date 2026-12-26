@@ -439,7 +439,7 @@ const TEXT = {
     error: 'Les données de Vigie ne répondent pas pour le moment.',
     updated: 'Mis à jour à {t}', feels: 'ressenti {t}', gusts: 'rafales', kmh: 'km/h',
     warning: 'Vigilance {level}', level_yellow: 'jaune', level_orange: 'orange', level_red: 'rouge',
-    night_rain: 'Forte pluie dans la nuit {night}, environ {mm}&nbsp;mm', nights_rain: 'Forte pluie dans les nuits {nights}', night_of: 'de {from} à {to}', night_mm: '{night} (environ {mm}&nbsp;mm)', night_short: 'Forte pluie, nuit {night}', nights_short: 'Forte pluie, nuits de {nights}',
+    night_rain: 'Nuit pluvieuse {night}, environ {mm}&nbsp;mm', nights_rain: 'Nuits pluvieuses {nights}', night_of: 'de {from} à {to}', night_mm: '{night} (environ {mm}&nbsp;mm)', night_short: 'Nuit pluvieuse {night}', nights_short: 'Nuits pluvieuses de {nights}',
     fog_at: 'Brouillard mesuré à {km}&nbsp;km, à {t}', fog_near: 'Brouillard mesuré à moins de 1&nbsp;km, à {t}',
     rain_in: 'Pluie dans {n}&nbsp;min', about: 'environ {n}', rain_drops: 'Quelques gouttes possibles dans l\u2019heure', snow_drops: 'Quelques flocons possibles dans l\u2019heure',
     rain_by: 'probable d\u2019ici {b}', rain_between: 'probable de {a} à {b}', rain_now: 'Il pleut', rain_none: 'Pas de pluie dans l\u2019heure', rain_none_half: 'Pas de pluie dans la demi-heure',
@@ -753,7 +753,7 @@ const TEXT = {
     error: 'The data of Vigie do not answer for now.',
     updated: 'Updated at {t}', feels: 'feels like {t}', gusts: 'gusts', kmh: 'km/h',
     warning: '{level} warning', level_yellow: 'Yellow', level_orange: 'Orange', level_red: 'Red',
-    night_rain: 'Heavy rain on the night of {night}, about {mm}&nbsp;mm', nights_rain: 'Heavy rain on the nights of {nights}', night_of: '{from} to {to}', night_mm: '{night} (about {mm}&nbsp;mm)', night_short: 'Heavy rain, night of {night}', nights_short: 'Heavy rain, nights of {nights}',
+    night_rain: 'Rainy night from {night}, about {mm}&nbsp;mm', nights_rain: 'Rainy nights: {nights}', night_of: '{from} to {to}', night_mm: '{night} (about {mm}&nbsp;mm)', night_short: 'Rainy night from {night}', nights_short: 'Rainy nights: {nights}',
     fog_at: 'Fog measured {km}&nbsp;km away, at {t}', fog_near: 'Fog measured less than 1&nbsp;km away, at {t}',
     rain_in: 'Rain in {n}&nbsp;min', about: 'about {n}', rain_drops: 'A few drops possible within the hour', snow_drops: 'A few flakes possible within the hour',
     rain_by: 'likely by {b}', rain_between: 'likely {a}\u2013{b}', rain_now: 'Raining', rain_none: 'No rain in the next hour', rain_none_half: 'No rain in the next half hour',
@@ -4147,7 +4147,7 @@ function fogLine(c) {
 // The heavy rains of the nights of the days shown (`night_rain`, ADR 0128 of the API: 20:00 to 8:00, after the day), one line under
 // the days, as on the website: the icon of a day is that of its daytime and does not show them. The two days are always named, never
 // "tonight", which reads as the night just gone in the morning. `short`: on a page with no room left, one line without the amounts,
-// several nights by the day each follows ("Forte pluie, nuits de mar., mer. et ven."); `last`: nor any room above it.
+// several nights by the day each follows ("Nuits pluvieuses de mar., mer. et ven."); `last`: nor any room above it.
 function nightRainLine(c, short = false, last = false) {
   const all = forecastDays(c), today = c.dayKey(c.now), sky = c.styles.days === 'sky'; // the sky style starts tomorrow: tonight comes before its days
   const list = sky ? [...all.filter((d) => d.date === today), ...daysShown(c, all.filter((d) => d.date > today))] : daysShown(c, all);
