@@ -1311,7 +1311,8 @@ async def get_snow_depth(
     if top_m <= base_m:
         raise HTTPException(status_code=422, detail="top_m must be above base_m")
     result = await query_snow_depth(
-        aggregator.meteofrance_snow_model, aggregator.meteofrance_nivo, lat=lat, lon=lon, base_m=base_m, top_m=top_m
+        aggregator.meteofrance_snow_model, aggregator.meteofrance_nivo, lat=lat, lon=lon, base_m=base_m, top_m=top_m,
+        posts=aggregator.meteofrance_snow_posts
     )
     response.headers["Cache-Control"] = "public, max-age=1800" if result.status == "available" else "public, max-age=300"
     return result

@@ -4,6 +4,7 @@ the nearest snow station that measured, read from two open files of data.gouv.fr
 from __future__ import annotations
 
 import gzip
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Optional
@@ -14,10 +15,13 @@ import pytest
 from app.collectors.meteofrance_snow import (
     MeteoFranceNivoCollector,
     MeteoFranceSnowModelCollector,
+    MeteoFranceSnowPostsCollector,
     parse_nivo,
+    parse_posts,
     parse_snow_model,
 )
-from app.services.snow import levels_between, nearest_station, query_snow_depth
+from app.services import ski_snow_summary
+from app.services.snow import levels_between, model_too_old, nearest_station, query_snow_depth
 from tests.helpers import Provider, SimClock
 
 FIXTURES = Path(__file__).parent / "fixtures" / "meteofrance_snow"
@@ -188,3 +192,76 @@ def test_the_route_checks_the_altitudes(monkeypatch: pytest.MonkeyPatch, sim_clo
     assert body["station"]["name"] == "LA FLEGERE" and body["station"]["fresh_cm"] == 0
     assert client.get("/v1/snow/depth", params={**params, "top_m": 1000}).status_code == 422
     assert client.get("/v1/snow/depth", params={**params, "top_m": 5000}).status_code == 422
+
+
+POSTS = (FIXTURES / "posts_74_extrait.csv.gz").read_bytes()
+POSTS_FILE = "Q_74_latest-2025-2026_autres-parametres.csv.gz"
+DECEMBER_26 = datetime(2026, 12, 26, 9, 0, tzinfo=UTC).timestamp()
+
+
+def test_the_posts_keep_their_newest_reading_and_leave_the_doubtful_ones() -> None:
+    header = gzip.decompress(POSTS).decode().splitlines()[0]
+    columns = header.split(";")
+
+    def row(post: str, day: str, depth: str, quality: str) -> str:
+        fields = [""] * len(columns)
+        for name, value in (("NUM_POSTE", post), ("NOM_USUEL", post), ("LAT", "45.9"), ("LON", "6.8"), ("ALTI", "1000"),
+                            ("AAAAMMJJ", day), ("NEIGETOT06", depth), ("QNEIGETOT06", quality)):
+            fields[columns.index(name)] = value
+        return ";".join(fields)
+
+    rows = [row("A", "20261222", "10", "1"), row("A", "20261224", "12", "9"), row("B", "20261224", "300", "2"), row("C", "20261224", "", ""),
+            row("D", "20261201", "5", "1")]
+    readings = parse_posts(("\n".join([header, *rows]) + "\n").encode(), since="20261219")
+    assert [(r.name, r.depth_cm) for r in readings] == [("A", 12)]
+    assert readings[0].observed_utc == int(datetime(2026, 12, 24, 6, 0, tzinfo=UTC).timestamp())
+
+
+def test_a_model_is_too_old_past_fourteen_days() -> None:
+    day = "2026-12-16"
+    assert not model_too_old(day, datetime(2026, 12, 30, 23, 0, tzinfo=UTC).timestamp())
+    assert model_too_old(day, datetime(2026, 12, 31, 1, 0, tzinfo=UTC).timestamp())
+
+
+@pytest.mark.asyncio
+async def test_a_model_that_stopped_gives_way_to_the_dated_readings_of_the_posts(sim_clock: SimClock) -> None:
+    sim_clock.now = DECEMBER_26 - SimClock.EPOCH
+    storage = _storage({"donnees_nivologiques_2026.csv.gz": MODEL, POSTS_FILE: POSTS})
+    answer = await query_snow_depth(
+        MeteoFranceSnowModelCollector(http_client=storage.client()),
+        None,
+        lat=BREVENT[0],
+        lon=BREVENT[1],
+        base_m=1060,
+        top_m=2524,
+        posts=MeteoFranceSnowPostsCollector(http_client=storage.client()),
+    )
+    assert answer.status == "unavailable" and answer.levels == [] and answer.model_date == "2026-11-28"
+    assert 1 <= len(answer.measures) <= 3
+    assert all(m.distance_km <= 15 and 760 <= m.elevation_m <= 2824 for m in answer.measures)
+    assert [m.elevation_m for m in answer.measures] == sorted((m.elevation_m for m in answer.measures), reverse=True)
+    assert "climatologiques" in answer.attribution and "measures.distance_km" in answer.derived
+
+
+@pytest.mark.asyncio
+async def test_a_recent_model_is_given_without_reading_the_posts(sim_clock: SimClock) -> None:
+    _at_november_29(sim_clock)
+    storage = _storage({"donnees_nivologiques_2026.csv.gz": MODEL, POSTS_FILE: POSTS})
+    answer = await query_snow_depth(
+        MeteoFranceSnowModelCollector(http_client=storage.client()),
+        None,
+        lat=BREVENT[0],
+        lon=BREVENT[1],
+        base_m=1060,
+        top_m=2524,
+        posts=MeteoFranceSnowPostsCollector(http_client=storage.client()),
+    )
+    assert answer.status == "available" and answer.measures == [] and storage.count == 1
+
+
+def test_the_summary_of_the_areas_draws_nothing_from_a_model_that_stopped(sim_clock: SimClock) -> None:
+    sim_clock.now = DECEMBER_26 - SimClock.EPOCH
+    body, _ = ski_snow_summary.serialize_summary(parse_snow_model(MODEL), None, ())
+    answer = json.loads(body)
+    assert answer["model_date"] == "2026-11-28"
+    assert not any(area["snow_model_status"] == "available" or area["top_depth_cm"] is not None for area in answer["areas"])

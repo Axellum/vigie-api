@@ -136,7 +136,11 @@ from app.collectors.meteofrance_rain_field import MeteoFranceRainFieldCollector,
 from app.collectors.meteofrance_rain_nowcast import MeteoFranceRainNowcastCollector, nowcast_key_from_env
 from app.collectors.meteofrance_shortterm import MeteoFranceShortTermCollector
 from app.collectors.meteofrance_sim import MeteoFranceSimCollector
-from app.collectors.meteofrance_snow import MeteoFranceNivoCollector, MeteoFranceSnowModelCollector
+from app.collectors.meteofrance_snow import (
+    MeteoFranceNivoCollector,
+    MeteoFranceSnowModelCollector,
+    MeteoFranceSnowPostsCollector,
+)
 from app.collectors.meteofrance_station_daily import MeteoFranceStationDailyCollector
 from app.collectors.meteofrance_uv import MeteoFranceUvCollector, meteofrance_uv_key_from_env
 from app.collectors.meteofrance_weather import (
@@ -162,6 +166,7 @@ from app.collectors.metservice import MetServiceCollector, metservice_enabled_fr
 from app.collectors.nasa_gibs_imerg import NasaGibsImergCollector, observed_rain_enabled
 from app.collectors.ndbc import NdbcCollector
 from app.collectors.nhc import NHCCollector
+from app.collectors.night_rain import with_night_rain
 from app.collectors.nve_avalanche import NVEAvalancheCollector
 from app.collectors.open_meteo_hosts import without_public_fallback
 from app.collectors.radar_half_hour import HORIZON_MINUTES as RADAR_HALF_HOUR_MINUTES
@@ -745,6 +750,7 @@ class AggregatorService:
         meteofrance_forests: Optional[MeteoFranceForestsCollector] = None,
         meteofrance_snow_model: Optional[MeteoFranceSnowModelCollector] = None,
         meteofrance_nivo: Optional[MeteoFranceNivoCollector] = None,
+        meteofrance_snow_posts: Optional[MeteoFranceSnowPostsCollector] = None,
         meteofrance_sim: Optional[MeteoFranceSimCollector] = None,
         atmo_pollen: Optional[AtmoPollenCollector] = None,
         madininair_sargassum: Optional[MadininairSargassumCollector] = None,
@@ -1068,6 +1074,7 @@ class AggregatorService:
         # `GET /v1/snow/depth` only, and are asked when a client asks.
         self.meteofrance_snow_model = meteofrance_snow_model or MeteoFranceSnowModelCollector()
         self.meteofrance_nivo = meteofrance_nivo or MeteoFranceNivoCollector()
+        self.meteofrance_snow_posts = meteofrance_snow_posts or MeteoFranceSnowPostsCollector()
         # The moisture of the soil (Météo-France SIM2) and the pollen index of the communes (Atmo France), ADR 0058: two national files
         # without a key, read whole and kept; they feed `GET /v1/soil-moisture` and `GET /v1/pollen-index` only, asked when a client asks.
         self.meteofrance_sim = meteofrance_sim or MeteoFranceSimCollector()
@@ -1431,6 +1438,7 @@ class AggregatorService:
             collectors.append(self.meteofrance_forests)
         collectors.append(self.meteofrance_snow_model)
         collectors.append(self.meteofrance_nivo)
+        collectors.append(self.meteofrance_snow_posts)
         collectors.append(self.meteofrance_sim)
         collectors.append(self.atmo_pollen)
         collectors.append(self.madininair_sargassum)
@@ -3227,6 +3235,7 @@ class AggregatorService:
         temp_hourly = None
         code_hourly = None
         moon = None
+        daily = list(weather_bundle.get("daily_10d") or [])[:days_count] if weather_bundle else []
         if not compact:
             now_wall = int(clock.wall())
             # The Moon is computed, not asked to a provider: in a thread (about 25 ms for a place not seen today), kept for the day.
@@ -3252,6 +3261,8 @@ class AggregatorService:
             sky_hourly = sky_hourly_of(weather_bundle, now_wall)
             temp_hourly = temp_hourly_of(weather_bundle, now_wall)
             code_hourly = code_hourly_of(weather_bundle, now_wall)
+            if weather_bundle:
+                daily = with_night_rain(daily, weather_bundle.get("utc_offset_s"), now_wall, rain_hourly, code_hourly)
             if aqi_status is not None:
                 air_hourly = aqi_status.hourly_series
 
@@ -3286,7 +3297,7 @@ class AggregatorService:
             current=current_weather,
             current_age_s=weather_bundle.get("current_age_s") if weather_bundle and current_weather is not None else None,
             daily_age_s=weather_bundle.get("daily_age_s") if weather_bundle and weather_bundle.get("daily_10d") else None,
-            daily=list(weather_bundle.get("daily_10d") or [])[:days_count] if weather_bundle else [],
+            daily=daily,
             hourly=hourly_points,
             medium_hourly=medium_hourly,
             pressure_history=pressure_history,
