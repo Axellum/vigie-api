@@ -12,6 +12,7 @@ from app.main import app
 from app.models.sea_communes import CommuneBathing, NearBeach
 from app.models.sea_places import Place
 from app.services import beaches, sea_places
+from app.services.geodesy import haversine_km
 from tools import build_bathing_exposures as tool
 from tools.build_beaches_ski_areas import CALM_ON_THE_PHOTOGRAPH as CALM_BEACHES
 
@@ -55,6 +56,7 @@ def test_the_sites_seen_in_calm_water_exist_and_have_no_answer() -> None:
         ("Ploubazlanec", "loguivy", {None}),  # the mouth of the Trieux, and the beach beside it
         ("Lanmodez", "pors guyon", {None}),
         ("La Barre-de-Monts", "fromentine", {None}),  # the strait of Noirmoutier
+        ("Collioure", "saint vincent", {None}),  # behind the breakwater of the harbour
         ("Les Trois-Îlets", "anse a l ane", {None}),  # two sites of one beach, one answer
         ("Agde", "lagon", {None}),  # a basin of the marina, behind the beach
     ],
@@ -62,6 +64,21 @@ def test_the_sites_seen_in_calm_water_exist_and_have_no_answer() -> None:
 def test_the_hard_cases(commune: str, word: str, expected: set[str | None]) -> None:
     found = {p.exposure for p in by_ref().values() if p.commune == commune and word in sea_places.fold(p.name or "")}
     assert found == expected
+
+
+# Where a site in calm water is a few steps from a beach that does face the sea: a pool on the beach of Saint-Quay-Portrieux.
+ANOTHER_WATER = {("22325/805", "Plage du Châtelet")}
+
+
+def test_a_beach_at_a_site_seen_in_calm_water_is_not_called_open() -> None:
+    calm = [p for ref, p in by_ref().items() if ref in tool.CALM_ON_THE_PHOTOGRAPH]
+    found = {
+        (site.ref, e.beach.name)
+        for site in calm
+        for e in beaches.beach_entries()
+        if e.beach.exposure == "open" and haversine_km(site.lat, site.lon, e.beach.lat, e.beach.lon) <= 0.1
+    }
+    assert found == ANOTHER_WATER
 
 
 def test_a_site_never_contradicts_the_beach_beside_it() -> None:

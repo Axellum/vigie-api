@@ -109,9 +109,12 @@ SEA_FARTHER = {"osm:relation/15787524"}
 FARTHER_SHORE_KM = 2.0  # how far the shore of those is looked for
 # Beaches that the shape of the coast calls open and that have, or may have, calm water all the same: a reef or a bank that is not in
 # OpenStreetMap, breakwaters that leave a view between them, a harbour, a pond behind a bar of shingle. Seen on the IGN's aerial photographs
-# on 2026-12-26 (the open beaches overseas and, on the mainland and in Corsica, those beside a bathing site; the others were not looked at); these, by ``source:ref``, have no exposure.
+# on 2026-12-26 (the open beaches overseas and, on the mainland and in Corsica, those beside a bathing site or near one of these; the others were not looked at); these, by ``source:ref``, have no exposure.
 CALM_ON_THE_PHOTOGRAPH = {
+    "ign:PAIOROGR0000000023220744",  # Plage de la Chaise du Curé
     "ign:PAIOROGR0000000023220746",  # la Grève Blanche
+    "ign:PAIOROGR0000000023220748",  # Porz Pôl
+    "ign:PAIOROGR0000000023220810",  # Plage du Penquer
     "ign:PAIOROGR0000000023220811",  # Plage du Kelenn
     "ign:PAIOROGR0000000023220866",  # Plage de Kervenni
     "ign:PAIOROGR0000000023220916",  # Plage de Trémazan
@@ -119,20 +122,26 @@ CALM_ON_THE_PHOTOGRAPH = {
     "ign:PAIOROGR0000000024229396",  # Plage Collignon
     "ign:PAIOROGR0000000024229399",  # Plage de la Saline
     "ign:PAIOROGR0000000024229734",  # Port Homard
+    "ign:PAIOROGR0000000024229740",  # Grande Grève
     "ign:PAIOROGR0000000025029705",  # Plage du Port Vieux
+    "ign:PAIOROGR0000000032370840",  # Plage de la Palmyre
     "ign:PAIOROGR0000000032371025",  # Plage de l'Arnèche
     "ign:PAIOROGR0000000032371026",  # Plage de Suzac
     "ign:PAIOROGR0000000032371088",  # Plage des Vergnes
     "ign:PAIOROGR0000000032371089",  # Plage des Nonnes
+    "ign:PAIOROGR0000000032371091",  # Conche des Cadets
+    "ign:PAIOROGR0000000038465974",  # Plage de Saint-Vincent (Platja de Sant Vicenç)
     "ign:PAIOROGR0000000040207192",  # Plage de David
     "ign:PAIOROGR0000000050698034",  # Plage de la Corniche
     "ign:PAIOROGR0000000073937612",  # Plage des Sablettes
     "ign:PAIOROGR0000000073938134",  # Plage de la Figueirette
     "ign:PAIOROGR0000000074661513",  # Plage du Pourrousset
     "ign:PAIOROGR0000000074661907",  # Plage de la Croisette
+    "ign:PAIOROGR0000000076158864",  # Plage de Toull Bihan
     "ign:PAIOROGR0000000076158879",  # Plage du Guerzido
     "ign:PAIOROGR0000000076158933",  # Plage de Porz-Garo
     "ign:PAIOROGR0000000076159019",  # Plage de Saint-Quiriou
+    "ign:PAIOROGR0000000076159157",  # Plage de Château Serein
     "ign:PAIOROGR0000000076159163",  # Plage du Bourg
     "ign:PAIOROGR0000000076159244",  # Plage des Briantais
     "ign:PAIOROGR0000000087157582",  # Plage de Toulhars
@@ -146,16 +155,29 @@ CALM_ON_THE_PHOTOGRAPH = {
     "ign:PAIOROGR0000000222686449",  # Plage du Nomeur
     "ign:PAIOROGR0000000222905043",  # Plage Sud
     "ign:PAIOROGR0000000222934126",  # Plage du Grand Roucas
+    "ign:PAIOROGR0000000222934128",  # Plage de l'Huveaune
+    "ign:PAIOROGR0000000225292841",  # Plage Fernandel
+    "ign:PAIOROGR0000000229331865",  # Porz Doun
+    "ign:PAIOROGR0000000229331866",  # Plage des Colons
+    "ign:PAIOROGR0000000245076496",  # Plage de Bon-Secours
     "ign:PAIOROGR0000000287845702",  # Plage de Korn ar Gazel
+    "ign:PAIOROGR0000000314351128",  # Plage Nord
     "ign:PAIOROGR0000000314351129",  # Plage Boramar
     "ign:PAIOROGR0000000314351130",  # Plage de Port d'Avall
+    "ign:PAIOROGR0000000314351132",  # Plage de la Balette
     "ign:PAIOROGR0000000324386235",  # Plage de Piantarella
     "ign:PAIOROGR0000000325047743",  # Plage des Oursinières
     "ign:PAIOROGR0000000326868189",  # Plage de la Source
     "ign:PAIOROGR0000000326869941",  # Plage des Pins
     "ign:PAIOROGR0000000326876073",  # Plage du Lido
+    "ign:PAIOROGR0000000327552022",  # Plage de Renecros
+    "ign:PAIOROGR0000000327802197",  # Plage du Casino
+    "ign:PAIOROGR0000000327838410",  # Plage de l'Esplanade
+    "ign:PAIOROGR0000000327838413",  # Plage de la Coudoulière
     "ign:PAIOROGR0000000327838416",  # Plage du Gaou
     "ign:PAIOROGR0000000336503641",  # Grève de Porz Don
+    "ign:PAIOROGR0000000336503644",  # Plage de Beg Mélard
+    "ign:PAIOROGR0000000343150758",  # Plage du Petit Sperono
     "ign:PAIOROGR0000001169868522",  # Plage de l'Autre Bord
     "ign:PAIOROGR0000001169868635",  # Plage des Raisins Clairs
     "ign:PAIOROGR0000001169868646",  # Plage de Gros Sable
@@ -171,7 +193,10 @@ CALM_ON_THE_PHOTOGRAPH = {
     "ign:PAIOROGR0000001271242423",  # Plage Jupate
     "ign:PAIOROGR0000001271275017",  # Plage de l'Autre Bord
     "ign:PAIOROGR0000001369864474",  # Kawana
+    "ign:PAIOROGR0000002005112587",  # Plage du Château - Plage Publique
+    "ign:PAIOROGR0000002005112591",  # Plage de Robinson - Plage Publique
     "ign:PAIOROGR0000002008339799",  # Plage Kastel Yar
+    "ign:PAIOROGR0000002100062341",  # Carro
     "ign:PAIOROGR0000002101673554",  # Plage des Bébés
     "ign:PAIOROGR0000002101787791",  # Plage de la Ferriere
     "ign:PAIOROGR0000002201497195",  # Plage de Kerbihan
@@ -193,15 +218,21 @@ CALM_ON_THE_PHOTOGRAPH = {
     "ign:PAIOROGR0000002341953242",  # Plage de Grande Anse
     "ign:PAIOROGR0000002490599306",  # Plage du Butin
     "ign:PAIOROGR0000002500239434",  # Pointe Faula
+    "ign:PAIOROGR0000002501027891",  # Plage de Kergoz
     "ign:PAIOROGR0000002501027892",  # Plage de Porz Matéano
     "ign:PAIOROGR0000002501027918",  # Plage de la Digue -Port de Moguériec
+    "ign:PAIOROGR0000002501027962",  # Plage des 4 Vents
+    "ign:PAIOROGR0000002501240027",  # Plage des Dauphins - Plage Publique
     "ign:PAIOROGR0000002501250451",  # Plage Luc Provensal
     "osm:node/12222615171",  # Bouée de la zone de baignade plage
     "osm:node/13873717803",  # Petite Anse
     "osm:node/13993449146",  # Plage de la Vierge
     "osm:relation/14614364",  # Plage de l'Anse Rivière
+    "osm:relation/288006",  # Plage Petite Afrique
     "osm:relation/288007",  # Plage des Fourmis
+    "osm:relation/3621775",  # Grève Rose
     "osm:relation/4055819",  # Les Trois Roches
+    "osm:relation/8634168",  # Plage de Ker Villès
     "osm:relation/9574880",  # Plage des Grandes Cayes
     "osm:way/1103397097",  # Plage du Dibennou
     "osm:way/1196098598",  # Plage du Cruckin
@@ -211,16 +242,25 @@ CALM_ON_THE_PHOTOGRAPH = {
     "osm:way/136316762",  # Plage de Petit Cul-de-Sac
     "osm:way/1421351947",  # Roc'h Annick
     "osm:way/1550868016",  # Grève de Toul-Trez
+    "osm:way/1553949720",  # Plage de Pointes Longues
     "osm:way/172531620",  # Plage de la Ponche
     "osm:way/176020636",  # Crique de Port Maria
     "osm:way/18893856",  # Grande Plage
     "osm:way/228592421",  # Porz Gelen
     "osm:way/232799446",  # Plage de Pors Hir
     "osm:way/233865494",  # Plage de Melon
+    "osm:way/251645973",  # Grève des Curés
     "osm:way/251645974",  # Toul Bihan
+    "osm:way/26123488",  # Plage de La Rague
+    "osm:way/264915497",  # Plage des Trois Curés
+    "osm:way/266456461",  # Plage du Bassin Dombret
     "osm:way/28146099",  # Plage Rondelli
     "osm:way/300003345",  # Roc'h Hir
+    "osm:way/302507499",  # Plage de Pinareddu
     "osm:way/338488283",  # Plage de la Fontanette
+    "osm:way/339368722",  # Plage de la Glaye
+    "osm:way/385638398",  # Plage de la Sintelette
+    "osm:way/390657267",  # Pinarellu
     "osm:way/475876732",  # Plage de l'Anse Tabarin
     "osm:way/480873469",  # Plage de Cosmy
     "osm:way/481039982",  # Plage de l'Anse Bonneville
@@ -239,8 +279,11 @@ CALM_ON_THE_PHOTOGRAPH = {
     "osm:way/514040166",  # Reden
     "osm:way/576075962",  # Grèves de Kerroc'h
     "osm:way/621962235",  # Plage de Villès-Martin
+    "osm:way/624113097",  # Plage de Butin
     "osm:way/645333835",  # Plage d'Antigues
     "osm:way/687580325",  # Plage de Fromentine
+    "osm:way/71042985",  # Petit Guerzido
+    "osm:way/719642480",  # Plage de l'Embellie
     "osm:way/80645456",  # Plage d'Agay
     "osm:way/956537496",  # Plage du Vivier
     "osm:way/973669937",  # Plage des Cigales
