@@ -992,7 +992,7 @@ covers are kept (metropolitan France with Corsica, the French West Indies, Frenc
 otherwise; the Grande plage of Gâvres, a little farther, is set to `sea` by hand. These distances are settings of ours.
 `exposure` says whether a beach by the sea faces the open sea: `open`, `sheltered` (a marine lake, a lagoon, a ria, a closed bay), or `null`
 when neither is sure. It is worked out from the shape of the same limit, and from the reefs of OpenStreetMap in the West Indies, La Réunion
-and Mayotte, never from the name ([ADR 0131](decisions/0131-the-beaches-that-face-the-open-sea.md)).
+and Mayotte, never from the name; 53 beaches overseas seen in calm water on the IGN's aerial photographs have none ([ADR 0131](decisions/0131-the-beaches-that-face-the-open-sea.md)).
 
 **Ski areas**: the named `landuse=winter_sports` of OpenStreetMap with an outline (a way or a multipolygon). The lifts in service of the
 BD TOPO (`transport_par_cable`: drag lifts, chairlifts, gondolas and cable cars, other lifts and moving carpets; not the cables for goods
@@ -1102,7 +1102,7 @@ UTC day (from the day before to 9 days after), so that neither `days` nor `inter
 - **Answers**: `Cache-Control: public, max-age=300`. `/v1/tides` computes the curve every minute over the window and a day around it
   (a few tens of milliseconds); `/v1/tides/coast` computes at most `limit` cells every 5 minutes over 39 hours, and keeps the 64 last
   answers for five minutes. `/v1/beaches/tides` works out the beaches that face the open sea together once every six hours (about a second, a few
-  seconds after a start, while it matches the beaches to their cells) and serves the answer kept (490 KB, 120 KB compressed).
+  seconds after a start, while it matches the beaches to their cells) and serves the answer kept (420 KB, 110 KB compressed).
 
 ## The sky: solar eclipses
 

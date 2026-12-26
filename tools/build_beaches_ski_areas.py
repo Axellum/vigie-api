@@ -107,6 +107,64 @@ SEA_KM = 1.0
 # Gâvres, a long beach of the ocean whose next one, 1.1 km away, is by the sea.
 SEA_FARTHER = {"osm:relation/15787524"}
 FARTHER_SHORE_KM = 2.0  # how far the shore of those is looked for
+# Beaches overseas that the shape of the coast calls open and that have calm water all the same: the reef or the bank that closes them is
+# not in OpenStreetMap, or they lie in a harbour or a creek. Every open beach overseas was looked at on the IGN's aerial photographs on
+# 2026-12-26; these, by ``source:ref``, have no exposure.
+CALM_ON_THE_PHOTOGRAPH = {
+    "ign:PAIOROGR0000001169868522",  # Plage de l'Autre Bord
+    "ign:PAIOROGR0000001169868635",  # Plage des Raisins Clairs
+    "ign:PAIOROGR0000001169868646",  # Plage de Gros Sable
+    "ign:PAIOROGR0000001169868771",  # Plage de Roseau
+    "ign:PAIOROGR0000001169869060",  # Plage de Petite Anse
+    "ign:PAIOROGR0000001169869123",  # Plage de la Feuillère
+    "ign:PAIOROGR0000001171439160",  # Baie Lucas
+    "ign:PAIOROGR0000001171439161",  # le Galion
+    "ign:PAIOROGR0000001171440732",  # Plage à Fanfan
+    "ign:PAIOROGR0000001172058291",  # Plage à Fifi
+    "ign:PAIOROGR0000001172058313",  # Plage de Petite Rivière
+    "ign:PAIOROGR0000001172058315",  # Plage du Souffleur
+    "ign:PAIOROGR0000001271242423",  # Plage Jupate
+    "ign:PAIOROGR0000001271275017",  # Plage de l'Autre Bord
+    "ign:PAIOROGR0000001369864474",  # Kawana
+    "ign:PAIOROGR0000002101673554",  # Plage des Bébés
+    "ign:PAIOROGR0000002101787791",  # Plage de la Ferriere
+    "ign:PAIOROGR0000002201519575",  # Plage de la Chapelle
+    "ign:PAIOROGR0000002203866044",  # Plage de la Baie
+    "ign:PAIOROGR0000002203906119",  # Plage de Montal
+    "ign:PAIOROGR0000002203906120",  # Plage des Alizés
+    "ign:PAIOROGR0000002205623099",  # Plage de la Caye d'Argent
+    "ign:PAIOROGR0000002205708377",  # Plage de Grand-Bourg
+    "ign:PAIOROGR0000002209532571",  # Plage de Bas du Fort
+    "ign:PAIOROGR0000002223717854",  # Plage de la Française
+    "ign:PAIOROGR0000002330158082",  # Plage de la Saline
+    "ign:PAIOROGR0000002341953209",  # Plage de l'Anse Laborde
+    "ign:PAIOROGR0000002341953226",  # Plage des Dauphins
+    "ign:PAIOROGR0000002341953236",  # Plage de l'Anse Talisseronde
+    "ign:PAIOROGR0000002341953239",  # Plage de l'Anse Feuillère
+    "ign:PAIOROGR0000002341953242",  # Plage de Grande Anse
+    "ign:PAIOROGR0000002500239434",  # Pointe Faula
+    "osm:node/13873717803",  # Petite Anse
+    "osm:relation/14614364",  # Plage de l'Anse Rivière
+    "osm:relation/4055819",  # Les Trois Roches
+    "osm:relation/9574880",  # Plage des Grandes Cayes
+    "osm:way/1302857742",  # Plage de Maréchal
+    "osm:way/136316760",  # Plage de Grand Cul-de-Sac
+    "osm:way/136316762",  # Plage de Petit Cul-de-Sac
+    "osm:way/475876732",  # Plage de l'Anse Tabarin
+    "osm:way/480873469",  # Plage de Cosmy
+    "osm:way/481039982",  # Plage de l'Anse Bonneville
+    "osm:way/481041976",  # Plage de l'Anse Azerot
+    "osm:way/482242769",  # Plage de Baie Coco
+    "osm:way/482991934",  # Plage de la Petite Anse Macabou
+    "osm:way/483215640",  # Plage d'Anse Grosse Roche
+    "osm:way/483230029",  # Plage de l'Anse aux Bois
+    "osm:way/483230281",  # Plage de l'Anse Michel
+    "osm:way/483233147",  # Plage de l'Îlet Chevalier
+    "osm:way/483639033",  # Plage de la Cherry
+    "osm:way/485581693",  # Plage d'Anse La Balle
+    "osm:way/487931695",  # Plages des Galets
+    "osm:way/645333835",  # Plage d'Antigues
+}
 SAME_NAME_KM = 1.5
 MERGE_KM = 0.2
 CLOSED_ACCESS = {"private", "no"}
@@ -334,7 +392,7 @@ def set_exposures(
     ]
     coast = [[(lon, lat) for lat, lon in line] for line in coast_lines]
     for beach, exposure in zip(by_the_sea, exposures(asked, coast, reef_lines(reefs)), strict=True):
-        if exposure is not None:
+        if exposure is not None and f"{beach['source']}:{beach['ref']}" not in CALM_ON_THE_PHOTOGRAPH:
             beach["exposure"] = exposure
 
 

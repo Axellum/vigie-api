@@ -54,6 +54,16 @@ def test_a_reef_in_front_leaves_the_beach_without_an_answer() -> None:
     assert exposure(-28, -0.05, reefs=[REEF]) == "open"  # far along the shore from it
 
 
+def test_a_reef_near_the_shore_or_far_from_it_closes_the_sea_too() -> None:
+    near = ring((-8, 0.2), (8, 0.2), (8, 0.25), (-8, 0.25))  # one does not look from beyond it
+    assert exposure(0, -0.05, reefs=[near]) is None
+    assert exposure(-28, -0.05, reefs=[near]) == "open"
+    at_the_shore = ring((-8, 0.03), (8, 0.03), (8, 0.05), (-8, 0.05))
+    assert exposure(0, -0.05, reefs=[at_the_shore]) is None
+    wide_lagoon = ring((-15, 0.01), (-15, 12), (15, 12), (15, 0.01))[:-1]
+    assert exposure(0, -0.05, reefs=[wide_lagoon]) is None
+
+
 def test_the_reefs_are_read_from_ways_and_relations() -> None:
     line = [{"lat": 1.0, "lon": 2.0}, {"lat": 1.5, "lon": 2.5}]
     elements = [
@@ -98,9 +108,25 @@ def test_the_catalogue_tells_the_marine_lakes_and_the_closed_bays_from_the_ocean
     assert _of("le Ranquet", (43.4, 4.9, 43.6, 5.3)) == {"sheltered"}  # the lagoon of Berre
 
 
+def test_a_beach_behind_a_reef_is_not_told_open_in_the_catalogue() -> None:
+    assert _of("Plage de Saint-Pierre", (-21.4, 55.4, -21.3, 55.5)) == {None}  # La Réunion, a reef near the shore
+    assert _of("Plage de Sainte-Anne", (16.2, -61.4, 16.3, -61.3)) == {None}  # Guadeloupe
+    mayotte = [e.beach for e in beaches.beach_entries() if e.beach.lat < 0 and e.beach.lon < 46]
+    assert mayotte and {b.exposure for b in mayotte} == {None}  # its barrier is far from the shore
+    assert _of("Plage de Grand Cul-de-Sac", (17.8, -62.9, 18.0, -62.7)) == {None}  # a reef OpenStreetMap does not have
+    assert _of("Plage de Boucan-Canot", (-21.1, 55.1, -21.0, 55.3)) == {"open"}
+
+
+def test_the_beaches_seen_calm_on_the_photographs_are_in_the_catalogue_without_an_answer() -> None:
+    seen = {
+        f"{e.beach.source}:{e.beach.ref}": e.beach for e in beaches.beach_entries() if e.beach.country == beaches.FRANCE
+    }
+    assert {seen[key].exposure for key in build.CALM_ON_THE_PHOTOGRAPH} == {None}
+
+
 def test_only_a_beach_of_france_by_the_sea_has_an_exposure_and_most_do() -> None:
     every = [entry.beach for entry in beaches.beach_entries()]
     told = [beach for beach in every if beach.exposure is not None]
     assert all(beach.water == "sea" and beach.country == beaches.FRANCE for beach in told)
     sea = sum(beach.water == "sea" and beach.country == beaches.FRANCE for beach in every)
-    assert 0.7 < len(told) / sea < 1
+    assert 0.6 < len(told) / sea < 1
