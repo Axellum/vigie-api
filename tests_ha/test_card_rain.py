@@ -44,7 +44,7 @@ def test_open_meteo_skips_the_quarter_hour_already_over() -> None:
     """Steps from 20:00 (made-up values): the rain of 20:00 to 20:15 is over, the next rain starts at 20:30, in 10 minutes."""
     out = render({"rate_5m_mm_h": None, "mm_per_step": [1.0, 0.0, 0.4, 0.0], "start_utc": QUARTER - 900})
     assert out["nowcast"] == 10
-    assert "Pluie dans 10 min" in text(out["home"])
+    assert "Pluie dans environ 10 min" in text(out["home"])
 
 
 def test_rain_only_in_the_step_already_over_is_no_rain_to_come() -> None:
@@ -66,6 +66,43 @@ def test_piaf_counts_its_five_minute_rates_from_their_start() -> None:
     assert out["nowcast"] == 15
 
 
+def said(rates: list[float]) -> str:
+    """The words of the rain tile alone."""
+    home = render({**DRY_PIAF, "rate_5m_mm_h": rates + [0.0] * (12 - len(rates))})["home"]
+    return text(re.findall(r'<button class="tuile".*?</button>', home, re.S)[0])
+
+
+def band(rates: list[float]) -> list[tuple[float, float]]:
+    home = render({**DRY_PIAF, "rate_5m_mm_h": rates + [0.0] * (12 - len(rates))})["home"]
+    return [(float(a), float(b)) for a, b in re.findall(r'<u style="left:([\d.]+)%;width:([\d.]+)%"></u>', home)]
+
+
+def test_a_rain_on_its_way_is_said_with_the_window_it_is_likely_to_start_in() -> None:
+    """As the website: the first step above 0.7 mm/h, 15, 20 or 30 minutes either way by how far ahead it is (now is 21:20 there)."""
+    near = [0.0, 0.0, 0.2, 10.0]  # drops at 21:30, a heavy rain at 21:35: its strength is said, never the drops'
+    home = said(near)
+    assert "Pluie dans environ 15 min" in home and "probable d’ici 21 h 50 · forte" in home and "faible" not in home
+    assert band(near) == [(0.0, 50.0)]
+    assert "probable de 21 h 25 à 22 h 05" in said([0.0] * 5 + [1.2])  # 25 minutes ahead, 20 either way
+    far = [0.0] * 8 + [1.2]  # 40 minutes ahead, 30 either way: cut at the end of the hour
+    assert "Pluie dans environ 40 min" in said(far) and "probable de 21 h 30 à 22 h 30" in said(far)
+    assert band(far) == [(16.7, 83.3)]
+
+
+def test_weak_steps_alone_say_a_few_drops_with_no_time_and_no_strength() -> None:
+    drops = [0.0, 0.0, 0.3, 0.7]
+    home = said(drops)
+    assert "Quelques gouttes possibles dans l’heure" in home
+    assert "environ" not in home and "probable" not in home and "faible" not in home and band(drops) == []
+
+
+def test_no_window_where_the_margins_were_not_measured() -> None:
+    quarters = render({"rate_5m_mm_h": None, "mm_per_step": [0.0, 0.0, 0.4, 0.0], "start_utc": QUARTER})["home"]
+    half = render({"rate_5m_mm_h": [0.0, 0.0, 1.2, 0.0, 0.0, 0.0], "mm_per_step": [0.1, 0.0], "start_utc": NOW - NOW % 300, "horizon_minutes": 30})["home"]
+    for home in (quarters, half):
+        assert "Pluie dans environ" in text(home) and "probable" not in text(home) and "<u " not in home
+
+
 def test_the_half_hour_of_the_antilles_says_half_hour() -> None:
     """Martinique and Guadeloupe: six 5-minute rates of the radar extended by Vigie (made-up values), ``horizon_minutes`` 30.
     A dry half hour is no rain in the half hour, never in the hour; the Details page names the half hour and its source."""
@@ -76,7 +113,7 @@ def test_the_half_hour_of_the_antilles_says_half_hour() -> None:
     wet = {**dry, "rate_5m_mm_h": [0.0, 0.0, 1.2, 0.0, 0.0, 0.0], "mm_per_step": [0.1, 0.0]}
     out = render(wet)
     assert out["nowcast"] == 10
-    assert "Pluie dans 10 min" in text(out["home"])
+    assert "Pluie dans environ 10 min" in text(out["home"])
     assert "Dans la demi-heure" in text(out["details"]) and "radar prolongé par Vigie" in text(out["details"])
 
 
@@ -161,7 +198,7 @@ def test_no_rain_measured_now_leaves_the_rain_to_come_to_the_forecast() -> None:
     wet_piaf = {**DRY_PIAF, "rate_5m_mm_h": [1.2, 1.2] + [0.0] * 10}
     out = render({**wet_piaf, **radar(False, 0.0, 0.1)})
     assert out["nowcast"] == 5
-    assert "Pluie dans 5 min" in text(out["home"]) and "Il pleut" not in text(out["home"])
+    assert "Pluie dans environ 5 min" in text(out["home"]) and "Il pleut" not in text(out["home"])
 
 
 def test_an_old_radar_image_is_left_to_the_forecast() -> None:

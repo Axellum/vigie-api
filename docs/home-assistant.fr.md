@@ -289,7 +289,7 @@ est gardé comme « rien là » pendant le même temps).
   aussi. En Martinique et en Guadeloupe, l'API ne donne que la **demi-heure suivante** (le radar de Météo-France
   prolongé par Vigie, `horizon_minutes` à 30 dans les attributs, ADR 0050) : le capteur et le capteur « prochaine pluie » au
   format Météo-France restent **inconnus** (l'heure n'est pas connue), les attributs donnent les deux quarts d'heure et les six
-  intensités par 5 minutes, et la carte dit « Pas de pluie dans la demi-heure » ou « Pluie dans N min », sa page Journée
+  intensités par 5 minutes, et la carte dit « Pas de pluie dans la demi-heure » ou « Pluie dans environ N min », sa page Journée
   « Dans la demi-heure », avec pour source le radar prolongé par Vigie.
 - **Rafale la plus forte, prochaines heures** (km/h) : la rafale la plus forte des 6 prochaines heures de `hourly` quand
   l'instance les donne, sinon de la prévision à court terme (`short_term`, AROME-PI en France, avec son propre horizon) ;

@@ -635,7 +635,7 @@ def test_a_rain_within_the_hour_adds_the_amount_of_arome_pi() -> None:
     point = with_amounts(ANGOULEME, {4: 0.5, 5: 0.3})
     point["rain_nowcast"].update({"rate_5m_mm_h": [0.0, 0.0, 1.2, 2.0] + [0.0] * 8, "start_utc": EVENING - EVENING % 300})
     home = text(render(point)["home"])
-    assert "Pluie dans 10 min" in home and "· 0,8 mm" in home
+    assert "Pluie dans environ 10 min" in home and "· 0,8 mm" in home
 
 
 def test_without_the_amounts_or_without_rain_in_six_hours_the_tile_is_the_one_of_before() -> None:

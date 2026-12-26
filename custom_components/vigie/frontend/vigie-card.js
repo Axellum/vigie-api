@@ -440,7 +440,8 @@ const TEXT = {
     updated: 'Mis à jour à {t}', feels: 'ressenti {t}', gusts: 'rafales', kmh: 'km/h',
     warning: 'Vigilance {level}', level_yellow: 'jaune', level_orange: 'orange', level_red: 'rouge',
     fog_at: 'Brouillard mesuré à {km}&nbsp;km, à {t}', fog_near: 'Brouillard mesuré à moins de 1&nbsp;km, à {t}',
-    rain_in: 'Pluie dans {n}&nbsp;min', rain_now: 'Il pleut', rain_none: 'Pas de pluie dans l\u2019heure', rain_none_half: 'Pas de pluie dans la demi-heure',
+    rain_in: 'Pluie dans {n}&nbsp;min', about: 'environ {n}', rain_drops: 'Quelques gouttes possibles dans l\u2019heure', snow_drops: 'Quelques flocons possibles dans l\u2019heure',
+    rain_by: 'probable d\u2019ici {b}', rain_between: 'probable de {a} à {b}', rain_now: 'Il pleut', rain_none: 'Pas de pluie dans l\u2019heure', rain_none_half: 'Pas de pluie dans la demi-heure',
     until: 'jusqu\u2019à {t}', from: 'dès {t}',
     no_warning: 'Aucune vigilance en cours', warnings_unknown: 'Vigilances inconnues', dry: 'sec',
     data: 'Données', relayed: 'relayées par Vigie', warning_of: '{p} {level}',
@@ -752,7 +753,8 @@ const TEXT = {
     updated: 'Updated at {t}', feels: 'feels like {t}', gusts: 'gusts', kmh: 'km/h',
     warning: '{level} warning', level_yellow: 'Yellow', level_orange: 'Orange', level_red: 'Red',
     fog_at: 'Fog measured {km}&nbsp;km away, at {t}', fog_near: 'Fog measured less than 1&nbsp;km away, at {t}',
-    rain_in: 'Rain in {n}&nbsp;min', rain_now: 'Raining', rain_none: 'No rain in the next hour', rain_none_half: 'No rain in the next half hour',
+    rain_in: 'Rain in {n}&nbsp;min', about: 'about {n}', rain_drops: 'A few drops possible within the hour', snow_drops: 'A few flakes possible within the hour',
+    rain_by: 'likely by {b}', rain_between: 'likely {a} to {b}', rain_now: 'Raining', rain_none: 'No rain in the next hour', rain_none_half: 'No rain in the next half hour',
     until: 'until {t}', from: 'from {t}',
     no_warning: 'No warning in force', warnings_unknown: 'Warnings unknown', dry: 'dry',
     data: 'Data', relayed: 'relayed by Vigie', warning_of: '{level} {p}',
@@ -4214,6 +4216,27 @@ function nowcastBars(c) {
       return r > 0 ? { ...b, r } : { ...b, r: 0.1, noRate: true };
     });
 }
+// The rain on its way in the nowcast, as the website says it (`rainHeadOf`, vigie-web): its first step above 0.7 mm/h (the API's own
+// threshold for its rain alerts), the minutes to it to the nearest 5, and when it is likely to start, `from` to `to` (`by`: at any
+// moment until `to`). The margins, 15, 20 or 30 minutes either way by how far ahead it is, were measured on the 5-minute steps of
+// metropolitan France against its rain gauges and radar: none for quarter hours nor for the half hour of the Antilles. `light`: no
+// step is strong enough, a few drops are possible, at no time. Null when it rains now, when none comes, or without a nowcast.
+const RAIN_SAID_FROM = 0.7;
+function rainSaid(c) {
+  const first = nowcastFirst(c);
+  if (!(first > 0)) return null;
+  const about = (min) => Math.max(5, Math.round(min / 5) * 5), bars = nowcastBars(c);
+  if (!bars.length || bars[0].minutes !== 5 || !bars[0].known || halfHour(c.point?.rain_nowcast)) return { at: c.now + first * 60, minutes: about(first) };
+  const step = bars.find((b) => b.at > c.now && b.r > RAIN_SAID_FROM);
+  if (!step) return { at: c.now + first * 60, minutes: about(first), light: true };
+  const min = Math.ceil((step.at - c.now) / 60), margin = (min <= 16 ? 15 : min <= 36 ? 20 : 30) * 60;
+  return { at: step.at, minutes: about(min), from: Math.max(c.now, step.at - margin), to: step.at + margin, by: step.at - margin < c.now + 300 };
+}
+// Its words; `short`, for a narrow tile: « Pluie dans ~20 min ».
+const rainSaidWords = (c, said, short) => {
+  const snow = SNOWY.includes(kindAt(c, said.at));
+  return said.light ? c.t(snow ? 'snow_drops' : 'rain_drops') : c.t(snow ? 'snow_in' : 'rain_in', { n: short ? `~${said.minutes}` : c.t('about', { n: said.minutes }) });
+};
 const SNOWY = ['snow', 'wet_snow', 'snow_pellets'];
 // The kind of precipitation of a WMO code, in the words of AROME-PI.
 function wmoPrecip(code) {
@@ -4391,13 +4414,17 @@ function rainTile(c, w) {
   const first = nowcastFirst(c), sm = nextStorm(c);
   const storm = sm && (sm.from <= c.now || !(first >= 0));
   if (first === null) return storm ? stormTile(c, sm, '') : '';
-  const P = c.P, hour = nowcastBars(c), wet = hour.filter((b) => b.r > 0);
-  const snow = first >= 0 && SNOWY.includes(kindAt(c, c.now + first * 60));
+  const P = c.P, hour = nowcastBars(c), said = rainSaid(c);
+  // The strength is that of the rain announced, not of the drops before it.
+  const wet = hour.filter((b) => b.r > 0 && (!said?.to || b.at >= said.at));
+  const snow = first === 0 && SNOWY.includes(kindAt(c, c.now));
   const half = halfHour(c.point?.rain_nowcast);
-  let head = first < 0 ? c.t(half ? 'rain_none_half' : 'rain_none') : first === 0 ? c.t(snow ? 'snow_now' : 'rain_now') : c.t(snow ? 'snow_in' : 'rain_in', { n: first });
+  const short = w < 340;  // a narrow tile: the strength at its strongest alone, without the amount, beside the window of a rain on its way
+  let head = first < 0 ? c.t(half ? 'rain_none_half' : 'rain_none') : first === 0 ? c.t(snow ? 'snow_now' : 'rain_now') : rainSaidWords(c, said, short);
   let sub, bars = hour;
   const hourEnd = hour.length && hour[0].known ? hour[hour.length - 1].at + hour[hour.length - 1].minutes * 60 : c.now + 3600;
-  if (wet.length) {
+  if (said?.light) sub = '';
+  else if (wet.length) {
     // The strengths are read on the steps whose rate is known, by the usual rule (the first, then the strongest if stronger). A
     // first step wet with none (`noRate`) says no strength: « Il pleut » alone, then the strengths from the first step known
     // (« Il pleut, puis forte »).
@@ -4405,11 +4432,11 @@ function rainTile(c, w) {
     sub = '';
     if (rated.length) {
       const a = intensity(rated[0].r), b = intensity(Math.max(...rated.map((x) => x.r)));
-      sub = a === b ? c.t(a) : c.t('then', { a: c.t(a), b: c.t(b) });
+      sub = a === b || (short && said?.to) ? c.t(b) : c.t('then', { a: c.t(a), b: c.t(b) });
       if (wet[0].noRate) sub = c.t('then_on', { b: sub });
     }
     const sh = nextShower(c, c.now);
-    if (sh && sh.mm >= 0.05) sub = [sub, mmText(c, sh.mm)].filter(Boolean).join(' · ');
+    if (sh && sh.mm >= 0.05 && !(short && said?.to)) sub = [sub, mmText(c, sh.mm)].filter(Boolean).join(' · ');
   } else {
     const sh = nextShower(c, hourEnd);
     if (sh) {
@@ -4420,12 +4447,19 @@ function rainTile(c, w) {
       bars = sh.steps.map((x) => ({ r: x.time_utc > hourEnd && rainsAt(x) ? Math.max(num(x.rain_mm) ? (x.rain_mm * 3600) / sh.m : 0, 0.1) : 0, at: x.time_utc - sh.m, known: true, minutes: sh.m / 60 }));
     } else sub = nextRain(c, half ? hourEnd : c.now + 3600);
   }
+  // When it is likely to start, before its strength, and as a band behind the bars: in the ink of the words, never a colour of rain.
+  let band = '';
+  if (said?.to) {
+    sub = [said.by ? c.t('rain_by', { b: c.hm(said.to) }) : c.t('rain_between', { a: c.hm(said.from), b: c.hm(said.to) }), sub].filter(Boolean).join(' \u00b7 ');
+    const x = (ts) => Math.max(0, Math.min(100, ((ts - hour[0].at) / (hourEnd - hour[0].at)) * 100)), a = x(said.from);
+    band = `<u style="left:${r1(a)}%;width:${r1(x(said.to) - a)}%"></u>`;
+  }
   if (storm) return stormTile(c, sm, [head, sub].filter(Boolean).join(' \u00b7 '));
   const marks = bars.length && bars[0].known ? [...new Set([0, Math.floor((bars.length - 1) / 2), bars.length - 1])] : [];
   const go = c.config._pages.includes('home') && touchOf(c.config) !== TOUCH_NONE ? ' data-day-open' : ''; // the sheet of a town (no page) opens nothing
   return `<button class="tuile"${go} style="background:${alpha(P.pluie, 0.12)};border-color:${alpha(P.pluie, 0.45)}">${glyph('parapluie', 22, P.pluie, 2.2)}` +
-    `<span class="tt" style="max-width:${Math.round(w * 0.6)}px"><b>${head}</b>${sub ? `<small>${sub}</small>` : ''}</span>` +
-    `<span class="tb"><span class="bars"${bars.length > 14 ? ' style="gap:2px"' : ''}>${bars.map((x) => (x.noRate ? noRateMark(P) : `<i style="height:${x.r > 0 ? r1(5 + Math.sqrt(Math.min(x.r, 4) / 4) * 25) : 3}px;background:${x.r > 0 ? rainColour(P, x.r) : P.creux}"></i>`)).join('')}</span>` +
+    `<span class="tt${said?.to ? ' said' : ''}" style="max-width:${Math.round(w * 0.6)}px"><b${said?.light ? ' class="two"' : ''}>${head}</b>${sub ? `<small>${sub}</small>` : ''}</span>` +
+    `<span class="tb"><span class="bars"${bars.length > 14 ? ' style="gap:2px"' : ''}>${band}${bars.map((x) => (x.noRate ? noRateMark(P) : `<i style="height:${x.r > 0 ? r1(5 + Math.sqrt(Math.min(x.r, 4) / 4) * 25) : 3}px;background:${x.r > 0 ? rainColour(P, x.r) : P.creux}"></i>`)).join('')}</span>` +
     (marks.length > 1 ? `<span class="tl">${marks.map((i) => `<span>${c.hm(bars[i].at)}</span>`).join('')}</span>` : '') + '</span></button>';
 }
 
@@ -4773,7 +4807,7 @@ const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 // The next 12 hours in one sentence: "Sec ces 12 prochaines heures.", "Sec jusqu'à 18 h, rafales fortes vers 21 h."; '' when the rain of
 // one of them is unknown (nothing is said dry without data). It reads what the tile of the home page that opens this page reads, in the
 // same order: the storm, the radar, then the slots of `rainSlots` (the radar, AROME-PI's quarter hours, the hours), never the hours
-// alone, which would say dry under "Pluie dans 15 min", or rain at 16:00 where the radar sees none before 16:20.
+// alone, which would say dry under "Pluie dans environ 15 min", or rain at 16:00 where the radar sees none before 16:20.
 function nextHoursWords(c, rows) {
   const h = rows.slice(0, 12);
   if (h.length < 12 || h.some((r) => !num(r.h?.mm))) return '';
@@ -4783,7 +4817,7 @@ function nextHoursWords(c, rows) {
 function comingRain(c, end) {
   const first = nowcastFirst(c), sm = nextStorm(c), snowy = (ts) => SNOWY.includes(kindAt(c, ts));
   if (sm && sm.from < end && (sm.from <= c.now || first === null || first < 0)) return stormWords(c, sm);
-  if (first > 0) return c.t(snowy(c.now + first * 60) ? 'snow_in' : 'rain_in', { n: first });
+  if (first > 0) return rainSaidWords(c, rainSaid(c));
   if (first === 0) return c.t(snowy(c.now) ? 'snow_now' : 'rain_now');
   const wet = rainSlots(c).find((s) => s.wet && s.from < end);
   if (!wet) return c.t('day_dry12');
@@ -8051,9 +8085,14 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .tuile{display:flex;align-items:center;gap:10px;height:56px;box-sizing:border-box;padding:0 12px;border-radius:12px;border:1px solid;width:100%;color:var(--vc-texte);flex:none}
 .tuile .tt{display:flex;flex-direction:column;gap:1px;flex:0 1 auto;min-width:0}
 .tuile .tt b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tuile .tt.said small{width:0;min-width:100%}
+.tuile .tt b.two{white-space:normal;line-height:1.15}
 .tuile .tt small{font-size:11px;color:var(--vc-t2);font-weight:500;line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .tuile .tb{flex:1 1 auto;display:flex;flex-direction:column;gap:3px;min-width:60px;container-type:inline-size}
-.tuile .bars{height:30px;display:flex;align-items:flex-end;gap:4px}
+.tuile .bars{height:30px;display:flex;align-items:flex-end;gap:4px;position:relative;isolation:isolate}
+.tuile .bars u{position:absolute;top:0;bottom:0;z-index:-1;border-radius:3px;overflow:hidden}
+.tuile .bars u::before{content:'';position:absolute;inset:0;background:var(--vc-t2);opacity:.16}
+.tuile .bars u::after{content:'';position:absolute;inset:0 0 auto;height:2px;background:var(--vc-t2)}
 .tuile .bars i,.bars5 i{flex:1 1 0;border-radius:3px;display:block}
 .tuile .bars i.nr,.bars5 i.nr{background:none;border:1px dashed;box-sizing:border-box}
 .hier{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
@@ -8062,6 +8101,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .cols .bo{position:absolute;pointer-events:none}
 .tuile .tl{display:flex;justify-content:space-between;font-size:10px;color:var(--vc-t3);font-weight:500;white-space:nowrap}
 @container (max-width:130px){.tuile .tl span:nth-child(2){display:none}}
+@container (max-width:130px){.tuile .bars{gap:2px}}
 @container (max-width:80px){.tuile .tl{display:none}}
 .cols{position:relative;flex:none}
 .st-o{display:flex;align-items:center;gap:3px;min-width:0;border-radius:4px}
