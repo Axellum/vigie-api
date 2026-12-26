@@ -34,6 +34,8 @@ The trial did not leave the hours of snow out.
 
 ## Consequences
 
+- The clients say "Nuit pluvieuse", "Rainy night", not "heavy rain": elsewhere in Vigie a heavy rain starts at a much higher rate, and
+  `heavy` only means that the night is worth a mention.
 - Once the night has begun, what is left of it is told. After midnight, the night in progress belongs to the day before, which is no
   longer in the answer: its rain is in the hours only.
 - It is a forecast, not a warning: nothing is notified, `local_alert_level` does not change.
