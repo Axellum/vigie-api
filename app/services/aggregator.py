@@ -166,6 +166,7 @@ from app.collectors.metservice import MetServiceCollector, metservice_enabled_fr
 from app.collectors.nasa_gibs_imerg import NasaGibsImergCollector, observed_rain_enabled
 from app.collectors.ndbc import NdbcCollector
 from app.collectors.nhc import NHCCollector
+from app.collectors.night_rain import with_night_rain
 from app.collectors.nve_avalanche import NVEAvalancheCollector
 from app.collectors.open_meteo_hosts import without_public_fallback
 from app.collectors.radar_half_hour import HORIZON_MINUTES as RADAR_HALF_HOUR_MINUTES
@@ -3234,6 +3235,7 @@ class AggregatorService:
         temp_hourly = None
         code_hourly = None
         moon = None
+        daily = list(weather_bundle.get("daily_10d") or [])[:days_count] if weather_bundle else []
         if not compact:
             now_wall = int(clock.wall())
             # The Moon is computed, not asked to a provider: in a thread (about 25 ms for a place not seen today), kept for the day.
@@ -3259,6 +3261,8 @@ class AggregatorService:
             sky_hourly = sky_hourly_of(weather_bundle, now_wall)
             temp_hourly = temp_hourly_of(weather_bundle, now_wall)
             code_hourly = code_hourly_of(weather_bundle, now_wall)
+            if weather_bundle:
+                daily = with_night_rain(daily, weather_bundle.get("utc_offset_s"), now_wall, rain_hourly, code_hourly)
             if aqi_status is not None:
                 air_hourly = aqi_status.hourly_series
 
@@ -3293,7 +3297,7 @@ class AggregatorService:
             current=current_weather,
             current_age_s=weather_bundle.get("current_age_s") if weather_bundle and current_weather is not None else None,
             daily_age_s=weather_bundle.get("daily_age_s") if weather_bundle and weather_bundle.get("daily_10d") else None,
-            daily=list(weather_bundle.get("daily_10d") or [])[:days_count] if weather_bundle else [],
+            daily=daily,
             hourly=hourly_points,
             medium_hourly=medium_hourly,
             pressure_history=pressure_history,

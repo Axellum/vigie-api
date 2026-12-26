@@ -293,7 +293,7 @@ async def test_the_days_after_the_fifth_and_everything_but_the_rain_stay(
         assert len(a) == len(b) and a[:tomorrow] == b[:tomorrow] and a[end:] == b[end:] and a != b
     same = {"precipitation_mm": None, "weather_code": None}
     assert [hour.model_copy(update=same) for hour in told.hourly] == [hour.model_copy(update=same) for hour in before.hourly]
-    day_same = {"rain_mm": None, "code": None}
+    day_same = {"rain_mm": None, "code": None, "night_rain": None}
     assert [day.model_copy(update=day_same) for day in told.daily] == [day.model_copy(update=day_same) for day in before.daily]
     assert (told.temp_hourly, told.sky_hourly, told.rain_nowcast, told.current) == (
         before.temp_hourly,
