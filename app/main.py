@@ -2676,8 +2676,8 @@ async def get_beaches_map(request: Request) -> Response:
     description=(
         "The high and low waters of the next two days at every beach of France of `GET /v1/towns/weather`, overseas included, in one "
         "compact answer for the pills of a map: how full the sea is, whether it rises, and the hour of the next turn. The same tide as "
-        "`GET /v1/tides` at the point of each beach, computed by Vigie; `null` for a beach of a lake or a river. Pre-serialized with `ETag` "
-        "and `304 Not Modified` support, the same for six hours. No request to any source is made when you ask. **Not for navigation.**"
+        "`GET /v1/tides` at the point of each beach, computed by Vigie; `null` for a beach of a lake or a river, and for one "
+        "that does not face the open sea for sure (`exposure` of `GET /v1/beaches`). Pre-serialized with `ETag` and `304 Not Modified` support, the same for six hours. No request to any source is made when you ask. **Not for navigation.**"
     ),
 )
 async def get_beaches_tides(request: Request) -> Response:
