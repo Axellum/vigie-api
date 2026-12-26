@@ -24,7 +24,21 @@ classes, those of the icons (under 20 %, 20 to 79 %, 80 % and more).
 - With the mix stopped dead at 2 hours, the cover moved by more than 60 points from one hour to the next 6.8 % of the time at a round hour, and 10.7 % at the end of an hour (measured: 7 %; forecast: 1 %).
   Fading it to nothing at 4 hours leaves 0.1 %, and the error in 3 hours goes from 23.7 to 22.1, but the icon is right a little less often then (59.3 % against 60.7 %): the price of having no jump. The two last weights were set by hand, not learned.
 - Two of 1,595 images came without a single cloud, between two others at more than 90 %. The clearest true one had 16 %.
-- The gain now is 28 % of the error (95 % interval 22 to 34), 42 % by day and 20 % by night: both are clear, so there is no rule for the night.
+- The gain now is 28 % of the error (95 % interval 22 to 34), 42 % by day and 20 % by night.
+- **By night the image is wrong more often than the forecast when it shows a clear or broken sky under an overcast forecast** (added on 2026-12-27, once this was looked at apart: low clouds are as warm as the ground).
+  Forecast of 80 % or more and image under 20 %, error of the forecast and of the image: 41.6 and 52.0 with the sun more than 18 degrees down (999 pairs), 43.7 and 50.2 from 6 degrees under the horizon to
+  the horizon (224), 52.7 and 40.2 from there to 5 degrees (124), 78 and 15 above 10 degrees (393). When the image adds clouds it is the better one at every hour. Keeping the forecast there while the sun is down
+  (point 10), on the 33,667 pairs that have the four hours:
+
+| Error / same sky, now | Forecast served | Image | Image, with point 10 |
+|---|---:|---:|---:|
+| All | 23.6 / 61.3 % | 16.7 / 74.2 % | 15.4 / 77.0 % |
+| Night, sun more than 6 degrees down | 23.4 / 61.6 % | 18.8 / 71.8 % | 16.6 / 76.2 % |
+| Dawn and dusk, from there to 10 degrees up | 21.9 / 63.6 % | 16.6 / 74.1 % | 15.2 / 77.0 % |
+| Day | 25.1 / 59.3 % | 13.5 / 78.3 % | the same |
+
+  The gain now is 1.4 points (95 % interval by days 0.5 to 2.4); at 1, 2 and 3 hours the error goes from 19.5 to 18.1, 21.0 to 19.7 and 22.3 to 21.6. The rule was written after seeing these very days: the shadow has to confirm it.
+
 - In mist (the nearest other station sees less than 5 km) the image does worse than the forecast: 18.4 points against 14.3, on 529 pairs.
 - AROME-PI was tried too: it does better than the forecast served, but not better than ICON with its limits set again, and stops at 5 hours.
 
@@ -53,6 +67,8 @@ The forecast compared is ARPEGE, read as it was published then. The stations are
 8. `current.model_weather_code` stays null: it is the code the Home Assistant integration goes back to when it reads the radar again.
 9. **Two switches**, read at start: `VIGIE_CLOUD_IMAGE=1` puts the image in the answers; `VIGIE_CLOUD_IMAGE_SHADOW=1` stores the difference and shows nothing. With neither, nothing is read
    and the answers are, byte for byte, those of before.
+10. **By night the image does not clear an overcast sky**: with the sun under the horizon, where the hour in progress of the forecast has 80 % of clouds or more (or, without an hour, where the weather of now is overcast) and the image
+   less than 80 %, the answer stays the forecast's, for the four hours. The image still adds the clouds the forecast lacks. At sunset and at sunrise the sky of such a place can change at once.
 
 ## How it will be judged, written before the first file
 
@@ -64,6 +80,8 @@ The shadow does not read the radar: the hours when the station itself measured r
 - "same sky" is not lower now, in 1 hour and in 2 hours, by day nor by night;
 - a change of the cover of more than 60 points from one hour to the next, up to 4 hours, is not more frequent than what is measured;
 - an image was there for at least 95 % of the hours.
+
+Point 10 is judged on its own: `kept_overcast` says where it held the image back, and `share` what the image saw there. It stays if the forecast was the better one there over the two months.
 
 ## Consequences
 

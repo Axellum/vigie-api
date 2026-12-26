@@ -24,7 +24,16 @@ from app.collectors.meteofrance_weather import MeteoFranceWeatherCollector
 from app.collectors.weather import OpenMeteoCollector
 from app.models.schemas import CurrentWeather, HourlyWeatherPoint
 from app.services import daily_minimum as dm
-from app.services.cloud_image import MAX_AGE_S, CloudImageReader, Mist, current_with, dry_now, hours_with, share_at
+from app.services.cloud_image import (
+    MAX_AGE_S,
+    CloudImageReader,
+    Mist,
+    current_with,
+    dry_now,
+    hours_with,
+    night_keeps_overcast,
+    share_at,
+)
 from app.services.read_ahead import ReadAhead
 from app.services.shadow_files import ShadowFiles, beside_the_database
 from app.services.station_turns import PLACES_A_REQUEST, request
@@ -111,11 +120,13 @@ class CloudImageShadow(ReadAhead):
         return True
 
     def store(self, turn: int, places: dm.Places, served: list[list[HourlyWeatherPoint]], mask: Optional[CloudMask], mist: Mist, now_s: float, started: float) -> None:
-        seen, now, shares = [], [], []
+        seen, now, shares, kept = [], [], [], []
         for number, lat, lon, hours in zip(places.station, places.lat, places.lon, served, strict=True):
             share = share_at(mask, mist, float(lat), float(lon), now_s, but=f"{int(number):08d}")
             shares.append(np.nan if share is None else share)
             share = share if dry_now(hours, turn) else None
+            kept.append(share is not None and night_keeps_overcast(float(lat), float(lon), turn, share, hours, None))
+            share = None if kept[-1] else share
             seen.append(hours if share is None else hours_with(hours, share, turn))
             # The code of now is not in this request: the one of the hour stands for it.
             told = CurrentWeather(weather_code=hours[0].weather_code)
@@ -125,6 +136,7 @@ class CloudImageShadow(ReadAhead):
             image_utc=0 if mask is None else mask.image_utc,
             station=places.station,
             share=np.array(shares, np.float32),  # NaN: the image was not used there (none, too old, mist, or no visibility known)
+            kept_overcast=np.array(kept),  # by night, the image did not clear an overcast sky: ``share`` says what it saw
             served_cover=table([[hour.cloud_cover_pct for hour in hours[:HOURS]] for hours in served]),
             served_code=table([[hour.weather_code for hour in hours[:HOURS]] for hours in served]),
             image_cover=table([[hour.cloud_cover_pct for hour in hours[:HOURS]] for hours in seen]),

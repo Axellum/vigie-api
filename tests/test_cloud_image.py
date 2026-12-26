@@ -35,8 +35,9 @@ ROOT = Path(__file__).resolve().parents[1]
 PNG = (Path(__file__).resolve().parent / "fixtures" / "eumetsat_cloud_mask" / "20261105T1200Z.png").read_bytes()
 HOUR = 3600
 DRY_STEPS = RainNowcast(mm_per_step=[0.0] * 4, rain_expected_60m=False)
-NOW = int(SimClock.EPOCH) // HOUR * HOUR + 1200  # twenty past
+NOW = int(SimClock.EPOCH) // 86400 * 86400 + 12 * HOUR + 1200  # by day: twenty past noon UTC
 FIRST = NOW - 1200
+MIDNIGHT = FIRST - 12 * HOUR
 PARIS, TOULOUSE, BRUSSELS = (48.8566, 2.3522), (43.6045, 1.444), (50.8503, 4.3517)  # vie-privee-ok: the centres of three cities
 DRY = RainNow(image_utc=NOW, at_mm_h=0.0, near_mm_h=0.0, far_mm_h=0.0)
 
@@ -198,6 +199,27 @@ def test_mist_at_the_nearest_station_and_a_visibility_that_is_not_known() -> Non
     assert share(near, seen(9000, lat=48.857, lon=2.352, station="75000002")) == 0.0  # the nearest one decides
     assert share(near, far, but="75000001") == 0.0
     assert share(seen(9000, at=NOW - 31 * 60)) is None  # too old
+
+
+def test_by_night_the_image_adds_clouds_but_does_not_clear_an_overcast_sky() -> None:
+    def keeps(share: float, cover: Optional[int], now: int = MIDNIGHT, code: Optional[int] = None) -> bool:
+        hours = [HourlyWeatherPoint(time_utc=now // HOUR * HOUR + HOUR * i, cloud_cover_pct=c, weather_code=3) for i, c in enumerate((cover, 0))]
+        return ci.night_keeps_overcast(*PARIS, now, share, hours, CurrentWeather(weather_code=code))
+
+    assert keeps(0.0, 100) and keeps(79.0, 80)
+    assert not keeps(80.0, 100)  # overcast for both: the image says how much
+    assert not keeps(0.0, 79) and not keeps(100.0, 0) and not keeps(0.0, 0)
+    assert not keeps(0.0, 100, NOW)  # by day the image is the better one
+    assert keeps(0.0, None, code=3) and not keeps(0.0, None, code=2) and not keeps(0.0, 79, code=3)  # the weather of now, without a cover
+    assert ci.night_keeps_overcast(*PARIS, MIDNIGHT, 0.0, [], CurrentWeather(weather_code=3)) and not ci.night_keeps_overcast(*PARIS, MIDNIGHT, 0.0, [], None)
+
+
+def test_the_night_starts_when_the_sun_is_down() -> None:
+    sky = [HourlyWeatherPoint(time_utc=MIDNIGHT + HOUR * h, cloud_cover_pct=100, weather_code=3) for h in range(24)]
+    kept = [minute for minute in range(0, 1440, 10) if ci.night_keeps_overcast(*PARIS, MIDNIGHT + 60 * minute, 0.0, sky, None)]
+    day = [minute for minute in range(0, 1440, 10) if minute not in kept]
+    assert day == list(range(day[0], day[-1] + 10, 10))  # one day, between two nights
+    assert 6 * 60 <= day[0] <= 6 * 60 + 20 and 17 * 60 <= day[-1] <= 17 * 60 + 20  # 14 October in Paris: 8:08 to 19:06, two hours ahead of UTC
 
 
 # ------------------------------------------------------------------------------------------------ one reading for everyone
@@ -372,6 +394,14 @@ async def test_without_a_usable_image_the_answers_are_the_same_to_the_byte(servi
     assert under.current is not None and under.current.weather_code == 3  # a shower a kilometre away: never a clear sky
 
 
+async def test_by_night_an_overcast_forecast_is_served_to_the_byte(service: AggregatorService, monkeypatch: pytest.MonkeyPatch) -> None:
+    before = await answers(service)
+    service.cloud_image = Held(mask(0.0), seen(20000))
+    assert await answers(service) != before
+    monkeypatch.setattr(ci, "sun_and_moon", lambda *_: (-0.1, 0.0, 0.0))
+    assert await answers(service) == before  # and EUMETSAT is not named
+
+
 async def test_the_country_not_the_box_decides(service: AggregatorService) -> None:
     before = await answers(service, BRUSSELS)
     service.cloud_image = Held(mask(0.0), seen(20000))
@@ -433,12 +463,23 @@ async def test_the_shadow_writes_what_is_served_beside_what_would_be(sim_clock: 
         assert (z["served_cover"] == 100).all() and (z["served_code"] == 3).all()
         assert z["image_cover"][used].tolist() == [[0, 20, 35, 65, 100]] * int(used.sum())
         assert z["image_code"][used].tolist() == [[1, 1, 2, 3, 3]] * int(used.sum()) and (z["image_code_now"][used] == 0).all()
-        assert (z["image_cover"][~used] == 100).all() and (z["image_code_now"][~used] == 3).all()
+        assert (z["image_cover"][~used] == 100).all() and (z["image_code_now"][~used] == 3).all() and not z["kept_overcast"].any()
     assert files.path(FIRST).stat().st_size < 12_000
     again = shadow.CloudImageShadow(pilot.french, held, files)
     assert not await again.check() and provider.count == 3  # already written before a restart
     sim_clock.now = FIRST + HOUR + 16 * 60 - SimClock.EPOCH
     assert not await pilot.check()  # too late for that hour
+
+
+async def test_the_shadow_of_a_night_keeps_what_the_image_saw_beside_what_is_served(sim_clock: SimClock, tmp_path: Path) -> None:
+    turn = FIRST + 9 * HOUR
+    sim_clock.now = turn + 30 - SimClock.EPOCH
+    held = Held(mask(0.0, turn - 1800), seen(20000, at=turn))
+    pilot = shadow.CloudImageShadow(MeteoFranceWeatherCollector("http://gateway.test", http_client=Provider(answer=gateway_answer).client()), held, ShadowFiles(tmp_path, 400))
+    assert await pilot.check()
+    with np.load(pilot.files.path(turn), allow_pickle=False) as z:
+        assert z["kept_overcast"].all() and (z["share"] == 0).all()
+        assert (z["image_cover"] == 100).all() and (z["image_code_now"] == 3).all()
 
 
 async def test_the_shadow_waits_for_the_first_image_after_a_start_then_says_there_was_none(sim_clock: SimClock, tmp_path: Path) -> None:
