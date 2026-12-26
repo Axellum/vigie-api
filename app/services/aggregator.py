@@ -2339,7 +2339,8 @@ class AggregatorService:
 
     async def get_drought_safe(self, lat: float, lon: float, cell: Optional[float] = None) -> Optional[DroughtStatus]:
         """The compact drought block of ``/v1/point``: VigiEau's at the position inside its territories; with ``cell``, for a node outside
-        them whose cell reaches into one, VigiEau's in that part of the cell (``cell_part``, ADR 0092); else none."""
+        them whose cell reaches into one, or for the node of a cell of the coast in no zone, VigiEau's in that part of the cell
+        (``cell_part``, ADR 0092); else none."""
         if not self.is_in_vigieau_coverage(lat, lon):
             if cell is None:
                 return None
@@ -2348,11 +2349,46 @@ class AggregatorService:
                 return None
             part, fetched = found
             return point_status_of(fetched).model_copy(update={"cell_part": part})
-        return await _or_none(self.vigieau.fetch_point_status(lat, lon))
+        read = await _or_none(self._drought_at_node(lat, lon, cell))
+        if read is None:
+            return None
+        coast_part, fetched = read
+        status = point_status_of(fetched)
+        return status if coast_part is None else status.model_copy(update={"cell_part": coast_part})
+
+    def _on_land(self, lat: float, lon: float) -> bool:
+        """Whether the bundled borders hold the position itself, without the margins of ``countries_for_point``. Offline."""
+        countries = self.vigilances.countries
+        return any(countries.distance_to_country_deg(code, lat, lon) == 0.0 for code in countries.countries_for_point(lat, lon))
+
+    def _cell_reaches_the_sea(self, lat: float, lon: float, cell: float) -> bool:
+        """Whether a node of VigiEau's grid in the cell of width ``cell`` around ``(lat, lon)``, or the position itself, is in no country's
+        borders. Offline."""
+        step, half = self.vigieau.grid_step_deg, cell / 2.0
+        return not self._on_land(lat, lon) or any(
+            not self._on_land(node_lat, node_lon)
+            for node_lat in _grid_values(lat - half, lat + half, step)
+            for node_lon in _grid_values(lon - half, lon + half, step)
+        )
+
+    async def _drought_at_node(
+        self, lat: float, lon: float, cell: Optional[float]
+    ) -> tuple[Optional[DroughtCellPart], Fetched[VigiEauZonesResult]]:
+        """VigiEau's answer at a position inside its territories; for the node of a cell of the coast that VigiEau places in no zone, its
+        answer in the part of the cell it does place in one, when there is one.
+
+        The node of the cell of a seaside town is often in the water, where VigiEau has no zone: asked again with a commune, it says "no
+        restriction", as for a point of a department checked and free of any (Dinard, 2026-12-26: "no restriction" in a town in crisis).
+        Inland the node is on the ground, and its answer without a zone is VigiEau's word: nothing more is asked."""
+        fetched = await self.vigieau.fetch_point(lat, lon)
+        if cell is None or fetched.value.zones or not self._cell_reaches_the_sea(lat, lon, cell):
+            return None, fetched
+        found = await self._drought_of_cell_part(lat, lon, cell)
+        return (None, fetched) if found is None else found
 
     def drought_cell_nodes(self, lat: float, lon: float, cell: float) -> list[DroughtCellPart]:
         """The nodes of VigiEau's grid inside the cell of width ``cell`` around ``(lat, lon)`` that are in its territories (by the rule of
-        ``is_in_vigieau_coverage``), the nearest to ``(lat, lon)`` first. Offline."""
+        ``is_in_vigieau_coverage``), those on the ground first, then the nearest to ``(lat, lon)``. Offline."""
         step = self.vigieau.grid_step_deg
         half = cell / 2.0
         scale = math.cos(math.radians(lat))
@@ -2363,13 +2399,14 @@ class AggregatorService:
                 if covered:
                     distance = round(math.hypot(node_lat - lat, (node_lon - lon) * scale), 9)
                     found.append((distance, node_lat, node_lon, covered[0]))
-        found.sort()
+        # The nodes on the ground first: those in the water are in no zone.
+        found.sort(key=lambda node: (not self._on_land(node[1], node[2]), *node))
         return [DroughtCellPart(lat=node_lat, lon=node_lon, country=country) for _, node_lat, node_lon, country in found]
 
     async def _drought_of_cell_part(
         self, lat: float, lon: float, cell: float
     ) -> Optional[tuple[DroughtCellPart, Fetched[VigiEauZonesResult]]]:
-        """VigiEau's answer in the covered part of the cell of a node outside its territories: at the nearest nodes of its grid there
+        """VigiEau's answer in the covered part of the cell of a node outside its territories, or in the water: at the nearest nodes of its grid there
         (``CELL_PART_MAX_NODES`` at most, each asked alone and kept an hour), the first VigiEau places in a zone. An answer without a zone
         is never taken: VigiEau says the same of a point outside France, so it would turn "not known" into "no restriction". None when
         no node is in a zone; a request that fails raises, as for a position."""
@@ -2866,7 +2903,7 @@ class AggregatorService:
     ) -> DroughtResponse:
         """Return detailed VigiEau restriction zones and usage rules for a French position or commune INSEE code.
 
-        ``cell``: the position is the node of a grid cell of this width; outside VigiEau's territories, the answer is read in the part of
+        ``cell``: the position is the node of a grid cell of this width; outside VigiEau's territories, or in no zone on the coast, the answer is read in the part of
         the cell inside them, when there is one VigiEau places in a zone (``cell_part``, ADR 0092)."""
         now_utc = int(time.time())
         attribution = credit_text(*DROUGHT)
@@ -2902,7 +2939,7 @@ class AggregatorService:
                     )
                 cell_part, fetched = found
             else:
-                fetched = await self.vigieau.fetch_point(lat, lon)
+                cell_part, fetched = await self._drought_at_node(lat, lon, cell)
         else:
             fetched = await self.vigieau.fetch_commune(commune)
 

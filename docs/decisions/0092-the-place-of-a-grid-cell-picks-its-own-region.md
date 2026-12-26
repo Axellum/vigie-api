@@ -86,3 +86,19 @@ no `cell`, and a position without `cell` is still taken as before (their positio
 
 A 422 no longer repeats the value it refuses, which may be a position: the place of `at=` that is not a position is named by its rank
 (`Place 2 (at=)`), and the 422 of FastAPI keeps the parameter (`loc`), the type and the message, without `input`.
+
+## Amendment (2026-12-26): the node of a cell of the coast is in the water
+
+Point 3 read the covered part of a cell only when its node is outside VigiEau's territories. The node of the cell of a seaside town is
+often in the water, yet within the margin of the bundled borders: VigiEau has no zone there and, asked again with a commune, says
+`confirmed_none`. The site then said "no restriction" at Dinard, in crisis that day. Of 25 towns read on 2026-12-26 at the town hall and
+at the node (24 of them on the coast), 8 had a zone that the node hid: Dinard and Cancale (crisis), Perros-Guirec (alert), Roscoff,
+Douarnenez, Quiberon, Lorient and Boulogne-sur-Mer (vigilance).
+
+With `cell`, when VigiEau places the node in no zone and a node of its grid in the cell, or the position itself, is in the water (in no
+country's bundled borders), the answer is read in the part of the cell on the ground, as in point 3: three nodes at most, those on the
+ground first, the first in a zone is the answer, with `cell_part`. With none in a zone, the node's answer stands. The 25 towns then all
+read the level of the town hall. Inland nothing changes: the node is on the ground, and a neighbour's zone is not borrowed. A cell of
+the coast with no zone costs up to three requests more an hour.
+
+Left as it is: a client whose cell of 0.01 degree holds no other node of VigiEau's grid, and a position sent without `cell`.

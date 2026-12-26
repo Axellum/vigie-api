@@ -120,7 +120,8 @@ class DroughtZoneSummary(BaseModel):
 
 
 class DroughtCellPart(BaseModel):
-    """Where an answer was read when the asked position, the node of a grid cell (``cell``), is outside VigiEau's territories (ADR 0092).
+    """Where an answer was read when the asked position, the node of a grid cell (``cell``), is outside VigiEau's territories, or in no
+    zone in a cell of the coast (ADR 0092).
 
     The cell reaches into a covered territory: the answer is VigiEau's at the nearest node of its own grid (0.02°) in that part of the
     cell that VigiEau places in a zone. It is the zone of that node, which may not be the zone of every point of the cell.
@@ -132,8 +133,8 @@ class DroughtCellPart(BaseModel):
 
 
 CELL_PART_DESCRIPTION = (
-    "Set only when `cell` was given and the position is outside VigiEau's territories while its cell reaches into one: the answer "
-    "was read at this node of the covered part of the cell, and may not be the zone of every point of the cell. Null otherwise."
+    "Set only when `cell` was given and the position is outside VigiEau's territories while its cell reaches into one, or in "
+    "no zone in a cell of the coast: the answer was read at this node of the covered part of the cell, and may not be the zone of every point of the cell. Null otherwise."
 )
 
 

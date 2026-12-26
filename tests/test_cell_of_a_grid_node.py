@@ -53,6 +53,7 @@ HALLUIN_NODE = (50.8, 3.1)  # the node the site sends since it rounds a half to 
 HALLUIN_NODE_HALF_UP = (50.8, 3.15)  # the node it sent before
 PARIS_NODE = (48.85, 2.35)
 BRUSSELS_NODE = (50.85, 4.35)
+DINARD_NODE = (48.65, -2.05)  # in the water, off a town on the ground
 CELL = 0.05
 
 
@@ -305,6 +306,60 @@ async def test_a_node_in_france_is_read_at_the_node_as_before(tmp_path: Path) ->
     assert point.drought is not None and point.drought.cell_part is None
     # The VigiEau node of the asked position, as without `cell`.
     assert _asked(provider) == [tuple(coord_str(v) for v in snap_to_grid(PARIS_NODE[0], PARIS_NODE[1], 0.02))]
+
+
+# --- Dinard: the node of the cell of a seaside town is in the water ---------------------------------------------------------------
+
+
+def _vigieau_at_dinard(request: httpx.Request) -> httpx.Response:
+    """VigiEau on 2026-12-26: a zone on the ground at 48.64, -2.06; none in the water, where a commune gets "no restriction"."""
+    params = request.url.params
+    if (params["lat"], params["lon"]) == ("48.64", "-2.06"):
+        name = "zones_v2_halluin_node_with_zone.json"
+    else:
+        name = "zones_v2_lyon_latlon_commune.json" if "commune" in params else "zones_v2_lyon_latlon.json"
+    return httpx.Response(200, content=(VIGIEAU / name).read_bytes())
+
+
+@pytest.mark.asyncio
+async def test_a_node_in_the_water_reads_the_zone_of_the_ground_never_no_restriction(tmp_path: Path) -> None:
+    provider = Provider(answer=_vigieau_at_dinard)
+    service = make_service(tmp_path / "dinard.db", vigieau=VigiEauCollector(http_client=provider.client()))
+    # Without `cell`, the position is taken as it is: nothing changes.
+    plain = await service.get_drought_zones(lat=DINARD_NODE[0], lon=DINARD_NODE[1])
+    assert plain.status == "confirmed_none" and plain.cell_part is None
+
+    detail = await service.get_drought_zones(lat=DINARD_NODE[0], lon=DINARD_NODE[1], cell=CELL)
+    assert (detail.status, detail.max_level) == ("available", "vigilance")
+    assert detail.cell_part is not None and (detail.cell_part.lat, detail.cell_part.lon) == (48.64, -2.06)
+    point = await service.build_point_response(lat=DINARD_NODE[0], lon=DINARD_NODE[1], cell=CELL)
+    assert point.drought is not None and point.drought.max_level == "vigilance"
+    assert point.drought.cell_part == detail.cell_part
+
+
+@pytest.mark.asyncio
+async def test_a_cell_of_the_coast_without_any_zone_keeps_the_answer_of_its_node(tmp_path: Path) -> None:
+    def no_zone(request: httpx.Request) -> httpx.Response:
+        name = "zones_v2_lyon_latlon_commune.json" if "commune" in request.url.params else "zones_v2_lyon_latlon.json"
+        return httpx.Response(200, content=(VIGIEAU / name).read_bytes())
+
+    provider = Provider(answer=no_zone)
+    service = make_service(tmp_path / "none.db", vigieau=VigiEauCollector(http_client=provider.client()))
+    detail = await service.get_drought_zones(lat=DINARD_NODE[0], lon=DINARD_NODE[1], cell=CELL)
+    assert detail.status == "confirmed_none" and detail.cell_part is None
+    assert provider.count == 2 + 3  # the node, alone then with a commune; three nodes at most, each asked once and kept
+    await service.get_drought_zones(lat=DINARD_NODE[0], lon=DINARD_NODE[1], cell=CELL)
+    assert provider.count == 5
+
+
+@pytest.mark.asyncio
+async def test_a_node_inland_in_no_zone_asks_nothing_more(tmp_path: Path) -> None:
+    """Inland, an answer without a zone is VigiEau's word for the node: the zone of a neighbour is not borrowed."""
+    provider = Provider(answer=_vigieau_at_dinard)
+    service = make_service(tmp_path / "inland.db", vigieau=VigiEauCollector(http_client=provider.client()))
+    detail = await service.get_drought_zones(lat=PARIS_NODE[0], lon=PARIS_NODE[1], cell=CELL)
+    assert detail.status == "confirmed_none" and detail.cell_part is None
+    assert provider.count == 2  # the node, alone then with a commune
 
 
 def test_halluin_over_http(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
