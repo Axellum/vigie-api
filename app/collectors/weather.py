@@ -53,6 +53,7 @@ from app.collectors.base import (
     optional_float,
     response_lifetime_s,
 )
+from app.collectors.day_code import daytime_codes, is_daytime
 from app.collectors.day_winds import summarise_days
 from app.collectors.grid import (
     DEFAULT_FORECAST_GRID_DEG,
@@ -560,13 +561,15 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         "precipitation,weather_code,uv_index"
     )
     NOWCAST_VARIABLES = "precipitation"
+    # The weather code of a day is worked out from its hours (``HOURLY_VARIABLES``, ADR 0127), not asked.
     DAILY_VARIABLES = (
-        "weather_code,temperature_2m_max,temperature_2m_min,"
+        "temperature_2m_max,temperature_2m_min,"
         "precipitation_sum,precipitation_probability_max,"
         "wind_speed_10m_max,uv_index_max,sunshine_duration,snowfall_sum"
     )
-    # The hourly cloud cover of the next hours, asked with the daily forecast: 10 variables in all, the weight stays 1.0.
-    HOURLY_VARIABLES = "cloud_cover"
+    # Asked with the daily forecast, for its whole local days: the cloud cover, kept for the next ``HOURLY_FORECAST_HOURS`` only, and
+    # the weather code, for that of the days. 10 variables in all, the weight stays 1.0.
+    HOURLY_VARIABLES = "cloud_cover,weather_code"
     HOURLY_FORECAST_HOURS = 48
     # Full hourly series for non-compact ``/v1/point`` charts (17 variables, weight 1.7; 72 forecast + 24 past hours). Kept as its own
     # 6-hour cache (global NWP runs are 6-hourly) so compact displays and snapshots never pay for it. The freezing level of its hours
@@ -1026,7 +1029,6 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             params["daily"] = OpenMeteoCollector.DAILY_VARIABLES
             params["forecast_days"] = str(MAX_FORECAST_DAYS)
             params["hourly"] = OpenMeteoCollector.HOURLY_VARIABLES
-            params["forecast_hours"] = str(OpenMeteoCollector.HOURLY_FORECAST_HOURS)
         elif part == "hourly":
             params["hourly"] = OpenMeteoCollector.HOURLY_DETAIL_VARIABLES
             params["forecast_days"] = str(OpenMeteoCollector.HOURLY_RAIN_DAYS)
@@ -1182,6 +1184,8 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         daily = payload.get("daily") or {}
         times = daily.get("time") or []
         codes = daily.get("weather_code") or []
+        hourly = payload.get("hourly") or {}
+        daytime = daytime_codes(hourly.get("time") or [], hourly.get("weather_code") or []) if isinstance(hourly, dict) else {}
         tmins = daily.get("temperature_2m_min") or []
         tmaxs = daily.get("temperature_2m_max") or []
         rains = daily.get("precipitation_sum") or []
@@ -1203,7 +1207,8 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             daily_forecasts.append(
                 DailyForecast(
                     date=day_iso,
-                    code=_clamped_int(at(codes, idx), 0, 99),
+                    # The most severe of the 24 hours, when the source gives it, stands in for a day whose daytime is not all known.
+                    code=daytime.get(day_iso, _clamped_int(at(codes, idx), 0, 99)),
                     tmin=_rounded(at(tmins, idx)),
                     tmax=_rounded(at(tmaxs, idx)),
                     rain_mm=_non_negative(at(rains, idx)),
@@ -1226,7 +1231,8 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
 
     @staticmethod
     def parse_hourly_clouds(payload: dict[str, Any]) -> list[tuple[int, Optional[float]]]:
-        """The hourly cloud cover as ``(UTC epoch of the hour, percent)``; a missing value is ``None``, an unreadable hour is left out.
+        """The cloud cover of the hour in progress and of the next ones, ``HOURLY_FORECAST_HOURS`` in all, as ``(UTC epoch of the hour,
+        percent)``; a missing value is ``None``, an unreadable hour is left out.
 
         The times are local (``timezone=auto``): ``utc_offset_seconds`` turns them into UTC. Without it there is no hour at all.
         """
@@ -1234,6 +1240,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         offset = optional_float(payload.get("utc_offset_seconds"))
         if offset is None or not isinstance(hourly, dict):
             return []
+        now = clock.wall()
         hours: list[tuple[int, Optional[float]]] = []
         for stamp, value in zip(hourly.get("time") or [], hourly.get("cloud_cover") or [], strict=False):
             try:
@@ -1241,9 +1248,11 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             except ValueError:
                 continue
             epoch = int(local.replace(tzinfo=timezone.utc).timestamp() - offset)
+            if epoch + 3600 <= now or epoch >= now + OpenMeteoCollector.HOURLY_FORECAST_HOURS * 3600:
+                continue
             cover = optional_float(value)
             hours.append((epoch, None if cover is None else max(0.0, min(100.0, cover))))
-        return hours
+        return hours[: OpenMeteoCollector.HOURLY_FORECAST_HOURS]
 
     @staticmethod
     def keep_rain_beyond(hourly: dict[str, Any]) -> dict[str, Any]:
@@ -1591,7 +1600,7 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
                     )
 
             entry = by_day.setdefault(
-                day_key, {"temps": [], "winds": [], "rain": None, "codes": []}
+                day_key, {"temps": [], "winds": [], "rain": None, "codes": [], "day_codes": []}
             )
             t_val = optional_float(inst.get("air_temperature"))
             if t_val is not None:
@@ -1609,14 +1618,20 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
             )
             if code is not None:
                 entry["codes"].append(code)
+            # The next hour when it is told, else the next six: a step belongs to the daytime when its middle does.
+            hour_code = _wmo_from_metno_symbol((n1.get("summary") or {}).get("symbol_code"))
+            middle = stamp + offset + (timedelta(hours=3) if hour_code is None else timedelta(minutes=30))
+            day_code = code if hour_code is None else hour_code
+            if day_code is not None and is_daytime(middle):
+                entry["day_codes"].append(day_code)
 
         daily_forecasts: list[DailyForecast] = []
         for day_key, vals in list(by_day.items())[: max(0, days)]:
             daily_forecasts.append(
                 DailyForecast(
                     date=day_key,
-                    # The most severe symbol of the day (WMO codes grow with severity).
-                    code=max(vals["codes"]) if vals["codes"] else None,
+                    # The most severe symbol of the daytime (ADR 0127; WMO codes grow with severity), else of what is left of the day.
+                    code=max(vals["day_codes"] or vals["codes"], default=None),
                     tmin=round(min(vals["temps"]), 1) if vals["temps"] else None,
                     tmax=round(max(vals["temps"]), 1) if vals["temps"] else None,
                     rain_mm=None if vals["rain"] is None else round(vals["rain"], 1),

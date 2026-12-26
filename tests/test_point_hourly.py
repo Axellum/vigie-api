@@ -824,7 +824,8 @@ async def test_france_gateway_populates_hourly_and_pressure_history_without_fabr
     daily_req = next(r for r in gateway.requests if "daily" in r.url.params)
     assert daily_req.url.params["hourly"] == MF_HOURLY_VARIABLES
     # One hour more than the 72 kept: the last one gives the rain of the hour before it (ADR 0080).
-    assert daily_req.url.params["forecast_hours"] == "73"
+    # 25 more, not kept here, give the weather code of the third day (ADR 0127).
+    assert daily_req.url.params["forecast_hours"] == "98"
     assert daily_req.url.params["past_hours"] == "24"
     assert "uv_index" not in daily_req.url.params["hourly"] and "probability" not in daily_req.url.params["hourly"]
 

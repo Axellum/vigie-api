@@ -620,7 +620,7 @@ def test_metno_parser_daily_values_come_from_each_day() -> None:
     assert (first.tmin, first.tmax) == (10.5, 14.8)
     assert first.wind_max == 32.4
     assert first.rain_mm == 1.6
-    assert first.code == 63  # most severe symbol of the day (rain), not the current symbol
+    assert first.code == 61  # the hour the daytime has here (16:00, light rain); its six-hour symbol runs into the evening (ADR 0127)
     assert second.code == 0 and second.tmax == 9.0
     assert first.rain_probability_pct is None and first.uv_max is None
 

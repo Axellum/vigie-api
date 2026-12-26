@@ -16,7 +16,7 @@ from typing import Any
 import httpx
 
 from app.collectors.meteofrance_overseas import MeteoFranceOverseasCollector, hourly_points, parse_gateway_overseas
-from app.collectors.meteofrance_weather import HOURLY_ASKED_HOURS, MeteoFranceWeatherCollector
+from app.collectors.meteofrance_weather import HOURLY_ASKED_HOURS, LATER_HOURS, MeteoFranceWeatherCollector
 from app.collectors.weather import PRECEDING_HOUR_VARIABLES, MetNorwayCollector, OpenMeteoCollector
 from app.models.schemas import DeviceType
 from tests.helpers import Provider, SimClock, forecast_provider, make_service
@@ -148,7 +148,7 @@ async def test_the_gateway_of_france_puts_the_rain_of_14_to_15_at_14_and_its_las
     collector = MeteoFranceWeatherCollector("http://gateway.test", http_client=gateway.client())
     bundle = await collector.fetch_point(*VANNES)
     daily_request = next(r for r in gateway.requests if "daily" in r.url.params)
-    assert daily_request.url.params["forecast_hours"] == str(HOURLY_ASKED_HOURS) == "73"
+    assert daily_request.url.params["forecast_hours"] == str(HOURLY_ASKED_HOURS + LATER_HOURS) == "98"
     hours = {p.time_utc: p for p in bundle["hourly_all"]}
     # 72 hours kept: the 73rd time asked only gives the rain of the hour before it.
     assert len(hours) == 72 and max(hours) == T13 + 71 * 3600

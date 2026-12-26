@@ -255,7 +255,12 @@ class ZoneDailyForecast(BaseModel):
     """Daily forecast of a watched zone of the compact snapshot. Every numeric field is ``None`` when the provider did not supply it."""
 
     date: str = Field(..., description="Local calendar day, ISO 8601 (YYYY-MM-DD)")
-    code: Optional[int] = Field(default=None, description="WMO weather code of the day (most severe)")
+    code: Optional[int] = Field(
+        default=None,
+        description="WMO weather code of the day: the most severe of its daytime hours, 8:00 to 20:00 local time (ADR 0127). A rain of "
+        "the night alone is in `rain_mm` and in the hours, not in this code. When a daytime hour is unknown: the code "
+        "the source itself gives for the day, else null. From MET Norway, the only one to start at the present hour, that of the hours left",
+    )
     tmin: Optional[float] = Field(default=None, description="Minimum temperature (deg C)")
     tmax: Optional[float] = Field(default=None, description="Maximum temperature (deg C)")
     rain_mm: Optional[float] = Field(default=None, ge=0.0, description="Daily precipitation total (mm)")
