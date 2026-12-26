@@ -509,11 +509,20 @@ class VigiEauCollector(BaseCollector[Any]):
         in no zone, a commune of the department would turn "not known" into "no restriction" (ADR 0092).
         """
         slat, slon = snap_to_grid(lat, lon, self.grid_step_deg)
+        key, ask_again = self._point_key(lat, lon, with_commune)
+        return await self.fetch_ex(cache_key=key, mode="point", lat=slat, lon=slon, ask_again_with_commune=ask_again)
+
+    def _point_key(self, lat: float, lon: float, with_commune: bool) -> tuple[str, bool]:
+        """The cache key of a position, and whether its answer may be asked again with a commune (``fetch_point``)."""
+        slat, slon = snap_to_grid(lat, lon, self.grid_step_deg)
         key = f"pt:{coord_str(slat)},{coord_str(slon)}"
         ask_again = with_commune and department_of_point(lat, lon) == _department_of_node(slat, slon)
-        if not ask_again:
-            key += ":no-commune"
-        return await self.fetch_ex(cache_key=key, mode="point", lat=slat, lon=slon, ask_again_with_commune=ask_again)
+        return (key if ask_again else f"{key}:no-commune"), ask_again
+
+    def point_stored_since(self, lat: float, lon: float, since: float) -> bool:
+        """Whether the answer held for the position (``fetch_point``) was given by VigiEau at or after ``since`` (monotonic)."""
+        entry = self._cache.get(self._point_key(lat, lon, True)[0])
+        return entry is not None and entry.stored_at >= since
 
     async def fetch_commune(self, commune: str) -> Fetched[VigiEauZonesResult]:
         """Fetch drought restriction zones for one French INSEE commune code (e.g. ``75056``)."""

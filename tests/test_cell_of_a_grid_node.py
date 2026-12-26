@@ -29,7 +29,7 @@ import httpx
 import pytest
 
 from app.collectors.avalanches import get_euregio_index, parse_euregio_json
-from app.collectors.base import Fetched
+from app.collectors.base import CollectorUnavailableError, Fetched
 from app.collectors.grid import coord_str, snap_to_grid
 from app.collectors.meteofrance_bra import MeteoFranceBRACollector
 from app.collectors.vigieau import VigiEauCollector
@@ -53,6 +53,8 @@ HALLUIN_NODE = (50.8, 3.1)  # the node the site sends since it rounds a half to 
 HALLUIN_NODE_HALF_UP = (50.8, 3.15)  # the node it sent before
 PARIS_NODE = (48.85, 2.35)
 BRUSSELS_NODE = (50.85, 4.35)
+DINARD_NODE = (48.65, -2.05)  # in the water, off a town on the ground
+NICE_NODE = (43.7, 7.25)  # on the ground, in a cell of the coast
 CELL = 0.05
 
 
@@ -305,6 +307,136 @@ async def test_a_node_in_france_is_read_at_the_node_as_before(tmp_path: Path) ->
     assert point.drought is not None and point.drought.cell_part is None
     # The VigiEau node of the asked position, as without `cell`.
     assert _asked(provider) == [tuple(coord_str(v) for v in snap_to_grid(PARIS_NODE[0], PARIS_NODE[1], 0.02))]
+
+
+# --- Dinard: the node of the cell of a seaside town is in the water ---------------------------------------------------------------
+
+
+def _vigieau_at_dinard(request: httpx.Request) -> httpx.Response:
+    """VigiEau on 2026-12-26: a zone on the ground at 48.64, -2.06; none in the water, where a commune gets "no restriction"."""
+    params = request.url.params
+    if (params["lat"], params["lon"]) == ("48.64", "-2.06"):
+        name = "zones_v2_halluin_node_with_zone.json"
+    else:
+        name = "zones_v2_lyon_latlon_commune.json" if "commune" in params else "zones_v2_lyon_latlon.json"
+    return httpx.Response(200, content=(VIGIEAU / name).read_bytes())
+
+
+@pytest.mark.asyncio
+async def test_a_node_in_the_water_reads_the_zone_of_the_ground_never_no_restriction(tmp_path: Path) -> None:
+    provider = Provider(answer=_vigieau_at_dinard)
+    service = make_service(tmp_path / "dinard.db", vigieau=VigiEauCollector(http_client=provider.client()))
+    # Without `cell`, the position is taken as it is: nothing changes.
+    plain = await service.get_drought_zones(lat=DINARD_NODE[0], lon=DINARD_NODE[1])
+    assert plain.status == "confirmed_none" and plain.cell_part is None
+
+    detail = await service.get_drought_zones(lat=DINARD_NODE[0], lon=DINARD_NODE[1], cell=CELL)
+    assert (detail.status, detail.max_level) == ("available", "vigilance")
+    assert detail.cell_part is not None and (detail.cell_part.lat, detail.cell_part.lon) == (48.64, -2.06)
+    point = await service.build_point_response(lat=DINARD_NODE[0], lon=DINARD_NODE[1], cell=CELL)
+    assert point.drought is not None and point.drought.max_level == "vigilance"
+    assert point.drought.cell_part == detail.cell_part
+
+
+@pytest.mark.asyncio
+async def test_a_cell_of_the_coast_without_any_zone_keeps_the_answer_of_its_node(tmp_path: Path, sim_clock: SimClock) -> None:
+    def no_zone(request: httpx.Request) -> httpx.Response:
+        name = "zones_v2_lyon_latlon_commune.json" if "commune" in request.url.params else "zones_v2_lyon_latlon.json"
+        return httpx.Response(200, content=(VIGIEAU / name).read_bytes())
+
+    provider = Provider(answer=no_zone)
+    service = make_service(tmp_path / "none.db", vigieau=VigiEauCollector(http_client=provider.client()))
+    detail = await service.get_drought_zones(lat=DINARD_NODE[0], lon=DINARD_NODE[1], cell=CELL)
+    assert detail.status == "confirmed_none" and detail.cell_part is None
+    assert provider.count == 2 + 3  # the node, alone then with a commune; three nodes at most, each asked once and kept
+    for _ in range(11):  # 55 minutes of a page left open: the nodes in no zone are not asked every five minutes
+        sim_clock.advance(301)
+        await service.get_drought_zones(lat=DINARD_NODE[0], lon=DINARD_NODE[1], cell=CELL)
+    assert provider.count == 5
+    sim_clock.advance(301)  # past the hour, all is read again
+    await service.get_drought_zones(lat=DINARD_NODE[0], lon=DINARD_NODE[1], cell=CELL)
+    assert provider.count == 10
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad_moment", ["empty after the node", "empty with the node", "failing"])
+async def test_a_bad_moment_of_vigieau_does_not_hide_a_zone_for_an_hour(tmp_path: Path, sim_clock: SimClock, bad_moment: str) -> None:
+    """The zone of Dinard is back in the answer five minutes after VigiEau gives it again, not when the hour of the node ends."""
+    state = "well"
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        params = request.url.params
+        node, zone = (params["lat"], params["lon"]), ("48.64", "-2.06")
+        if state == "failing" and node == zone:
+            return httpx.Response(500)
+        if state == "well" and node == zone:
+            return _vigieau_at_dinard(request)
+        # Unwell, VigiEau answers 200 without a zone nor a date, with a commune too.
+        confirms = "commune" in params and state != "empty with the node"
+        name = "zones_v2_lyon_latlon_commune.json" if confirms else "zones_v2_lyon_latlon.json"
+        return httpx.Response(200, content=(VIGIEAU / name).read_bytes())
+
+    service = make_service(tmp_path / "bad.db", vigieau=VigiEauCollector(http_client=Provider(answer=answer).client()))
+
+    async def read() -> tuple[str, Any]:
+        detail = await service.get_drought_zones(lat=DINARD_NODE[0], lon=DINARD_NODE[1], cell=CELL)
+        return detail.status, detail.max_level
+
+    if bad_moment == "empty after the node":
+        await service.get_drought_zones(lat=DINARD_NODE[0], lon=DINARD_NODE[1])  # the node alone, well before the bad moment
+        sim_clock.advance(40 * 60)
+        state = bad_moment
+        await read()
+    elif bad_moment == "empty with the node":
+        state = bad_moment
+        assert (await read())[0] == "unavailable"
+    else:
+        state = "no zone yet"
+        assert (await read())[0] == "confirmed_none"
+        sim_clock.advance(61 * 60)
+        state = bad_moment
+        with pytest.raises(CollectorUnavailableError):  # the old "no zone" of the ground does not vouch for a node in the water
+            await read()
+    state = "well"
+    sim_clock.advance(301)
+    assert await read() == ("available", "vigilance")
+
+
+@pytest.mark.asyncio
+async def test_a_part_of_the_cell_that_cannot_be_read_costs_a_node_on_the_ground_nothing(tmp_path: Path) -> None:
+    """Only the node is read, the others fail: on the ground (Nice) its answer stands; in the water (Dinard) nothing is known."""
+    for name, node, node_stands in (("nice", NICE_NODE, True), ("dinard", DINARD_NODE, False)):
+        asked = tuple(coord_str(v) for v in snap_to_grid(node[0], node[1], 0.02))
+
+        def answer(request: httpx.Request, asked: tuple[str, ...] = asked) -> httpx.Response:
+            params = request.url.params
+            if (params["lat"], params["lon"]) != asked:
+                return httpx.Response(500)
+            file = "zones_v2_lyon_latlon_commune.json" if "commune" in params else "zones_v2_lyon_latlon.json"
+            return httpx.Response(200, content=(VIGIEAU / file).read_bytes())
+
+        service = make_service(tmp_path / f"{name}.db", vigieau=VigiEauCollector(http_client=Provider(answer=answer).client()))
+        point = await service.build_point_response(lat=node[0], lon=node[1], cell=CELL)
+        if node_stands:
+            assert point.drought is not None and point.drought.status == "confirmed_none"
+        else:
+            assert point.drought is None
+
+
+@pytest.mark.parametrize("node", [(46.15, 6.05), (46.2, 6.2), (47.6, 7.6), (49.95, 4.4)])
+def test_the_gap_between_two_simplified_borders_is_not_the_sea(world: World, node: tuple[float, float]) -> None:
+    assert not world.aggregator._cell_reaches_the_sea(node[0], node[1], CELL)
+    assert world.aggregator._cell_reaches_the_sea(DINARD_NODE[0], DINARD_NODE[1], CELL)
+
+
+@pytest.mark.asyncio
+async def test_a_node_inland_in_no_zone_asks_nothing_more(tmp_path: Path) -> None:
+    """Inland, an answer without a zone is VigiEau's word for the node: the zone of a neighbour is not borrowed."""
+    provider = Provider(answer=_vigieau_at_dinard)
+    service = make_service(tmp_path / "inland.db", vigieau=VigiEauCollector(http_client=provider.client()))
+    detail = await service.get_drought_zones(lat=PARIS_NODE[0], lon=PARIS_NODE[1], cell=CELL)
+    assert detail.status == "confirmed_none" and detail.cell_part is None
+    assert provider.count == 2  # the node, alone then with a commune
 
 
 def test_halluin_over_http(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
