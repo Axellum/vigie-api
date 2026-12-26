@@ -61,6 +61,10 @@ def test_hossegor_has_its_seven_sites_with_the_beach_beside_and_no_port(client: 
     assert "IGN" in body["attribution"] and "beach" in body["derived"]
 
 
+def test_the_credit_says_when_the_communes_were_read() -> None:
+    assert f"read on {sea_communes.commune_file()['read_utc'][:10]}" in sea_communes.search().attribution
+
+
 def test_a_port_is_in_its_own_commune(client: TestClient) -> None:
     ports = client.get("/v1/sea/communes/capbreton-40065").json()["ports"]
     assert len(ports) == 1 and ports[0]["type"] == "port"

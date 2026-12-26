@@ -390,7 +390,7 @@ CREDITS: dict[str, Credit] = {
         Credit(
             "geo_communes",
             "Communes of France (API Découpage Administratif)",
-            "Communes: API Découpage Administratif (geo.api.gouv.fr), Licence Ouverte 2.0",
+            "Communes: API Découpage Administratif (geo.api.gouv.fr), Licence Ouverte 2.0, read on 2026-12-26",
             "ours",
         ),
         Credit(
