@@ -1,9 +1,9 @@
 """The direction of the wind of the next three days in France, as the mean of three models (ADR 0133). Off by default.
 
 - From tomorrow to the third day (local days), the direction of an hour is that of the mean of the winds of Météo-France's models, ECMWF's and
-  ICON-EU: a mean of vectors, where a strong wind counts for more than a weak one. **The speed and the gusts stay Météo-France's**, in the hours
+  ICON-EU: a mean of vectors, where a strong wind counts for more than a weak one. In every answer, compact or not. **The speed and the gusts stay Météo-France's**, in the hours
   and in the days;
-- **where the three do not agree, Météo-France's direction stays**: a mean shorter than ``AGREE`` of the mean of the three speeds points nowhere
+- **where the three do not agree, the direction is Météo-France's**, after 72 hours too, where another forecast is served without this mean: a mean shorter than ``AGREE`` of the mean of the three speeds points nowhere
   in particular (light winds that turn, two models opposite to each other);
 - the passage takes ``SEAM_FADE_HOURS`` hours on each side, turning by the shorter way: from Météo-France's direction tomorrow after midnight, back
   to the one served there after the third day;

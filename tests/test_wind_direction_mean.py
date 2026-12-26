@@ -75,12 +75,12 @@ class World(rain.World):
 
     def _open_meteo(self, request: httpx.Request) -> httpx.Response:
         if request.url.params.get("models") == MODELS:
-            return httpx.Response(503) if self.refuse_wind else httpx.Response(200, json=self.winds())
+            return httpx.Response(503) if self.refuse_wind else httpx.Response(200, json=self.winds(int(request.url.params["forecast_days"])))
         answer = super()._open_meteo(request)
         return answer if "models" in request.url.params else self._with(answer, "best_match", self.best_wind)
 
-    def winds(self) -> dict[str, Any]:
-        labels = [label(t) for t in range(rain.MIDNIGHT, rain.MIDNIGHT + 5 * 86400, 3600)]
+    def winds(self, days: int = 5) -> dict[str, Any]:
+        labels = [label(t) for t in range(rain.MIDNIGHT, rain.MIDNIGHT + days * 86400, 3600)]
         hourly: dict[str, Any] = {"time": labels}
         for model in WORLD:
             hourly[f"wind_speed_10m_{model}"], hourly[f"wind_direction_10m_{model}"] = self._said(model, self.others_wind[model], labels)
@@ -184,11 +184,11 @@ async def test_the_passage_turns_by_the_shorter_way(switched_on: SimClock, tmp_p
 
 @pytest.mark.parametrize("light", [2.0, 25.0])
 async def test_where_the_models_are_opposite_the_french_direction_stays(switched_on: SimClock, tmp_path: Path, light: float) -> None:
-    """At any speed: the mean of a wind of the south and one of the north says nothing."""
+    """At any speed, and after 72 hours too: the mean of a wind of the south and one of the north says nothing."""
     world = World(french=flat(light, 180.0), ecmwf_ifs=flat(light, 0.0), dwd_icon_eu=flat(light, 90.0))
     point = await point_of(world, tmp_path)
-    assert {deg for h, deg in directions(point).items() if 24 <= h < 72} == {180}
-    assert [day.wind_deg for day in point.daily[1:3]] == [180, 180]
+    assert {deg for h, deg in directions(point).items() if 24 <= h < 96} == {180}
+    assert [day.wind_deg for day in point.daily[1:4]] == [180, 180, 180]
 
 
 async def test_an_hour_without_wind_keeps_the_french_direction(switched_on: SimClock, tmp_path: Path) -> None:
@@ -248,10 +248,22 @@ async def test_an_answer_read_before_midnight_still_does_after_it(switched_on: S
     assert world.reads() == 1
 
 
-async def test_a_compact_answer_does_not_ask_and_does_not_change(switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    world = World()
-    before = await as_before(world, tmp_path, monkeypatch, compact=True)
-    assert said(await point_of(world, tmp_path, compact=True)) == before and world.reads() == 0
+async def test_a_compact_answer_has_the_same_days(switched_on: SimClock, tmp_path: Path) -> None:
+    full, compact = await point_of(World(), tmp_path), await point_of(World(), tmp_path, compact=True)
+    assert [day.wind_deg for day in compact.daily[1:4]] == [day.wind_deg for day in full.daily[1:4]] == [207, 210, 210]
+
+
+async def test_a_strong_wind_counts_for_more_in_the_hours_and_in_the_days(switched_on: SimClock, tmp_path: Path) -> None:
+    """Three models agree on the west in the afternoon, a strong wind; a light one of the south in the morning, but for a stronger ICON."""
+
+    def wind(light: float, morning: float) -> Wind:
+        return lambda _day, hour: (light, morning) if hour < 12 else (40.0, 270.0)
+
+    world = World(french=wind(4.0, 180.0), ecmwf_ifs=wind(4.0, 180.0), dwd_icon_eu=wind(12.0, 240.0))
+    point = await point_of(world, tmp_path)
+    told = directions(point)
+    assert (told[48 + 8], told[48 + 15]) == (217, 270)  # 199 without the speeds
+    assert point.daily[2].wind_deg == 266  # 244 without the speeds
 
 
 async def test_out_of_france_nothing_is_asked(switched_on: SimClock, tmp_path: Path) -> None:

@@ -1918,8 +1918,7 @@ class AggregatorService:
             _or_none(self.open_meteo.fetch_hourly(lat, lon, elevation_m=elevation_m, expired_fallback=False)) if include_hourly else _none_coro(),
             self._rain_of_models(lat, lon),
             self._temperatures_of_models(lat, lon) if elevation_m is None else _none_coro(),
-            # A compact answer has no direction but that of now: nothing to ask for it.
-            self._winds_of_models(lat, lon) if elevation_m is None and include_hourly else _none_coro(),
+            self._winds_of_models(lat, lon) if elevation_m is None else _none_coro(),
             return_exceptions=True,
         )
         if isinstance(france, BaseException):

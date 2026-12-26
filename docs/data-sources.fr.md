@@ -740,7 +740,7 @@ limites dans `app/data/daily-minimum.md`). Aucune source nouvelle, et aucune req
 | Source | Ce qui est lu | Fréquence | Requêtes |
 | --- | --- | --- | --- |
 | **Passerelle vigie-meteo** (`meteofrance_weather`) | Les heures de `meteofrance_seamless` déjà lues pour le point | Avec les jours du point | Aucune de plus |
-| **Open-Meteo auto-hébergé** (`open_meteo_hd`) | `hourly=wind_speed_10m,wind_direction_10m` d'`ecmwf_ifs` et de `dwd_icon_eu`, 5 jours | Une fois par heure au plus par maille de 0,05°, gardé 6 heures quand on ne peut pas le relire ; pas pour une réponse compacte | Une par maille ; jamais l'API publique |
+| **Open-Meteo auto-hébergé** (`open_meteo_hd`) | `hourly=wind_speed_10m,wind_direction_10m` d'`ecmwf_ifs` et de `dwd_icon_eu`, 5 jours | Une fois par heure au plus par maille de 0,05°, gardé 6 heures quand on ne peut pas le relire | Une par maille ; jamais l'API publique |
 
 ## Pluie des prochains jours en France dite par plusieurs modèles (éteinte par défaut)
 

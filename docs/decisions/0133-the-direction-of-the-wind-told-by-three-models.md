@@ -6,7 +6,7 @@
 
 ## Context
 
-The direction of the wind of the hours, in France, is that of `meteofrance_seamless`: AROME up to 51 hours, then ARPEGE. A trial away from the server asked whether other models can help with the humidity, the clouds and the direction. The rule was written before the
+The direction of the wind of the hours, in France, is that of `meteofrance_seamless`: AROME up to 51 hours, then ARPEGE. After 72 hours it is that of Open-Meteo's `best_match`, and so is the direction of the third day until the evening. A trial away from the server asked whether other models can help with the humidity, the clouds and the direction. The rule was written before the
 scores. **Only the direction passed**: nothing changes for the two others.
 
 The trial: this autumn (87 or 88 days from 2026-09-24), the run of 00 UTC, 727 French stations, the hours with a measured wind of 10 km/h or more. The figures below are those of the recipe of this ADR, passage and hours of disagreement included.
@@ -22,6 +22,7 @@ The trial: this autumn (87 or 88 days from 2026-09-24), the run of 00 UTC, 727 F
 
 ### What this does not prove
 
+- **In three days, "served" is ARPEGE in this table**, not the `best_match` a visitor is given after 72 hours. The gain over that one was not measured, and the winter will be judged against ARPEGE too.
 - **One autumn**, which also chose the recipe. No winter, no summer: sea breezes and the winds of storms are missing.
 - Winds under 10 km/h were not judged: a wind vane says little there.
 - The trial read the runs of 00 UTC alone; what is served can be some hours older or newer.
@@ -32,15 +33,16 @@ The trial: this autumn (87 or 88 days from 2026-09-24), the run of 00 UTC, 727 F
 1. `VIGIE_WIND_DIRECTION_MEAN=1` turns it on (read at start, **off by default**). It needs the vigie-meteo gateway and an Open-Meteo of the instance's own; the public API is never asked.
 2. In France, from **tomorrow to the third day** (local days), the direction of an hour is that of the plain mean of the winds of `meteofrance_seamless`, `ecmwf_ifs` and `dwd_icon_eu`, as vectors. **The speed and the gusts do not change.** The mean of vectors is shorter than
    the winds it is made of: its length is not a speed to serve.
-3. **Where the models do not agree, Météo-France's direction stays**: when the mean is half as long as the mean of the three speeds, or less. Two opposite models and a third across leave a third of it. This was the case of 1 to 2 % of the hours of the trial.
+3. **Where the models do not agree, the direction is Météo-France's**, after 72 hours too: when the mean is half as long as the mean of the three speeds, or less. Two opposite models and a third across leave a third of it. This was the case of 1 to 2 % of the hours of the trial.
 4. **The passage takes six hours on each side** (`SEAM_FADE_HOURS`), turning by the shorter way: from Météo-France's direction after midnight, back to the one served there after the third day.
-5. The direction of each of the three days is worked out again from its hours, with Météo-France's speeds. That of the day after them keeps its own: the passage moves five of its hours at most, and they are not all known there.
+5. The direction of each of the three days is worked out again from its hours, with Météo-France's speeds, in every answer, compact or not. That of the day after them keeps its own: the passage moves five of its hours at most, and they are not all known there.
 6. **The three days in full, or nothing changes**: an hour that one of the three models lacks, an instance that does not answer or is late, and what was served until then is served. A read that fails leaves the last good one in place for six hours.
-7. **It is judged on the winter**, by a rule written before this code and read once, after 2027-04-01: the days from 2026-12-28 to 2027-03-27, but for the weeks kept aside for other trials. Each of the three days must gain 6, 7 and 8 % at least, with an interval above zero, no loss over
-   5 % in the mountains, on the coast, in the plain or in a wind of 40 km/h, and no more arrows the wrong way. One of the three fails, and it is not turned on. The summer is judged by the same rule.
+7. **It is judged on the winter**, by a rule written before this code and read once, after 2027-04-01: the days from 2026-12-28 to 2027-03-27, but for the weeks kept aside for other trials. Each of the three days must gain 6, 7 and 8 % at least, on 60 days at least, with an interval above zero and a gain
+   before and after 2027-02-08; no loss over 5 % in the mountains, on the coast, in the plain or in a wind of 40 km/h, a gain from 20 km/h on, as many right arrows, and at most half a point more of
+   arrows the wrong way. One of the three fails, and it is not turned on. The summer is judged by the same rule.
 8. **Going back**: `VIGIE_WIND_DIRECTION_MEAN=0` and a restart. Nothing is stored.
 
-What is left alone: now and today, the days after the third but for the passage, an altitude asked by the caller, places out of France, a compact answer (which has no direction but that of now, and asks nothing).
+What is left alone: now and today, the days after the third but for the passage, an altitude asked by the caller, places out of France.
 
 ## Consequences
 
