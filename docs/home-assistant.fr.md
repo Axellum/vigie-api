@@ -429,8 +429,10 @@ lignes, environ 4 900 mailles et 0,4 Mo sur le réseau de Home Assistant, une fo
 quand l'intégration en a un plus récent, reconnu à son `tag`), si bien qu'une ville où la carte arrive a aussitôt sa météo. Son nom
 s'affiche d'abord dans tous les cas, sa météo dès qu'elle est connue. Chaque ville a un zoom à partir duquel elle est dessinée, calculé
 une fois d'après l'importance des villes et la place de leurs pastilles, jamais d'après la vue : déplacer la carte n'en retire aucune,
-s'approcher ne fait qu'en ajouter, s'éloigner retire chacune une seule fois. Une intégration sans cette commande est interrogée pour
-les villes de chaque vue, comme avant.
+s'approcher ne fait qu'en ajouter, s'éloigner retire chacune une seule fois. De temps en temps, une ville laisse encore sa place à une
+plus importante que le fond n'avait pas encore nommée. Les plages et les domaines skiables prennent la place que les villes laissent :
+l'un d'eux n'apparaît que s'il peut rester au moins un demi-niveau de zoom. Une intégration sans cette commande est interrogée pour les
+villes de chaque vue, comme avant.
 
 **Le vent de la page Carte** fait deux calques de plus, éteints au départ, allumés dans le menu des calques. **Le vent
 prévu**, dessiné en traînées qui bougent avec lui comme sur la carte du site : la carte demande la liste des grilles de

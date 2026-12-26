@@ -425,6 +425,8 @@ public server (300 a minute for an address), not of `/v1/points`'s.
 newer one, told by its `tag`), so that a town the map comes to has its weather at once. Its name is drawn first in any case, its
 weather when it is known. Each town has a zoom from which it is drawn, worked out once from the importance of the towns and the room
 of their pills, never from the view: moving the map takes none away, coming closer only adds some, going away takes each away once.
+Now and then a town still gives its place to a more important one that the background had not named yet. The beaches and the ski areas
+take the room the towns leave: one comes in only when it can stay for half a zoom at least.
 An integration without this command is asked for the towns of each view, as before.
 
 **The wind of the Map page** is two more layers, off at first, turned on in the layers' menu. **The forecast wind**, drawn as

@@ -32,7 +32,8 @@ def country() -> list[dict[str, Any]]:
 
 
 MAP = r"""
-  const W = 446, H = 617, at = { lat: 45, lon: 1, zoom: 7 }, look = (lat, lon, zoom) => Object.assign(at, { lat, lon, zoom });
+  let W = 446, H = 617;
+  const at = { lat: 45, lon: 1, zoom: 7 }, look = (lat, lon, zoom) => Object.assign(at, { lat, lon, zoom });
   const world = () => 512 * 2 ** at.zoom, mx = (lon) => ((lon + 180) / 360) * world(), my = (lat) => ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * world();
   const back = (y) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / world()))) * 180) / Math.PI;
   const project = ([lon, lat]) => ({ x: mx(lon) - mx(at.lon) + W / 2, y: my(lat) - my(at.lat) + H / 2 });
@@ -126,13 +127,14 @@ def test_no_two_pills_touch_at_any_zoom_and_none_hangs_on_the_view() -> None:
 def test_a_beach_a_town_hides_takes_no_room_from_the_next_beach() -> None:
     out = steady("""
       const pill = (id, y, from, kind) => ({ id, x: 0, y, w: 100, h: 44, from, order: 1, kind });
-      // The first beach is alone until the town's name comes, at 10: the second one is then clear of both.
-      const list = townZooms([pill('town', 0, 10), pill('first', 30, 9, 'beach'), pill('second', 60, 9, 'beach')], 10);
+      // The first beach is alone until the town's name comes, at 10: the second one is then clear of both. The last one would have
+      // its room for a moment only, before the name of a town: it waits.
+      const list = townZooms([pill('town', 0, 10), pill('late', 960, 9.3), pill('first', 30, 9, 'beach'), pill('second', 60, 9, 'beach'), pill('brief', 1000, 9, 'beach')], 10).filter((t) => t.y < 100 || t.kind);
       return { seen: [9.5, 10, 10.6, 10.7].map((z) => list.filter((t) => townFits(t, z)).map((t) => t.id)), soon: [9.5, 10, 10.6, 10.7].map((z) => list.filter((t) => townSoon(t, z)).map((t) => t.id)) };
     """, "hidden")  # fmt: skip
-    assert out["seen"] == [["first"], ["town", "second"], ["town", "second"], ["town", "first", "second"]]
+    assert out["seen"] == [["first"], ["town", "second"], ["town", "second", "brief"], ["town", "first", "second", "brief"]]
     # The weather of the one hidden is asked when it is about to come back: its pill may be narrower than the room kept for it.
-    assert out["soon"] == [["second"], [], ["first"], []]
+    assert out["soon"] == [["second"], ["brief"], ["first"], []]
 
 
 def test_a_name_first_then_its_weather_in_the_same_pill() -> None:
@@ -173,6 +175,17 @@ def test_a_town_out_of_the_summary_is_asked_on_its_own_and_an_older_integration_
     old = steady(script, "old", refuse="unknown_command")
     assert old["types"] == ["vigie/card/towns_now", "vigie/card/towns"] and old["all"] is True
     assert old["drawn"] <= len(old["cells"]) <= 40  # those about to have their room too: one question is enough
+
+
+def test_a_wide_card_asks_for_all_its_towns_a_question_after_the_other() -> None:
+    out = steady("""
+      W = 1800; H = 900; box.clientWidth = W; box.clientHeight = H; card._mapTowns(); await settle();
+      const asks = asked.filter((m) => m.type === 'vigie/card/towns').map((m) => m.at.length), drawn = box.seen().length;
+      card._mapTownsLayout(); await settle();
+      return { asks, drawn, read: box.seen().filter((k) => k.innerHTML.includes('°</b>')).length, more: asked.filter((m) => m.type === 'vigie/card/towns').length - asks.length };
+    """, "wide", refuse="unknown_command")  # fmt: skip
+    assert out["drawn"] > 40 and out["read"] == out["drawn"]
+    assert max(out["asks"]) == 40 and len(out["asks"]) == 2 and out["more"] == 0
 
 
 def test_a_beach_never_takes_the_place_of_a_town_and_waits_for_the_background() -> None:

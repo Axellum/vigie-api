@@ -9110,10 +9110,13 @@ function townZooms(list, zoom) {
         if (to > from) p.no.push([from, to]);
       }
     }
+    // The zooms at which it has its room; one that would leave again at once does not come in.
+    const room = [];
     let z = p.from;
-    for (const [from, to] of p.no.sort((a, b) => a[0] - b[0])) if (from <= z && z < to) z = to;
-    p.no = p.no.filter(([from]) => from > z);
-    if (z <= TOWN_TILL) enter(p, z);
+    for (const [from, to] of p.no.sort((a, b) => a[0] - b[0])) { if (from - z >= TOWN_PLACE_STAYS) room.push([z, from]); z = Math.max(z, to); }
+    if (z <= TOWN_TILL) room.push([z, Infinity]);
+    p.no = room.map(([, to], i) => [to, room[i + 1]?.[0] ?? Infinity]).filter(([from]) => from < Infinity);
+    if (room.length) enter(p, room[0][0]);
   }
   return list.filter((t) => !t.kind).sort((a, b) => a.minz - b.minz || a.nth - b.nth).concat(list.filter((t) => t.kind));
 }
@@ -9149,11 +9152,12 @@ const mapButtonsBox = (c) => [0, 0, 46, c?.savedReady ? 90 : 46]; // the button 
 const partsRoom = (els) => els.filter((el) => el?.offsetWidth).map((el) => { const low = (el.offsetParent?.clientHeight || 0) - el.offsetTop - el.offsetHeight; return [el.offsetLeft, el.offsetLeft + el.offsetWidth, low + el.offsetHeight, low]; });
 const pillBox = (x, y, w, h = PILL_H) => [x - w / 2, y + PILL_POINT - h, x + w / 2, y + PILL_POINT];
 const TOWN_APART = 8; // px between two pills side by side at the zoom the second one comes in
+const TOWN_PLACE_STAYS = 0.5; // of zoom: a beach or a ski area comes in for that much at least before a town takes its room back
 const TOWN_STAYS = 0.12; // of zoom: a town goes a little later than it came, so that a finger that hesitates does not make it blink
 const TOWN_BACK = 0.3; // of zoom: how much closer the map comes before a town that left in the same gesture is drawn again
 const TOWNS_AROUND = 0.35; // of the view: the towns this far around it are ready before they come in
 const TOWN_SOON = 0.6; // of zoom: a town this near to have its room may come once the weather of the others makes their pills narrower
-const TOWNS_KEPT = 4000; // of the towns the tiles named, held; past it, those far from the view are forgotten
+const TOWNS_KEPT = 2000; // of the towns the tiles named, held; past it, those far from the view are forgotten
 const TOWN_WET = { rain: 1, wind: null, low: null }; // the room of a town whose weather is not known: that of a wet one
 // The tile of a zoom a point is in, as the background names it.
 const tileKey = (z, lat, lon) => { const n = 2 ** z, r = (lat * Math.PI) / 180; return `${z}/${Math.floor(((lon + 180) / 360) * n)}/${Math.floor(((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2) * n)}`; };
@@ -12627,9 +12631,11 @@ class VigieCard extends HTMLElement {
     const all = whole ? townsAllKept.get(key) : null, cellOf = (t) => cellKey(townCell(t.lat, t.lon));
     if (all?.asking && !all.at) return;
     const lacks = (t) => !all || !townReadNow(all.rows.get(cellOf(t)), nowS);
+    const wants = (t) => Date.now() > townHeldUntil(key, cellOf(t), now);
     let asked = drawn.filter(lacks);
-    if (asked.some((t) => Date.now() > townHeldUntil(key, cellOf(t), now))) asked = asked.concat(soon.filter(lacks));
-    asked = asked.slice(0, TOWNS_PER_ASK);
+    if (asked.some(wants)) asked = asked.concat(soon.filter(lacks));
+    // More of them than a question takes (a wide card): those without weather first, the others in the questions after.
+    if (asked.length > TOWNS_PER_ASK) asked = [...asked.filter(wants), ...asked.filter((t) => !wants(t))].slice(0, TOWNS_PER_ASK);
     const ids = `${key}|${this._momentNow()}|${asked.map((t) => t.id).join('|')}`;
     if (ids === this._townsKey) return;
     this._townsKey = ids;
