@@ -12581,7 +12581,7 @@ class VigieCard extends HTMLElement {
     this._townSheetFailed = null;
     let answer = null;
     try { answer = await this._hass.callWS(msg); } catch (err) { answer = null; }
-    if (answer && Array.isArray(answer.towns)) keepTowns(key, answer.towns, Date.now());
+    if (answer && Array.isArray(answer.towns)) keepTowns(key, answer.towns, Date.now(), false, num(answer.retry_s) ? clamp(answer.retry_s, 1, 900) : 900);
     this._townsNextAt = Math.min(this._townsNextAt || Infinity, townsStaleAt(key, [cellKey(cell)], Date.now()));
     const read = townsKept.get(`${key}|${cellKey(cell)}`);
     // A forecast kept, read again behind: asked again when the integration says, a minute at most. None, or the hour's share of the
