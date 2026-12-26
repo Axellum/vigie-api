@@ -28,7 +28,8 @@ def night(mm: float, heavy: bool = True) -> dict[str, Any]:
     return {"rain_mm": mm, "peak_mm_h": 3.0, "heavy": heavy}
 
 
-def lines(nights: dict[str, Any], *, lang: str = "fr", config: dict[str, Any] | None = None, width: int = 374, squeeze: int = 0) -> list[str]:
+def home(nights: dict[str, Any], *, lang: str = "fr", config: dict[str, Any] | None = None, width: int = 374, squeeze: int = 0,
+         ctx: dict[str, Any] | None = None) -> str:
     point: dict[str, Any] = copy.deepcopy(CHAMONIX)
     by_date = {day["date"]: day for day in point["daily"]}
     for date, value in nights.items():
@@ -36,12 +37,16 @@ def lines(nights: dict[str, Any], *, lang: str = "fr", config: dict[str, Any] | 
     data = {"point": point, "forest_fire": None, "warnings": None, "earthquakes": None, "tides": None, "normals": None}
     result = subprocess.run(
         ["node", str(HARNESS), str(CARD_FILE)],
-        input=json.dumps({"lang": lang, "width": width, "now_ms": NOW * 1000, "data": data, "squeeze": squeeze, "config": config or {}}),
+        input=json.dumps({"lang": lang, "width": width, "now_ms": NOW * 1000, "data": data, "squeeze": squeeze, "config": config or {}, "ctx": ctx or {}}),
         capture_output=True, text=True, encoding="utf-8", check=False,
     )
     assert result.returncode == 0, result.stderr
-    home = json.loads(result.stdout)["home"]
-    return [text(line).replace("\xa0", " ") for line in re.findall(r'<div class="nuit-l[^"]*">.*?<span>(.*?)</span></div>', home)]
+    return json.loads(result.stdout)["home"]
+
+
+def lines(nights: dict[str, Any], **options: Any) -> list[str]:
+    page = home(nights, **options)
+    return [text(line).replace("\xa0", " ") for line in re.findall(r'<div class="nuit-l[^"]*">.*?<span>(.*?)</span></div>', page)]
 
 
 @pytest.mark.parametrize("style", ["clouds", "classic", "sky"])
@@ -85,3 +90,23 @@ def test_a_page_with_no_room_left_says_it_short() -> None:
     assert lines({"2026-11-24": night(11.2)}, squeeze=200) == ["Forte pluie, nuit de mardi à mercredi"]
     assert lines(nights, squeeze=200) == ["Forte pluie, nuits de lun., mar. et jeu."]
     assert lines(nights, squeeze=200, lang="en") == ["Heavy rain, nights of Mon, Tue and Thu"]
+
+
+@pytest.mark.parametrize("width", [374, 900])
+def test_the_line_comes_after_the_days_in_their_own_box(width: int) -> None:
+    # The ids of the drawings are drawn at random: one name for all.
+    page, without = (re.sub(r'(id="|url\(#|href="#)[^")]*', r"\1x", home(n, width=width)) for n in ({"2026-11-24": night(11.2)}, {}))
+    found = re.search(r'<div class="nuit-l">.*?</span></div>', page)
+    assert found
+    start = next(i for i, (a, b) in enumerate(zip(page, without, strict=False)) if a != b)
+    start = page.rindex("<div>", 0, start + 5)  # the box opens where the two pages part
+    days = page[start + len("<div>"):found.start()]
+    assert page == without[:start] + "<div>" + days + found.group() + "</div>" + without[start + len(days):]
+    assert days.count("jours") and "72 h" not in days
+
+
+def test_the_band_of_the_sky_leaves_its_place_on_the_fullest_page_only() -> None:
+    sunrise, nights = "\u2191", {"2026-11-24": night(11.2)}  # the arrow of the sunrise, in that band alone
+    full = {"squeeze": 400, "ctx": {"snugFrom": 60}}
+    assert sunrise in home(nights) and sunrise in home({}, **full) and sunrise not in home(nights, **full)
+    assert '<div class="nuit-l court ras">' in home(nights, **full)
