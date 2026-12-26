@@ -125,10 +125,10 @@ def test_the_clouds_and_the_code_change_together_and_the_later_hours_stay() -> N
     assert hours[1].cloud_cover_pct == 100 and out[6] is hours[6] and out[0] is hours[0]
 
 
-def test_clouds_the_forecast_lacks_have_no_known_level() -> None:
+def test_clouds_the_forecast_lacks_fade_with_the_cover() -> None:
     out = ci.hours_with([hour(h, 0, 0, low=0) for h in range(6)], 100.0, NOW)
     assert [h.cloud_cover_pct for h in out] == [100, 87, 70, 45, 12, 0] and [h.weather_code for h in out] == [3, 2, 1, 0, 0, 0]
-    assert [h.cloud_low_pct for h in out] == [None] * 5 + [0]  # unknown, not "no cloud at any level" under an overcast sky
+    assert [h.cloud_low_pct for h in out] == [100, 87, 70, 45, 12, 0]  # the only level this forecast gives
 
 
 @pytest.mark.parametrize("wet", [{"code": 61}, {"code": 95}, {"code": 45}, {"code": None}, {"code": 3, "mm": 0.1}])
@@ -140,9 +140,17 @@ def test_an_hour_of_rain_or_fog_and_the_cover_at_its_end_stay(wet: dict[str, Any
     assert out[0].weather_code == 3  # the sky at the end of this hour is the one the rain comes with
 
 
-def test_a_level_the_forecast_has_is_kept_when_the_image_adds_clouds() -> None:
-    assert [h.cloud_low_pct for h in ci.hours_with([hour(h, 40, 1, low=40) for h in range(3)], 60.0, NOW)] == [40, 40, 40]
-    assert ci.hours_with([hour(0, 100, 3, low=60)], 95.0, NOW)[0].cloud_low_pct == 60
+def test_the_clouds_the_image_adds_are_in_a_level() -> None:
+    def levels(cover: int, low: int, mid: int, high: int, share: float) -> tuple[Optional[int], ...]:
+        sky = HourlyWeatherPoint(time_utc=FIRST, cloud_cover_pct=cover, weather_code=3, precipitation_mm=0.0, cloud_low_pct=low, cloud_mid_pct=mid, cloud_high_pct=high)
+        out = ci.hours_with([sky], share, NOW)[0]
+        return out.cloud_low_pct, out.cloud_mid_pct, out.cloud_high_pct
+
+    assert levels(0, 0, 0, 0, 100.0) == (0, 100, 0)  # no level is known: the middle one
+    assert levels(40, 40, 0, 0, 60.0) == (60, 0, 0) and levels(40, 0, 0, 40, 60.0) == (0, 0, 60)  # the one the forecast has
+    assert levels(100, 60, 20, 10, 95.0) == (60, 20, 10) and levels(100, 60, 20, 10, 30.0) == (30, 20, 10)
+    assert levels(50, 30, 30, 0, 51.0) == (30, 31, 0)  # a point more of cover is a point more of cloud, not a jump
+    assert ci.hours_with([hour(0, 0, 0)], 100.0, NOW)[0].cloud_mid_pct is None  # a model without levels gets none
 
 
 def test_an_unknown_cover_stays_unknown() -> None:

@@ -89,12 +89,14 @@ def dry_now(hours: Sequence[HourlyWeatherPoint], now_s: float) -> bool:
 
 
 def _levels(hour: HourlyWeatherPoint, cover: int) -> dict[str, Optional[int]]:
-    """The clouds by level under a new cover: none covers more than the whole sky. A cloud the image adds to a sky
-    without any has no known level: the three are then unknown, not clear."""
-    names = ("cloud_low_pct", "cloud_mid_pct", "cloud_high_pct")
-    if cover > (hour.cloud_cover_pct or 0) and not any(getattr(hour, name) for name in names):
-        return dict.fromkeys(names)
-    return {name: None if getattr(hour, name) is None else min(getattr(hour, name), cover) for name in names}
+    """The clouds by level under a new cover: none covers more than the whole sky. What the image adds goes to the most clouded level of the
+    forecast, and to the middle one when it has none: the image does not say the height, and a sky drawn from the levels must have these clouds."""
+    levels = {name: level for name in ("cloud_mid_pct", "cloud_low_pct", "cloud_high_pct") if (level := getattr(hour, name)) is not None}
+    if not levels:
+        return {}
+    most = max(levels, key=lambda name: levels[name])  # the middle one, then the low one, when they are equal
+    levels[most] += max(0, cover - (hour.cloud_cover_pct or 0))
+    return {name: min(level, cover) for name, level in levels.items()}
 
 
 def hours_with(hours: Sequence[HourlyWeatherPoint], share: float, now_s: float) -> list[HourlyWeatherPoint]:
