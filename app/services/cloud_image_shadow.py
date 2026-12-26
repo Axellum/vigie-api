@@ -130,7 +130,7 @@ class CloudImageShadow(ReadAhead):
             image_cover=table([[hour.cloud_cover_pct for hour in hours[:HOURS]] for hours in seen]),
             image_code=table([[hour.weather_code for hour in hours[:HOURS]] for hours in seen]),
             image_code_now=table([[code] for code in now]),
-            in_mist=np.array([mist.near(float(a), float(o), turn, f"{int(n):08d}") for n, a, o in zip(places.station, places.lat, places.lon, strict=True)]),
+            in_mist=np.array([mist.near(float(a), float(o), now_s, f"{int(n):08d}") for n, a, o in zip(places.station, places.lat, places.lon, strict=True)]),
             visibility_known=mist.known(now_s),
             seconds=time.perf_counter() - started,
         )
