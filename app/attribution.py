@@ -528,6 +528,13 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "eumetsat_cloud_mask",
+            "EUMETSAT, clouds seen by Meteosat",
+            "Contains modified EUMETSAT Meteosat Cloud Mask [Year] (https://view.eumetsat.int, CC BY 4.0). The cloud cover of now and of "
+            "the next two hours is worked out by Vigie from this image and the forecast",
+            "ours",
+        ),
+        Credit(
             "dwd_rain_forecast",
             "Deutscher Wetterdienst (DWD), rain forecast by ICON-D2-RUC",
             "Source: Deutscher Wetterdienst, ICON-D2-RUC (opendata.dwd.de, CC BY 4.0), brought to a grid over France and used in a calculation "

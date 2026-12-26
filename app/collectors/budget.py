@@ -178,6 +178,9 @@ QUOTAS: dict[str, Quota] = {
     # The DWD's GeoServer (maps.dwd.de) publishes no number either (its capabilities, read 2026-12-23: "Fees: none"). A ceiling of ours: two
     # requests every 5 minutes (576 a day), one every 2 minutes while it fails, and those a closed connection makes ask again.
     "dwd_lightning": Quota("dwd-geoserver", (Limit(DAY_S, 1500),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
+    # EUMETView publishes no daily number; its answers say `x-rate-limit-limit: 20`, without the period (read 2026-12-26). A ceiling of ours: one
+    # request every 15 minutes (96 a day), one every 5 minutes while it fails (288).
+    "eumetsat_cloud_mask": Quota("eumetsat-view", (Limit(DAY_S, 320),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
     # The rain of ICON-D2-RUC on the same open data server as the reports above, which publishes no number (README read again 2026-12-24). A ceiling
     # of ours: 16 files a run, 24 runs a day (384), 23 more a run with the six hours (936 in all), and those of a read cut short, asked again five minutes later or more.
     "dwd_rain_forecast": Quota("dwd-opendata-icon", (Limit(DAY_S, 2000),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),

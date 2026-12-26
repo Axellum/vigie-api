@@ -253,6 +253,7 @@ def good_answers() -> dict[str, Callable[[httpx.Request], httpx.Response]]:
         "feeds.meteoalarm.org": meteoalarm_answer,
         "opendata.dwd.de": dwd_open_data,
         "maps.dwd.de": lightning_layer(),
+        "view.eumetsat.int": cloud_image(),
         "noaa-gfs-bdp-pds.s3.amazonaws.com": gfs_index,
         "api.weather.gc.ca": lambda r: httpx.Response(200, content=national.national_fixture("eccc", "weather_alerts_items.json")),
         "alerts.metservice.com": lambda r: httpx.Response(200, content=national.national_fixture("metservice", "rss_empty.xml")),
@@ -423,6 +424,27 @@ def lightning_layer(minutes_ago: int = 1) -> Callable[[httpx.Request], httpx.Res
     return answer
 
 
+def cloud_image(minutes: int = 0) -> Callable[[httpx.Request], httpx.Response]:
+    """The recorded image of EUMETView, dated ``minutes`` before the time that is asked."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked = datetime.fromisoformat(request.url.params["time"].replace("Z", "+00:00")) - timedelta(minutes=minutes)
+        png = (Path(__file__).parent / "fixtures" / "eumetsat_cloud_mask" / "20261105T1200Z.png").read_bytes()
+        return httpx.Response(200, content=png, headers={"Warning": f"99 Nearest value used: time={asked:%Y-%m-%dT%H:%M:%S}.000Z  (msg_fes:clm)"})
+
+    return answer
+
+
+@pytest.mark.asyncio
+async def test_the_cloud_image_check_fails_when_the_image_is_old_or_is_not_one() -> None:
+    async def outcome(answer: Callable[[httpx.Request], httpx.Response]) -> tool.Result:
+        return (await run({"view.eumetsat.int": answer}, only=["eumetsat_cloud_mask"]))["eumetsat_cloud_mask"]
+
+    assert (await outcome(cloud_image())).outcome == "ok"
+    assert (await outcome(cloud_image(180))).outcome == "FAIL"
+    assert (await outcome(lambda r: httpx.Response(200, text="<?xml version='1.0'?><ServiceExceptionReport/>"))).outcome == "FAIL"
+
+
 @pytest.mark.asyncio
 async def test_the_lightning_check_says_how_late_the_layer_is_and_fails_when_it_stopped_or_changed() -> None:
     patience: set[float] = set()
@@ -489,6 +511,7 @@ def test_there_is_a_check_for_each_collector() -> None:
     # NASA FIRMS has a check although the application of the tests has no collector for it (it is turned off there): the check says "skipped" then.
     # The DWD's lightning is read in shadow (ADR 0064), off in the application of the tests: it has its check too.
     # So are NOAA's GFS and the DWD's ICON-D2-RUC, for the learned rain (ADR 0114, ADR 0115).
+    # So is EUMETSAT's cloud mask, off by default (ADR 0134).
     # ECMWF open data is the pre-alert pilot (ADR 0011), off in the application of the tests: it has its check too.
     # The fresh snow of the ski areas reads only instances of our own (the gateway, a self-hosted Open-Meteo): no check from outside.
     # CANDHIS needs a key: the application of the tests has none, so no collector (the check says "skipped" without a key).
@@ -499,6 +522,7 @@ def test_there_is_a_check_for_each_collector() -> None:
         "nasa_firms",
         "ecmwf_opendata",
         "dwd_lightning",
+        "eumetsat_cloud_mask",
         "noaa_gfs",
         "dwd_rain_forecast",
         "candhis_tr",

@@ -1347,6 +1347,18 @@ async def check_dwd_lightning(client: httpx.AsyncClient) -> Result:
     return Result("dwd_lightning", "ok", f"newest image {late // 60} min old, {len(read.flashes)} flashes in the last hour")
 
 
+async def check_eumetsat_cloud_mask(client: httpx.AsyncClient) -> Result:
+    """The clouds seen by Meteosat (ADR 0134): the image keeps its size and its colours, says its time, and is recent."""
+    from app.collectors.eumetsat_cloud_mask import CLOUD, UNKNOWN, EumetsatCloudMaskCollector
+
+    now = int(clock.wall())
+    mask = await EumetsatCloudMaskCollector(http_client=client)._collect(client, asked_utc=(now - 1200) // 900 * 900)
+    late, unknown = now - mask.image_utc, float((mask.cells == UNKNOWN).mean())
+    if late > 7200 or unknown > 0.01:
+        return Result("eumetsat_cloud_mask", "FAIL", f"image {late // 60} min old, {unknown:.0%} of it unknown")
+    return Result("eumetsat_cloud_mask", "ok", f"image {late // 60} min old, {float((mask.cells == CLOUD).mean()):.0%} under clouds")
+
+
 async def check_dwd_rain_forecast(client: httpx.AsyncClient) -> Result:
     """ICON-D2-RUC on the DWD's open data server (ADR 0115): the last step the learned rain needs of a run is there, on the grid of its table."""
     from app.collectors import dwd_rain_forecast
@@ -1562,6 +1574,7 @@ CHECKS: dict[str, Check] = {
     "nasa_firms": check_firms,
     "ecmwf_opendata": check_ecmwf_opendata,
     "dwd_lightning": check_dwd_lightning,
+    "eumetsat_cloud_mask": check_eumetsat_cloud_mask,
     "dwd_rain_forecast": check_dwd_rain_forecast,
     "noaa_gfs": check_noaa_gfs,
     "travel_gb": check_travel_gb,

@@ -688,6 +688,33 @@ def _make_near_stations_pilot() -> Optional[Any]:
 
 near_stations_pilot = _make_near_stations_pilot()
 
+
+def _make_cloud_image() -> tuple[Optional[Any], Optional[Any]]:
+    """The clouds Meteosat sees now (ADR 0134): the reader of the image, when ``VIGIE_CLOUD_IMAGE`` or ``VIGIE_CLOUD_IMAGE_SHADOW`` is on, and what is
+    worked out in shadow, when the second is (both read at start). Only the first puts the image in the answers."""
+    if os.environ.get("VIGIE_CLOUD_IMAGE") is None and os.environ.get("VIGIE_CLOUD_IMAGE_SHADOW") is None:
+        return None, None  # nothing imported by an instance that never heard of it
+    from app.collectors.eumetsat_cloud_mask import EumetsatCloudMaskCollector, ServedCloudMaskCollector
+    from app.services import cloud_image, cloud_image_shadow
+    from app.services.station_turns import flag_is_on
+
+    served, shadow = flag_is_on(cloud_image.ENV_FLAG), flag_is_on(cloud_image_shadow.ENV_FLAG)
+    if not (served or shadow):
+        return None, None
+    stations, radar, french = aggregator.meteofrance_obs, aggregator.meteofrance_radar, aggregator.meteofrance_weather
+    if stations is None or radar is None or french is None:
+        log.warning("the clouds seen by Meteosat need the gateway and the key of the stations: no image is read")
+        return None, None
+    reader = cloud_image.CloudImageReader(ServedCloudMaskCollector() if served else EumetsatCloudMaskCollector(), stations)
+    aggregator.attach(reader.images)
+    if served:
+        aggregator.cloud_image = reader
+    log.info("clouds seen by Meteosat: read every 15 minutes, %s", "used in the answers" if served else "in shadow, served to nobody")
+    return reader, cloud_image_shadow.CloudImageShadow(french, reader) if shadow else None
+
+
+cloud_image_reader, cloud_image_shadow_pilot = _make_cloud_image()
+
 # The count of the clients that ask each day, without knowing which (ADR 0085): off unless VIGIE_CLIENT_COUNT=1.
 client_counter = ClientCounter() if client_count_enabled() else None
 client_count_pilot = ClientCountPilot(client_counter) if client_counter is not None else None
@@ -745,6 +772,10 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         temperature_mean_pilot.start()
     if near_stations_pilot is not None:
         near_stations_pilot.start()
+    if cloud_image_reader is not None:
+        cloud_image_reader.start()
+    if cloud_image_shadow_pilot is not None:
+        cloud_image_shadow_pilot.start()
     await _attach_ski_snowfall()
     preinitialize_open_meteo_metrics(aggregator.get_all_collectors())
     start_event_loop_lag_monitor()
@@ -770,6 +801,10 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             await temperature_mean_pilot.stop()
         if near_stations_pilot is not None:
             await near_stations_pilot.stop()
+        if cloud_image_shadow_pilot is not None:
+            await cloud_image_shadow_pilot.stop()
+        if cloud_image_reader is not None:
+            await cloud_image_reader.stop()
         if client_count_pilot is not None:
             await client_count_pilot.stop()  # writes what was counted since the last write
         await aggregator.aclose()

@@ -241,7 +241,8 @@ class CurrentWeather(BaseModel):
         "the place sets the "
         "intensity of the model's rain (61, 63, 65) or showers (80, 81, 82), and turns its drizzle (51 to 55) into rain at a "
         "moderate or heavy rate (slight below 2 mm/h, heavy from 8); no rain now with no rain measured within 1 km turns a "
-        "code of rain (61 to 65, 80 to 82) into 3 (overcast); `model_weather_code` then keeps the model's code",
+        "code of rain (61 to 65, 80 to 82) into 3 (overcast); `model_weather_code` then keeps the model's code. In metropolitan France, on an instance that reads the clouds Meteosat sees "
+        "(ADR 0134), a sky without rain nor fog (0 to 3) follows the image when it is dry around, and `model_weather_code` stays null",
     )
     model_weather_code: Optional[int] = Field(
         default=None,

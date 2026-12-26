@@ -858,6 +858,19 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-12-23",
         ),
         CommercialUse(
+            "eumetsat_cloud_mask",
+            "allowed",
+            "EUMETSAT's Data Policy (amended on 2025-11-25, articles 4 to 6) grants the derived products of Meteosat's imager under "
+            "CC BY 4.0, which allows commercial use, with the attribution shown. The cloud mask is one of them by our reading: the "
+            "policy names the group, not the product. No page read limits or allows by name a regular automatic reading of "
+            "EUMETView: this API sends one request every 15 minutes.",
+            (
+                "https://www-cdn.eumetsat.int/files/2026-01/45173%20-%20Data_Policy.pdf",
+                "https://user.eumetsat.int/resources/user-guides/data-registration-and-licensing",
+            ),
+            "2026-12-26",
+        ),
+        CommercialUse(
             "dwd_rain_forecast",
             "allowed",
             "The DWD's legal notice: all its open spatial data, which include any weather information with a location, may be reused under "

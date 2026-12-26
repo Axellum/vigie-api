@@ -300,6 +300,7 @@ from app.models.watch import WatchedPointsStatus, WatchedSource
 from app.services import activities as activities_service
 from app.services import surf as surf_service
 from app.services.aurora import AuroraService
+from app.services.cloud_image import CloudImageReader, current_with, dry_around, hours_with, is_sky
 from app.services.earthquakes import build_earthquakes, ids_within, is_felt_only
 from app.services.eclipses import EclipseService
 from app.services.embedded_frame import serialize_embedded_frame
@@ -1162,6 +1163,8 @@ class AggregatorService:
         self.last_weather_fallback_used: bool = False
         # Every official warning a source lists is archived (``GET /v1/vigilances/archive``), in the database of the moment.
         self.vigilance_archive = VigilanceArchive(lambda: self.storage)
+        # The clouds Meteosat sees now (ADR 0134): set by the application when ``VIGIE_CLOUD_IMAGE`` is on.
+        self.cloud_image: Optional[CloudImageReader] = None
         # What each source did, hour by hour, written every 5 minutes (``GET /v1/providers/month``, ADR 0069).
         self.provider_history = ProviderHistory(lambda: self.storage, self.get_listed_collectors)
         # The surf forecasts the API reads are kept, with their issue time, to measure their error (no request of its own).
@@ -3226,6 +3229,8 @@ class AggregatorService:
             current_weather = _with_measured_rain(
                 current_weather, rain_now, forecast_step_now(rain_nowcast.start_utc, rain_nowcast.rate_5m_mm_h, now_s)
             )
+        if weather_bundle:
+            weather_bundle, current_weather = self._with_cloud_image(lat, lon, now_s, weather_bundle, current_weather, rain_nowcast, rain_now)
         hourly_points = None
         medium_hourly = None
         pressure_history = None
@@ -3343,6 +3348,34 @@ class AggregatorService:
             ),
         )
 
+    def _with_cloud_image(
+        self,
+        lat: float,
+        lon: float,
+        now_s: float,
+        bundle: dict[str, Any],
+        current: Optional[CurrentWeather],
+        rain: RainNowcast,
+        rain_now: Optional[RainNow],
+    ) -> tuple[dict[str, Any], Optional[CurrentWeather]]:
+        """The weather of a place in metropolitan France with the clouds Meteosat sees now (ADR 0134), or the very same objects when they
+        do not apply. The bundle, which the caches share, is never changed: a copy is."""
+        if self.cloud_image is None or not in_france_box(lat, lon) or not dry_around(rain, rain_now):
+            return bundle, current
+        if current is not None and not is_sky(current):  # drizzle or fog now: its clouds stay with it
+            return bundle, current
+        share = self.cloud_image.share(lat, lon, now_s)
+        # By country: the box holds Brussels, Turin and Barcelona too.
+        if share is None or "FR" not in self.vigilances.countries.countries_for_point(lat, lon):
+            return bundle, current
+        hours = bundle.get("hourly_all")
+        seen = hours_with(hours, share, now_s) if hours else hours
+        sky = current_with(current, share) if current is not None else None
+        if seen == hours and sky is current:
+            return bundle, current
+        credit = merge_credits(bundle.get("attribution"), credit_text("eumetsat_cloud_mask"))
+        return {**bundle, "hourly_all": seen, "attribution": credit}, sky
+
     def _get_points_semaphore(self) -> asyncio.Semaphore:
         """Shared concurrency cap across concurrent ``/v1/points`` requests on the current event loop."""
         loop = asyncio.get_running_loop()
@@ -3375,6 +3408,7 @@ class AggregatorService:
         ``/v1/point`` (the same reading and the same cache entries as ``/v1/point?elevation=``), or ``None`` for the cell's own.
         Such a place says its ``elevation_m``, gives the ``cloud_low_pct`` of its hours, and has the weather code of now and the rain
         of now of ``/v1/point`` there: read on the radar where its rain is measured (``measured_rain_now``, ADR 0082, 0100 and 0101).
+        The clouds Meteosat sees now go to those places only (ADR 0134), as they need the radar.
         The others read as before, the model's code of now included."""
         if elevations is not None and len(elevations) != len(places):
             raise ValueError("elevations must give one altitude (or None) per place")
@@ -3413,6 +3447,17 @@ class AggregatorService:
             if not bundle:
                 out.append(PointsPlace(lat=round(lat, 4), lon=round(lon, 4), elevation_m=height))
                 continue
+            current: Optional[CurrentWeather] = bundle.get("current")
+            if height is None:
+                nowcast = rain_nowcast_of(bundle, {})
+            else:
+                # The rain of now and the weather code of now of /v1/point?elevation= (``build_point_response``).
+                nowcast = rain_nowcast_of(bundle, {}, rain_now, now_wall)
+                if current is not None:
+                    current = _with_measured_rain(
+                        current, rain_now, forecast_step_now(nowcast.start_utc, nowcast.rate_5m_mm_h, now_wall)
+                    )
+                bundle, current = self._with_cloud_image(lat, lon, now_wall, bundle, current, nowcast, rain_now)
             forecast, _ = (
                 split_hourly_series(list(bundle["hourly_all"]), reference_utc=now_s) if bundle.get("hourly_all") else (None, None)
             )
@@ -3429,16 +3474,6 @@ class AggregatorService:
                     PointsHour.model_construct(**medium_by_time[t].model_dump(include=POINTS_HOUR_FIELDS))
                     for t in sorted(medium_by_time)
                 ] or None
-            current: Optional[CurrentWeather] = bundle.get("current")
-            if height is None:
-                nowcast = rain_nowcast_of(bundle, {})
-            else:
-                # The rain of now and the weather code of now of /v1/point?elevation= (``build_point_response``).
-                nowcast = rain_nowcast_of(bundle, {}, rain_now, now_wall)
-                if current is not None:
-                    current = _with_measured_rain(
-                        current, rain_now, forecast_step_now(nowcast.start_utc, nowcast.rate_5m_mm_h, now_wall)
-                    )
             credits.append(bundle.get("attribution"))
             out.append(
                 PointsPlace(
