@@ -28,7 +28,7 @@ summary is the API's other zone of the public server (300 a minute for an addres
 each with its ``kind`` and its identifier in ``GET /v1/beaches`` or ``GET /v1/ski/areas`` (``place_id``). The reader keeps them with
 the summary, without a request of their own, so that the Map page can draw them as it draws a town: their weather is that of their
 cell, as a town's. What their pill shows of the place itself comes from two answers more, each for every place at once and read
-again every ``MARKS_FRESH_S``: the turns of the sea at the beaches (``GET /v1/beaches/tides``) and the snow of the day of the ski areas
+again every ``MARKS_FRESH_S``: the turns of the sea at the beaches (``GET /v1/beaches/tides``) and the snow of the ski areas
 (``GET /v1/ski/snow-summary``, with their size).
 """
 
@@ -66,7 +66,7 @@ PLACE_KINDS = ("beach", "ski_area")  # the places of the summary that are not to
 # of Brittany alone (a large screen at zoom 9): past it, that many spread over the box (``spread_places``).
 PLACES_PER_ASK = 1000
 # What the card gets of each place: its identifier in its catalogue, its name, where it stands, its kind and, for a ski area, its size
-# (``lifts``, ``drop_m``, ``ski_area_sizes``) and its snow of the day (``snow_fill``, ``snow_top_cm``, ``ski_area_snow``); for a beach by
+# (``lifts``, ``drop_m``, ``ski_area_sizes``) and its snow (``snow_fill``, ``snow_top_cm``, ``ski_area_snow``); for a beach by
 # the sea, the place of its curve in the ``tides`` of the answer (``tide``); each ``None`` for another kind, or unknown. Its weather is
 # the one of its cell, asked as a town's (``vigie/card/towns``).
 PLACE_FIELDS = ("id", "name", "lat", "lon", "kind", "lifts", "drop_m", "snow_fill", "snow_top_cm", "tide")
@@ -261,7 +261,7 @@ def ski_area_sizes(body: Any) -> dict[str, tuple[int | None, int | None]] | None
 
 
 def ski_area_snow(body: Any) -> dict[str, tuple[float | None, int | None]]:
-    """The snow of the day of each ski area of ``GET /v1/ski/snow-summary``, by its identifier: how far down it comes, from 0 (bare) to
+    """The snow of each ski area of ``GET /v1/ski/snow-summary``, by its identifier: how far down it comes, from 0 (bare) to
     1 (to the foot of its lifts), and its depth at the top, cm; an area the snow model does not say anything of is left out."""
     areas = body.get("areas") if isinstance(body, dict) else None
     snow: dict[str, tuple[float | None, int | None]] = {}
@@ -387,6 +387,7 @@ class TownsReader:
         self._sizes: dict[str, tuple[int | None, int | None]] = {}
         self._snow: dict[str, tuple[float | None, int | None]] = {}
         self._snow_attribution: str | None = None
+        self._snow_day: str | None = None
         self._tides: BeachTides | None = None
         self._areas_ask = _Asked(self._read_areas)
         self._tides_ask = _Asked(self._read_tides)
@@ -487,7 +488,9 @@ class TownsReader:
         first time, read again behind after its time): no request of their own, and never behind the /v1/points of a screen.
         A ski area comes with its size and its snow, a beach with its tide (``_ask_marks``: one request every 3 hours for all of each
         kind), and the biggest ski areas come first (``_bigger_first``), so that a box spread keeps the biggest of each of its squares.
-        ``tides``: the curves of the beaches given, which name them; ``credits``: who the snow and the tides given come from.
+        ``tides``: the curves of the beaches given, which name them, an empty list when none of them is by the sea, ``None`` when
+        the tides are not known; ``snow_day``: the day of the snow model, which can stop for days; ``attribution``: who the snow and
+        the tides given come from.
         ``retry_s``: when none is held because the summary could not be read yet, when to ask again; ``None`` otherwise.
         ``refresh_s``: when to ask again for the snow and the tides, which change while a box does not."""
         await self._ask_summary(until_held=True)
@@ -505,15 +508,17 @@ class TownsReader:
                 continue
             curve = self._tides.of.get(place[0]) if self._tides is not None else None
             given.append([*place, None, None, None, None, None if curve is None else curves.setdefault(curve, len(curves))])
-        tides = {"start_utc": self._tides.start_utc, "curves": [self._tides.curves[i] for i in curves]} if self._tides is not None and curves else None
-        credits = [self._snow_attribution] if any(p[7] is not None or p[8] is not None for p in given) else []
-        if tides is not None and self._tides is not None:
+        tides = {"start_utc": self._tides.start_utc, "curves": [self._tides.curves[i] for i in curves]} if self._tides is not None and "beach" in kinds else None
+        snow = any(p[7] is not None or p[8] is not None for p in given)
+        credits = [self._snow_attribution] if snow else []
+        if curves and self._tides is not None:
             credits.append(self._tides.attribution)
         return {
             "fields": list(PLACE_FIELDS),
             "places": given,
             "count": len(found),
             "tides": tides,
+            "snow_day": self._snow_day if snow else None,
             "attribution": join_credits(*credits),
             "retry_s": retry,
             "refresh_s": MARKS_RETRY_S if any(ask.failed for ask in asks) else MARKS_FRESH_S,
@@ -558,6 +563,8 @@ class TownsReader:
         credit = body.get("attribution")
         self._sizes, self._snow = sizes, ski_area_snow(body)
         self._snow_attribution = credit if isinstance(credit, str) and credit else None
+        day = body.get("model_date")
+        self._snow_day = day if isinstance(day, str) and day else None
         return True
 
     async def _read_tides(self) -> bool:

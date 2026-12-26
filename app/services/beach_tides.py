@@ -14,6 +14,7 @@ Nothing is asked of a provider. The answer is worked out once per ``STEP_S`` and
 
 from __future__ import annotations
 
+import asyncio
 import json
 import threading
 from dataclasses import dataclass
@@ -160,6 +161,19 @@ def clear_cache() -> None:
     global _kept
     with _lock:
         _kept = None
+
+
+_turn = asyncio.Lock()
+
+
+async def ready() -> tuple[bytes, str]:
+    """The answer of now without blocking the loop: at most one request at a time takes a thread for it, the others wait without one (the
+    first after a start takes a few seconds, and the threads are those of every route)."""
+    kept = _kept
+    if kept is not None and kept[0] == int(clock.wall() // STEP_S):
+        return kept[1]
+    async with _turn:
+        return await clock.run_blocking(answer)
 
 
 def answer() -> tuple[bytes, str]:

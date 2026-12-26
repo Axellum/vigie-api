@@ -56,7 +56,7 @@ TIDES = {
     "count": 3,
     "curves": CURVES,
     "fields": ["place_id", "lat", "lon", "curve"],
-    "beaches": [["beach-aber-ar-biliou-73d0", 48.6835, -3.9247, 1], ["beach-lac", 45.8, 6.1, None], ["beach-ailleurs", 46.0, -1.4, 0]],
+    "beaches": [["beach-aber-ar-biliou-73d0", 48.684, -3.925, 1], ["beach-lac", 45.8, 6.1, None], ["beach-ailleurs", 46.0, -1.4, 0]],
     "attribution": "Tide: test.",
 }
 READ_UTC = SUMMARY["generated_utc"]  # 2026-12-19 at 08:10:27 UTC; its rows were read at 08:00 UTC
@@ -240,8 +240,9 @@ async def test_the_places_of_a_box_come_with_the_summary_without_a_request_of_th
     client.summary = with_places()
     got = await towns.places(BRITTANY)
     tides = {"start_utc": TIDES["start_utc"], "curves": [CURVES[1]]}  # the curves of the beaches given, no other
-    assert got == {"fields": FIELDS, "places": [GIVEN[2]], "count": 1, "tides": tides, "attribution": "Tide: test.", "retry_s": None, "refresh_s": MARKS_FRESH_S}
-    assert (await towns.places(FRANCE, ("ski_area",)))["places"] == [GIVEN[0]]
+    assert got == {"fields": FIELDS, "places": [GIVEN[2]], "count": 1, "tides": tides, "snow_day": None, "attribution": "Tide: test.", "retry_s": None, "refresh_s": MARKS_FRESH_S}
+    areas = await towns.places(FRANCE, ("ski_area",))
+    assert areas["places"] == [GIVEN[0]] and areas["snow_day"] == (SIZES["model_date"] if GIVEN[0][7] is not None else None)
     some = await towns.places(FRANCE, limit=2)
     assert some["places"] == GIVEN[:2] and some["count"] == 3
     # One answer for the places and for "now": nothing asked again before its time, no /v1/points.
@@ -414,7 +415,8 @@ async def test_a_summary_that_fails_says_when_to_ask_the_places_again_and_keeps_
 ) -> None:
     towns, client, clock, _ = reader
     client.summary, client.summary_error = with_places(), VigieConnectionError("down")
-    nothing = {"fields": FIELDS, "places": [], "count": 0, "tides": None, "attribution": None, "refresh_s": MARKS_FRESH_S}
+    none = {"start_utc": TIDES["start_utc"], "curves": []}  # the tides are known, and no beach is given
+    nothing = {"fields": FIELDS, "places": [], "count": 0, "tides": none, "snow_day": None, "attribution": None, "refresh_s": MARKS_FRESH_S}
     assert await towns.places(BRITTANY) == {**nothing, "retry_s": SUMMARY_RETRY_S}
     client.summary_error = None
     clock.now += SUMMARY_RETRY_S

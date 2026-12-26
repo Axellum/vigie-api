@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
+from collections.abc import Callable
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -108,6 +111,29 @@ def test_the_answer_is_worked_out_once_for_six_hours(client: TestClient, monkeyp
     monkeypatch.setattr(clock, "_wall", lambda: float(NOW + beach_tides.STEP_S))
     assert client.get("/v1/beaches/tides").headers["etag"] != tag
     assert len(calls) == 2
+
+
+async def test_the_requests_that_wait_for_it_do_not_take_a_thread_each(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The threads are those of every route: a few pages opened together at the start of six hours must not hold them all."""
+    threads, most = 0, 0
+
+    async def run_blocking(work: Callable[[], tuple[bytes, str]]) -> tuple[bytes, str]:
+        nonlocal threads, most
+        threads += 1
+        most = max(most, threads)
+        await asyncio.sleep(0)
+        threads -= 1
+        return work()
+
+    beach_tides.clear_cache()
+    monkeypatch.setattr(clock, "_wall", lambda: float(NOW))
+    monkeypatch.setattr(clock, "run_blocking", run_blocking)
+    monkeypatch.setattr(beach_tides, "serialize", lambda now: (b"{}", "tag"))
+    assert await asyncio.gather(*(beach_tides.ready() for _ in range(5))) == [(b"{}", "tag")] * 5
+    assert most == 1
+    most = 0
+    assert await beach_tides.ready() == (b"{}", "tag") and most == 0  # the answer kept takes none
+    beach_tides.clear_cache()
 
 
 def test_a_time_outside_the_table_is_a_503(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:

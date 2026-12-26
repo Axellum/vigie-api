@@ -8868,9 +8868,15 @@ const bandWidth = (kind, tide) => (!TOWN_PLACES[kind] ? 0 : kind === 'ski_area' 
 // with `zoneOffset` below.
 const franceZone = (lat, lon) => (lat > 40 ? (lon > -10 ? 'Europe/Paris' : 'America/Miquelon') : lon < -57 ? 'America/Martinique' : lon < 0 ? 'America/Cayenne' : lon < 50 ? 'Indian/Mayotte' : 'Indian/Reunion');
 // What a beach or a ski area shows of itself at a moment, from what is kept of it (`townPlacesOf`): the sea, how full it is (0 to 1),
-// the way it goes and its next turn, none for a whole day; the snow of the day, whose depth is not told of another day.
+// the way it goes and its next turn, none for a whole day; the snow of the model, whose depth is not told of tomorrow or later.
+// Météo-France writes its model every day; when it stops, the depth is no longer told after 3 days, nor the peaks white after 15.
+const SNOW_TOLD_DAYS = 3, SNOW_DRAWN_DAYS = 15;
 function placeAt(kept, p, m, nowS) {
-  if (p.kind === 'ski_area') return { snow: kept?.snow && m.kind === 'day' ? { ...kept.snow, top: null } : kept?.snow || null };
+  if (p.kind === 'ski_area') {
+    const snow = kept?.snow, age = snow?.day ? Math.floor(nowS / 86400) - Date.parse(`${snow.day}T00:00:00Z`) / 86400000 : NaN;
+    if (!(age <= SNOW_DRAWN_DAYS)) return { snow: null };
+    return { snow: age <= SNOW_TOLD_DAYS && (m.kind === 'now' || m.kind === 'hour') ? snow : { ...snow, top: null } };
+  }
   if (!kept?.tide || m.kind === 'day') return { tide: null };
   const now = portNow(kept.tide, m.kind === 'now' ? nowS : townMomentTime(m, nowS, zoneOffset(franceZone(p.lat, p.lon), nowS)));
   return { tide: now && now.range >= HARDLY_ANY_M ? { full: Math.round(now.full * 100) / 100, rising: now.rising, next: now.next.t } : null };
@@ -8913,11 +8919,13 @@ function townPlacesOf(answer) {
   if ([i, n, la, lo, k].some((x) => x < 0)) return [];
   const size = (p, at) => (at >= 0 && num(p[at]) && p[at] >= 0 ? p[at] : null); // a ski area's size: none from an integration before it
   const [sf, st, ti] = ['snow_fill', 'snow_top_cm', 'tide'].map((x) => f.indexOf(x)); // nor its snow, nor the tide of a beach
-  const from = answer.tides?.start_utc, curves = (num(from) && Array.isArray(answer.tides.curves) ? answer.tides.curves : [])
+  // `sea`: whether a beach is by the sea, null when the answer has no tides; `day`: the day of the snow model.
+  const from = answer.tides?.start_utc, known = num(from) && Array.isArray(answer.tides.curves), day = /^\d{4}-\d{2}-\d{2}$/.test(answer.snow_day) ? answer.snow_day : null;
+  const curves = (known ? answer.tides.curves : [])
     .map((turns) => (Array.isArray(turns) ? turns : []).filter((x) => Array.isArray(x) && num(x[0]) && num(x[2])).map((x) => ({ t: from + x[0] * 60, kind: x[1] ? 'high' : 'low', h: x[2] / 100 })));
-  const snowOf = (p) => { const fill = size(p, sf), top = size(p, st); return fill === null && top === null ? null : { fill, top }; };
+  const snowOf = (p) => { const fill = size(p, sf), top = size(p, st); return fill === null && top === null ? null : { fill, top, day }; };
   return list.filter((p) => Array.isArray(p) && typeof p[i] === 'string' && typeof p[n] === 'string' && p[n] && num(p[la]) && num(p[lo]) && Object.prototype.hasOwnProperty.call(TOWN_PLACES, p[k]))
-    .map((p) => ({ id: p[i], name: p[n], lat: p[la], lon: p[lo], kind: p[k], lifts: size(p, li), drop: size(p, dr), tide: curves[size(p, ti)] || null, snow: snowOf(p) }));
+    .map((p) => ({ id: p[i], name: p[n], lat: p[la], lon: p[lo], kind: p[k], lifts: size(p, li), drop: size(p, dr), tide: curves[size(p, ti)] || null, sea: known && p[k] === 'beach' ? !!curves[size(p, ti)] : null, snow: snowOf(p) }));
 }
 const PILL_H = 44, PILL_TWO_H = 56, PILL_GAP = 4, PILL_POINT = 7; // a pill (of one line, of two) and its name under it, px; its town's point is 7 px above its bottom
 // The total from which a forecast day is said to have rain, mm: under it, it is dry. The hours, the 3 hours of a pill and the measure
@@ -9130,19 +9138,24 @@ function mapTownSheet(c, t) {
 }
 // What a beach adds to its sheet: its sea now (the waves, the water), its next high and low waters (and the coefficient), its UV
 // of the day, read for its point as a point touched on the map is (`vigie/card/data_at`), and the quality of the bathing site a
-// kilometre away at most (the rule of the Sea page).
+// kilometre away at most (the rule of the Sea page). The turns of the sea are those its pill is drawn from (`turns`) when they are
+// read; a beach of a lake or a river (`sea` false) has neither the waves nor the tide of the sea near it.
+// Where the French coefficient means something: the Atlantic, Channel and North Sea coasts of mainland France (vigie-web
+// `showsFrenchCoefficient`); the API works it out for any point.
+const frenchCoefficient = (lat, lon) => lat >= 43.2 && lat <= 51.2 && lon >= -5.8 && lon <= 2.7 && !(lat > 49.95 && lon < 1.45) && !(lat < 43.36 && lon < -1.79);
 function beachPart(c, t) {
   const P = c.P, x = t.extra, bath = t.bathing, sep = c.lang === 'fr' ? '&nbsp;: ' : ': ';
   const quality = bath ? `<div class="fpart">${c.t('water_quality')}${sep}<b style="color:${P[QUALITY_TONE[bath.quality]]}">${c.t(`quality_${bath.quality}`)}</b>${bath.name ? ` · ${esc(bath.name)}` : ''}</div>` : '';
   if (!x?.point) return `<div class="fpart">${c.t(t.extraFailed ? 'mp_part_failed' : 'mp_beach_loading')}</div>${quality}`;
   const tc = makeContext(c.lang, c.dark, c.width, { point: x.point }, { ...c.config, _pages: [] }); // the clock of the beach
-  const sea = seaParts(c, x.point.marine);
+  const sea = t.sea === false ? [] : seaParts(c, x.point.marine), hours = t.turns ? clockOf(c.lang, (ts) => zoneOffset(franceZone(t.lat, t.lon), ts)) : tc;
+  const turns = t.sea === false ? [] : t.turns ? t.turns.map((e) => ({ kind: e.kind, time_utc: e.t })) : Array.isArray(x.tides?.extremes) ? x.tides.extremes : [];
   const today = (x.point.daily || []).find((d) => d && d.date === tc.dayKey(tc.now));
   if (num(today?.uv_max)) sea.push(c.t('mp_uv_max', { v: c.fmt(today.uv_max) }));
-  const next = ['high', 'low'].map((k) => (Array.isArray(x.tides?.extremes) ? x.tides.extremes : []).find((e) => e && e.kind === k && num(e.time_utc) && e.time_utc > tc.now))
+  const next = ['high', 'low'].map((k) => turns.find((e) => e && e.kind === k && num(e.time_utc) && e.time_utc > tc.now))
     .filter(Boolean).sort((a, b) => a.time_utc - b.time_utc);
-  const tide = next.map((e) => `${c.t(e.kind === 'high' ? 'high_short' : 'low_short')} <b>${tc.hm(e.time_utc)}</b>`);
-  const coef = (Array.isArray(x.tides?.coefficients_estimated) ? x.tides.coefficients_estimated : []).filter((k) => num(k.brest_high_water_utc) && num(k.value))
+  const tide = next.map((e) => `${c.t(e.kind === 'high' ? 'high_short' : 'low_short')} <b>${hours.hm(e.time_utc)}</b>`);
+  const coef = (frenchCoefficient(t.lat, t.lon) && Array.isArray(x.tides?.coefficients_estimated) ? x.tides.coefficients_estimated : []).filter((k) => num(k.brest_high_water_utc) && num(k.value))
     .sort((a, b) => Math.abs(a.brest_high_water_utc - tc.now) - Math.abs(b.brest_high_water_utc - tc.now))[0];
   if (tide.length && coef) tide.push(c.t('coef', { c: coef.value }));
   return (sea.length ? `<div class="fpart">${sea.join(' · ')}</div>` : '') + (tide.length ? `<div class="fpart">${c.t('tide')}${sep}${tide.join(' · ')}</div>` : '') + quality;
@@ -9162,7 +9175,8 @@ function skiPart(c, t) {
   let snow = '';
   if (L.length) {
     const hi = L.reduce((a, b) => (b.elevation_m > a.elevation_m ? b : a)), lo = L.reduce((a, b) => (b.elevation_m < a.elevation_m ? b : a));
-    snow = `<div class="fpart">${hi === lo ? c.t('mp_ski_snow_one', { v: snowDepth(c, hi.depth_cm) }) : c.t('mp_ski_snow', { top: snowDepth(c, hi.depth_cm), foot: snowDepth(c, lo.depth_cm) })}</div>`;
+    const day = Date.parse(`${M.snow.model_date}T12:00:00Z`) / 1000, when = num(day) ? ` (${snowDayWord(c, day)})` : ''; // the day of the model
+    snow = `<div class="fpart">${hi === lo ? c.t('mp_ski_snow_one', { v: snowDepth(c, hi.depth_cm) }) : c.t('mp_ski_snow', { top: snowDepth(c, hi.depth_cm), foot: snowDepth(c, lo.depth_cm) })}${when}</div>`;
   }
   if (near) rows.unshift(near);
   return `<div class="fpart">${rows.join(' · ')}</div>${snow}`;
@@ -11540,10 +11554,15 @@ class VigieCard extends HTMLElement {
       }
       if (!answer || !Array.isArray(answer.places) || num(answer.retry_s)) continue; // asked again a minute later
       const near = nearestWithin(townPlacesOf(answer), p, PLACE_SPOT_KM);
-      marks.set(key, { tide: near?.tide || null, snow: near?.snow ? { ...near.snow, top: null } : null });
+      marks.set(key, { tide: near?.tide || null, sea: near?.sea || null, snow: near?.snow ? { ...near.snow, top: null } : null, credit: near && typeof answer.attribution === 'string' ? answer.attribution : null });
       asks.set(key, Date.now() + 1000 * (num(answer.refresh_s) ? clamp(answer.refresh_s, 60, 86400) : 86400));
       if (this._page === 'map') this._mapMineLayout();
     }
+  }
+  // Who the tides and the snow of the user's own places come from: drawn at any zoom, with the layer of the towns or without it.
+  _ownMarksCredits() {
+    const marks = savedOf(this._saved).filter(savedKind).map((p) => this._placeMarks?.get(ownMarkKey(p)));
+    return marks.filter((m) => m && (m.tide || m.snow)).map((m) => m.credit);
   }
   // A double click, a long press or a right click on the map: the weather of that point, in its sheet.
   _mapPick(lngLat) {
@@ -12278,7 +12297,7 @@ class VigieCard extends HTMLElement {
     // The snow and the tides change while the box does not: asked again after the time the integration says (`refresh_s`).
     const list = ok ? townPlacesOf(answer) : this._townPlaces?.list || [], again = ok && num(answer.refresh_s) ? clamp(answer.refresh_s, 60, 86400) : 0;
     this._townPlaces = { box, kinds, list, retryAt: wait && !this._townPlacesOff ? Date.now() + 1000 * wait : 0, oldAt: again ? Date.now() + 1000 * again : Infinity };
-    if (ok) for (const p of list) (this._placeMarks ||= new Map()).set(p.id, { tide: p.tide, snow: p.snow });
+    if (ok) for (const p of list) (this._placeMarks ||= new Map()).set(p.id, { tide: p.tide, sea: p.sea, snow: p.snow });
     if (ok) this._placesAttr = typeof answer.attribution === 'string' ? answer.attribution : null;
     clearTimeout(this._townPlacesTimer);
     if (this._townPlaces.retryAt || again) this._townPlacesTimer = setTimeout(() => { if (this._page === 'map') this._mapTowns(); }, 1000 * (this._townPlaces.retryAt ? wait : again) + 50);
@@ -12324,6 +12343,8 @@ class VigieCard extends HTMLElement {
     const kept = placeSheetsKept.get(`${this._mapKey()}|${id}`), pages = this._config._pages || [];
     const more = { id, extra: kept?.data || null, extraFailed: !!kept?.failed };
     if (t.kind === 'beach') {
+      const mark = this._placeMarks?.get(t.mark || id);
+      more.sea = mark?.sea ?? null; more.turns = mark?.tide || null;
       more.spot = this._seaShown() ? nearestWithin(this._mapData?.spots, t, PLACE_SPOT_KM) : null;
       more.bathing = nearestWithin((this._places?.list || []).filter((p) => p.type === 'bathing' && QUALITY_TONE[p.quality]), t, PLACE_BATHING_KM);
     } else more.mountain = pages.includes('mountain') && (!t.own || !!more.extra?.area?.id);
@@ -12353,7 +12374,7 @@ class VigieCard extends HTMLElement {
     const sel = this._mapSel;
     if (sel?.kind === 'town') return sel.town?.kind ? { ...sel.town, id: sel.id } : null;
     const p = sel?.kind === 'mine' ? this._mineOf(sel.id) : null, kind = savedKind(p);
-    return kind ? { id: `mine|${p.id}|${kind}`, name: p.name, lat: p.lat, lon: p.lon, kind, own: true } : null;
+    return kind ? { id: `mine|${p.id}|${kind}`, mark: ownMarkKey(p), name: p.name, lat: p.lat, lon: p.lon, kind, own: true } : null;
   }
   // A place of the user's own by its identifier: one kept, or the place of Home Assistant (`HOME_ID`).
   _mineOf(id) {
@@ -13616,7 +13637,7 @@ class VigieCard extends HTMLElement {
       c.townMoment = this._momentNow();
       c.townsAvailable = !this._townsOff;
       c.townsPaused = !!this._townsPaused;
-      c.townsAttribution = c.mapDrawn.towns ? [this._townsAttr, this._placesAttr].filter(Boolean).join(' ') || null : null;
+      c.townsAttribution = [...new Set([...(c.mapDrawn.towns ? [this._townsAttr, this._placesAttr] : []), ...this._ownMarksCredits()])].filter(Boolean).join(' ') || null;
       const f = this._flowState, w = this._windState;
       c.flowOff = !!this._flowOff; c.windOff = !!this._windOff;
       c.flow = { status: !f || f.status === 'idle' || (f.status === 'loading' && !f.field) ? 'loading' : f.field ? 'ok' : f.status, valid: f?.field?.valid_utc, stale: !!f?.field?.stale };

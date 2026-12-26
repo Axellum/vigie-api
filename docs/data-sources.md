@@ -1098,7 +1098,8 @@ UTC day (from the day before to 9 days after), so that neither `days` nor `inter
   (two per station) once and keeps the answers in a cache folder ([report](measurements/tides-2026-10.md)). The API never asks them.
 - **Answers**: `Cache-Control: public, max-age=300`. `/v1/tides` computes the curve every minute over the window and a day around it
   (a few tens of milliseconds); `/v1/tides/coast` computes at most `limit` cells every 5 minutes over 39 hours, and keeps the 64 last
-  answers for five minutes.
+  answers for five minutes. `/v1/beaches/tides` works out the 3,624 beaches together once every six hours (about a second, a few
+  seconds after a start, while it matches the beaches to their cells) and serves the answer kept (490 KB, 120 KB compressed).
 
 ## The sky: solar eclipses
 

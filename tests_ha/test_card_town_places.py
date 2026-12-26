@@ -141,16 +141,21 @@ TURNS = {"start_utc": NOON - 2 * 3600, "curves": [[[0, 0, -190], [360, 1, 190], 
 MARKED = [*FIELDS, "lifts", "drop_m", "snow_fill", "snow_top_cm", "tide"]
 
 
+def day_of(now: int, before: int) -> str:
+    """The day so many days before that of an instant, as the snow model gives its own."""
+    return datetime.fromtimestamp(now - before * 86400, tz=UTC).date().isoformat()
+
+
 def test_a_beach_shows_its_tide_and_a_ski_area_its_snow() -> None:
     out = run("""
       const c = makeContext(i.lang, true, 480, { point: null }, { type: 'custom:vigie-card' });
       const r = { kind: 'cloud', temp: 12, rain: null, wind: null, low: null };
-      const moments = { now: { kind: 'now' }, later: { kind: 'hour', t: i.now + 6 * 3600 }, day: { kind: 'day', days: 2 } };
+      const moments = { now: { kind: 'now' }, later: { kind: 'hour', t: i.now + 6 * 3600 }, tomorrow: { kind: 'local', days: 1, hour: 8 }, day: { kind: 'day', days: 2 } };
       return townPlacesOf(i.answer).map((p) => Object.fromEntries(Object.entries(moments).map(([k, m]) => {
         const at = placeAt(p, p, m, i.now), line = placeLine(c, p, at), html = pillHtml(c, p.name, r, p.kind, null, at, line);
         return [k, { at, line, said: placeLine(c, p, at, true), html, w: pillWidth(r, 'x', bandWidth(p.kind, at.tide), null, line) }];
       })));
-    """, {"lang": "fr", "now": NOON, "answer": {"fields": MARKED, "tides": TURNS, "places": [
+    """, {"lang": "fr", "now": NOON, "answer": {"fields": MARKED, "tides": TURNS, "snow_day": day_of(NOON, 1), "places": [
         ["b1", "Hendaye", 43.375, -1.775, "beach", None, None, None, None, 0],
         ["b2", "Anse", 14.6, -60.9, "beach", None, None, None, None, 0],
         ["b3", "Nice", 43.69, 7.26, "beach", None, None, None, None, 1],
@@ -171,10 +176,24 @@ def test_a_beach_shows_its_tide_and_a_ski_area_its_snow() -> None:
     for alone in (hendaye["day"], nice["now"], lake["now"]):
         assert alone["at"] == {"tide": None} and alone["line"] == "" and "pm sea" not in alone["html"] and " two" not in alone["html"]
     assert montets["now"]["line"] == "neige 1,7\u00a0m" and 'height="10.5"' in montets["now"]["html"]
-    assert montets["day"]["line"] == "" and 'height="10.5"' in montets["day"]["html"]  # the depth is of today
+    assert montets["later"]["line"] == "neige 1,7\u00a0m"
+    for other in (montets["tomorrow"], montets["day"]):
+        assert other["line"] == "" and 'height="10.5"' in other["html"]  # the depth is not that of another day
     assert bare["now"]["line"] == "sans neige" and 'height="1.4"' in bare["now"]["html"]
     assert unknown["now"]["line"] == "" and "stroke-dasharray" in unknown["now"]["html"]
     assert hendaye["now"]["w"] > lake["now"]["w"]
+
+
+def test_a_snow_model_that_stopped_is_no_longer_told_then_no_longer_drawn() -> None:
+    """Météo-France writes its model every day; it stopped for nine days in December 2026."""
+    out = run("""
+      return i.days.map((day) => {
+        const [p] = townPlacesOf({ fields: i.fields, snow_day: day, places: [i.place] });
+        return placeAt(p, p, { kind: 'now' }, i.now).snow;
+      });
+    """, {"now": NOON, "fields": MARKED, "place": ["s1", "Montets", 45.96, 6.96, "ski_area", 7, 1523, 0.5, 169, None],
+          "days": [day_of(NOON, 1), day_of(NOON, 3), day_of(NOON, 4), day_of(NOON, 15), day_of(NOON, 16), None]})
+    assert [snow and (snow["fill"], snow["top"]) for snow in out] == [(0.5, 169), (0.5, 169), (0.5, None), (0.5, None), None, None]
 
 
 def test_the_tide_is_asked_again_when_the_integration_says_while_the_view_does_not_move() -> None:
@@ -295,6 +314,20 @@ def test_the_sheet_of_a_beach_has_its_weather_its_sea_its_tide_its_uv_and_its_ba
     assert ">Plage</span></button>" in page and "data-open-mountain" not in page
 
 
+def test_the_sheet_of_a_beach_says_the_turns_of_its_pill_and_a_lake_has_neither_waves_nor_tide() -> None:
+    point = SEA["point"]
+    turns = [{"t": SEA_NOW + h * 3600, "kind": k, "h": 1.0} for h, k in ((-5, "low"), (1, "high"), (7, "low"))]
+    words = text(render(town=beach(extra=SEA, turns=turns, sea=True), now_ms=SEA_NOW * 1000)["page"])
+    offset = point["utc_offset_s"]
+    assert f"Marée : PM {hm(SEA_NOW + 3600, offset)} · BM {hm(SEA_NOW + 7 * 3600, offset)} · coef." in words
+    # beside the sea, a lake: the API gives the waves and the tide of the sea near it
+    lake = text(render(town=beach(extra=SEA, sea=False), now_ms=SEA_NOW * 1000)["page"])
+    assert "Vagues" not in lake and "Marée" not in lake and "UV max" in lake
+    # the French coefficient means nothing in the Mediterranean nor overseas
+    nice = text(render(town={**beach(extra=SEA, turns=turns, sea=True), "lat": 43.69, "lon": 7.26}, now_ms=SEA_NOW * 1000)["page"])
+    assert "Marée : PM" in nice and "coef." not in nice
+
+
 def test_a_beach_without_a_surf_spot_near_has_no_button_and_says_while_its_sea_is_read() -> None:
     page = render(town=beach(extra=None))["page"]
     assert "data-open-sea" not in page and "Lecture de la mer de cette plage…" in text(page)
@@ -318,7 +351,7 @@ def test_the_sheet_of_a_ski_area_has_its_altitudes_the_temperature_and_the_snow_
     assert "Les Grands Montets Domaine skiable · Maintenant ·" in words
     assert "Sommet 3 275 m -10° · Pied 1 235 m 1°" in words.replace("−", "-")
     depth = lambda cm: f"{cm / 100:.2f} m".replace(".", ",") if cm >= 100 else f"{cm} cm"  # noqa: E731
-    assert f"Neige : {depth(levels[-1]['depth_cm'])} en haut, {depth(levels[0]['depth_cm'])} en bas" in words
+    assert f"Neige : {depth(levels[-1]['depth_cm'])} en haut, {depth(levels[0]['depth_cm'])} en bas (" in words
     assert '<button class="go" data-open-mountain="ski-chamonix-0c1d">' in page and ">Montagne</span>" in page
     # without the Mountain page, no button; an area without an altitude says so
     assert "data-open-mountain" not in render(town=ski(extra=MOUNTAIN, mountain=False))["page"]

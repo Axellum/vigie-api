@@ -508,7 +508,7 @@ class VigieClient:
 
     async def ski_snow_summary(self) -> Any:
         """``GET /v1/ski/snow-summary``: every ski area of ``GET /v1/ski/areas`` in short, one answer for all, with its lifts
-        (``lifts``), the lowest and the highest end of them (``foot_m``, ``top_m``) and the snow of the day there. An instance older than
+        (``lifts``), the lowest and the highest end of them (``foot_m``, ``top_m``) and the snow there. An instance older than
         this route answers 404."""
         return await self._get_json(SKI_SNOW_SUMMARY_PATH, None, SKI_SNOW_SUMMARY_TIMEOUT_S)
 

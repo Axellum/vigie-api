@@ -2683,7 +2683,7 @@ async def get_beaches_map(request: Request) -> Response:
 async def get_beaches_tides(request: Request) -> Response:
     """The high and low waters of every beach of France by the sea."""
     try:
-        body, etag = await clock.run_blocking(beach_tides.answer)
+        body, etag = await beach_tides.ready()
     except ValueError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
     return ready_response(request, body, etag, beach_tides.CACHE_CONTROL)

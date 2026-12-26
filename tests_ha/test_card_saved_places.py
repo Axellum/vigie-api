@@ -244,16 +244,16 @@ def test_a_beach_of_the_users_own_has_the_tide_of_the_nearest_beach_at_any_zoom(
       const ts = Math.floor(Date.now() / 1000), call = card._hass.callWS, places = [];
       i.tides.start_utc = ts - 2 * 3600;
       card._hass.callWS = async (m) => { if (m.type !== 'vigie/card/town_places') return call(m); places.push(m);
-        return { fields: i.fields, places: m.kinds[0] === 'beach' ? i.listed : [], count: 2, retry_s: null, refresh_s: 10800, tides: i.tides }; };
+        return { fields: i.fields, places: m.kinds[0] === 'beach' ? i.listed : [], count: 2, retry_s: null, refresh_s: 10800, tides: i.tides, attribution: 'Tide: test.' }; };
       map.getZoom = () => 6;
       await card._fetchMine(); await settle(); await settle(); const read = pills(), sea = html.includes('pm sea'), lines = (html.match(/class="l2"/g) || []).length;
       await card._askOwnMarks(); await settle();
-      return { read, sea, lines, places };
+      return { read, sea, lines, places, credits: card._ownMarksCredits() };
     """, [kept("Coin", 43.6, -1.5, "fish"), kept("Ma plage", 43.4, -1.6, "waves"), kept("Chalet", 43.05, -1.4, "mountain")],
         tides=tides, listed=listed, fields=["id", "name", "lat", "lon", "kind", "lifts", "drop_m", "snow_fill", "snow_top_cm", "tide"])  # fmt: skip
     # one ask for each beach and mountain of theirs, a small box around it, then not again before its time
     assert [(p["kinds"], [round(v, 2) for v in p["bbox"]]) for p in out["places"]] == [(["beach"], [-1.68, 43.35, -1.52, 43.45]), (["ski_area"], [-1.48, 43.0, -1.32, 43.1])]
-    assert out["sea"] is True and out["lines"] == 1
+    assert out["sea"] is True and out["lines"] == 1 and out["credits"] == ["Tide: test."]  # the mountain, abroad, shows nothing to credit
     assert "la mer monte" in next(p["label"] for p in out["read"] if p["id"] == "ma-plage")
 
 
