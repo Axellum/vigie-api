@@ -501,8 +501,14 @@ def test_the_memory_gauges_tell_live_blocks_and_the_allocator(world: World) -> N
     if metrics._mallinfo2 is None:  # Windows, musl: no sample, never a zero that would read as "nothing kept"
         assert "vigie_api_malloc_bytes" not in samples
         return
-    kept = bytearray(64 * 1024 * 1024)  # a large block is mapped on its own
-    mapped = _sample_value(_parse_samples(world.client.get("/internal/metrics").text), "vigie_api_malloc_bytes", state="mapped")
-    assert mapped >= len(kept)
+    # A large block is mapped on its own, unless the heap has as much free from the tests before it: it is then taken there, and counted as
+    # used. The two together tell it either way.
+    kept = bytearray(64 * 1024 * 1024)
+    after = _parse_samples(world.client.get("/internal/metrics").text)
+    grown = sum(
+        _sample_value(after, "vigie_api_malloc_bytes", state=state) - _sample_value(samples, "vigie_api_malloc_bytes", state=state)
+        for state in ("mapped", "used")
+    )
+    assert grown >= 0.9 * len(kept)  # the page itself gives back a little between the two readings
     for state in ("used", "free"):
         assert _sample_value(samples, "vigie_api_malloc_bytes", state=state) > 0

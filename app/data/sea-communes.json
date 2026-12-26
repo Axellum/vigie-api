@@ -1,0 +1,3763 @@
+{
+"read_utc": "2026-12-26T14:00:45Z",
+"communes": {
+"06004": {
+"name": "Antibes",
+"department_code": "06",
+"department": "Alpes-Maritimes"
+},
+"06011": {
+"name": "Beaulieu-sur-Mer",
+"department_code": "06",
+"department": "Alpes-Maritimes"
+},
+"06027": {
+"name": "Cagnes-sur-Mer",
+"department_code": "06",
+"department": "Alpes-Maritimes"
+},
+"06029": {
+"name": "Cannes",
+"department_code": "06",
+"department": "Alpes-Maritimes"
+},
+"06032": {
+"name": "Cap-d'Ail",
+"department_code": "06",
+"department": "Alpes-Maritimes"
+},
+"06059": {
+"name": "Èze",
+"department_code": "06",
+"department": "Alpes-Maritimes"
+},
+"06079": {
+"name": "Mandelieu-la-Napoule",
+"department_code": "06",
+"department": "Alpes-Maritimes"
+},
+"06083": {
+"name": "Menton",
+"department_code": "06",
+"department": "Alpes-Maritimes"
+},
+"06088": {
+"name": "Nice",
+"department_code": "06",
+"department": "Alpes-Maritimes"
+},
+"06104": {
+"name": "Roquebrune-Cap-Martin",
+"department_code": "06",
+"department": "Alpes-Maritimes"
+},
+"06121": {
+"name": "Saint-Jean-Cap-Ferrat",
+"department_code": "06",
+"department": "Alpes-Maritimes"
+},
+"06123": {
+"name": "Saint-Laurent-du-Var",
+"department_code": "06",
+"department": "Alpes-Maritimes"
+},
+"06138": {
+"name": "Théoule-sur-Mer",
+"department_code": "06",
+"department": "Alpes-Maritimes"
+},
+"06155": {
+"name": "Vallauris",
+"department_code": "06",
+"department": "Alpes-Maritimes"
+},
+"06159": {
+"name": "Villefranche-sur-Mer",
+"department_code": "06",
+"department": "Alpes-Maritimes"
+},
+"06161": {
+"name": "Villeneuve-Loubet",
+"department_code": "06",
+"department": "Alpes-Maritimes"
+},
+"11145": {
+"name": "Fleury",
+"department_code": "11",
+"department": "Aude"
+},
+"11170": {
+"name": "Gruissan",
+"department_code": "11",
+"department": "Aude"
+},
+"11188": {
+"name": "La Palme",
+"department_code": "11",
+"department": "Aude"
+},
+"11202": {
+"name": "Leucate",
+"department_code": "11",
+"department": "Aude"
+},
+"11262": {
+"name": "Narbonne",
+"department_code": "11",
+"department": "Aude"
+},
+"11266": {
+"name": "Port-la-Nouvelle",
+"department_code": "11",
+"department": "Aude"
+},
+"11285": {
+"name": "Peyriac-de-Mer",
+"department_code": "11",
+"department": "Aude"
+},
+"11379": {
+"name": "Sigean",
+"department_code": "11",
+"department": "Aude"
+},
+"13004": {
+"name": "Arles",
+"department_code": "13",
+"department": "Bouches-du-Rhône"
+},
+"13014": {
+"name": "Berre-l'Étang",
+"department_code": "13",
+"department": "Bouches-du-Rhône"
+},
+"13021": {
+"name": "Carry-le-Rouet",
+"department_code": "13",
+"department": "Bouches-du-Rhône"
+},
+"13022": {
+"name": "Cassis",
+"department_code": "13",
+"department": "Bouches-du-Rhône"
+},
+"13026": {
+"name": "Châteauneuf-les-Martigues",
+"department_code": "13",
+"department": "Bouches-du-Rhône"
+},
+"13028": {
+"name": "La Ciotat",
+"department_code": "13",
+"department": "Bouches-du-Rhône"
+},
+"13033": {
+"name": "Ensuès-la-Redonne",
+"department_code": "13",
+"department": "Bouches-du-Rhône"
+},
+"13039": {
+"name": "Fos-sur-Mer",
+"department_code": "13",
+"department": "Bouches-du-Rhône"
+},
+"13047": {
+"name": "Istres",
+"department_code": "13",
+"department": "Bouches-du-Rhône"
+},
+"13054": {
+"name": "Marignane",
+"department_code": "13",
+"department": "Bouches-du-Rhône"
+},
+"13055": {
+"name": "Marseille",
+"department_code": "13",
+"department": "Bouches-du-Rhône"
+},
+"13056": {
+"name": "Martigues",
+"department_code": "13",
+"department": "Bouches-du-Rhône"
+},
+"13077": {
+"name": "Port-de-Bouc",
+"department_code": "13",
+"department": "Bouches-du-Rhône"
+},
+"13078": {
+"name": "Port-Saint-Louis-du-Rhône",
+"department_code": "13",
+"department": "Bouches-du-Rhône"
+},
+"13081": {
+"name": "Rognac",
+"department_code": "13",
+"department": "Bouches-du-Rhône"
+},
+"13092": {
+"name": "Saint-Chamas",
+"department_code": "13",
+"department": "Bouches-du-Rhône"
+},
+"13096": {
+"name": "Saintes-Maries-de-la-Mer",
+"department_code": "13",
+"department": "Bouches-du-Rhône"
+},
+"13098": {
+"name": "Saint-Mitre-les-Remparts",
+"department_code": "13",
+"department": "Bouches-du-Rhône"
+},
+"13104": {
+"name": "Sausset-les-Pins",
+"department_code": "13",
+"department": "Bouches-du-Rhône"
+},
+"13117": {
+"name": "Vitrolles",
+"department_code": "13",
+"department": "Bouches-du-Rhône"
+},
+"14021": {
+"name": "Arromanches-les-Bains",
+"department_code": "14",
+"department": "Calvados"
+},
+"14022": {
+"name": "Asnelles",
+"department_code": "14",
+"department": "Calvados"
+},
+"14059": {
+"name": "Benerville-sur-Mer",
+"department_code": "14",
+"department": "Calvados"
+},
+"14066": {
+"name": "Bernières-sur-Mer",
+"department_code": "14",
+"department": "Calvados"
+},
+"14079": {
+"name": "Blonville-sur-Mer",
+"department_code": "14",
+"department": "Calvados"
+},
+"14117": {
+"name": "Cabourg",
+"department_code": "14",
+"department": "Calvados"
+},
+"14165": {
+"name": "Colleville-sur-Mer",
+"department_code": "14",
+"department": "Calvados"
+},
+"14166": {
+"name": "Colleville-Montgomery",
+"department_code": "14",
+"department": "Calvados"
+},
+"14191": {
+"name": "Courseulles-sur-Mer",
+"department_code": "14",
+"department": "Calvados"
+},
+"14220": {
+"name": "Deauville",
+"department_code": "14",
+"department": "Calvados"
+},
+"14312": {
+"name": "Grandcamp-Maisy",
+"department_code": "14",
+"department": "Calvados"
+},
+"14318": {
+"name": "Graye-sur-Mer",
+"department_code": "14",
+"department": "Calvados"
+},
+"14325": {
+"name": "Hermanville-sur-Mer",
+"department_code": "14",
+"department": "Calvados"
+},
+"14333": {
+"name": "Honfleur",
+"department_code": "14",
+"department": "Calvados"
+},
+"14338": {
+"name": "Houlgate",
+"department_code": "14",
+"department": "Calvados"
+},
+"14354": {
+"name": "Langrune-sur-Mer",
+"department_code": "14",
+"department": "Calvados"
+},
+"14365": {
+"name": "Lion-sur-Mer",
+"department_code": "14",
+"department": "Calvados"
+},
+"14384": {
+"name": "Luc-sur-Mer",
+"department_code": "14",
+"department": "Calvados"
+},
+"14409": {
+"name": "Merville-Franceville-Plage",
+"department_code": "14",
+"department": "Calvados"
+},
+"14488": {
+"name": "Ouistreham",
+"department_code": "14",
+"department": "Calvados"
+},
+"14562": {
+"name": "Saint-Aubin-sur-Mer",
+"department_code": "14",
+"department": "Calvados"
+},
+"14565": {
+"name": "Saint-Côme-de-Fresné",
+"department_code": "14",
+"department": "Calvados"
+},
+"14605": {
+"name": "Saint-Laurent-sur-Mer",
+"department_code": "14",
+"department": "Calvados"
+},
+"14709": {
+"name": "Tracy-sur-Mer",
+"department_code": "14",
+"department": "Calvados"
+},
+"14715": {
+"name": "Trouville-sur-Mer",
+"department_code": "14",
+"department": "Calvados"
+},
+"14724": {
+"name": "Varaville",
+"department_code": "14",
+"department": "Calvados"
+},
+"14739": {
+"name": "Ver-sur-Mer",
+"department_code": "14",
+"department": "Calvados"
+},
+"14745": {
+"name": "Vierville-sur-Mer",
+"department_code": "14",
+"department": "Calvados"
+},
+"14754": {
+"name": "Villers-sur-Mer",
+"department_code": "14",
+"department": "Calvados"
+},
+"14755": {
+"name": "Villerville",
+"department_code": "14",
+"department": "Calvados"
+},
+"17004": {
+"name": "Île-d'Aix",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17010": {
+"name": "Angoulins",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17019": {
+"name": "Ars-en-Ré",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17051": {
+"name": "Le Bois-Plage-en-Ré",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17058": {
+"name": "Bourcefranc-le-Chapus",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17093": {
+"name": "Le Château-d'Oléron",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17094": {
+"name": "Châtelaillon-Plage",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17121": {
+"name": "La Couarde-sur-Mer",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17140": {
+"name": "Dolus-d'Oléron",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17161": {
+"name": "La Flotte",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17168": {
+"name": "Fouras",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17190": {
+"name": "L'Houmeau",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17207": {
+"name": "Loix",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17219": {
+"name": "Marennes-Hiers-Brouage",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17225": {
+"name": "Les Mathes",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17230": {
+"name": "Meschers-sur-Gironde",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17286": {
+"name": "Les Portes-en-Ré",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17297": {
+"name": "Rivedoux-Plage",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17300": {
+"name": "La Rochelle",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17306": {
+"name": "Royan",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17318": {
+"name": "Saint-Clément-des-Baleines",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17323": {
+"name": "Saint-Denis-d'Oléron",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17333": {
+"name": "Saint-Georges-de-Didonne",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17337": {
+"name": "Saint-Georges-d'Oléron",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17360": {
+"name": "Sainte-Marie-de-Ré",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17369": {
+"name": "Saint-Martin-de-Ré",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17380": {
+"name": "Saint-Palais-sur-Mer",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17385": {
+"name": "Saint-Pierre-d'Oléron",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17411": {
+"name": "Saint-Trojan-les-Bains",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17452": {
+"name": "La Tremblade",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17461": {
+"name": "Vaux-sur-Mer",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17484": {
+"name": "Port-des-Barques",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17485": {
+"name": "Le Grand-Village-Plage",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"17486": {
+"name": "La Brée-les-Bains",
+"department_code": "17",
+"department": "Charente-Maritime"
+},
+"22016": {
+"name": "Île-de-Bréhat",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22054": {
+"name": "Erquy",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22055": {
+"name": "Binic-Étables-sur-Mer",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22081": {
+"name": "Hillion",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22093": {
+"name": "Lamballe-Armor",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22094": {
+"name": "Lancieux",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22103": {
+"name": "Langrolay-sur-Rance",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22111": {
+"name": "Lanmodez",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22113": {
+"name": "Lannion",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22134": {
+"name": "Louannec",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22162": {
+"name": "Paimpol",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22166": {
+"name": "Penvénan",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22168": {
+"name": "Perros-Guirec",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22179": {
+"name": "Fréhel",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22186": {
+"name": "Pléneuf-Val-André",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22187": {
+"name": "Plérin",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22194": {
+"name": "Plestin-les-Grèves",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22195": {
+"name": "Pleubian",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22197": {
+"name": "Pleudihen-sur-Rance",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22198": {
+"name": "Pleumeur-Bodou",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22201": {
+"name": "Plévenon",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22210": {
+"name": "Ploubazlanec",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22213": {
+"name": "Plouër-sur-Rance",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22214": {
+"name": "Plouézec",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22218": {
+"name": "Plougrescant",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22222": {
+"name": "Plouha",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22224": {
+"name": "Ploulec'h",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22251": {
+"name": "Pordic",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22278": {
+"name": "Saint-Brieuc",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22282": {
+"name": "Saint-Cast-le-Guildo",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22302": {
+"name": "Saint-Jacut-de-la-Mer",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22319": {
+"name": "Saint-Michel-en-Grève",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22325": {
+"name": "Saint-Quay-Portrieux",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22343": {
+"name": "Trébeurden",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22349": {
+"name": "Trédrez-Locquémeau",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22353": {
+"name": "Trégastel",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22363": {
+"name": "Trélévern",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22377": {
+"name": "Tréveneuc",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"22379": {
+"name": "Trévou-Tréguignec",
+"department_code": "22",
+"department": "Côtes-d'Armor"
+},
+"29001": {
+"name": "Argol",
+"department_code": "29",
+"department": "Finistère"
+},
+"29003": {
+"name": "Audierne",
+"department_code": "29",
+"department": "Finistère"
+},
+"29006": {
+"name": "Bénodet",
+"department_code": "29",
+"department": "Finistère"
+},
+"29008": {
+"name": "Beuzec-Cap-Sizun",
+"department_code": "29",
+"department": "Finistère"
+},
+"29019": {
+"name": "Brest",
+"department_code": "29",
+"department": "Finistère"
+},
+"29021": {
+"name": "Plounéour-Brignogan-plages",
+"department_code": "29",
+"department": "Finistère"
+},
+"29022": {
+"name": "Camaret-sur-Mer",
+"department_code": "29",
+"department": "Finistère"
+},
+"29023": {
+"name": "Carantec",
+"department_code": "29",
+"department": "Finistère"
+},
+"29028": {
+"name": "Cléden-Cap-Sizun",
+"department_code": "29",
+"department": "Finistère"
+},
+"29030": {
+"name": "Cléder",
+"department_code": "29",
+"department": "Finistère"
+},
+"29031": {
+"name": "Clohars-Carnoët",
+"department_code": "29",
+"department": "Finistère"
+},
+"29037": {
+"name": "Combrit",
+"department_code": "29",
+"department": "Finistère"
+},
+"29039": {
+"name": "Concarneau",
+"department_code": "29",
+"department": "Finistère"
+},
+"29040": {
+"name": "Le Conquet",
+"department_code": "29",
+"department": "Finistère"
+},
+"29042": {
+"name": "Crozon",
+"department_code": "29",
+"department": "Finistère"
+},
+"29046": {
+"name": "Douarnenez",
+"department_code": "29",
+"department": "Finistère"
+},
+"29057": {
+"name": "La Forêt-Fouesnant",
+"department_code": "29",
+"department": "Finistère"
+},
+"29058": {
+"name": "Fouesnant",
+"department_code": "29",
+"department": "Finistère"
+},
+"29072": {
+"name": "Guilvinec",
+"department_code": "29",
+"department": "Finistère"
+},
+"29073": {
+"name": "Guimaëc",
+"department_code": "29",
+"department": "Finistère"
+},
+"29075": {
+"name": "Guipavas",
+"department_code": "29",
+"department": "Finistère"
+},
+"29077": {
+"name": "Guissény",
+"department_code": "29",
+"department": "Finistère"
+},
+"29080": {
+"name": "Hôpital-Camfrout",
+"department_code": "29",
+"department": "Finistère"
+},
+"29082": {
+"name": "Île-de-Batz",
+"department_code": "29",
+"department": "Finistère"
+},
+"29083": {
+"name": "Île-de-Sein",
+"department_code": "29",
+"department": "Finistère"
+},
+"29085": {
+"name": "Île-Tudy",
+"department_code": "29",
+"department": "Finistère"
+},
+"29090": {
+"name": "Kerlaz",
+"department_code": "29",
+"department": "Finistère"
+},
+"29091": {
+"name": "Kerlouan",
+"department_code": "29",
+"department": "Finistère"
+},
+"29098": {
+"name": "Lampaul-Plouarzel",
+"department_code": "29",
+"department": "Finistère"
+},
+"29099": {
+"name": "Lampaul-Ploudalmézeau",
+"department_code": "29",
+"department": "Finistère"
+},
+"29101": {
+"name": "Landéda",
+"department_code": "29",
+"department": "Finistère"
+},
+"29109": {
+"name": "Landunvez",
+"department_code": "29",
+"department": "Finistère"
+},
+"29112": {
+"name": "Lanildut",
+"department_code": "29",
+"department": "Finistère"
+},
+"29120": {
+"name": "Lanvéoc",
+"department_code": "29",
+"department": "Finistère"
+},
+"29130": {
+"name": "Locmaria-Plouzané",
+"department_code": "29",
+"department": "Finistère"
+},
+"29133": {
+"name": "Locquirec",
+"department_code": "29",
+"department": "Finistère"
+},
+"29135": {
+"name": "Loctudy",
+"department_code": "29",
+"department": "Finistère"
+},
+"29137": {
+"name": "Logonna-Daoulas",
+"department_code": "29",
+"department": "Finistère"
+},
+"29150": {
+"name": "Moëlan-sur-Mer",
+"department_code": "29",
+"department": "Finistère"
+},
+"29153": {
+"name": "Névez",
+"department_code": "29",
+"department": "Finistère"
+},
+"29155": {
+"name": "Ouessant",
+"department_code": "29",
+"department": "Finistère"
+},
+"29158": {
+"name": "Penmarch",
+"department_code": "29",
+"department": "Finistère"
+},
+"29165": {
+"name": "Plobannalec-Lesconil",
+"department_code": "29",
+"department": "Finistère"
+},
+"29166": {
+"name": "Ploéven",
+"department_code": "29",
+"department": "Finistère"
+},
+"29168": {
+"name": "Plogoff",
+"department_code": "29",
+"department": "Finistère"
+},
+"29171": {
+"name": "Plomeur",
+"department_code": "29",
+"department": "Finistère"
+},
+"29172": {
+"name": "Plomodiern",
+"department_code": "29",
+"department": "Finistère"
+},
+"29176": {
+"name": "Plonévez-Porzay",
+"department_code": "29",
+"department": "Finistère"
+},
+"29177": {
+"name": "Plouarzel",
+"department_code": "29",
+"department": "Finistère"
+},
+"29178": {
+"name": "Ploudalmézeau",
+"department_code": "29",
+"department": "Finistère"
+},
+"29185": {
+"name": "Plouescat",
+"department_code": "29",
+"department": "Finistère"
+},
+"29188": {
+"name": "Plougasnou",
+"department_code": "29",
+"department": "Finistère"
+},
+"29189": {
+"name": "Plougastel-Daoulas",
+"department_code": "29",
+"department": "Finistère"
+},
+"29190": {
+"name": "Plougonvelin",
+"department_code": "29",
+"department": "Finistère"
+},
+"29192": {
+"name": "Plougoulm",
+"department_code": "29",
+"department": "Finistère"
+},
+"29195": {
+"name": "Plouguerneau",
+"department_code": "29",
+"department": "Finistère"
+},
+"29197": {
+"name": "Plouhinec",
+"department_code": "29",
+"department": "Finistère"
+},
+"29201": {
+"name": "Ploumoguer",
+"department_code": "29",
+"department": "Finistère"
+},
+"29206": {
+"name": "Plounévez-Lochrist",
+"department_code": "29",
+"department": "Finistère"
+},
+"29212": {
+"name": "Plouzané",
+"department_code": "29",
+"department": "Finistère"
+},
+"29214": {
+"name": "Plovan",
+"department_code": "29",
+"department": "Finistère"
+},
+"29215": {
+"name": "Plozévet",
+"department_code": "29",
+"department": "Finistère"
+},
+"29221": {
+"name": "Porspoder",
+"department_code": "29",
+"department": "Finistère"
+},
+"29225": {
+"name": "Pouldreuzic",
+"department_code": "29",
+"department": "Finistère"
+},
+"29235": {
+"name": "Le Relecq-Kerhuon",
+"department_code": "29",
+"department": "Finistère"
+},
+"29236": {
+"name": "Riec-sur-Bélon",
+"department_code": "29",
+"department": "Finistère"
+},
+"29239": {
+"name": "Roscoff",
+"department_code": "29",
+"department": "Finistère"
+},
+"29251": {
+"name": "Saint-Jean-du-Doigt",
+"department_code": "29",
+"department": "Finistère"
+},
+"29252": {
+"name": "Saint-Jean-Trolimon",
+"department_code": "29",
+"department": "Finistère"
+},
+"29256": {
+"name": "Saint-Nic",
+"department_code": "29",
+"department": "Finistère"
+},
+"29257": {
+"name": "Saint-Pabu",
+"department_code": "29",
+"department": "Finistère"
+},
+"29259": {
+"name": "Saint-Pol-de-Léon",
+"department_code": "29",
+"department": "Finistère"
+},
+"29273": {
+"name": "Santec",
+"department_code": "29",
+"department": "Finistère"
+},
+"29276": {
+"name": "Sibiril",
+"department_code": "29",
+"department": "Finistère"
+},
+"29280": {
+"name": "Telgruc-sur-Mer",
+"department_code": "29",
+"department": "Finistère"
+},
+"29284": {
+"name": "Treffiagat",
+"department_code": "29",
+"department": "Finistère"
+},
+"29287": {
+"name": "Tréflez",
+"department_code": "29",
+"department": "Finistère"
+},
+"29292": {
+"name": "Tréguennec",
+"department_code": "29",
+"department": "Finistère"
+},
+"29293": {
+"name": "Trégunc",
+"department_code": "29",
+"department": "Finistère"
+},
+"29298": {
+"name": "Tréogat",
+"department_code": "29",
+"department": "Finistère"
+},
+"2A004": {
+"name": "Ajaccio",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A008": {
+"name": "Albitreccia",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A017": {
+"name": "Appietto",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A035": {
+"name": "Belvédère-Campomoro",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A041": {
+"name": "Bonifacio",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A048": {
+"name": "Calcatoggio",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A065": {
+"name": "Cargèse",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A070": {
+"name": "Casaglione",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A090": {
+"name": "Coggia",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A092": {
+"name": "Conca",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A098": {
+"name": "Coti-Chiavari",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A114": {
+"name": "Figari",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A130": {
+"name": "Grosseto-Prugna",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A139": {
+"name": "Lecci",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A163": {
+"name": "Monacia-d'Aullène",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A189": {
+"name": "Olmeto",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A197": {
+"name": "Osani",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A198": {
+"name": "Ota",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A203": {
+"name": "Partinello",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A212": {
+"name": "Piana",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A215": {
+"name": "Pianottoli-Caldarello",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A228": {
+"name": "Pietrosella",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A247": {
+"name": "Porto-Vecchio",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A249": {
+"name": "Propriano",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A269": {
+"name": "Sari-Solenzara",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A272": {
+"name": "Sartène",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A276": {
+"name": "Serra-di-Ferro",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A279": {
+"name": "Serriera",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A348": {
+"name": "Vico",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A351": {
+"name": "Villanova",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2A362": {
+"name": "Zonza",
+"department_code": "2A",
+"department": "Corse-du-Sud"
+},
+"2B009": {
+"name": "Aléria",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B020": {
+"name": "Aregno",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B030": {
+"name": "Barrettali",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B033": {
+"name": "Bastia",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B034": {
+"name": "Belgodère",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B037": {
+"name": "Biguglia",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B042": {
+"name": "Borgo",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B043": {
+"name": "Brando",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B046": {
+"name": "Cagnano",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B049": {
+"name": "Calenzana",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B050": {
+"name": "Calvi",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B077": {
+"name": "Castellare-di-Casinca",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B087": {
+"name": "Cervione",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B093": {
+"name": "Corbara",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B109": {
+"name": "Farinole",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B120": {
+"name": "Furiani",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B121": {
+"name": "Galéria",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B123": {
+"name": "Ghisonaccia",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B134": {
+"name": "L'Île-Rousse",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B143": {
+"name": "Linguizzetta",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B148": {
+"name": "Lucciana",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B150": {
+"name": "Lumio",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B152": {
+"name": "Luri",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B159": {
+"name": "Meria",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B168": {
+"name": "Monticello",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B170": {
+"name": "Morsiglia",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B178": {
+"name": "Nonza",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B183": {
+"name": "Ogliastro",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B187": {
+"name": "Olmeta-di-Capocorso",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B199": {
+"name": "Palasca",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B205": {
+"name": "Patrimonio",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B207": {
+"name": "Penta-di-Casinca",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B224": {
+"name": "Pietracorbara",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B242": {
+"name": "Poggio-Mezzana",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B251": {
+"name": "Prunelli-di-Fiumorbo",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B261": {
+"name": "Rogliano",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B277": {
+"name": "Serra-di-Fiumorbo",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B281": {
+"name": "Sisco",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B283": {
+"name": "Solaro",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B286": {
+"name": "Sorbo-Ocagnano",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B298": {
+"name": "Saint-Florent",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B303": {
+"name": "San-Giuliano",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B305": {
+"name": "San-Martino-di-Lota",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B309": {
+"name": "Santa-Maria-di-Lota",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B311": {
+"name": "Santa-Maria-Poggio",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B313": {
+"name": "San-Nicolao",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B318": {
+"name": "Taglio-Isolaccio",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B335": {
+"name": "Valle-di-Campoloro",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B343": {
+"name": "Venzolasca",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"2B353": {
+"name": "Ville-di-Pietrabugno",
+"department_code": "2B",
+"department": "Haute-Corse"
+},
+"30133": {
+"name": "Le Grau-du-Roi",
+"department_code": "30",
+"department": "Gard"
+},
+"33005": {
+"name": "Andernos-les-Bains",
+"department_code": "33",
+"department": "Gironde"
+},
+"33009": {
+"name": "Arcachon",
+"department_code": "33",
+"department": "Gironde"
+},
+"33011": {
+"name": "Arès",
+"department_code": "33",
+"department": "Gironde"
+},
+"33019": {
+"name": "Audenge",
+"department_code": "33",
+"department": "Gironde"
+},
+"33097": {
+"name": "Carcans",
+"department_code": "33",
+"department": "Gironde"
+},
+"33193": {
+"name": "Grayan-et-l'Hôpital",
+"department_code": "33",
+"department": "Gironde"
+},
+"33199": {
+"name": "Gujan-Mestras",
+"department_code": "33",
+"department": "Gironde"
+},
+"33203": {
+"name": "Hourtin",
+"department_code": "33",
+"department": "Gironde"
+},
+"33214": {
+"name": "Lacanau",
+"department_code": "33",
+"department": "Gironde"
+},
+"33229": {
+"name": "Lanton",
+"department_code": "33",
+"department": "Gironde"
+},
+"33236": {
+"name": "Lège-Cap-Ferret",
+"department_code": "33",
+"department": "Gironde"
+},
+"33300": {
+"name": "Naujac-sur-Mer",
+"department_code": "33",
+"department": "Gironde"
+},
+"33333": {
+"name": "Le Porge",
+"department_code": "33",
+"department": "Gironde"
+},
+"33514": {
+"name": "Soulac-sur-Mer",
+"department_code": "33",
+"department": "Gironde"
+},
+"33529": {
+"name": "La Teste-de-Buch",
+"department_code": "33",
+"department": "Gironde"
+},
+"33540": {
+"name": "Vendays-Montalivet",
+"department_code": "33",
+"department": "Gironde"
+},
+"33544": {
+"name": "Le Verdon-sur-Mer",
+"department_code": "33",
+"department": "Gironde"
+},
+"34003": {
+"name": "Agde",
+"department_code": "34",
+"department": "Hérault"
+},
+"34023": {
+"name": "Balaruc-les-Bains",
+"department_code": "34",
+"department": "Hérault"
+},
+"34039": {
+"name": "Bouzigues",
+"department_code": "34",
+"department": "Hérault"
+},
+"34108": {
+"name": "Frontignan",
+"department_code": "34",
+"department": "Hérault"
+},
+"34150": {
+"name": "Marseillan",
+"department_code": "34",
+"department": "Hérault"
+},
+"34154": {
+"name": "Mauguio",
+"department_code": "34",
+"department": "Hérault"
+},
+"34157": {
+"name": "Mèze",
+"department_code": "34",
+"department": "Hérault"
+},
+"34192": {
+"name": "Palavas-les-Flots",
+"department_code": "34",
+"department": "Hérault"
+},
+"34209": {
+"name": "Portiragnes",
+"department_code": "34",
+"department": "Hérault"
+},
+"34299": {
+"name": "Sérignan",
+"department_code": "34",
+"department": "Hérault"
+},
+"34301": {
+"name": "Sète",
+"department_code": "34",
+"department": "Hérault"
+},
+"34324": {
+"name": "Valras-Plage",
+"department_code": "34",
+"department": "Hérault"
+},
+"34329": {
+"name": "Vendres",
+"department_code": "34",
+"department": "Hérault"
+},
+"34332": {
+"name": "Vias",
+"department_code": "34",
+"department": "Hérault"
+},
+"34337": {
+"name": "Villeneuve-lès-Maguelone",
+"department_code": "34",
+"department": "Hérault"
+},
+"34344": {
+"name": "La Grande-Motte",
+"department_code": "34",
+"department": "Hérault"
+},
+"35049": {
+"name": "Cancale",
+"department_code": "35",
+"department": "Ille-et-Vilaine"
+},
+"35093": {
+"name": "Dinard",
+"department_code": "35",
+"department": "Ille-et-Vilaine"
+},
+"35181": {
+"name": "Le Minihic-sur-Rance",
+"department_code": "35",
+"department": "Ille-et-Vilaine"
+},
+"35255": {
+"name": "Saint-Benoît-des-Ondes",
+"department_code": "35",
+"department": "Ille-et-Vilaine"
+},
+"35256": {
+"name": "Saint-Briac-sur-Mer",
+"department_code": "35",
+"department": "Ille-et-Vilaine"
+},
+"35263": {
+"name": "Saint-Coulomb",
+"department_code": "35",
+"department": "Ille-et-Vilaine"
+},
+"35284": {
+"name": "Saint-Jouan-des-Guérets",
+"department_code": "35",
+"department": "Ille-et-Vilaine"
+},
+"35287": {
+"name": "Saint-Lunaire",
+"department_code": "35",
+"department": "Ille-et-Vilaine"
+},
+"35288": {
+"name": "Saint-Malo",
+"department_code": "35",
+"department": "Ille-et-Vilaine"
+},
+"35299": {
+"name": "Saint-Méloir-des-Ondes",
+"department_code": "35",
+"department": "Ille-et-Vilaine"
+},
+"35358": {
+"name": "La Ville-ès-Nonais",
+"department_code": "35",
+"department": "Ille-et-Vilaine"
+},
+"40046": {
+"name": "Biscarrosse",
+"department_code": "40",
+"department": "Landes"
+},
+"40065": {
+"name": "Capbreton",
+"department_code": "40",
+"department": "Landes"
+},
+"40133": {
+"name": "Labenne",
+"department_code": "40",
+"department": "Landes"
+},
+"40157": {
+"name": "Lit-et-Mixe",
+"department_code": "40",
+"department": "Landes"
+},
+"40181": {
+"name": "Messanges",
+"department_code": "40",
+"department": "Landes"
+},
+"40184": {
+"name": "Mimizan",
+"department_code": "40",
+"department": "Landes"
+},
+"40187": {
+"name": "Moliets-et-Maa",
+"department_code": "40",
+"department": "Landes"
+},
+"40209": {
+"name": "Ondres",
+"department_code": "40",
+"department": "Landes"
+},
+"40266": {
+"name": "Saint-Julien-en-Born",
+"department_code": "40",
+"department": "Landes"
+},
+"40296": {
+"name": "Seignosse",
+"department_code": "40",
+"department": "Landes"
+},
+"40304": {
+"name": "Soorts-Hossegor",
+"department_code": "40",
+"department": "Landes"
+},
+"40310": {
+"name": "Soustons",
+"department_code": "40",
+"department": "Landes"
+},
+"40312": {
+"name": "Tarnos",
+"department_code": "40",
+"department": "Landes"
+},
+"40326": {
+"name": "Vielle-Saint-Girons",
+"department_code": "40",
+"department": "Landes"
+},
+"40328": {
+"name": "Vieux-Boucau-les-Bains",
+"department_code": "40",
+"department": "Landes"
+},
+"44006": {
+"name": "Assérac",
+"department_code": "44",
+"department": "Loire-Atlantique"
+},
+"44010": {
+"name": "Batz-sur-Mer",
+"department_code": "44",
+"department": "Loire-Atlantique"
+},
+"44012": {
+"name": "La Bernerie-en-Retz",
+"department_code": "44",
+"department": "Loire-Atlantique"
+},
+"44049": {
+"name": "Le Croisic",
+"department_code": "44",
+"department": "Loire-Atlantique"
+},
+"44055": {
+"name": "La Baule-Escoublac",
+"department_code": "44",
+"department": "Loire-Atlantique"
+},
+"44097": {
+"name": "Mesquer",
+"department_code": "44",
+"department": "Loire-Atlantique"
+},
+"44106": {
+"name": "Les Moutiers-en-Retz",
+"department_code": "44",
+"department": "Loire-Atlantique"
+},
+"44125": {
+"name": "Piriac-sur-Mer",
+"department_code": "44",
+"department": "Loire-Atlantique"
+},
+"44126": {
+"name": "La Plaine-sur-Mer",
+"department_code": "44",
+"department": "Loire-Atlantique"
+},
+"44131": {
+"name": "Pornic",
+"department_code": "44",
+"department": "Loire-Atlantique"
+},
+"44132": {
+"name": "Pornichet",
+"department_code": "44",
+"department": "Loire-Atlantique"
+},
+"44135": {
+"name": "Le Pouliguen",
+"department_code": "44",
+"department": "Loire-Atlantique"
+},
+"44136": {
+"name": "Préfailles",
+"department_code": "44",
+"department": "Loire-Atlantique"
+},
+"44154": {
+"name": "Saint-Brevin-les-Pins",
+"department_code": "44",
+"department": "Loire-Atlantique"
+},
+"44182": {
+"name": "Saint-Michel-Chef-Chef",
+"department_code": "44",
+"department": "Loire-Atlantique"
+},
+"44184": {
+"name": "Saint-Nazaire",
+"department_code": "44",
+"department": "Loire-Atlantique"
+},
+"44211": {
+"name": "La Turballe",
+"department_code": "44",
+"department": "Loire-Atlantique"
+},
+"50003": {
+"name": "Agon-Coutainville",
+"department_code": "50",
+"department": "Manche"
+},
+"50030": {
+"name": "Barfleur",
+"department_code": "50",
+"department": "Manche"
+},
+"50031": {
+"name": "Barneville-Carteret",
+"department_code": "50",
+"department": "Manche"
+},
+"50033": {
+"name": "Baubigny",
+"department_code": "50",
+"department": "Manche"
+},
+"50041": {
+"name": "La Hague",
+"department_code": "50",
+"department": "Manche"
+},
+"50058": {
+"name": "Blainville-sur-Mer",
+"department_code": "50",
+"department": "Manche"
+},
+"50066": {
+"name": "Jullouville",
+"department_code": "50",
+"department": "Manche"
+},
+"50076": {
+"name": "Bréhal",
+"department_code": "50",
+"department": "Manche"
+},
+"50077": {
+"name": "Bretteville",
+"department_code": "50",
+"department": "Manche"
+},
+"50078": {
+"name": "Bretteville-sur-Ay",
+"department_code": "50",
+"department": "Manche"
+},
+"50081": {
+"name": "Bréville-sur-Mer",
+"department_code": "50",
+"department": "Manche"
+},
+"50085": {
+"name": "Bricqueville-sur-Mer",
+"department_code": "50",
+"department": "Manche"
+},
+"50102": {
+"name": "Carolles",
+"department_code": "50",
+"department": "Manche"
+},
+"50117": {
+"name": "Champeaux",
+"department_code": "50",
+"department": "Manche"
+},
+"50129": {
+"name": "Cherbourg-en-Cotentin",
+"department_code": "50",
+"department": "Manche"
+},
+"50142": {
+"name": "Vicq-sur-Mer",
+"department_code": "50",
+"department": "Manche"
+},
+"50143": {
+"name": "Coudeville-sur-Mer",
+"department_code": "50",
+"department": "Manche"
+},
+"50151": {
+"name": "Créances",
+"department_code": "50",
+"department": "Manche"
+},
+"50165": {
+"name": "Donville-les-Bains",
+"department_code": "50",
+"department": "Manche"
+},
+"50167": {
+"name": "Dragey-Ronthon",
+"department_code": "50",
+"department": "Manche"
+},
+"50178": {
+"name": "Fermanville",
+"department_code": "50",
+"department": "Manche"
+},
+"50196": {
+"name": "Gatteville-le-Phare",
+"department_code": "50",
+"department": "Manche"
+},
+"50215": {
+"name": "Gouville-sur-Mer",
+"department_code": "50",
+"department": "Manche"
+},
+"50218": {
+"name": "Granville",
+"department_code": "50",
+"department": "Manche"
+},
+"50231": {
+"name": "Hauteville-sur-Mer",
+"department_code": "50",
+"department": "Manche"
+},
+"50236": {
+"name": "La Haye",
+"department_code": "50",
+"department": "Manche"
+},
+"50268": {
+"name": "Lestre",
+"department_code": "50",
+"department": "Manche"
+},
+"50272": {
+"name": "Tourneville-sur-Mer",
+"department_code": "50",
+"department": "Manche"
+},
+"50342": {
+"name": "Montfarville",
+"department_code": "50",
+"department": "Manche"
+},
+"50402": {
+"name": "Les Pieux",
+"department_code": "50",
+"department": "Manche"
+},
+"50403": {
+"name": "Pirou",
+"department_code": "50",
+"department": "Manche"
+},
+"50412": {
+"name": "Port-Bail-sur-Mer",
+"department_code": "50",
+"department": "Manche"
+},
+"50417": {
+"name": "Quettehou",
+"department_code": "50",
+"department": "Manche"
+},
+"50421": {
+"name": "Quinéville",
+"department_code": "50",
+"department": "Manche"
+},
+"50433": {
+"name": "Réville",
+"department_code": "50",
+"department": "Manche"
+},
+"50442": {
+"name": "Le Rozel",
+"department_code": "50",
+"department": "Manche"
+},
+"50471": {
+"name": "Saint-Georges-de-la-Rivière",
+"department_code": "50",
+"department": "Manche"
+},
+"50479": {
+"name": "Saint-Germain-de-Varreville",
+"department_code": "50",
+"department": "Manche"
+},
+"50481": {
+"name": "Saint-Germain-sur-Ay",
+"department_code": "50",
+"department": "Manche"
+},
+"50490": {
+"name": "Saint-Jean-de-la-Rivière",
+"department_code": "50",
+"department": "Manche"
+},
+"50496": {
+"name": "Saint-Jean-le-Thomas",
+"department_code": "50",
+"department": "Manche"
+},
+"50507": {
+"name": "Saint-Marcouf",
+"department_code": "50",
+"department": "Manche"
+},
+"50509": {
+"name": "Sainte-Marie-du-Mont",
+"department_code": "50",
+"department": "Manche"
+},
+"50517": {
+"name": "Saint-Martin-de-Varreville",
+"department_code": "50",
+"department": "Manche"
+},
+"50523": {
+"name": "Sainte-Mère-Église",
+"department_code": "50",
+"department": "Manche"
+},
+"50532": {
+"name": "Saint-Pair-sur-Mer",
+"department_code": "50",
+"department": "Manche"
+},
+"50562": {
+"name": "Saint-Vaast-la-Hougue",
+"department_code": "50",
+"department": "Manche"
+},
+"50576": {
+"name": "Siouville-Hague",
+"department_code": "50",
+"department": "Manche"
+},
+"50585": {
+"name": "Surtainville",
+"department_code": "50",
+"department": "Manche"
+},
+"56002": {
+"name": "Ambon",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56003": {
+"name": "Arradon",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56005": {
+"name": "Arzon",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56008": {
+"name": "Baden",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56009": {
+"name": "Bangor",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56018": {
+"name": "Billiers",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56034": {
+"name": "Carnac",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56052": {
+"name": "Damgan",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56054": {
+"name": "Erdeven",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56055": {
+"name": "Étel",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56062": {
+"name": "Gâvres",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56069": {
+"name": "Groix",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56078": {
+"name": "Guidel",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56086": {
+"name": "Île-d'Houat",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56087": {
+"name": "Île-aux-Moines",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56088": {
+"name": "Île-d'Arz",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56106": {
+"name": "Larmor-Baden",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56107": {
+"name": "Larmor-Plage",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56114": {
+"name": "Locmaria",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56116": {
+"name": "Locmariaquer",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56152": {
+"name": "Le Palais",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56155": {
+"name": "Pénestin",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56162": {
+"name": "Ploemeur",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56168": {
+"name": "Plouharnel",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56169": {
+"name": "Plouhinec",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56181": {
+"name": "Port-Louis",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56186": {
+"name": "Quiberon",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56193": {
+"name": "Riantec",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56205": {
+"name": "Saint-Armel",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56214": {
+"name": "Saint-Gildas-de-Rhuys",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56233": {
+"name": "Saint-Philibert",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56234": {
+"name": "Saint-Pierre-Quiberon",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56240": {
+"name": "Sarzeau",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56241": {
+"name": "Sauzon",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56243": {
+"name": "Séné",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56252": {
+"name": "Le Tour-du-Parc",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56258": {
+"name": "La Trinité-sur-Mer",
+"department_code": "56",
+"department": "Morbihan"
+},
+"56260": {
+"name": "Vannes",
+"department_code": "56",
+"department": "Morbihan"
+},
+"59107": {
+"name": "Bray-Dunes",
+"department_code": "59",
+"department": "Nord"
+},
+"59183": {
+"name": "Dunkerque",
+"department_code": "59",
+"department": "Nord"
+},
+"59272": {
+"name": "Grand-Fort-Philippe",
+"department_code": "59",
+"department": "Nord"
+},
+"59273": {
+"name": "Gravelines",
+"department_code": "59",
+"department": "Nord"
+},
+"59340": {
+"name": "Leffrinckoucke",
+"department_code": "59",
+"department": "Nord"
+},
+"59668": {
+"name": "Zuydcoote",
+"department_code": "59",
+"department": "Nord"
+},
+"62025": {
+"name": "Ambleteuse",
+"department_code": "62",
+"department": "Pas-de-Calais"
+},
+"62054": {
+"name": "Audinghen",
+"department_code": "62",
+"department": "Pas-de-Calais"
+},
+"62056": {
+"name": "Audresselles",
+"department_code": "62",
+"department": "Pas-de-Calais"
+},
+"62108": {
+"name": "Berck",
+"department_code": "62",
+"department": "Pas-de-Calais"
+},
+"62160": {
+"name": "Boulogne-sur-Mer",
+"department_code": "62",
+"department": "Pas-de-Calais"
+},
+"62193": {
+"name": "Calais",
+"department_code": "62",
+"department": "Pas-de-Calais"
+},
+"62201": {
+"name": "Camiers",
+"department_code": "62",
+"department": "Pas-de-Calais"
+},
+"62261": {
+"name": "Cucq",
+"department_code": "62",
+"department": "Pas-de-Calais"
+},
+"62300": {
+"name": "Équihen-Plage",
+"department_code": "62",
+"department": "Pas-de-Calais"
+},
+"62307": {
+"name": "Escalles",
+"department_code": "62",
+"department": "Pas-de-Calais"
+},
+"62548": {
+"name": "Marck",
+"department_code": "62",
+"department": "Pas-de-Calais"
+},
+"62571": {
+"name": "Merlimont",
+"department_code": "62",
+"department": "Pas-de-Calais"
+},
+"62604": {
+"name": "Neufchâtel-Hardelot",
+"department_code": "62",
+"department": "Pas-de-Calais"
+},
+"62645": {
+"name": "Oye-Plage",
+"department_code": "62",
+"department": "Pas-de-Calais"
+},
+"62667": {
+"name": "Le Portel",
+"department_code": "62",
+"department": "Pas-de-Calais"
+},
+"62746": {
+"name": "Saint-Étienne-au-Mont",
+"department_code": "62",
+"department": "Pas-de-Calais"
+},
+"62774": {
+"name": "Sangatte",
+"department_code": "62",
+"department": "Pas-de-Calais"
+},
+"62806": {
+"name": "Tardinghen",
+"department_code": "62",
+"department": "Pas-de-Calais"
+},
+"62826": {
+"name": "Le Touquet-Paris-Plage",
+"department_code": "62",
+"department": "Pas-de-Calais"
+},
+"62893": {
+"name": "Wimereux",
+"department_code": "62",
+"department": "Pas-de-Calais"
+},
+"62899": {
+"name": "Wissant",
+"department_code": "62",
+"department": "Pas-de-Calais"
+},
+"64024": {
+"name": "Anglet",
+"department_code": "64",
+"department": "Pyrénées-Atlantiques"
+},
+"64122": {
+"name": "Biarritz",
+"department_code": "64",
+"department": "Pyrénées-Atlantiques"
+},
+"64125": {
+"name": "Bidart",
+"department_code": "64",
+"department": "Pyrénées-Atlantiques"
+},
+"64189": {
+"name": "Ciboure",
+"department_code": "64",
+"department": "Pyrénées-Atlantiques"
+},
+"64249": {
+"name": "Guéthary",
+"department_code": "64",
+"department": "Pyrénées-Atlantiques"
+},
+"64260": {
+"name": "Hendaye",
+"department_code": "64",
+"department": "Pyrénées-Atlantiques"
+},
+"64483": {
+"name": "Saint-Jean-de-Luz",
+"department_code": "64",
+"department": "Pyrénées-Atlantiques"
+},
+"66008": {
+"name": "Argelès-sur-Mer",
+"department_code": "66",
+"department": "Pyrénées-Orientales"
+},
+"66016": {
+"name": "Banyuls-sur-Mer",
+"department_code": "66",
+"department": "Pyrénées-Orientales"
+},
+"66017": {
+"name": "Le Barcarès",
+"department_code": "66",
+"department": "Pyrénées-Orientales"
+},
+"66037": {
+"name": "Canet-en-Roussillon",
+"department_code": "66",
+"department": "Pyrénées-Orientales"
+},
+"66048": {
+"name": "Cerbère",
+"department_code": "66",
+"department": "Pyrénées-Orientales"
+},
+"66053": {
+"name": "Collioure",
+"department_code": "66",
+"department": "Pyrénées-Orientales"
+},
+"66065": {
+"name": "Elne",
+"department_code": "66",
+"department": "Pyrénées-Orientales"
+},
+"66148": {
+"name": "Port-Vendres",
+"department_code": "66",
+"department": "Pyrénées-Orientales"
+},
+"66171": {
+"name": "Saint-Cyprien",
+"department_code": "66",
+"department": "Pyrénées-Orientales"
+},
+"66182": {
+"name": "Sainte-Marie-la-Mer",
+"department_code": "66",
+"department": "Pyrénées-Orientales"
+},
+"66212": {
+"name": "Torreilles",
+"department_code": "66",
+"department": "Pyrénées-Orientales"
+},
+"76192": {
+"name": "Criel-sur-Mer",
+"department_code": "76",
+"department": "Seine-Maritime"
+},
+"76217": {
+"name": "Dieppe",
+"department_code": "76",
+"department": "Seine-Maritime"
+},
+"76254": {
+"name": "Étretat",
+"department_code": "76",
+"department": "Seine-Maritime"
+},
+"76259": {
+"name": "Fécamp",
+"department_code": "76",
+"department": "Seine-Maritime"
+},
+"76349": {
+"name": "Hautot-sur-Mer",
+"department_code": "76",
+"department": "Seine-Maritime"
+},
+"76351": {
+"name": "Le Havre",
+"department_code": "76",
+"department": "Seine-Maritime"
+},
+"76515": {
+"name": "Quiberville-sur-Mer",
+"department_code": "76",
+"department": "Seine-Maritime"
+},
+"76552": {
+"name": "Sainte-Adresse",
+"department_code": "76",
+"department": "Seine-Maritime"
+},
+"76564": {
+"name": "Saint-Aubin-sur-Mer",
+"department_code": "76",
+"department": "Seine-Maritime"
+},
+"76595": {
+"name": "Saint-Jouin-Bruneval",
+"department_code": "76",
+"department": "Seine-Maritime"
+},
+"76605": {
+"name": "Sainte-Marguerite-sur-Mer",
+"department_code": "76",
+"department": "Seine-Maritime"
+},
+"76613": {
+"name": "Saint-Martin-aux-Buneaux",
+"department_code": "76",
+"department": "Seine-Maritime"
+},
+"76618": {
+"name": "Petit-Caux",
+"department_code": "76",
+"department": "Seine-Maritime"
+},
+"76637": {
+"name": "Saint-Pierre-en-Port",
+"department_code": "76",
+"department": "Seine-Maritime"
+},
+"76655": {
+"name": "Saint-Valery-en-Caux",
+"department_code": "76",
+"department": "Seine-Maritime"
+},
+"76663": {
+"name": "Sassetot-le-Mauconduit",
+"department_code": "76",
+"department": "Seine-Maritime"
+},
+"76693": {
+"name": "Le Tilleul",
+"department_code": "76",
+"department": "Seine-Maritime"
+},
+"76711": {
+"name": "Le Tréport",
+"department_code": "76",
+"department": "Seine-Maritime"
+},
+"76735": {
+"name": "Veules-les-Roses",
+"department_code": "76",
+"department": "Seine-Maritime"
+},
+"76736": {
+"name": "Veulettes-sur-Mer",
+"department_code": "76",
+"department": "Seine-Maritime"
+},
+"76754": {
+"name": "Yport",
+"department_code": "76",
+"department": "Seine-Maritime"
+},
+"80039": {
+"name": "Ault",
+"department_code": "80",
+"department": "Somme"
+},
+"80182": {
+"name": "Cayeux-sur-Mer",
+"department_code": "80",
+"department": "Somme"
+},
+"80333": {
+"name": "Fort-Mahon-Plage",
+"department_code": "80",
+"department": "Somme"
+},
+"80533": {
+"name": "Mers-les-Bains",
+"department_code": "80",
+"department": "Somme"
+},
+"80649": {
+"name": "Quend",
+"department_code": "80",
+"department": "Somme"
+},
+"80826": {
+"name": "Woignarue",
+"department_code": "80",
+"department": "Somme"
+},
+"83009": {
+"name": "Bandol",
+"department_code": "83",
+"department": "Var"
+},
+"83019": {
+"name": "Bormes-les-Mimosas",
+"department_code": "83",
+"department": "Var"
+},
+"83034": {
+"name": "Carqueiranne",
+"department_code": "83",
+"department": "Var"
+},
+"83036": {
+"name": "Cavalaire-sur-Mer",
+"department_code": "83",
+"department": "Var"
+},
+"83042": {
+"name": "Cogolin",
+"department_code": "83",
+"department": "Var"
+},
+"83048": {
+"name": "La Croix-Valmer",
+"department_code": "83",
+"department": "Var"
+},
+"83061": {
+"name": "Fréjus",
+"department_code": "83",
+"department": "Var"
+},
+"83062": {
+"name": "La Garde",
+"department_code": "83",
+"department": "Var"
+},
+"83065": {
+"name": "Gassin",
+"department_code": "83",
+"department": "Var"
+},
+"83068": {
+"name": "Grimaud",
+"department_code": "83",
+"department": "Var"
+},
+"83069": {
+"name": "Hyères",
+"department_code": "83",
+"department": "Var"
+},
+"83070": {
+"name": "Le Lavandou",
+"department_code": "83",
+"department": "Var"
+},
+"83071": {
+"name": "La Londe-les-Maures",
+"department_code": "83",
+"department": "Var"
+},
+"83098": {
+"name": "Le Pradet",
+"department_code": "83",
+"department": "Var"
+},
+"83101": {
+"name": "Ramatuelle",
+"department_code": "83",
+"department": "Var"
+},
+"83107": {
+"name": "Roquebrune-sur-Argens",
+"department_code": "83",
+"department": "Var"
+},
+"83112": {
+"name": "Saint-Cyr-sur-Mer",
+"department_code": "83",
+"department": "Var"
+},
+"83115": {
+"name": "Sainte-Maxime",
+"department_code": "83",
+"department": "Var"
+},
+"83118": {
+"name": "Saint-Raphaël",
+"department_code": "83",
+"department": "Var"
+},
+"83119": {
+"name": "Saint-Tropez",
+"department_code": "83",
+"department": "Var"
+},
+"83123": {
+"name": "Sanary-sur-Mer",
+"department_code": "83",
+"department": "Var"
+},
+"83126": {
+"name": "La Seyne-sur-Mer",
+"department_code": "83",
+"department": "Var"
+},
+"83129": {
+"name": "Six-Fours-les-Plages",
+"department_code": "83",
+"department": "Var"
+},
+"83137": {
+"name": "Toulon",
+"department_code": "83",
+"department": "Var"
+},
+"83152": {
+"name": "Rayol-Canadel-sur-Mer",
+"department_code": "83",
+"department": "Var"
+},
+"83153": {
+"name": "Saint-Mandrier-sur-Mer",
+"department_code": "83",
+"department": "Var"
+},
+"85001": {
+"name": "L'Aiguillon-la-Presqu'île",
+"department_code": "85",
+"department": "Vendée"
+},
+"85011": {
+"name": "Barbâtre",
+"department_code": "85",
+"department": "Vendée"
+},
+"85012": {
+"name": "La Barre-de-Monts",
+"department_code": "85",
+"department": "Vendée"
+},
+"85035": {
+"name": "Bretignolles-sur-Mer",
+"department_code": "85",
+"department": "Vendée"
+},
+"85083": {
+"name": "L'Épine",
+"department_code": "85",
+"department": "Vendée"
+},
+"85106": {
+"name": "La Guérinière",
+"department_code": "85",
+"department": "Vendée"
+},
+"85113": {
+"name": "L'Île-d'Yeu",
+"department_code": "85",
+"department": "Vendée"
+},
+"85114": {
+"name": "Jard-sur-Mer",
+"department_code": "85",
+"department": "Vendée"
+},
+"85127": {
+"name": "Longeville-sur-Mer",
+"department_code": "85",
+"department": "Vendée"
+},
+"85163": {
+"name": "Noirmoutier-en-l'Île",
+"department_code": "85",
+"department": "Vendée"
+},
+"85164": {
+"name": "Notre-Dame-de-Monts",
+"department_code": "85",
+"department": "Vendée"
+},
+"85194": {
+"name": "Les Sables-d'Olonne",
+"department_code": "85",
+"department": "Vendée"
+},
+"85222": {
+"name": "Saint-Gilles-Croix-de-Vie",
+"department_code": "85",
+"department": "Vendée"
+},
+"85226": {
+"name": "Saint-Hilaire-de-Riez",
+"department_code": "85",
+"department": "Vendée"
+},
+"85234": {
+"name": "Saint-Jean-de-Monts",
+"department_code": "85",
+"department": "Vendée"
+},
+"85278": {
+"name": "Saint-Vincent-sur-Jard",
+"department_code": "85",
+"department": "Vendée"
+},
+"85288": {
+"name": "Talmont-Saint-Hilaire",
+"department_code": "85",
+"department": "Vendée"
+},
+"85294": {
+"name": "La Tranche-sur-Mer",
+"department_code": "85",
+"department": "Vendée"
+},
+"97102": {
+"name": "Anse-Bertrand",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97106": {
+"name": "Bouillante",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97107": {
+"name": "Capesterre-Belle-Eau",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97108": {
+"name": "Capesterre-de-Marie-Galante",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97109": {
+"name": "Gourbeyre",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97110": {
+"name": "La Désirade",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97111": {
+"name": "Deshaies",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97112": {
+"name": "Grand-Bourg",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97113": {
+"name": "Le Gosier",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97114": {
+"name": "Goyave",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97116": {
+"name": "Morne-à-l'Eau",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97117": {
+"name": "Le Moule",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97119": {
+"name": "Petit-Canal",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97121": {
+"name": "Pointe-Noire",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97122": {
+"name": "Port-Louis",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97125": {
+"name": "Saint-François",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97126": {
+"name": "Saint-Louis",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97128": {
+"name": "Sainte-Anne",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97129": {
+"name": "Sainte-Rose",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97130": {
+"name": "Terre-de-Bas",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97131": {
+"name": "Terre-de-Haut",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97132": {
+"name": "Trois-Rivières",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97134": {
+"name": "Vieux-Habitants",
+"department_code": "971",
+"department": "Guadeloupe"
+},
+"97202": {
+"name": "Les Anses-d'Arlet",
+"department_code": "972",
+"department": "Martinique"
+},
+"97204": {
+"name": "Le Carbet",
+"department_code": "972",
+"department": "Martinique"
+},
+"97205": {
+"name": "Case-Pilote",
+"department_code": "972",
+"department": "Martinique"
+},
+"97206": {
+"name": "Le Diamant",
+"department_code": "972",
+"department": "Martinique"
+},
+"97209": {
+"name": "Fort-de-France",
+"department_code": "972",
+"department": "Martinique"
+},
+"97217": {
+"name": "Le Marin",
+"department_code": "972",
+"department": "Martinique"
+},
+"97219": {
+"name": "Le Prêcheur",
+"department_code": "972",
+"department": "Martinique"
+},
+"97220": {
+"name": "Rivière-Pilote",
+"department_code": "972",
+"department": "Martinique"
+},
+"97222": {
+"name": "Le Robert",
+"department_code": "972",
+"department": "Martinique"
+},
+"97225": {
+"name": "Saint-Pierre",
+"department_code": "972",
+"department": "Martinique"
+},
+"97226": {
+"name": "Sainte-Anne",
+"department_code": "972",
+"department": "Martinique"
+},
+"97227": {
+"name": "Sainte-Luce",
+"department_code": "972",
+"department": "Martinique"
+},
+"97228": {
+"name": "Sainte-Marie",
+"department_code": "972",
+"department": "Martinique"
+},
+"97229": {
+"name": "Schœlcher",
+"department_code": "972",
+"department": "Martinique"
+},
+"97230": {
+"name": "La Trinité",
+"department_code": "972",
+"department": "Martinique"
+},
+"97231": {
+"name": "Les Trois-Îlets",
+"department_code": "972",
+"department": "Martinique"
+},
+"97232": {
+"name": "Le Vauclin",
+"department_code": "972",
+"department": "Martinique"
+},
+"97234": {
+"name": "Bellefontaine",
+"department_code": "972",
+"department": "Martinique"
+},
+"97304": {
+"name": "Kourou",
+"department_code": "973",
+"department": "Guyane"
+},
+"97309": {
+"name": "Remire-Montjoly",
+"department_code": "973",
+"department": "Guyane"
+},
+"97361": {
+"name": "Awala-Yalimapo",
+"department_code": "973",
+"department": "Guyane"
+},
+"97404": {
+"name": "L'Étang-Salé",
+"department_code": "974",
+"department": "La Réunion"
+},
+"97405": {
+"name": "Petite-Île",
+"department_code": "974",
+"department": "La Réunion"
+},
+"97412": {
+"name": "Saint-Joseph",
+"department_code": "974",
+"department": "La Réunion"
+},
+"97413": {
+"name": "Saint-Leu",
+"department_code": "974",
+"department": "La Réunion"
+},
+"97415": {
+"name": "Saint-Paul",
+"department_code": "974",
+"department": "La Réunion"
+},
+"97416": {
+"name": "Saint-Pierre",
+"department_code": "974",
+"department": "La Réunion"
+},
+"97417": {
+"name": "Saint-Philippe",
+"department_code": "974",
+"department": "La Réunion"
+},
+"97602": {
+"name": "Bandraboua",
+"department_code": "976",
+"department": "Mayotte"
+},
+"97603": {
+"name": "Bandrele",
+"department_code": "976",
+"department": "Mayotte"
+},
+"97604": {
+"name": "Bouéni",
+"department_code": "976",
+"department": "Mayotte"
+},
+"97607": {
+"name": "Dembeni",
+"department_code": "976",
+"department": "Mayotte"
+},
+"97608": {
+"name": "Dzaoudzi",
+"department_code": "976",
+"department": "Mayotte"
+},
+"97609": {
+"name": "Kani-Kéli",
+"department_code": "976",
+"department": "Mayotte"
+},
+"97610": {
+"name": "Koungou",
+"department_code": "976",
+"department": "Mayotte"
+},
+"97611": {
+"name": "Mamoudzou",
+"department_code": "976",
+"department": "Mayotte"
+},
+"97612": {
+"name": "Mtsamboro",
+"department_code": "976",
+"department": "Mayotte"
+},
+"97613": {
+"name": "M'Tsangamouji",
+"department_code": "976",
+"department": "Mayotte"
+},
+"97616": {
+"name": "Sada",
+"department_code": "976",
+"department": "Mayotte"
+}
+},
+"ports": {
+"port-anse-de-pouldavid-ee36": "29046",
+"port-appontement-de-tamaris-0b9a": "83126",
+"port-appontement-saint-joseph-9d38": "2A004",
+"port-bassin-a-flot-de-la-tremblade-a6c3": "17452",
+"port-cale-de-barrarach-4c09": "56243",
+"port-cale-de-belure-9d42": "56088",
+"port-cale-de-kerlogoden-b1bc": "56106",
+"port-cale-de-kerners-1bc5": "56005",
+"port-cale-de-pen-lannic-1d2c": "56106",
+"port-cale-de-penboch-9fb7": "56003",
+"port-cale-des-salles-709d": "56193",
+"port-cale-du-passage-203c": "56243",
+"port-cales-de-la-pointe-du-trech-3085": "56087",
+"port-chenal-de-merignac-156f": "17058",
+"port-grand-port-maritime-de-dunkerque-992f": "59183",
+"port-gwin-zegal-3f77": "22222",
+"port-halte-nautique-2843": "40184",
+"port-halte-nautique-de-port-la-nouvelle-8303": "11266",
+"port-hendaye-sokoburu-0fbe": "64260",
+"port-la-maison-blanche-56dc": "29019",
+"port-le-sund-a263": "50218",
+"port-marina-baie-des-anges-ec0f": "06161",
+"port-marine-de-pietracorbara-db70": "2B224",
+"port-marine-de-sisco-8e47": "2B281",
+"port-nouveau-port-des-lecques-fef6": "83112",
+"port-petit-port-8e9e": "29185",
+"port-port-abri-de-feunteun-aod-27fa": "29168",
+"port-port-abri-du-rouet-1a6f": "13021",
+"port-port-abri-du-vorlen-5d26": "29028",
+"port-port-ambonne-ddc3": "34003",
+"port-port-anna-2091": "56243",
+"port-port-auguier-1474": "83069",
+"port-port-aux-moines-1663": "56214",
+"port-port-balaguier-559a": "83126",
+"port-port-bloc-169d": "33544",
+"port-port-bourgenay-5d83": "85288",
+"port-port-camargue-a4e2": "30133",
+"port-port-camille-rayon-d609": "06155",
+"port-port-cassafieres-b5ae": "34209",
+"port-port-cerbere-ed23": "66048",
+"port-port-charles-ornano-3ef5": "2A004",
+"port-port-chenal-d-ors-f4bc": "17093",
+"port-port-chenal-de-l-atelier-5335": "17452",
+"port-port-chenal-de-la-route-neuve-929c": "17452",
+"port-port-corbieres-7412": "13055",
+"port-port-d-agay-cb0e": "83118",
+"port-port-d-andernos-les-bains-99ed": "33005",
+"port-port-d-arcachon-bb16": "33009",
+"port-port-d-arceau-2c0f": "17140",
+"port-port-d-argenton-b828": "29109",
+"port-port-d-arradon-1673": "56003",
+"port-port-d-ars-en-re-34ec": "17019",
+"port-port-d-arzal-5132": "56004",
+"port-port-d-audenge-4dbf": "33019",
+"port-port-d-audierne-f44f": "29003",
+"port-port-d-erquy-0a74": "22054",
+"port-port-d-etaples-50b2": "62318",
+"port-port-d-etel-333d": "56055",
+"port-port-d-orange-7f4e": "56234",
+"port-port-de-argeles-sur-mer-0dee": "66008",
+"port-port-de-ban-gavres-d75e": "56062",
+"port-port-de-bandol-daba": "83009",
+"port-port-de-banyuls-ef7a": "66016",
+"port-port-de-barcaggio-59cf": "2B107",
+"port-port-de-barfleur-50e5": "50030",
+"port-port-de-barneville-carteret-7320": "50031",
+"port-port-de-beaulieu-fourmis-1b8f": "06011",
+"port-port-de-beaulieu-plaisance-ac1b": "06011",
+"port-port-de-bec-douar-4993": "22194",
+"port-port-de-beg-hent-2ae5": "22113",
+"port-port-de-benodet-a7bf": "29006",
+"port-port-de-biarritz-adc9": "64122",
+"port-port-de-binic-f557": "22055",
+"port-port-de-blaye-bd64": "33058",
+"port-port-de-bonifacio-9f19": "2A041",
+"port-port-de-bonne-anse-536f": "17225",
+"port-port-de-bormes-les-mimosas-1aef": "83019",
+"port-port-de-boulogne-sur-mer-01c2": "62160",
+"port-port-de-boulouris-4645": "83118",
+"port-port-de-boyardville-fdfb": "17337",
+"port-port-de-brest-519f": "29019",
+"port-port-de-brigneau-846a": "29150",
+"port-port-de-caen-ouistreham-ea85": "14488",
+"port-port-de-calais-f2b7": "62193",
+"port-port-de-calvi-xavier-colonna-9ae7": "2B050",
+"port-port-de-camaret-sur-mer-e708": "29022",
+"port-port-de-canet-en-roussillon-d4c4": "66037",
+"port-port-de-caneta-1111": "64260",
+"port-port-de-cannes-marina-e598": "06079",
+"port-port-de-cap-d-ail-39f4": "06032",
+"port-port-de-capbreton-4041": "40065",
+"port-port-de-cargese-toussaint-rochiccioli-873d": "2A065",
+"port-port-de-carnon-0a05": "34154",
+"port-port-de-carro-3d84": "13056",
+"port-port-de-cassis-86dc": "13022",
+"port-port-de-cassy-8497": "33229",
+"port-port-de-cavallo-f247": "2A041",
+"port-port-de-centuri-f8d4": "2B086",
+"port-port-de-chantereyne-20d3": "50129",
+"port-port-de-chapus-a24c": "17058",
+"port-port-de-chatelaillon-plage-4c2e": "17094",
+"port-port-de-cherbourg-38ae": "50129",
+"port-port-de-collioure-cad9": "66053",
+"port-port-de-comberge-0a31": "44182",
+"port-port-de-concarneau-3427": "29039",
+"port-port-de-conleau-2aac": "56260",
+"port-port-de-courseulles-sur-mer-fc50": "14191",
+"port-port-de-dahouet-7622": "22186",
+"port-port-de-daoulas-13d9": "29043",
+"port-port-de-deauville-trouville-7937": "14220",
+"port-port-de-dieppe-a2de": "76217",
+"port-port-de-dinard-eb81": "35093",
+"port-port-de-dives-cabourg-houlgate-f172": "14225",
+"port-port-de-doelan-cd5e": "29031",
+"port-port-de-douarnenez-rosmeur-45b2": "29046",
+"port-port-de-fecamp-30ff": "76259",
+"port-port-de-figuieres-9519": "13033",
+"port-port-de-fontainevieille-1c67": "33229",
+"port-port-de-fontvieille-7b9b": null,
+"port-port-de-galeria-23c6": "2B121",
+"port-port-de-garavan-b3aa": "06083",
+"port-port-de-giottani-5f98": "2B030",
+"port-port-de-girolata-42f9": "2A197",
+"port-port-de-gourmalon-la-ria-a4a3": "44131",
+"port-port-de-goury-6675": "50041",
+"port-port-de-grand-piquey-a320": "33236",
+"port-port-de-grandcamp-maisy-1b10": "14312",
+"port-port-de-granville-efe0": "50218",
+"port-port-de-gravelines-2ebc": "59273",
+"port-port-de-guethary-fafe": "64249",
+"port-port-de-guilvinec-lechiagat-e911": "29072",
+"port-port-de-gujan-cf46": "33199",
+"port-port-de-honfleur-6875": "14333",
+"port-port-de-jard-sur-mer-0c86": "85114",
+"port-port-de-kercabellec-merquel-7735": "44097",
+"port-port-de-kerdruc-rosbras-2a16": "29153",
+"port-port-de-kerity-b756": "29158",
+"port-port-de-kerroch-badf": "56162",
+"port-port-de-l-aber-ildut-4e6d": "29112",
+"port-port-de-l-aber-wrac-h-4ad6": "29101",
+"port-port-de-l-anse-de-la-reserve-74a8": "13055",
+"port-port-de-l-argol-d86b": "56085",
+"port-port-de-l-aricot-349a": "83123",
+"port-port-de-l-auberlac-h-four-a-chaux-5892": "29189",
+"port-port-de-l-ayguade-6427": "83069",
+"port-port-de-l-ayguade-du-levant-8309": "83069",
+"port-port-de-l-eguille-sur-seudre-231e": "17151",
+"port-port-de-l-escalette-d711": "13055",
+"port-port-de-l-estaque-4593": "13055",
+"port-port-de-l-herbaudiere-79a5": "85163",
+"port-port-de-l-ile-aux-moines-092e": "56087",
+"port-port-de-l-ile-d-aix-555f": "17004",
+"port-port-de-l-ile-de-batz-0f03": "29082",
+"port-port-de-l-ile-de-port-cros-a66e": "83069",
+"port-port-de-la-baudissiere-3fd7": "17140",
+"port-port-de-la-baule-le-pouliguen-76d6": "44055",
+"port-port-de-la-capte-fa49": "83069",
+"port-port-de-la-cotiniere-e6b2": "17385",
+"port-port-de-la-coudouliere-b8f5": "83129",
+"port-port-de-la-darse-9da5": "06159",
+"port-port-de-la-figueirette-4500": "06138",
+"port-port-de-la-flotte-ef85": "17161",
+"port-port-de-la-fumee-a6fb": "17168",
+"port-port-de-la-galere-95a8": "06138",
+"port-port-de-la-grande-motte-fcb9": "34344",
+"port-port-de-la-gravette-74f9": "44126",
+"port-port-de-la-hume-6d42": "33199",
+"port-port-de-la-leque-590b": "13077",
+"port-port-de-la-madrague-54f0": "83112",
+"port-port-de-la-madrague-de-gignac-063d": "13033",
+"port-port-de-la-madrague-de-montredon-2828": "13055",
+"port-port-de-la-malle-f077": "33199",
+"port-port-de-la-meule-4a23": "85113",
+"port-port-de-la-napoule-1850": "06079",
+"port-port-de-la-pointe-courte-f028": "34301",
+"port-port-de-la-pointe-e211": "56181",
+"port-port-de-la-pointe-rouge-cedd": "13055",
+"port-port-de-la-pointe-saint-gildas-a018": "44136",
+"port-port-de-la-rague-df2f": "06079",
+"port-port-de-la-redonne-ea7a": "13033",
+"port-port-de-la-roche-jaune-2bf6": "22221",
+"port-port-de-la-salis-1c51": "06004",
+"port-port-de-la-seyne-sur-mer-b6e4": "83126",
+"port-port-de-la-sinope-1368": "50421",
+"port-port-de-la-teste-87b1": "33529",
+"port-port-de-la-tonnara-79ab": "2A041",
+"port-port-de-la-tranche-sur-mer-c56b": "85294",
+"port-port-de-la-trinite-sur-mer-9472": "56258",
+"port-port-de-la-turballe-d99a": "44211",
+"port-port-de-la-vigne-bc10": "33236",
+"port-port-de-lampaul-997a": "29155",
+"port-port-de-landerneau-b1eb": "29103",
+"port-port-de-landrellec-c73f": "22198",
+"port-port-de-lanseria-98b9": "44097",
+"port-port-de-larraldenia-3d73": "64189",
+"port-port-de-larros-0af1": "33199",
+"port-port-de-le-barcares-7b09": "66017",
+"port-port-de-le-treport-890f": "76711",
+"port-port-de-lerat-eb89": "44125",
+"port-port-de-lesconil-2a26": "29165",
+"port-port-de-lezardrieux-1ca1": "22127",
+"port-port-de-loch-d3b4": "29228",
+"port-port-de-locmalo-637f": "56181",
+"port-port-de-locmaria-01f0": "56069",
+"port-port-de-locmariaquer-934d": "56116",
+"port-port-de-locquemeau-b20e": "22349",
+"port-port-de-locquirec-d2c7": "29133",
+"port-port-de-loctudy-ile-tudy-c60c": "29135",
+"port-port-de-lomener-72cb": "56162",
+"port-port-de-lorient-9030": "56121",
+"port-port-de-lyvet-7b29": "22385",
+"port-port-de-macinaggio-77af": "2B261",
+"port-port-de-marennes-la-cayenne-c9fb": "17219",
+"port-port-de-marina-di-fiori-259f": "2A247",
+"port-port-de-marseillan-plage-e111": "34150",
+"port-port-de-merrien-affc": "29150",
+"port-port-de-meschers-257b": "17230",
+"port-port-de-miramar-6ef8": "83071",
+"port-port-de-mogueriec-bd68": "29276",
+"port-port-de-molene-d7b6": "29084",
+"port-port-de-morgat-373e": "29042",
+"port-port-de-morgiou-c2df": "13055",
+"port-port-de-morin-02f9": "85083",
+"port-port-de-mornac-0f6e": "17247",
+"port-port-de-mortagne-9cde": "17248",
+"port-port-de-narbonne-plage-252e": "11262",
+"port-port-de-nice-villefranche-e137": "06088",
+"port-port-de-niolon-698c": "13088",
+"port-port-de-noirmoutier-en-l-ile-f978": "85163",
+"port-port-de-paimpol-c919": "22162",
+"port-port-de-paluden-325d": "29117",
+"port-port-de-pauillac-bcff": "33314",
+"port-port-de-pen-mane-1d9d": "56118",
+"port-port-de-penerf-a52a": "56052",
+"port-port-de-penlan-93da": "56018",
+"port-port-de-penze-c3f0": "29184",
+"port-port-de-pianottoli-caldarello-1201": "2A215",
+"port-port-de-piraillan-3535": "33236",
+"port-port-de-piriac-sur-mer-469f": "44125",
+"port-port-de-plaisance-2d9c": "22362",
+"port-port-de-plaisance-d-olga-78a0": "13078",
+"port-port-de-plaisance-de-carry-le-rouet-04df": "13021",
+"port-port-de-plaisance-de-carteau-f85d": "13078",
+"port-port-de-plaisance-de-frontignan-5e47": "34108",
+"port-port-de-plaisance-de-gruissan-a231": "11170",
+"port-port-de-plaisance-de-la-ciotat-f2c3": "13028",
+"port-port-de-plaisance-de-palavas-les-flots-5b22": "34192",
+"port-port-de-plaisance-de-pont-aven-7929": "29217",
+"port-port-de-plaisance-de-sainte-marie-la-mer-125e": "66182",
+"port-port-de-plaisance-de-st-suliac-ca01": "35314",
+"port-port-de-plaisance-des-marines-de-cogolin-13bb": "83042",
+"port-port-de-plaisance-des-minimes-ddac": "17300",
+"port-port-de-plaisance-du-brise-lames-f4cc": "64024",
+"port-port-de-plaisance-du-havre-f571": "76351",
+"port-port-de-plaisance-du-moulin-blanc-c6f3": "29019",
+"port-port-de-plaisance-fleury-c72c": "11145",
+"port-port-de-plaisance-la-presqu-ile-2c07": "66017",
+"port-port-de-plassac-c541": "33325",
+"port-port-de-plouer-sur-rance-85f9": "22213",
+"port-port-de-ploumanac-h-0863": "22168",
+"port-port-de-pointe-croisette-f33e": "06029",
+"port-port-de-pont-l-abbe-1269": "29220",
+"port-port-de-porh-guerh-33c6": "56062",
+"port-port-de-pornic-la-noeveillard-a785": "44131",
+"port-port-de-pornichet-779c": "44132",
+"port-port-de-porquerolles-d0e2": "83069",
+"port-port-de-pors-beac-h-6c01": "29137",
+"port-port-de-pors-nevez-3ac0": "22113",
+"port-port-de-porscave-8acd": "29098",
+"port-port-de-porspaul-48e3": "29177",
+"port-port-de-port-bail-sur-mer-b5de": "50412",
+"port-port-de-port-blanc-9cfe": "56008",
+"port-port-de-port-blanc-a304": "22166",
+"port-port-de-port-en-bessin-huppain-4a4c": "14515",
+"port-port-de-port-en-dro-eedd": "56034",
+"port-port-de-port-er-beg-b0a6": "56086",
+"port-port-de-port-grimaud-5710": "83068",
+"port-port-de-port-haliguen-a00c": "56186",
+"port-port-de-port-joinville-d231": "85113",
+"port-port-de-port-la-nouvelle-87f1": "11266",
+"port-port-de-port-lacroix-e3b8": "56085",
+"port-port-de-port-manec-h-bc1a": "29153",
+"port-port-de-port-maria-39ef": "56186",
+"port-port-de-port-maria-8cd6": "56107",
+"port-port-de-port-navalo-f9f9": "56005",
+"port-port-de-port-niscop-8999": "56013",
+"port-port-de-port-vendres-82cb": "66148",
+"port-port-de-porticciolo-57cf": "2B046",
+"port-port-de-portivy-3ba7": "56234",
+"port-port-de-porto-5641": "2A198",
+"port-port-de-porto-vecchio-749f": "2A247",
+"port-port-de-portsall-24fd": "29178",
+"port-port-de-porz-meur-e0e8": "29189",
+"port-port-de-primel-le-diben-e7d4": "29188",
+"port-port-de-propriano-portu-valincu-049b": "2A249",
+"port-port-de-querqueville-0836": "50129",
+"port-port-de-rivedoux-b3c5": "17297",
+"port-port-de-roscoff-bloscon-9322": "29239",
+"port-port-de-rostiviec-ae40": "29140",
+"port-port-de-roubary-9c49": "50196",
+"port-port-de-royan-b384": "17306",
+"port-port-de-sagone-403a": "2A348",
+"port-port-de-saint-aygulf-b3e6": "83061",
+"port-port-de-saint-briac-sur-mer-844a": "35256",
+"port-port-de-saint-cado-abcf": "56013",
+"port-port-de-saint-cast-le-guildo-d62a": "22282",
+"port-port-de-saint-cyprien-b258": "66171",
+"port-port-de-saint-denis-d-oleron-aff6": "17323",
+"port-port-de-saint-elme-216c": "83126",
+"port-port-de-saint-evette-4b50": "29003",
+"port-port-de-saint-florent-2e2b": "2B298",
+"port-port-de-saint-georges-de-didonne-42c6": "17333",
+"port-port-de-saint-geran-1f70": "22201",
+"port-port-de-saint-gildas-b6fc": "56086",
+"port-port-de-saint-goustan-e35e": "56007",
+"port-port-de-saint-guenole-ee9c": "29158",
+"port-port-de-saint-jacques-4dd6": "56240",
+"port-port-de-saint-jean-cap-ferrat-7d28": "06121",
+"port-port-de-saint-louis-du-mourillon-8328": "83137",
+"port-port-de-saint-malo-f697": "35288",
+"port-port-de-saint-mandrier-sur-mer-b96d": "83153",
+"port-port-de-saint-martin-de-re-9dde": "17369",
+"port-port-de-saint-nazaire-849d": "44184",
+"port-port-de-saint-nicolas-de-glenan-9d35": "29058",
+"port-port-de-saint-pabu-6961": "29257",
+"port-port-de-saint-pierre-f8a7": "29158",
+"port-port-de-saint-quay-portrieux-dc22": "22325",
+"port-port-de-saint-serin-d-uzet-196d": "17098",
+"port-port-de-saint-trojan-les-bains-7abc": "17411",
+"port-port-de-saint-tropez-c9ae": "83119",
+"port-port-de-saint-vaast-la-hougue-f849": "50562",
+"port-port-de-saint-valery-en-caux-e250": "76655",
+"port-port-de-saint-valery-sur-somme-fc6e": "80721",
+"port-port-de-sainte-catherine-994c": "56118",
+"port-port-de-sainte-maxime-3200": "83115",
+"port-port-de-san-damiano-e520": "2B010",
+"port-port-de-san-peire-7f9a": "83107",
+"port-port-de-sanary-sur-mer-9d2f": "83123",
+"port-port-de-sant-amanza-65c5": "2A041",
+"port-port-de-santa-lucia-2c3e": "83118",
+"port-port-de-santa-severa-0e4a": "2B152",
+"port-port-de-sausset-les-pins-293b": "13104",
+"port-port-de-sauzon-6b20": "56241",
+"port-port-de-sein-597f": "29083",
+"port-port-de-serignan-1d95": "34299",
+"port-port-de-sete-frontignan-3193": "34301",
+"port-port-de-silva-maris-12c5": "06059",
+"port-port-de-socoa-ca72": "64189",
+"port-port-de-solenzara-0c3a": "2A269",
+"port-port-de-sormiou-a55f": "13055",
+"port-port-de-soubise-4255": "17429",
+"port-port-de-ster-ouen-ec39": "56241",
+"port-port-de-taussat-8b49": "33229",
+"port-port-de-taverna-6410": "2B311",
+"port-port-de-theoule-f503": "06138",
+"port-port-de-tizzano-3e5f": "2A272",
+"port-port-de-toga-1eda": "2B033",
+"port-port-de-toulon-darse-nord-du-mourillon-f203": "83137",
+"port-port-de-toulon-vieille-darse-e14e": "83137",
+"port-port-de-treboul-00a5": "29046",
+"port-port-de-trestraou-49b4": "22168",
+"port-port-de-trozoul-a661": "22343",
+"port-port-de-tuiles-f925": "33051",
+"port-port-de-valras-plage-2558": "34324",
+"port-port-de-vannes-eb08": "56260",
+"port-port-des-boucholeurs-1419": "17094",
+"port-port-des-brochets-5696": "85029",
+"port-port-des-capucins-db48": "13028",
+"port-port-des-champs-2ab3": "85029",
+"port-port-des-embiez-9291": "83129",
+"port-port-des-flamands-5c60": "50129",
+"port-port-des-goudes-6774": "13055",
+"port-port-des-laurons-d455": "13056",
+"port-port-des-loups-de-mer-dunkerquois-5f13": "59183",
+"port-port-des-monards-7f77": "17098",
+"port-port-des-oursinieres-952a": "83098",
+"port-port-des-quilles-e4f3": "34301",
+"port-port-des-sables-d-olonne-1ce5": "85194",
+"port-port-des-salettes-d71e": "83034",
+"port-port-des-salines-868c": "17485",
+"port-port-des-tamaris-e438": "13056",
+"port-port-dielette-978e": "50604",
+"port-port-du-banc-cantin-4028": "85001",
+"port-port-du-bas-pouldu-ec19": "56078",
+"port-port-du-bassin-de-la-marine-c87b": "59183",
+"port-port-du-bassin-du-commerce-d3f9": "59183",
+"port-port-du-bec-0184": "85018",
+"port-port-du-becquet-48a3": "50129",
+"port-port-du-belon-ecb1": "29150",
+"port-port-du-bernu-4842": "33405",
+"port-port-du-betey-420d": "33005",
+"port-port-du-bono-223d": "56262",
+"port-port-du-brusc-03af": "83129",
+"port-port-du-canal-c2d2": "33199",
+"port-port-du-caro-0357": "29189",
+"port-port-du-chateau-d-oleron-95a1": "17093",
+"port-port-du-chenal-vieux-93b7": "85255",
+"port-port-du-collet-2667": "44106",
+"port-port-du-conquet-fe9c": "29040",
+"port-port-du-couregant-0034": "56162",
+"port-port-du-croisic-78fc": "44049",
+"port-port-du-cros-de-cagnes-77a9": "06027",
+"port-port-du-crotoy-bf5e": "80228",
+"port-port-du-crouton-b41e": "06004",
+"port-port-du-douhet-d78a": "17337",
+"port-port-du-dourduff-bd5e": "29186",
+"port-port-du-faou-5ed4": "29053",
+"port-port-du-four-102b": "33236",
+"port-port-du-fret-24f0": "29042",
+"port-port-du-frioul-3ff4": "13055",
+"port-port-du-grand-large-18d5": "59183",
+"port-port-du-grand-mejean-33df": "13033",
+"port-port-du-grau-de-la-dent-7731": "13004",
+"port-port-du-grau-du-roi-e431": "30133",
+"port-port-du-guildo-22ac": "22049",
+"port-port-du-havre-2450": "76351",
+"port-port-du-havre-antifer-1153": null,
+"port-port-du-houguet-8cbd": "50041",
+"port-port-du-hourdel-abf9": "80182",
+"port-port-du-lavandou-fecb": "83070",
+"port-port-du-lazaret-87d0": "83126",
+"port-port-du-legue-7945": "22187",
+"port-port-du-linkin-ce8b": "22168",
+"port-port-du-logeo-1f16": "56240",
+"port-port-du-magouer-1936": "56169",
+"port-port-du-manteau-beb6": "83126",
+"port-port-du-moure-rouge-5d51": "06029",
+"port-port-du-niel-f7c9": "83069",
+"port-port-du-palais-8937": "56152",
+"port-port-du-passage-d8c1": "29235",
+"port-port-du-passage-neuf-ce4f": "56169",
+"port-port-du-perello-8671": "56162",
+"port-port-du-petit-mejean-856b": "13033",
+"port-port-du-plomb-a236": "17190",
+"port-port-du-ponant-1470": "34344",
+"port-port-du-pont-de-la-corde-7396": "29079",
+"port-port-du-pouldu-laita-9fee": "29031",
+"port-port-du-pouldu-plaisance-8d51": "29031",
+"port-port-du-poussai-0e55": "83118",
+"port-port-du-pradet-d8dd": "83019",
+"port-port-du-stiff-3eef": "29155",
+"port-port-du-teich-68ec": "33527",
+"port-port-du-tinduff-4b6f": "29189",
+"port-port-du-vallon-des-auffes-2447": "13055",
+"port-port-du-vieux-passage-e483": "56169",
+"port-port-du-vilh-caaa": "29101",
+"port-port-du-virly-006f": "85001",
+"port-port-du-yaudet-81de": "22224",
+"port-port-eugene-ceccaldi-sant-ambroggio-7b0d": "2B150",
+"port-port-ferreol-a710": "83107",
+"port-port-frejus-80f6": "83061",
+"port-port-gallice-29e0": "06004",
+"port-port-gardian-bbad": "13096",
+"port-port-heraclea-efd1": "83036",
+"port-port-hercule-e990": null,
+"port-port-isula-grande-6a28": "2B134",
+"port-port-jean-baptiste-tomi-b242": "2A276",
+"port-port-l-epine-f516": "22363",
+"port-port-la-foret-fb62": "29057",
+"port-port-la-vie-f0b6": "85222",
+"port-port-lay-b6f1": "56069",
+"port-port-le-beal-d68b": "06029",
+"port-port-le-crouesty-3466": "56005",
+"port-port-le-goff-2c56": null,
+"port-port-le-passage-3b22": "29189",
+"port-port-le-po-d3eb": "56034",
+"port-port-leucate-acd6": "11202",
+"port-port-levi-3405": "50178",
+"port-port-maubert-b305": "17328",
+"port-port-medoc-a0a8": "33544",
+"port-port-napoleon-afd5": "13078",
+"port-port-nord-cfba": "17168",
+"port-port-ostreicole-d-ares-7e86": "33011",
+"port-port-pierre-canto-a4b9": "06029",
+"port-port-pignot-0eb4": "50178",
+"port-port-pin-rolland-dff4": "83153",
+"port-port-pothuau-cca9": "83069",
+"port-port-principal-du-cap-d-agde-3bc9": "34003",
+"port-port-renaissance-5332": "13077",
+"port-port-saint-gervais-7051": "13039",
+"port-port-saint-jean-2ae1": "13028",
+"port-port-saint-laurent-du-var-44a7": "06123",
+"port-port-saint-pierre-a4bc": "83069",
+"port-port-saint-sauveur-5f38": "22198",
+"port-port-sud-1092": "17168",
+"port-port-tino-rossi-583e": "2A004",
+"port-port-tudy-051e": "56069",
+"port-port-vauban-f056": "06004",
+"port-port-vieux-la-ciotat-c8a7": "13028",
+"port-port-winston-2127": null,
+"port-porzh-bestre-12fe": "29168",
+"port-porzh-loubous-18b0": "29168",
+"port-porzh-poulc-han-1a26": null,
+"port-porzhan-f27e": "29168",
+"port-roque-de-thau-1ea4": "33182",
+"port-sainte-anne-du-portzic-009a": null,
+"port-toull-ar-vilin-31f2": null,
+"port-vieux-port-32f1": "17300",
+"port-vieux-port-de-bastia-9b39": "2B033",
+"port-vieux-port-de-cannes-de26": "06029",
+"port-vieux-port-de-golfe-juan-6206": "06155",
+"port-vieux-port-de-la-sante-fd7f": "06159",
+"port-vieux-port-de-marseille-838d": "13055",
+"port-vieux-port-de-menton-d8ec": "06083",
+"port-vieux-port-de-saint-raphael-1563": "83118",
+"port-yacht-club-de-la-mer-du-nord-652a": "59183"
+}
+}

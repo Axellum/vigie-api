@@ -986,6 +986,12 @@ is the class of the water over the four years 2021 to 2024, not the water of tod
 source says them; an anchorage is a charted area, not a permission to anchor. The filters (`type`, `near_lat`/`near_lon`/`radius_km`, `bbox`,
 `q`, `limit`, `offset`) and the answer are in the OpenAPI description. The answer is the same for a day.
 
+`GET /v1/sea/communes` and `GET /v1/sea/communes/{id}` give the same places by **commune** ([ADR 0130](decisions/0130-the-bathing-sites-and-ports-of-a-commune-in-one-answer.md)):
+the communes that have a bathing site, and for one of them its bathing sites and its ports in one answer. The commune of a bathing site is
+in the reference of its source; its name, its department and the commune of each port come from the **API Découpage Administratif**
+(Licence Ouverte 2.0), read once by `tools/build_sea_communes.py`. A port whose point is in the water is given the commune of the land
+within 500 m, and none when there are two. Each bathing site has the nearest beach of `GET /v1/beaches` within 300 m, or `null`.
+
 ## Beaches and ski areas
 
 `GET /v1/beaches` and `GET /v1/ski/areas` read `app/data/beaches.json.gz` and `app/data/ski-areas.json.gz`, built by

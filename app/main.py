@@ -72,6 +72,8 @@ Endpoints:
 - ``GET    /v1/surf/spots/{id}/station`` : The latest 6-minute observation (wind speed, gusts, direction, relative regime, air temperature, pressure) of the nearest coastal station of a spot, with optional live comparison against the wind forecast (`compare=true`).
 - ``GET    /v1/sea/places``        : The ports, slipways, anchorages, dive sites and bathing sites of the French coast (OpenStreetMap, Sandre, QSB).
 - ``GET    /v1/sea/places/{id}``   : One of them.
+- ``GET    /v1/sea/communes``      : The communes of the French coast that have a monitored bathing site.
+- ``GET    /v1/sea/communes/{id}`` : One of them, with its bathing sites and its ports in one answer.
 - ``GET    /v1/beaches``           : The named beaches of France, overseas included (IGN BD TOPO, OpenStreetMap), and of sixteen other countries of Europe and North America (OpenStreetMap), by the sea or inland, near a point.
 - ``GET    /v1/beaches/map``       : Every beach of that catalogue in one compact positional-array answer, with `ETag` and `304 Not Modified` support.
 - ``GET    /v1/beaches/tides``     : The high and low waters of the next two days at every beach of France by the sea, in one answer.
@@ -245,6 +247,7 @@ from app.models.schemas import (
     SnapshotResponse,
 )
 from app.models.sea_buoys import SeaBuoys
+from app.models.sea_communes import CommuneAnswer, CommuneList
 from app.models.sea_level import SeaLevelMap
 from app.models.sea_places import PlaceAnswer, PlaceList, PlaceType
 from app.models.seabed import SpotSeabed
@@ -288,6 +291,7 @@ from app.services import (
     rain_observed,
     rain_soon,
     sea_buoys,
+    sea_communes,
     sea_level,
     sea_places,
     seabed,
@@ -2607,6 +2611,47 @@ async def get_sea_place(response: Response, place_id: str) -> PlaceAnswer:
         answer = await clock.run_blocking(sea_places.find, place_id)
     except sea_places.UnknownPlace:
         raise HTTPException(status_code=404, detail=f"no place {place_id!r}") from None
+    response.headers["Cache-Control"] = PLACES_CACHE
+    return answer
+
+
+@app.get(
+    "/v1/sea/communes",
+    response_model=CommuneList,
+    tags=["Sea"],
+    description=(
+        "The communes of the French coast that have a monitored bathing site (metropolitan France with Corsica and the five overseas "
+        "departments), by name, with how many bathing sites and ports each has. `min_bathing` keeps those with at least that many "
+        "sites. A catalogue, **not a forecast**. No request to any source is made when you ask."
+    ),
+)
+async def get_sea_communes(
+    response: Response,
+    min_bathing: int = Query(default=1, ge=1, le=100, description="Only the communes with at least this many bathing sites"),
+) -> CommuneList:
+    """The communes of the coast that have a bathing site."""
+    answer = await clock.run_blocking(sea_communes.search, min_bathing)
+    response.headers["Cache-Control"] = PLACES_CACHE
+    return answer
+
+
+@app.get(
+    "/v1/sea/communes/{commune_id}",
+    response_model=CommuneAnswer,
+    tags=["Sea"],
+    responses={404: {"description": "No commune with a bathing site has this id (`GET /v1/sea/communes` lists them)."}},
+    description=(
+        "One commune of the coast: all its monitored bathing sites, each with the beach of `GET /v1/beaches` beside it, and its "
+        "ports, in one answer. The INSEE code at the end of the id decides: an id with another spelling of the name, or the code "
+        "alone, finds the commune too, and the answer gives the id to keep."
+    ),
+)
+async def get_sea_commune(response: Response, commune_id: str) -> CommuneAnswer:
+    """One commune of the coast, with its bathing sites and its ports."""
+    try:
+        answer = await clock.run_blocking(sea_communes.find, commune_id)
+    except sea_communes.UnknownCommune:
+        raise HTTPException(status_code=404, detail=f"no commune {commune_id!r}") from None
     response.headers["Cache-Control"] = PLACES_CACHE
     return answer
 

@@ -388,6 +388,12 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "geo_communes",
+            "Communes of France (API Découpage Administratif)",
+            "Communes: API Découpage Administratif (geo.api.gouv.fr), Licence Ouverte 2.0, read on 2026-12-26",
+            "ours",
+        ),
+        Credit(
             "ign_bdtopo",
             "IGN, BD TOPO (beaches, lifts and coastline)",
             "Beaches, lifts and coastline: IGN, BD TOPO, read through the Géoplateforme (data.geopf.fr) on 2026-11-28, Licence Ouverte "
