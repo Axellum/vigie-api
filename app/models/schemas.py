@@ -1195,7 +1195,7 @@ class PointResponse(BaseModel):
         default=None,
         description="Altitude (m) of the ground the temperatures are given for: the one asked (`elevation`), else that of the grid node "
         "as Open-Meteo's terrain has it (overseas, where AROME-OM has a terrain of its own, about that altitude). Null when no "
-        "provider said it: overseas and outside France, it comes with the hours (`compact=false`). To give as `elevation` to "
+        "provider said it (MET Norway says none). To give as `elevation` to "
         "`/v1/climate/normals`.",
     )
     fallback_used: bool = Field(default=False, description="True when the weather came from a fallback source")

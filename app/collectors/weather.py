@@ -1115,6 +1115,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             "rain_next_60m_start_utc": now.get("rain_next_60m_start_utc"),
             "daily_10d": daily["daily_10d"],
             "hourly_cloud_cover": daily.get("hourly_cloud_cover", []),
+            "node_elevation_m": daily.get("node_elevation_m"),
         }
 
     @staticmethod
@@ -1226,6 +1227,8 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         return {
             "utc_offset_s": None if utc_offset is None else int(utc_offset),
             "daily_10d": daily_forecasts,
+            # The altitude of the temperatures of the days (``forecast_elevation_m`` of ``/v1/point``): kept here too, the hours may fail.
+            "node_elevation_m": optional_float(payload.get("elevation")),
             "hourly_cloud_cover": OpenMeteoCollector.parse_hourly_clouds(payload),
         }
 

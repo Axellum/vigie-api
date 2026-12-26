@@ -101,14 +101,16 @@ def default_index() -> ClimateIndex:
         return load_index(json.load(fh))
 
 
-def _nearest(lat: float, lon: float, index: ClimateIndex) -> list[tuple[float, _Station]]:
-    """Every station with its distance, nearest first (a squared flat pass, then the exact distance on the closest)."""
+def _nearest(lat: float, lon: float, within_km: float, index: ClimateIndex) -> list[tuple[float, _Station]]:
+    """The 40 closest stations and all those within ``within_km``, with their distance, nearest first (a squared flat pass, then the
+    exact distance on those). Up to 54 stations stand within 50 km of a place, and the one near its altitude may be the last."""
     cos_lat = math.cos(math.radians(lat))
     rough = sorted(
-        index.stations,
-        key=lambda s: (s.lat - lat) ** 2 + (((s.lon - lon + 180.0) % 360.0 - 180.0) * cos_lat) ** 2,
+        (((s.lat - lat) ** 2 + (((s.lon - lon + 180.0) % 360.0 - 180.0) * cos_lat) ** 2, s) for s in index.stations),
+        key=lambda item: item[0],
     )
-    exact = [(haversine_km(lat, lon, s.lat, s.lon), s) for s in rough[:40]]
+    reach = (within_km / 111.0 * 1.05) ** 2  # square degrees, with a margin for the flat pass
+    exact = [(haversine_km(lat, lon, s.lat, s.lon), s) for rank, (square, s) in enumerate(rough) if rank < 40 or square <= reach]
     exact.sort(key=lambda item: item[0])
     return exact
 
@@ -122,7 +124,7 @@ def choose_station(
 ) -> tuple[Optional[_Station], float]:
     """The nearest station that still measures within ``max_distance_km``, else the nearest one there; and the distance. With
     ``elevation_m``, a station that measures near that altitude goes first."""
-    ranked = _nearest(lat, lon, index)
+    ranked = _nearest(lat, lon, max_distance_km, index)
     if not ranked:
         return None, math.inf
     within = [(d, s) for d, s in ranked if d <= max_distance_km]

@@ -173,6 +173,13 @@ def test_with_no_station_near_the_altitude_no_temperature_is_compared() -> None:
     assert near.comparison is not None and near.comparison.tmax_c is not None and near.comparison.tmax_c.beats_record is True
 
 
+def test_the_station_at_the_altitude_is_found_behind_forty_nearer_ones() -> None:
+    near = [_station(f"{k:08d}", 45.0 + 0.001 * k, 5.0, until="2026-11-02") for k in range(1, 51)]  # 100 m
+    high = {**_station("00000099", 45.4, 5.0, until="2026-11-02"), "alt": 1500}
+    body = query_climate_normals(lat=45.0, lon=5.0, month=11, elevation_m=1500, index=_index(*near, high))
+    assert body.station is not None and body.station.id == "00000099" and body.station.altitude_near is True
+
+
 def test_a_stopped_station_at_the_altitude_does_not_win_over_one_that_measures() -> None:
     high = {**_station("00000002", 45.1, 5.0, until="2026-11-02"), "alt": 900}
     idx = _index(_station("00000001", 45.0, 5.0, until="2010-12-31"), high)

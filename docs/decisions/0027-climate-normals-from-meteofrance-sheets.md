@@ -64,5 +64,8 @@ maxima read at the station the rule picks among the others (mean error; days are
 | **within 200 m** | 0.57 | 0.82 | 0.77 | 1.05 |
 | within 300 m | 0.64 | 0.91 | 1.10 | 1.46 |
 
+Within 200 m, the last two columns are of the 257 of the 272 that have such a station (before, those 257: 2.18 and 3.30 °C).
+
 200 m keeps an answer for 1,211 of the 1,248 (1,178 at 100 m). Left as it is: the altitude is the node's of the forecast grid, not the
-exact place's; two shores of an island at the same altitude can still differ.
+exact place's; overseas it is that of Open-Meteo's terrain, not of AROME-OM's own (at La Réunion, about 260 m off the mean of the
+2.5 km cell at 2 of 11 nodes); two shores of an island at the same altitude can still differ.

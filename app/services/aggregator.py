@@ -2011,8 +2011,10 @@ class AggregatorService:
         if bundle is not None:
             bundle["daily_age_s"] = public_daily.get("daily_age_s") if isinstance(public_daily, dict) else None
         hourly_part = public_hourly if isinstance(public_hourly, dict) else None
-        if bundle is not None and hourly_part is not None:
-            bundle["node_elevation_m"] = hourly_part.get("elevation_m")
+        if bundle is not None:
+            bundle["node_elevation_m"] = first_known(
+                public_daily.get("node_elevation_m") if isinstance(public_daily, dict) else None, (hourly_part or {}).get("elevation_m")
+            )
         now_hour = int(clock.wall()) // 3600 * 3600
         # The days after the model's horizon (about 38 hours) are Open-Meteo's daily ones, which carry no direction and no gust: they
         # take them from the model's hours where at least 18 of a day are there, else from Open-Meteo's hourly part, as in France.
