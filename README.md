@@ -42,6 +42,9 @@ curl "https://vigie.auxfilsdesidees.fr/v1/vigilances/countries"                #
 It is one small personal server with a limit per address: enough to try the API or feed a screen at home, not
 to build a service on. For that, [run your own](#run) (a Docker image, or Python on Windows and Linux).
 
+Do you use the Vigie API in a project? [Tell us in an issue](https://github.com/Axellum/vigie-api/issues), if you like: it helps to
+know what it is used for, and what to be careful with when something changes. Issues are public: leave out keys and home positions.
+
 ## What it gathers
 
 It gathers world natural hazards (earthquakes, tsunamis, volcanoes, cyclones, tornadoes, floods, fires,
