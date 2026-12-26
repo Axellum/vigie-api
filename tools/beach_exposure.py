@@ -5,13 +5,13 @@ Arcachon, the lagoons and the rias: the waves of the ocean and its tide are not 
 apart, never the name of the beach:
 
 1. the shore of the beach is the nearest point of the IGN's land and sea limit at high water, ``SHORE_KM`` away at most;
-2. one stands in the water in front of it (``PROBES_KM`` away, no land crossed) and looks every ``STEP_DEG`` degrees;
+2. one stands in the water in front of it (``PROBES_KM`` away, no land and no reef crossed) and looks every ``STEP_DEG`` degrees;
 3. the **wide sea** is the water a ship reaches from offshore without a passage narrower than ``PASSAGE_KM``;
 4. a look is **clear** when it goes ``CLEAR_KM`` without land and meets the wide sea within ``NEAR_KM``;
 5. ``open``: ``OPEN_DEG`` degrees of clear looks at least, from the best of the probes;
 6. ``sheltered``: no look at all meets the wide sea within ``NEAR_KM``, and no shore within ``NO_OPEN_KM`` of the beach is open (a pool behind
    a bar of sand does not shelter a beach of the ocean);
-7. a look that crosses a reef of OpenStreetMap within ``NEAR_KM`` (``REEFS``: the West Indies, La Réunion, Mayotte) is not clear; a beach
+7. a look that crosses a reef of OpenStreetMap within ``CLEAR_KM`` (``REEFS``: the West Indies, La Réunion, Mayotte) is not clear; a beach
    that only reefs close is left without an answer, not called sheltered;
 8. anything else has **no answer**: between the two, two shores that disagree, no shore near, no water in front.
 
@@ -47,7 +47,7 @@ STEP_DEG = 5
 CLEAR_KM = 20.0
 NEAR_KM = 10.0
 PASSAGE_KM = 3.0
-OPEN_DEG = 30
+OPEN_DEG = 45
 ISLET_KM = 0.15  # a rock narrower than this closes nothing
 OFFSHORE_KM2 = 500.0  # a piece of wide water smaller than this is not offshore
 KM_PER_DEG = 111.195
@@ -138,6 +138,7 @@ class _Sea:
         self._shore_tree = STRtree(self._shore_lines)
         self._walls = _segments(ring.simplify(0.01) for ring in _rings(everything))
         self._reefs = _segments(self.km(r).simplify(0.01) for r in reefs if r.intersects(frame))
+        self._reef_tree = STRtree(shapely.linestrings(self._reefs.reshape(-1, 2, 2)))
 
         # Water at least half a passage from any land, offshore, then grown back: a passage narrower than that lets nothing through.
         filled = unary_union([p.simplify(0.03).buffer(0) for p in everything])
@@ -185,7 +186,7 @@ class _Sea:
         meets = (shapely.contains_xy(self._wide, x.ravel(), y.ravel()).reshape(x.shape) & (along < reach[:, None])).any(
             axis=1
         )
-        clear = meets & (reach >= CLEAR_KM) & (self._reach(at, self._reefs, NEAR_KM) >= NEAR_KM)
+        clear = meets & (reach >= CLEAR_KM) & (self._reach(at, self._reefs, CLEAR_KM) >= CLEAR_KM)
         return int(clear.sum()) * STEP_DEG, int(meets.sum()) * STEP_DEG
 
     def _dry(self, at: np.ndarray) -> bool:
@@ -203,6 +204,11 @@ class _Sea:
                 at = foot + side * away
                 way = LineString([foot + side * 0.004, at])
                 if len(self._shore_tree.query(way, predicate="intersects")) or self._dry(at):
+                    break
+                if len(self._reef_tree.query(way, predicate="intersects")):
+                    # The water beyond a reef is not that of the beach; and what only a reef closes is not sheltered.
+                    clear, meets = best or (0, 0)
+                    best = clear, max(meets, STEP_DEG)
                     break
                 best = max(best or (0, 0), self._look(at))
         return best
