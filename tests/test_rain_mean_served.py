@@ -124,7 +124,11 @@ class World:
             self._with_thunder(hourly, labels)
             return httpx.Response(200, json={"utc_offset_seconds": OFFSET, "hourly": hourly})
         if "daily" in params:
-            return httpx.Response(200, json={"utc_offset_seconds": OFFSET, "daily": days_of(self.best, 10, self.snow_on)})
+            labels = range(MIDNIGHT, MIDNIGHT + 10 * 86400, 3600)
+            hourly = block(self.best, labels)
+            self._with_thunder(hourly, labels)
+            answer = {"utc_offset_seconds": OFFSET, "daily": days_of(self.best, 10, self.snow_on), "hourly": hourly}
+            return httpx.Response(200, json=answer)
         return httpx.Response(200, json={"utc_offset_seconds": OFFSET, "current": {"time": label(NOW), "temperature_2m": 11.0}})
 
     def mean_answer(self, days: int = 8) -> dict[str, Any]:
@@ -222,7 +226,7 @@ async def test_off_by_default_nothing_is_asked_nor_changed(
     world = World(served=SMALL)
     point = await point_of(world, tmp_path)
     assert world.mean_reads() == 0
-    assert {request.url.params.get("forecast_hours") for request in world.gateway.requests} == {None, "73"}
+    assert {request.url.params.get("forecast_hours") for request in world.gateway.requests} == {None, "98"}
     assert point.daily[1].rain_mm == 0.3 and hours_of(point, 1)[10] == 0.3 and CREDIT not in point.weather_attribution
 
 
@@ -242,7 +246,8 @@ async def test_a_rain_only_the_others_see_is_added_with_its_code(switched_on: Si
     seen = at((1, 7, 4.0))
     point = await point_of(World(ecmwf_ifs=seen, ncep_gfs013=seen, dwd_icon_eu=seen), tmp_path)
     assert hours_of(point, 1)[6:9] == [0.0, 3.0, 0.0] and point.daily[1].rain_mm == 3.0
-    assert hours_of(point, 1, "code_hourly", "code")[6:9] == [2, 63, 2] and point.daily[1].code == 63
+    assert hours_of(point, 1, "code_hourly", "code")[6:9] == [2, 63, 2]
+    assert point.daily[1].code == 2  # before 8:00: the hour says it, not the day (ADR 0127)
     hour = next(hour for hour in point.hourly if hour.time_utc == MIDNIGHT + 86400 + 7 * 3600)
     assert (hour.precipitation_mm, hour.weather_code) == (3.0, 63)
 
@@ -288,7 +293,7 @@ async def test_the_days_after_the_fifth_and_everything_but_the_rain_stay(
         assert len(a) == len(b) and a[:tomorrow] == b[:tomorrow] and a[end:] == b[end:] and a != b
     same = {"precipitation_mm": None, "weather_code": None}
     assert [hour.model_copy(update=same) for hour in told.hourly] == [hour.model_copy(update=same) for hour in before.hourly]
-    day_same = {"rain_mm": None, "code": None}
+    day_same = {"rain_mm": None, "code": None, "night_rain": None}
     assert [day.model_copy(update=day_same) for day in told.daily] == [day.model_copy(update=day_same) for day in before.daily]
     assert (told.temp_hourly, told.sky_hourly, told.rain_nowcast, told.current) == (
         before.temp_hourly,
@@ -308,7 +313,7 @@ async def test_a_rain_of_the_last_hour_is_counted_once_in_its_day(
     seen = at((day, 23, 6.0), *([small] if small else []))
     point = await point_of(World(served=seen, best=seen, ecmwf_ifs=late, ncep_gfs013=late, dwd_icon_eu=late), tmp_path)
     assert [d.rain_mm for d in point.daily[1:6]] == [6.0 if n == day else 0.0 for n in range(1, 6)]
-    assert [d.code for d in point.daily[1:6]] == [61 if n == day else 2 for n in range(1, 6)]
+    assert {d.code for d in point.daily[1:6]} == {2}  # a rain of the night is not the weather of the day (ADR 0127)
 
 
 async def test_a_day_that_is_not_judged_adds_up_too(switched_on: SimClock, tmp_path: Path) -> None:
@@ -511,3 +516,14 @@ def test_an_answer_that_cannot_be_used_is_refused(spoil: Callable[[dict[str, Any
     assert parse_rain_mean(good, 0.0).of("ecmwf_ifs", range(MIDNIGHT, MIDNIGHT + 86400, 3600)) == [0.0] * 24
     with pytest.raises(ValueError):
         parse_rain_mean(spoil(good), 0.0)
+
+
+@pytest.mark.parametrize("compact", [False, True])
+async def test_the_code_of_every_day_is_that_of_its_daytime(switched_on: SimClock, tmp_path: Path, compact: bool) -> None:
+    """A rain all the models see at 3:00, then the same at 13:00, for the days of the mean and those of Open-Meteo after them (ADR 0127)."""
+    for hour, rainy in ((3, False), (13, True)):
+        rain = at(*((day, hour, 4.0) for day in range(1, 9)))
+        point = await point_of(World(served=rain, best=rain, **dict.fromkeys(WORLD, rain)), tmp_path, compact=compact)
+        days = point.daily[1:9]
+        assert days and all(day.rain_mm == 4.0 for day in days)
+        assert {day.code >= 51 for day in days} == {rainy}

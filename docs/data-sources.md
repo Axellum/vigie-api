@@ -260,6 +260,7 @@ from the Internet, like `POST /v1/zones` and `POST /v1/simulate`, so put the ins
 | **Météo-France AROME, lightning forecast** (`arome/1.0` WCS on `public-api.meteofrance.fr`, coverage `LIGHTNING_STRIKE_DENSITY_CUMULATED__GROUND_OR_WATER_SURFACE___<run>_PT1H`, source of `meteofrance_lightning`; optional, `VIGIE_METEOFRANCE_API_KEY`, off with `VIGIE_STORMS=0`; [ADR 0055](decisions/0055-lightning-forecast-from-arome.md)) | In the domain of AROME (37.5 to 55.4 N, 12 W to 16 E): the lightning strike density the model forecasts for each hour of the next 48 (per km2, cumulated over the hour). The grid of France is read whole, one file per hour (a GRIB2 of about 1.5 MB), and kept as the largest value of each block of 0.1 degree; `storms` of `GET /v1/point` gives, per 100 km2, the largest value of the block of the point and its eight neighbours (about 30 km), a level of ours (`possible` from 0.1, `likely` from 1, `strong` from 5) and the stormy hours of the next 24. A model forecast, not a lightning measure and not an official warning, never part of `local_alert_level`; outside the domain or before a first run is read, `storms` is null. A file whose parameter, accumulation or grid is not the expected one is refused. | 30 minutes for the grids; a run every 3 hours, published 2 h 30 to 4 hours after its hour (read on 2026-11-29). A new run costs one request per hour of the next 48 (2 seconds apart, about 50 per run and 400 a day, of the 50 a minute of the portal, shared with the rain and wind maps); the hours already read are kept, and a point costs no request. Nothing is asked until a point in France is. |
 | **Météo-France daily climatological data** (`DPClim/v1`), through a vigie-meteo gateway (`GET /v1/station-daily` of [vigie-meteo](https://github.com/Axellum/vigie-meteo), source of `meteofrance_station_daily`; optional, `VIGIE_METEO_GATEWAY_URL`; [ADR 0034](decisions/0034-recent-days-of-a-station-from-meteo-france-dpclim.md)) | The daily measures of a station for the last days (minimum, maximum and mean temperature, rain, mean wind, highest gust): `GET /v1/climate/recent` takes the nearest station of the climate sheets that still measures (then the next two when it has none) and gives its days with the mean of the month. Yesterday is published from 11:30 UTC; a measure marked doubtful (quality code 2) is left out and named. An answer whose `source_model` is not `meteofrance-dpclim`, for another station or with an impossible value is refused. | The API is asynchronous (an order, then a CSV file); the gateway makes one order (three to four requests of the 50 a minute of the portal) per station and per day at most, spread out, and keeps 14 days per station; this API caches a station one hour and holds a ceiling of 3,000 asks every 5 minutes (`app/collectors/budget.py`). Licence Ouverte 2.0 (licence document of the API). |
 | **Météo-France Météo des forêts** (`DPMeteoForets/v1`), through a vigie-meteo gateway (`GET /v1/forests` of [vigie-meteo](https://github.com/Axellum/vigie-meteo), source of `meteofrance_forests`; optional, `VIGIE_METEO_GATEWAY_URL`; [ADR 0035](decisions/0035-forest-fire-danger-from-meteo-france-meteo-des-forets.md)) | The forest fire danger of each metropolitan department in four levels (low, moderate, high, very high) for the two days after the publication: `GET /v1/forest-fire` finds the department of a position offline and gives its levels. Seasonal, June to September: out of season `status` is `out_of_season`, no error. A danger for the department, not a warning and not a fire detected. Format read on the 2024 sample of data.gouv.fr (not on today's file). | The gateway asks for one file every 30 minutes in season, every 6 hours out of it; this API caches a department ten minutes (when the gateway fails, the last answer is served for 24 hours at most, with `stale` and `fetched_age_s`) and holds a ceiling of 3,000 asks every 5 minutes. Licence Ouverte 2.0 (licence document of the API). |
+| **Météo-France daily climatology of the posts** (`meteofrance_snow_posts`, one CSV file a department on the same storage, `.../synchro_ftp/BASE/QUOT/Q_<department>_latest-<year-1>-<year>_autres-parametres.csv.gz`; [ADR 0132](decisions/0132-snow-model-stopped-readings-of-the-posts.md)) | The depth of snow on the ground at 06:00 UTC at each post. `GET /v1/snow/depth` gives the near ones when the snow model is more than 14 days old. | 14 files (about 4.5 MB in all), asked every 3 hours with `If-None-Match`, only while the model has stopped and a client asks. No quota is published. Licence Ouverte 2.0 (page of the dataset). |
 | **Météo-France snow model of the massifs** and **snow stations** (two yearly CSV files of data.gouv.fr on Météo-France's storage, `meteofrance.s3.sbg.io.cloud.ovh.net/data/REF_CC/NIVO/donnees_nivologiques_<year>.csv.gz` and `.../OBS/NIVOSE/nivo_<year>.csv.gz`; sources of `meteofrance_snow_model` and `meteofrance_nivo`; [ADR 0053](decisions/0053-snow-on-the-ground-of-the-massifs.md)) | The total depth of snow of the newest day, flat ground, per massif and per altitude every 300 m; the newest depth and fresh snow of every snow station. `GET /v1/snow/depth` finds the massif of a position with the shapes of the avalanche bulletins and gives the top, the levels between and the base, and the nearest station that measured. | The files are rewritten once a day (the model at about 03:35 UTC, the stations at about 06:30 UTC, their `Last-Modified` read on 2026-11-29): the model is asked every 3 hours and the stations every hour, both with `If-None-Match` (a 304 when nothing changed), only when a client asks. No quota is published. Licence Ouverte 2.0 (pages of the datasets). |
 | **Géorisques** API v1 (`www.georisques.gouv.fr/api/v1/`: `resultats_rapport_risque`, `rga`, `radon`, `zonage_sismique`, `installations_classees`; source of `georisques`; [ADR 0057](decisions/0057-known-risks-and-water-levels-of-a-place.md)) | The report of the risks of a position (12 natural, 6 technological, a status for the commune and at the address), the exposure to the clays, the radon class and the seismic zone of the commune, the classified installations within 5 km and their Seveso status. `GET /v1/risks/place`. The street address of the report is not kept. | Five requests for a place (six or seven where more than 1,000 installations), sent one after the other, kept **a week** per place and served from the copy when Géorisques fails; only when a client asks. Géorisques is given the position to 0.01° (about 1 km), to 0.0001° (about 10 m) only when a client asks for the status at the address (`precision=address`, [ADR 0102](decisions/0102-what-leaves-or-stays-kept-to-a-kilometre.md)). Where that node is at sea (a town of the coast), the eight nodes around it are asked in a fixed order, up to the first that has a report. The answers carry `Cache-Control: no-store` and no validator. 1,000 requests a minute per address are published (data.gouv.fr). The v2 asks for a token and has no report: the v1 is read. |
 | **ASNR notices of incidents** (RSS 2.0 `reglementation-controle.asnr.fr/rss/avis-incidents-INB`, source of `asnr_nuclear_notices`; [ADR 0079](decisions/0079-nuclear-incident-notices-of-the-asnr.md)) | The notices of incidents in the French nuclear installations (50 items, the last seven months, 44 kB on 2026-12-01): the ASNR's title, text, date and link as given, in French. The feed has no category and no position: the site a notice names (29 sites of `app/data/nuclear-sites.json`: EDF's open data for the 18 sites of the reactors in operation, Wikidata for the others) and the INES level its text states are Vigie's reading of the words (`derived`), `null` when the text does not say. `GET /v1/nuclear/notices`. **Not a hazard, not a vigilance, never an alert.** | One request with `If-Modified-Since` (the answer has `Last-Modified`, no `ETag`) every **10 minutes** at most, the `s-maxage` the server says (`cache-control: public, s-maxage=600`; kept between 10 minutes and an hour), only when a client asks. A 304 keeps the notices. No quota is published; at most 144 requests a day. Licence Ouverte 2.0. |
@@ -787,13 +788,22 @@ the change of the showers is 12 numbers a gauge in the file the gateway already 
 | **vigie-meteo gateway** (`meteofrance_weather`) | `GET /v1/forecast`: the hourly temperature of `meteofrance_seamless`, today and the next three days, 50 stations a request, at the height of each | At 3, 9, 15 and 21 h UTC, nine hours after each run; after a failure every five minutes, for two hours | 24 a day |
 | **Self-hosted Open-Meteo** (`open_meteo_hd`) | The same, of `ecmwf_ifs`, `ncep_gfs013` and `dwd_icon_eu` | The same | 24 a day; never the public API, even when the instance is down |
 
+## Temperature of two of the next days in France told by several models (off by default)
+
+`VIGIE_TEMPERATURE_MEAN=1`: the temperature in two and three days, from October to April ([ADR 0129](decisions/0129-the-temperature-in-two-and-three-days-told-by-four-models.md); `app/services/temperature_mean_served.py`).
+
+| Source | What is read | How often | Requests |
+| --- | --- | --- | --- |
+| **vigie-meteo gateway** (`meteofrance_weather`) | The hours of `meteofrance_seamless` already read for the point | With the days of the point | None more |
+| **Self-hosted Open-Meteo** (`open_meteo_hd`) | `hourly=temperature_2m` of `ecmwf_ifs`, `ncep_gfs013` and `dwd_icon_eu`, 5 days | Once an hour at most by cell of 0.05°, kept 6 hours when it cannot be read again; not from May to September | One by cell; never the public API |
+
 ## Rain of the next days in France told by several models (off by default)
 
 `VIGIE_RAIN_MEAN=1`: the rain of tomorrow to the fifth day ([ADR 0125](decisions/0125-the-rain-of-the-next-days-told-by-several-models.md); `app/collectors/rain_mean.py`).
 
 | Source | What is read | How often | Requests |
 | --- | --- | --- | --- |
-| **vigie-meteo gateway** (`meteofrance_weather`) | 25 hours more of the hourly part of `meteofrance_seamless` | With the days of the point | None more |
+| **vigie-meteo gateway** (`meteofrance_weather`) | 25 hours more of the hourly part of `meteofrance_seamless` | With the days of the point; asked without `VIGIE_RAIN_MEAN` too, for the weather code of the third day ([ADR 0127](decisions/0127-the-weather-code-of-a-day-is-that-of-its-daytime.md)) | None more |
 | **Self-hosted Open-Meteo** (`open_meteo_hd`) | `hourly=precipitation,snowfall,weather_code,cloud_cover` of `best_match`, `ecmwf_ifs`, `ncep_gfs013` and `dwd_icon_eu`, 8 days | Once an hour at most by cell of 0.05°, kept 6 hours when it cannot be read again | One by cell; never the public API |
 
 ## Mean of several models for the rain in France (worked out in shadow, off by default, shown to nobody)
@@ -857,7 +867,7 @@ minutes on 2026-10-28) and sends them with `max-age=60`; the cache lifetimes bel
 | **NOAA SWPC Kp forecast**, `products/noaa-planetary-k-index-forecast.json` (`noaa_swpc_kp_forecast`) | The Kp of each 3-hour interval, observed, estimated, then predicted for three days. | 900 s: 3-hour intervals, a 3-day forecast. 7 KB. | 96 a day at most |
 | **NOAA SWPC solar wind**, `products/geospace/propagated-solar-wind-1-hour.json` (`noaa_swpc_solar_wind`) | The latest row of the last hour (speed, density, Bt, Bz), shown as it is; the estimate does not use it. | 300 s. 6.5 KB. | 288 a day at most |
 | **NOAA SWPC alerts**, `products/alerts.json` (`noaa_swpc_alerts`) | The geomagnetic messages of the last 72 hours, text untouched. | 300 s: messages are issued when something happens. 58 KB, 5.6 KB compressed. | 288 a day at most |
-| **Clouds**: the hourly cloud cover of the next 48 hours, in the **daily** request of the Open-Meteo forecast (`hourly=cloud_cover&forecast_hours=48`), MET Norway's `cloud_area_fraction` when Open-Meteo fails | The cloud factor of the estimate. | The daily part's hour, shared with `/v1/point` for the same cell. | **None more**: one variable in a request that already exists (10 variables, the weight stays 1.0); a place asked only by the aurora route costs the daily request alone, never the "now" one. |
+| **Clouds**: the hourly cloud cover of the next 48 hours, in the **daily** request of the Open-Meteo forecast (`hourly=cloud_cover,weather_code`, whole days; 48 hours of clouds are kept), MET Norway's `cloud_area_fraction` when Open-Meteo fails | The cloud factor of the estimate. | The daily part's hour, shared with `/v1/point` for the same cell. | **None more**: one variable in a request that already exists (10 variables, the weight stays 1.0); a place asked only by the aurora route costs the daily request alone, never the "now" one. |
 
 The Sun and the Moon of every hour are computed by `astronomy-engine` (MIT), the magnetic latitude is read from
 `app/data/apex-latitudes.json.gz` (IGRF-14, `tools/build_magnetic_latitudes.py`): nothing is asked for them. The estimate itself, its
@@ -976,6 +986,12 @@ is the class of the water over the four years 2021 to 2024, not the water of tod
 source says them; an anchorage is a charted area, not a permission to anchor. The filters (`type`, `near_lat`/`near_lon`/`radius_km`, `bbox`,
 `q`, `limit`, `offset`) and the answer are in the OpenAPI description. The answer is the same for a day.
 
+`GET /v1/sea/communes` and `GET /v1/sea/communes/{id}` give the same places by **commune** ([ADR 0130](decisions/0130-the-bathing-sites-and-ports-of-a-commune-in-one-answer.md)):
+the communes that have a bathing site, and for one of them its bathing sites and its ports in one answer. The commune of a bathing site is
+in the reference of its source; its name, its department and the commune of each port come from the **API Découpage Administratif**
+(Licence Ouverte 2.0), read once by `tools/build_sea_communes.py`. A port whose point is in the water is given the commune of the land
+within 500 m, and none when there are two. Each bathing site has the nearest beach of `GET /v1/beaches` within 300 m, or `null`.
+
 ## Beaches and ski areas
 
 `GET /v1/beaches` and `GET /v1/ski/areas` read `app/data/beaches.json.gz` and `app/data/ski-areas.json.gz`, built by
@@ -990,6 +1006,9 @@ stretch of coast that the BD TOPO files as a beach ("Côte d'Opale", "Plages du 
 covers are kept (metropolitan France with Corsica, the French West Indies, French Guiana, La Réunion, Mayotte, Saint-Pierre-et-Miquelon).
 `water` is `sea` within 1 km of the IGN's land and sea limit at high water (`limite_terre_mer` of level `Plus hautes eaux`), `inland`
 otherwise; the Grande plage of Gâvres, a little farther, is set to `sea` by hand. These distances are settings of ours.
+`exposure` says whether a beach by the sea faces the open sea: `open`, `sheltered` (a marine lake, a lagoon, a ria, a closed bay), or `null`
+when neither is sure. It is worked out from the shape of the same limit, and from the reefs of OpenStreetMap in the West Indies, La Réunion
+and Mayotte, never from the name; 61 beaches, 55 of them overseas, seen in calm water on the IGN's aerial photographs have none ([ADR 0131](decisions/0131-the-beaches-that-face-the-open-sea.md)).
 
 **Ski areas**: the named `landuse=winter_sports` of OpenStreetMap with an outline (a way or a multipolygon). The lifts in service of the
 BD TOPO (`transport_par_cable`: drag lifts, chairlifts, gondolas and cable cars, other lifts and moving carpets; not the cables for goods
@@ -1098,8 +1117,8 @@ UTC day (from the day before to 9 days after), so that neither `days` nor `inter
   (two per station) once and keeps the answers in a cache folder ([report](measurements/tides-2026-10.md)). The API never asks them.
 - **Answers**: `Cache-Control: public, max-age=300`. `/v1/tides` computes the curve every minute over the window and a day around it
   (a few tens of milliseconds); `/v1/tides/coast` computes at most `limit` cells every 5 minutes over 39 hours, and keeps the 64 last
-  answers for five minutes. `/v1/beaches/tides` works out the 3,624 beaches together once every six hours (about a second, a few
-  seconds after a start, while it matches the beaches to their cells) and serves the answer kept (490 KB, 120 KB compressed).
+  answers for five minutes. `/v1/beaches/tides` works out the beaches that face the open sea together once every six hours (about a second, a few
+  seconds after a start, while it matches the beaches to their cells) and serves the answer kept (420 KB, 110 KB compressed).
 
 ## The sky: solar eclipses
 
@@ -1262,7 +1281,7 @@ The chance of rain of France is asked of ECMWF by its name too, of a self-hosted
 | --- | --- | --- |
 | Forecast, as one request (before) | 10 current + 1 15-minute + 7 daily = 18 | 10 | **1.8** |
 | Forecast, "now" part (after) | 10 current + 1 15-minute = 11 | default | **1.1** |
-| Forecast, "daily" part (after) | 7 daily, then 9 daily + 1 hourly (the cloud cover) = 10 | 10, then 14 | **1.0** |
+| Forecast, "daily" part (after) | 7 daily, then 9 daily + 1 hourly (the cloud cover), then 8 daily + 2 hourly (the weather code, by the hour instead of by the day, ADR 0127) = 10 | 10, then 14 | **1.0** |
 | Forecast, "hourly" part (`compact=false`, kept 6 hours) | 17 hourly, then 18 (the freezing level), then 17 again and GFS's freezing level in a request of its own, one per cell (ADR 0103) | 72 + 24 hours, then 14 days + 24 hours (the rain of `rain_hourly`, the clouds and the radiation of `sky_hourly`, the temperature of `temp_hourly`, the weather code of `code_hourly`); the freezing level 78 + 24 hours | 1.7, then 1.8, then **1.7 + 1** |
 | Air quality | 6 current | default | 1.0 |
 | River discharge | 3 daily | 7 | 1.0 |
@@ -1304,7 +1323,9 @@ come are kept whatever their age, the days that are over never. These ceilings a
 unknown. The weather is the exception: MET Norway is asked first (no daily quota, 20 requests a second),
 and the expired Open-Meteo entry is served only when MET Norway has no fresh answer; air quality, river
 discharge and marine have no relay and keep their expired entry, marked stale. The budget frees itself as the window
-slides, and a refused request is not a failure of the provider: the circuit breaker does not see it.
+slides, and a refused request is not a failure of the provider: the circuit breaker does not see it. One caller behind a proxy
+gets at most a fifth of the budget of a provider asked place by place (`VIGIE_CALLER_SHARE`, 65 % of a limit of less than an
+hour), with the same answers past it: [`architecture.md`](architecture.md).
 The monthly limit of Open-Meteo (300,000 calls) is the daily one over 30 days and is not tracked
 separately. A redirect followed by the HTTP client is not counted.
 

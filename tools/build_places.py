@@ -79,6 +79,10 @@ OVERSEAS_BBOXES = {
     "974": (-21.4, 55.2, -20.85, 55.85),  # La Réunion
     "976": (-13.05, 45.0, -12.6, 45.35),  # Mayotte
 }
+# Bathing sites the file puts far from their commune, by ``ref``: where they are and the locality beside. Only one a source places for sure:
+# Pors Don of Ploubazlanec, put 35 km away by Ploumanac'h, is the "Grève de Porz Don" of the commune in the IGN's BD TOPO
+# (``PAIOROGR0000000336503641``, a beach of ``app/data/beaches.json.gz``).
+MOVED = {"22210/771": ((48.7934, -3.0234), "Ploubazlanec")}  # vie-privee-ok: a public beach
 COAST_KM = 2.0
 PORT_MERGE_KM = 1.5
 SAME_NAME_KM = 1.0  # two ports of the same name closer than this are one
@@ -292,7 +296,8 @@ def read_bathing(rows: Iterable[dict[str, str]]) -> list[dict[str, Any]]:
     for row in rows:
         if row["type_eau_norm"] != "COTIERE" or row["qualite"] not in QUALITY:
             continue
-        at = (float(row["latitude"]), float(row["longitude"]))
+        ref = f"{row['code_geographique']}/{row['index']}"
+        at = MOVED[ref][0] if ref in MOVED else (float(row["latitude"]), float(row["longitude"]))
         department = row["departement"]
         if department.startswith("97"):
             if department not in OVERSEAS_BBOXES or not in_box(at, OVERSEAS_BBOXES[department]):
@@ -301,7 +306,7 @@ def read_bathing(rows: Iterable[dict[str, str]]) -> list[dict[str, Any]]:
             continue
         found.append({
             "type": "bathing", "name": tidy_name(clean(row["nom_site"]) or ""), "at": at, "source": "qsb",
-            "ref": f"{row['code_geographique']}/{row['index']}", "commune": clean(row["libelle_geographique"]),
+            "ref": ref, "commune": clean(row["libelle_geographique"]),
             "quality": QUALITY[row["qualite"]],
         })  # fmt: skip
     return sorted(found, key=lambda p: p["ref"])
@@ -412,7 +417,9 @@ def with_new_bathing(old: dict[str, Any], bathing: list[dict[str, Any]], localit
     ]
     ids = {p["id"] for p in kept}
     for item in bathing:
-        if item["ref"] in old_near:
+        if item["ref"] in MOVED:
+            item["near"] = MOVED[item["ref"]][1]
+        elif item["ref"] in old_near:
             item["near"] = old_near[item["ref"]]
         else:
             near = localities.nearest(item["at"], LOCALITY_KM)

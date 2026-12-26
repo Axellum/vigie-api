@@ -92,6 +92,9 @@ def parse_gateway_station_daily(payload: Any, station: str) -> StationDaily:
 class MeteoFranceStationDailyCollector(BaseCollector[StationDaily]):
     """The days of one station through the gateway, cached per station."""
 
+    reads_a_place = True
+    read_weight = 1.0
+
     def __init__(self, base_url: str, http_client: Optional[httpx.AsyncClient] = None) -> None:
         super().__init__(
             provider_id=PROVIDER_ID,

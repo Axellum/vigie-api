@@ -11,4 +11,7 @@ Two extracts of the yearly files of data.gouv.fr, downloaded on 2026-11-29 at 08
   Tignes, CHAMONIX-OBS and Orelle from 2026-11-20 on, and LE TOUR BALME at the start of January (an old measure). LA FLEGERE (1,850 m)
   measured 1.45 m on the ground and 0 of fresh snow on 2026-11-28 at 07:30 UTC.
 
+- `posts_74_extrait.csv.gz` (downloaded on 2026-12-26): the header and the rows from 2026-12-20 on of the daily climatology of the posts
+  of Haute-Savoie (`Q_74_latest-2025-2026_autres-parametres.csv.gz`), rows kept unchanged.
+
 Used by `tests/test_snow_depth.py`.

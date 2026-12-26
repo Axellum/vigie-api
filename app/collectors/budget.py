@@ -14,12 +14,17 @@ collectors share one budget (``share_budgets``).
 ``VIGIE_BUDGET_FRACTION`` (default 0.9) is the part of each published limit the budget lets through. It
 keeps a margin for what the API cannot see: another program on the same IP address, the redirects, the
 difference between this count and the provider's.
+
+Each caller may use at most a share of the budget of a provider asked place by place (the weather, the air, the sea, the drought, the
+tides of a position), so that the others keep theirs (``CallerShares``): ``VIGIE_CALLER_SHARE`` (default 0.2), and 65 % of a limit
+counted over less than an hour. Past its share a caller gets what the cache holds, as when the budget is used up; the others are read
+for as before. See ``app/callers.py`` for who a caller is.
 """
 
 from __future__ import annotations
 
 import os
-from collections import deque
+from collections import OrderedDict, deque
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, Optional
@@ -28,10 +33,20 @@ from app.models.schemas import QuotaLimitStatus, QuotaStatus
 
 DAY_S = 86_400
 DEFAULT_BUDGET_FRACTION = 0.9
+DEFAULT_CALLER_SHARE = 0.2
+# A caller's part of a limit counted over less than an hour, when ``VIGIE_CALLER_SHARE`` is smaller: a list of forty places read for
+# the first time weighs about 190 at once, and 345 where a second model is asked by name (the Netherlands), of the 540 of Open-Meteo's
+# minute.
+SHORT_WINDOW_S = 3_600
+SHORT_WINDOW_SHARE = 0.65
 
 
 class BudgetExhaustedError(RuntimeError):
     """The request was not sent: it would exceed the call budget of the provider."""
+
+
+class CallerShareError(BudgetExhaustedError):
+    """The read was not started: the caller used its share of the call budget. The provider's budget may have room for the others."""
 
 
 @dataclass(frozen=True)
@@ -353,6 +368,18 @@ def budget_fraction_from_env() -> float:
     return value if 0.0 < value <= 1.0 else DEFAULT_BUDGET_FRACTION
 
 
+def caller_share_from_env() -> float:
+    """The part of a budget one caller may use: ``VIGIE_CALLER_SHARE``, in ]0, 1], else 0.2 (1: no share, the whole budget)."""
+    raw = os.environ.get("VIGIE_CALLER_SHARE", "").strip()
+    if not raw:
+        return DEFAULT_CALLER_SHARE
+    try:
+        value = float(raw)
+    except ValueError:
+        return DEFAULT_CALLER_SHARE
+    return value if 0.0 < value <= 1.0 else DEFAULT_CALLER_SHARE
+
+
 class UsageWindow:
     """Calls and weight over the last ``seconds`` seconds (a sliding window)."""
 
@@ -390,12 +417,126 @@ class UsageWindow:
         return round(max(0.0, self._weight), 4)
 
 
+class _CallerUse:
+    """What one caller used in each window of a budget, and what its reads under way are expected to use."""
+
+    __slots__ = ("windows", "reading", "reserved", "last")
+
+    def __init__(self, limits: Iterable[Limit], now: float) -> None:
+        self.windows = [UsageWindow(limit.window_s) for limit in limits]
+        self.reading = 0  # its reads under way
+        self.reserved = 0.0
+        self.last = now
+
+
+class CallerRead:
+    """A read one caller started: the weight it is expected to have is reserved, less what its requests already counted, until it ends.
+
+    ``free_only``: the share is used up, so the read has only what costs nothing (an instance of our own)."""
+
+    def __init__(self, shares: CallerShares, caller: bytes, reserved: float, free_only: bool = False) -> None:
+        self.shares = shares
+        self.free_only = free_only
+        self._caller = caller
+        self._reserved = reserved
+
+    def charge(self, weight: float, now: float) -> None:
+        """Count one request the budget of the provider let through."""
+        self._release(min(weight, self._reserved))
+        self.shares._add(self._caller, weight, now)
+
+    def end(self) -> None:
+        """The read is over: what it did not use is given back."""
+        self._release(self._reserved)
+        if not self.free_only:
+            self.shares._ended(self._caller)
+
+    def _release(self, weight: float) -> None:
+        self._reserved -= weight
+        self.shares._give_back(self._caller, weight)
+
+
+class CallerShares:
+    """How much of the budget of a provider (or of a group) each caller used, and the most one may use.
+
+    A read is refused before it starts, or, with an instance of our own, before it asks the public API: never between two requests
+    that count, and never one that another caller already started. What a caller is refused changes nothing for the others. Only the
+    requests the budget let through are counted, so the callers held in memory are at most those of the requests of its longest
+    window, whatever the number of addresses that ask."""
+
+    def __init__(self, limits: tuple[Limit, ...], fraction: float, share: float) -> None:
+        self.limits = limits
+        self.share = share
+        self._bounds = [
+            limit.calls * fraction * (max(share, SHORT_WINDOW_SHARE) if limit.window_s < SHORT_WINDOW_S else share) for limit in limits
+        ]
+        self._longest_s = max((limit.window_s for limit in limits), default=0)
+        self._used: OrderedDict[bytes, _CallerUse] = OrderedDict()  # the last charged at the end
+
+    def __len__(self) -> int:
+        return len(self._used)
+
+    def start_free_only(self, caller: bytes) -> CallerRead:
+        """The read ``caller`` starts past its share: nothing is reserved, and none of its requests may count in the budget."""
+        return CallerRead(self, caller, 0.0, free_only=True)
+
+    def start(self, caller: bytes, weight: float, now: float) -> CallerRead:
+        """Reserve the read of ``weight`` that ``caller`` starts, or raise ``CallerShareError``.
+
+        A caller with nothing counted is never refused, however small the budget is."""
+        use = self._used.get(caller)
+        if use is not None:
+            for window, bound in zip(use.windows, self._bounds, strict=True):
+                held = window.weight(now) + use.reserved
+                if held > 0.0 and held + weight > bound + 1e-9:
+                    raise CallerShareError("the share of one caller (VIGIE_CALLER_SHARE) is used up")
+        else:
+            use = self._used[caller] = _CallerUse(self.limits, now)
+        use.reading += 1
+        use.reserved += weight
+        return CallerRead(self, caller, weight)
+
+    def _give_back(self, caller: bytes, weight: float) -> None:
+        use = self._used.get(caller)
+        if use is not None:
+            use.reserved = max(0.0, use.reserved - weight)
+
+    def _ended(self, caller: bytes) -> None:
+        """One read less under way. A caller whose reads cost nothing (our own instance answered them all) is forgotten."""
+        use = self._used.get(caller)
+        if use is None:
+            return
+        use.reading -= 1
+        if use.reading == 0:
+            use.reserved = 0.0  # what is left of sums of 1.1 and 1.7 is not a reservation
+            if not any(window._items for window in use.windows):
+                del self._used[caller]
+
+    def _add(self, caller: bytes, weight: float, now: float) -> None:
+        use = self._used.get(caller)
+        if use is None:
+            use = self._used[caller] = _CallerUse(self.limits, now)
+        for window in use.windows:
+            window.add(now, weight)
+        use.last = now
+        self._used.move_to_end(caller)
+        while self._used:  # the oldest charged first: those whose last request left every window
+            oldest = next(iter(self._used))
+            if self._used[oldest].reading or self._used[oldest].last > now - self._longest_s:
+                break
+            del self._used[oldest]
+
+
 class CallBudget:
     """The budget of one provider, or of the group of providers that share a quota."""
 
-    def __init__(self, quota: Optional[Quota], fraction: float = DEFAULT_BUDGET_FRACTION) -> None:
+    def __init__(
+        self, quota: Optional[Quota], fraction: float = DEFAULT_BUDGET_FRACTION, caller_share: float = DEFAULT_CALLER_SHARE
+    ) -> None:
         self.quota = quota
         self.fraction = fraction
+        # The shares of the callers of the collectors that read place by place (``BaseCollector.reads_a_place``); ``None``: no share.
+        self.callers = CallerShares(quota.limits, fraction, caller_share) if quota is not None and caller_share < 1.0 else None
         self._windows: list[tuple[Limit, UsageWindow]] = (
             [(limit, UsageWindow(limit.window_s)) for limit in quota.limits] if quota is not None else []
         )

@@ -158,14 +158,14 @@ def local_midnight_hour(offset: int = OFFSET) -> int:
 def test_only_the_days_whose_24_hours_are_all_there_are_given_and_their_values_are_the_hours() -> None:
     start = local_midnight_hour()
     # one full local day and a few hours of the next: the full day is given, the partial one is not
-    steps = [hour(start + i, temp=20.0 + i, rain=1.0 if i == 5 else 0.0, cloud=10.0) for i in range(24 + 6)]
+    steps = [hour(start + i, temp=20.0 + i, rain={5: 5.0, 12: 1.0}.get(i, 0.0), cloud=10.0) for i in range(24 + 6)]
     steps[7]["wind_kmh"] = 44.0
     raw = parse_gateway_overseas(payload(steps))
     days = daily_forecasts(raw)
     assert len(days) == 1
     (day,) = days
-    assert day.tmin == 20.0 and day.tmax == 43.0 and day.rain_mm == 1.0 and day.wind_max == 44.0
-    assert day.code == 61  # the most severe hour: 1 mm an hour is slight rain
+    assert day.tmin == 20.0 and day.tmax == 43.0 and day.rain_mm == 6.0 and day.wind_max == 44.0
+    assert day.code == 61  # the most severe hour of the daytime, 1 mm; the 5 mm of the night are in the total (ADR 0127)
     assert day.rain_probability_pct is None and day.uv_max is None
     first = datetime.fromtimestamp(NOW + 3600 * start - 1800, tz=timezone.utc) + timedelta(seconds=OFFSET)
     assert day.date == first.date().isoformat()

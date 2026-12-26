@@ -127,6 +127,9 @@ class RadarHalfHourCollector(BaseCollector[RadarSteps]):
     """The extended radar of a point through the gateway, cached per cell of the rain grid (0.01 degree,
     ``VIGIE_GRID_RAIN_NOWCAST_DEG``, the grid of PIAF)."""
 
+    reads_a_place = True
+    read_weight = 1.0
+
     def __init__(
         self,
         base_url: str,

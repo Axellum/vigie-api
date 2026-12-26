@@ -124,7 +124,11 @@ from app.collectors.meteofrance_lightning import (  # noqa: E402
     wanted_hours,
 )
 from app.collectors.meteofrance_sim import MeteoFranceSimCollector  # noqa: E402
-from app.collectors.meteofrance_snow import MeteoFranceNivoCollector, MeteoFranceSnowModelCollector  # noqa: E402
+from app.collectors.meteofrance_snow import (  # noqa: E402
+    MeteoFranceNivoCollector,
+    MeteoFranceSnowModelCollector,
+    MeteoFranceSnowPostsCollector,
+)
 from app.collectors.meteoswiss_smn import MeteoSwissSmnCollector  # noqa: E402
 from app.collectors.metservice import COLOUR_PARAMETER as METSERVICE_COLOUR  # noqa: E402
 from app.collectors.metservice import EVENTS as METSERVICE_EVENTS  # noqa: E402
@@ -991,6 +995,16 @@ async def check_meteofrance_nivo(client: httpx.AsyncClient) -> Result:
     when = datetime.fromtimestamp(newest.observed_utc, tz=timezone.utc).strftime("%Y-%m-%d %H:%M")
     return Result("meteofrance_nivo", "ok", f"{len(stations)} stations with a depth, the newest measure {when} UTC")
 
+async def check_meteofrance_snow_posts(client: httpx.AsyncClient) -> Result:
+    """Météo-France's daily climatology (data.gouv.fr): the file of Savoie must give recent readings of the snow at its posts."""
+    readings = (await MeteoFranceSnowPostsCollector()._collect(client, fields={"department": "73"})).value
+    if not readings:
+        return Result("meteofrance_snow_posts", "FAIL", "the file of Savoie has no reading of the snow in the last week")
+    newest = max(reading.observed_utc for reading in readings)
+    day = datetime.fromtimestamp(newest, tz=timezone.utc).strftime("%Y-%m-%d")
+    return Result("meteofrance_snow_posts", "ok", f"{len(readings)} posts of Savoie with a depth, the newest day {day}")
+
+
 # A public place for the checks of Géorisques and Hub'Eau: the centre of Nîmes (ADR 0057).
 WATER_CHECK_PLACE = (43.8367, 4.3601)
 
@@ -1532,6 +1546,7 @@ CHECKS: dict[str, Check] = {
     "meteofrance_lightning": check_meteofrance_lightning,
     "meteofrance_snow_model": check_meteofrance_snow_model,
     "meteofrance_nivo": check_meteofrance_nivo,
+    "meteofrance_snow_posts": check_meteofrance_snow_posts,
     "georisques": check_georisques,
     "asnr_nuclear_notices": check_asnr_nuclear_notices,
     "hubeau_hydrometry": check_hubeau_hydrometry,

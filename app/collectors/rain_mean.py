@@ -14,7 +14,7 @@ and the fifth, where Open-Meteo's ``best_match`` is served, IFS and GFS.
 What does not change: today, the next six hours (told by steps of 5 and 15 minutes, past midnight too), the days after the fifth, everything but the rain and the weather codes it decides, places
 out of France. The rain of a day keeps its hours when one of its models lacks one, when snow is forecast in it, and always when our own instance does
 not answer; three hours with thunder, freezing rain or snow in one of the models are left alone too. The rain of a day is the sum of its hours,
-from midnight to midnight (Open-Meteo's goes from 23:00 to 23:00).
+from midnight to midnight (Open-Meteo's goes from 23:00 to 23:00). Its weather code is that of its daytime (ADR 0127).
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ from typing import Any, Optional
 
 from app import clock
 from app.attribution import credit_text, merge_credits
+from app.collectors.day_code import DAYTIME
 from app.collectors.grid import coord_str
 from app.collectors.meteofrance_overseas import weather_code
 from app.collectors.rain_chance import CellReader, RainChance
@@ -259,7 +260,7 @@ def with_mean_rain(
         # hour would be counted twice, or lost, between a day that changed and its neighbour.
         rain = [round(mm, 2) for mm in rain]
         told.update(zip(hours, zip(rain, new_codes, strict=True), strict=True))
-        days[place] = day.model_copy(update={"rain_mm": round(sum(rain), 1), "code": max(new_codes)})
+        days[place] = day.model_copy(update={"rain_mm": round(sum(rain), 1), "code": max(new_codes[DAYTIME])})
         changed = changed or days[place] != day or rain != known_served or any(t not in own for t in hours)
     if not changed:
         return bundle

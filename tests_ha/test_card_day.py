@@ -156,8 +156,10 @@ def quarters(wet: dict[int, float] | None = None, kind: str = "rain") -> dict[st
     [
         ({0: 2.0}, {}, {}, 3, "Il pleut", "Il pleut."),
         ({0: 10.0}, {}, {15: 0.2}, 61, "Il pleut", "Il pleut."),  # the radar, never "a few drops" of the hour
-        ({3: 2.0}, {}, {}, 3, "Pluie dans 15 min", "Pluie dans 15 min."),
-        ({3: 2.0}, {}, {}, 73, "Neige dans 15 min", "Neige dans 15 min."),
+        ({3: 2.0}, {}, {}, 3, "Pluie dans environ 15 min", "Pluie dans environ 15 min."),
+        ({3: 2.0}, {}, {}, 73, "Neige dans environ 15 min", "Neige dans environ 15 min."),
+        ({1: 0.3, 3: 2.0}, {}, {}, 3, "Pluie dans environ 15 min", "Pluie dans environ 15 min."),  # the rain, not the drops before it
+        ({1: 0.3}, {}, {}, 3, "Quelques gouttes possibles dans l’heure", "Quelques gouttes possibles dans l’heure."),
         ({0: 2.0}, {}, {15: 1.0}, 73, "Il neige", "Il neige."),
         ({}, {6: 0.4}, {}, 3, "Pluie à 16 h 45", "Sec jusqu’à 16 h 45."),
         ({}, {6: 0.4}, {15: 1.2}, 61, "Pluie à 16 h 45", "Sec jusqu’à 16 h 45."),

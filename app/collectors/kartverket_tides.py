@@ -134,6 +134,9 @@ def _time(unix: float) -> str:
 class KartverketTidesCollector(BaseCollector[Answer]):
     """Kartverket's tide prediction at a position: two requests a day for each position asked, snapped to ``SNAP_DEG``."""
 
+    reads_a_place = True
+    read_weight = 2.0  # two requests a position
+
     def __init__(self, http_client: Optional[httpx.AsyncClient] = None) -> None:
         super().__init__(
             provider_id=SOURCE,

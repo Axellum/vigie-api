@@ -325,6 +325,12 @@ def storage_host(request: httpx.Request) -> httpx.Response:
     name = request.url.path.rsplit("/", 1)[-1]
     if name.startswith("QUOT_SIM2_"):
         return httpx.Response(200, content=(SIM_FIXTURES / "QUOT_SIM2_latest_extrait.csv.gz").read_bytes())
+    if name.startswith("Q_"):  # the daily climatology of the posts: the recording's days, read as yesterday (the tool keeps a week)
+        rows = gzip.decompress((SNOW_FIXTURES / "posts_74_extrait.csv.gz").read_bytes()).decode("utf-8").splitlines()
+        day = rows[0].split(";").index("AAAAMMJJ")
+        yesterday = f"{datetime.now(timezone.utc) - timedelta(days=1):%Y%m%d}"
+        dated = [rows[0]] + [";".join(yesterday if i == day else v for i, v in enumerate(row.split(";"))) for row in rows[1:]]
+        return httpx.Response(200, content=("\n".join(dated) + "\n").encode("utf-8"))
     extract = "donnees_nivologiques_2026_extrait.csv.gz" if name.startswith("donnees_nivologiques_") else "nivo_2026_extrait.csv.gz"
     return httpx.Response(200, content=(SNOW_FIXTURES / extract).read_bytes())
 

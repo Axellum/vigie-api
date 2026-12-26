@@ -28,6 +28,7 @@ import httpx
 
 from app.attribution import OPEN_METEO_WEATHER, credit_text, merge_credits
 from app.collectors.base import SELF_HOSTED_CONNECTION, BaseCollector
+from app.collectors.day_code import DAYTIME
 from app.collectors.day_winds import summarise_day
 from app.collectors.grid import DEFAULT_FORECAST_GRID_DEG, coord_str, snap_to_grid
 from app.models.schemas import CurrentWeather, DailyForecast, HourlyWeatherPoint
@@ -182,7 +183,7 @@ def current_weather(raw: OverseasRaw, now_s: float) -> Optional[CurrentWeather]:
 
 def daily_forecasts(raw: OverseasRaw) -> list[DailyForecast]:
     """The local days whose 24 hours are all in the series: minimum and maximum temperature, rain total, maximum wind, its dominant direction and its strongest gust
-    (``day_winds.py``) and the most severe weather code of the hours. The rain probability and the UV maximum are not the model's (``None``: the caller completes them)."""
+    (``day_winds.py``) and the most severe weather code of the daytime (ADR 0127). The rain probability and the UV maximum are not the model's (``None``: the caller completes them)."""
     # A step of the gateway is the hour that ENDS at its time (the rain and the gust are those of that hour; ``hourly_points`` relabels them
     # by the start of the hour): it belongs to the local day of its middle, so a day is the steps from 01:00 to 24:00 (00:00 of the next day).
     shift = timedelta(seconds=raw.utc_offset_s - 1800)
@@ -196,7 +197,7 @@ def daily_forecasts(raw: OverseasRaw) -> list[DailyForecast]:
             continue
         rains = [h.rain_mm for h in hours if h.rain_mm is not None]
         winds = [h.wind_kmh for h in hours if h.wind_kmh is not None]
-        codes = [c for c in (weather_code(h.rain_mm, h.cloud_pct) for h in hours) if c is not None]
+        codes = [c for c in (weather_code(h.rain_mm, h.cloud_pct) for h in hours[DAYTIME]) if c is not None]
         wind_deg, gust_max = summarise_day((h.wind_kmh, h.gust_kmh, h.wind_deg) for h in hours)
         out.append(
             DailyForecast(
@@ -286,6 +287,9 @@ def hourly_points(raw: OverseasRaw) -> list[HourlyWeatherPoint]:
 
 class MeteoFranceOverseasCollector(BaseCollector[OverseasRaw]):
     """The AROME-OM hours of a point through the gateway, cached per cell of the forecast grid."""
+
+    reads_a_place = True
+    read_weight = 1.0
 
     def __init__(
         self,

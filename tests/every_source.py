@@ -91,6 +91,7 @@ async def _direct(aggregator: Any) -> None:
         aggregator.meteoalarm_cap.fetch_document("https://feeds.meteoalarm.org/api/v1/warnings/feeds-france/x"),
         aggregator.ndbc.fetch_latest(),
         aggregator.meteofrance_nivo.fetch_stations(),
+        aggregator.meteofrance_snow_posts.fetch_readings(),
         aggregator.meteofrance_rain_nowcast.field(),
     ]
     await asyncio.gather(*calls, return_exceptions=True)

@@ -175,6 +175,13 @@ PROVIDER_BUDGET_REFUSALS_TOTAL = Counter(
     registry=REGISTRY,
 )
 
+PROVIDER_CALLER_REFUSALS_TOTAL = Counter(
+    "vigie_api_provider_caller_refusals_total",
+    "Total reads of a provider not started because their caller had used its share of the call budget (VIGIE_CALLER_SHARE).",
+    labelnames=("provider",),
+    registry=REGISTRY,
+)
+
 PROVIDER_ERRORS_TOTAL = Counter(
     "vigie_api_provider_errors_total",
     "Total upstream provider errors by error type.",
@@ -595,6 +602,11 @@ def record_provider_call(provider_id: str) -> None:
 def record_provider_budget_refusal(provider_id: str) -> None:
     """Record one upstream request refused by CallBudget."""
     PROVIDER_BUDGET_REFUSALS_TOTAL.labels(provider=provider_id).inc()
+
+
+def record_provider_caller_refusal(provider_id: str) -> None:
+    """Record one read not started because its caller had used its share of the budget (no caller in the label)."""
+    PROVIDER_CALLER_REFUSALS_TOTAL.labels(provider=provider_id).inc()
 
 
 def record_provider_error(provider_id: str, error_type: str) -> None:

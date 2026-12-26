@@ -72,6 +72,8 @@ Endpoints:
 - ``GET    /v1/surf/spots/{id}/station`` : The latest 6-minute observation (wind speed, gusts, direction, relative regime, air temperature, pressure) of the nearest coastal station of a spot, with optional live comparison against the wind forecast (`compare=true`).
 - ``GET    /v1/sea/places``        : The ports, slipways, anchorages, dive sites and bathing sites of the French coast (OpenStreetMap, Sandre, QSB).
 - ``GET    /v1/sea/places/{id}``   : One of them.
+- ``GET    /v1/sea/communes``      : The communes of the French coast that have a monitored bathing site.
+- ``GET    /v1/sea/communes/{id}`` : One of them, with its bathing sites and its ports in one answer.
 - ``GET    /v1/beaches``           : The named beaches of France, overseas included (IGN BD TOPO, OpenStreetMap), and of sixteen other countries of Europe and North America (OpenStreetMap), by the sea or inland, near a point.
 - ``GET    /v1/beaches/map``       : Every beach of that catalogue in one compact positional-array answer, with `ETag` and `304 Not Modified` support.
 - ``GET    /v1/beaches/tides``     : The high and low waters of the next two days at every beach of France by the sea, in one answer.
@@ -157,6 +159,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 
 from app import __version__, clock, visitor_cells
+from app.callers import CallerMiddleware
 from app.client_usage import ClientCounter, ClientCountMiddleware, ClientCountPilot
 from app.client_usage import enabled as client_count_enabled
 from app.collectors.base import CollectorUnavailableError
@@ -244,6 +247,7 @@ from app.models.schemas import (
     SnapshotResponse,
 )
 from app.models.sea_buoys import SeaBuoys
+from app.models.sea_communes import CommuneAnswer, CommuneList
 from app.models.sea_level import SeaLevelMap
 from app.models.sea_places import PlaceAnswer, PlaceList, PlaceType
 from app.models.seabed import SpotSeabed
@@ -287,6 +291,7 @@ from app.services import (
     rain_observed,
     rain_soon,
     sea_buoys,
+    sea_communes,
     sea_level,
     sea_places,
     seabed,
@@ -336,6 +341,7 @@ from app.services.soil_moisture import query_soil_moisture
 from app.services.storage_wal import WatchedPointsLimitError
 from app.services.towns_weather import CACHE_CONTROL as TOWNS_WEATHER_CACHE
 from app.services.vigilance import FOLLOW_DECIMALS, TSUNAMI_SOURCE, parse_languages
+from app.services.vigilance_archive import ARCHIVE_RETRY_AFTER_S, ArchiveBusyError
 from app.services.water_levels import query_water_levels
 from app.stream_limits import (
     CLOSE_POLICY,
@@ -801,6 +807,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.add_middleware(MetricsMiddleware)
+app.add_middleware(CallerMiddleware)
 if client_counter is not None:
     app.add_middleware(ClientCountMiddleware, counter=client_counter)
 
@@ -1304,7 +1311,8 @@ async def get_snow_depth(
     if top_m <= base_m:
         raise HTTPException(status_code=422, detail="top_m must be above base_m")
     result = await query_snow_depth(
-        aggregator.meteofrance_snow_model, aggregator.meteofrance_nivo, lat=lat, lon=lon, base_m=base_m, top_m=top_m
+        aggregator.meteofrance_snow_model, aggregator.meteofrance_nivo, lat=lat, lon=lon, base_m=base_m, top_m=top_m,
+        posts=aggregator.meteofrance_snow_posts
     )
     response.headers["Cache-Control"] = "public, max-age=1800" if result.status == "available" else "public, max-age=300"
     return result
@@ -2607,6 +2615,47 @@ async def get_sea_place(response: Response, place_id: str) -> PlaceAnswer:
     return answer
 
 
+@app.get(
+    "/v1/sea/communes",
+    response_model=CommuneList,
+    tags=["Sea"],
+    description=(
+        "The communes of the French coast that have a monitored bathing site (metropolitan France with Corsica and the five overseas "
+        "departments), by name, with how many bathing sites and ports each has. `min_bathing` keeps those with at least that many "
+        "sites. A catalogue, **not a forecast**. No request to any source is made when you ask."
+    ),
+)
+async def get_sea_communes(
+    response: Response,
+    min_bathing: int = Query(default=1, ge=1, le=100, description="Only the communes with at least this many bathing sites"),
+) -> CommuneList:
+    """The communes of the coast that have a bathing site."""
+    answer = await clock.run_blocking(sea_communes.search, min_bathing)
+    response.headers["Cache-Control"] = PLACES_CACHE
+    return answer
+
+
+@app.get(
+    "/v1/sea/communes/{commune_id}",
+    response_model=CommuneAnswer,
+    tags=["Sea"],
+    responses={404: {"description": "No commune with a bathing site has this id (`GET /v1/sea/communes` lists them)."}},
+    description=(
+        "One commune of the coast: all its monitored bathing sites, each with the beach of `GET /v1/beaches` beside it, and its "
+        "ports, in one answer. The INSEE code at the end of the id decides: an id with another spelling of the name, or the code "
+        "alone, finds the commune too, and the answer gives the id to keep."
+    ),
+)
+async def get_sea_commune(response: Response, commune_id: str) -> CommuneAnswer:
+    """One commune of the coast, with its bathing sites and its ports."""
+    try:
+        answer = await clock.run_blocking(sea_communes.find, commune_id)
+    except sea_communes.UnknownCommune:
+        raise HTTPException(status_code=404, detail=f"no commune {commune_id!r}") from None
+    response.headers["Cache-Control"] = PLACES_CACHE
+    return answer
+
+
 def _near_and_box(near_lat: Optional[float], near_lon: Optional[float], bbox: Optional[str]):
     """The point and the box of a catalogue query, or a 422 that says what is wrong."""
     if (near_lat is None) != (near_lon is None):
@@ -2676,8 +2725,8 @@ async def get_beaches_map(request: Request) -> Response:
     description=(
         "The high and low waters of the next two days at every beach of France of `GET /v1/towns/weather`, overseas included, in one "
         "compact answer for the pills of a map: how full the sea is, whether it rises, and the hour of the next turn. The same tide as "
-        "`GET /v1/tides` at the point of each beach, computed by Vigie; `null` for a beach of a lake or a river. Pre-serialized with `ETag` "
-        "and `304 Not Modified` support, the same for six hours. No request to any source is made when you ask. **Not for navigation.**"
+        "`GET /v1/tides` at the point of each beach, computed by Vigie; `null` for a beach of a lake or a river, and for one "
+        "that does not face the open sea for sure (`exposure` of `GET /v1/beaches`). Pre-serialized with `ETag` and `304 Not Modified` support, the same for six hours. No request to any source is made when you ask. **Not for navigation.**"
     ),
 )
 async def get_beaches_tides(request: Request) -> Response:
@@ -3895,6 +3944,10 @@ async def get_families() -> FamiliesResponse:
     return FamiliesResponse(families=list(FAMILIES), world_min_impact=WORLD_MIN_IMPACT, note=FAMILIES_NOTE)
 
 
+ARCHIVE_LATEST_UTC = 4_102_444_800  # 2100-01-01: a later time is no date of a warning
+ARCHIVE_BUSY: dict[int | str, dict[str, Any]] = {
+    503: {"description": "Several requests already wait to read the archive: come back after `Retry-After` seconds"}
+}
 ARCHIVE_SOURCE_PATTERN = r"^(meteoalarm|noaa_nws|dwd|eccc|metservice|knmi|smhi|geosphere|vigicrues|tsunami|swic(:[A-Za-z0-9_.-]{1,64})?)$"
 
 
@@ -3911,8 +3964,10 @@ ARCHIVE_SOURCE_PATTERN = r"^(meteoalarm|noaa_nws|dwd|eccc|metservice|knmi|smhi|g
         "country that is needed or asked for: `reads` says in which UTC hours of each day each source was read, so that a period "
         "without a warning is not taken for a period without danger when nobody read the source. A MeteoAlarm warning has its words "
         "when the instance had read its CAP document (the archive sends no request of its own). How long a warning is kept: "
-        "`keep_days` (`VIGIE_ARCHIVE_KEEP_DAYS`, null: for ever). This is not an official warning service."
+        "`keep_days` (`VIGIE_ARCHIVE_KEEP_DAYS`, null: for ever). The archive is read one request at a time: when several already "
+        "wait, the answer is a 503 with `Retry-After`. This is not an official warning service."
     ),
+    responses=ARCHIVE_BUSY,
 )
 async def get_vigilance_archive(
     country: Optional[str] = Query(default=None, min_length=2, max_length=2, pattern=r"^[A-Za-z]{2}$", description="ISO 3166-1 alpha-2 country"),
@@ -3925,11 +3980,11 @@ async def get_vigilance_archive(
     phenomenon: Optional[VigilancePhenomenon] = Query(default=None, description="The phenomenon (the API's own, `derived`)"),
     level: Optional[SeverityLevel] = Query(default=None, description="Exactly this level (the API's own, `derived`)"),
     min_level: Optional[SeverityLevel] = Query(default=None, description="At least this level"),
-    since: Optional[int] = Query(default=None, ge=0, description="Warnings whose period ends at or after this time (UTC epoch seconds)"),
-    until: Optional[int] = Query(default=None, ge=0, description="Warnings whose period starts at or before this time (UTC epoch seconds)"),
+    since: Optional[int] = Query(default=None, ge=0, le=ARCHIVE_LATEST_UTC, description="Warnings whose period ends at or after this time (UTC epoch seconds)"),
+    until: Optional[int] = Query(default=None, ge=0, le=ARCHIVE_LATEST_UTC, description="Warnings whose period starts at or before this time (UTC epoch seconds)"),
     limit: int = Query(default=100, ge=1, le=500, description="Most warnings in the page"),
     offset: int = Query(default=0, ge=0, le=1_000_000, description="Warnings to skip (the next page starts at `offset + limit`)"),
-) -> VigilanceArchiveResponse:
+) -> Response:
     """The official warnings this instance saw, filtered, and when each source was read."""
     if since is not None and until is not None and until < since:
         raise HTTPException(status_code=422, detail="`until` comes before `since`")
@@ -3945,7 +4000,13 @@ async def get_vigilance_archive(
         limit=limit,
         offset=offset,
     )
-    return await aggregator.vigilance_archive.query(query)
+    try:
+        body = await aggregator.vigilance_archive.query_json(query)
+    except ArchiveBusyError:
+        raise HTTPException(
+            status_code=503, detail="the archive is already being read by several requests", headers={"Retry-After": str(ARCHIVE_RETRY_AFTER_S)}
+        ) from None
+    return Response(content=body, media_type="application/json")
 
 
 @app.get(
@@ -3954,7 +4015,7 @@ async def get_vigilance_archive(
     tags=["Vigilances"],
     description=(
         "What the archive of the official warnings took in per UTC day (warnings first seen, what they weigh compressed, the sources "
-        "and countries read) and what the database weighs on disk."
+        "and countries read) and what the database weighs on disk. The counts are taken at most every five minutes, at `server_utc`."
     ),
 )
 async def get_vigilance_archive_stats(

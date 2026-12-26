@@ -28,6 +28,8 @@ What Vigie works out (``derived`` in the answers):
 
 - ``water``: a beach within ``SEA_KM`` of the IGN's land and sea limit at high water (BD TOPO ``limite_terre_mer`` of level ``Plus
   hautes eaux``) is a ``sea`` beach; any other one is on a lake or a river (``inland``);
+- ``exposure``: whether a ``sea`` beach faces the open sea (``open``) or lies in sheltered water (``sheltered``: a marine lake, a lagoon, a
+  ria), from the shape of the same limit and the reefs of OpenStreetMap; left out when it is neither for sure (``tools/beach_exposure.py``);
 - what is not a beach: a beach tagged private or disused in OpenStreetMap, and a name of a whole stretch of coast (``NOT_A_BEACH``: "Côte
   d'Opale", "Plages du Débarquement"), which the BD TOPO files as a beach;
 - the merge of the two sources of beaches: a beach of OpenStreetMap is dropped when an IGN beach of the same name is within
@@ -66,6 +68,7 @@ from shapely.strtree import STRtree
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
+from tools.beach_exposure import SHORE_KM, exposures, reef_lines, reefs_query  # noqa: E402
 from tools.build_geometries import download  # noqa: E402
 from tools.build_places import Grid, clean  # noqa: E402
 from tools.build_spots import FRANCE, OVERPASS_URLS, distance_km, osm_ref, position, slug  # noqa: E402
@@ -103,6 +106,73 @@ SEA_KM = 1.0
 # Beaches by the sea whose limit at high water is farther than ``SEA_KM`` from their point, by ``source:ref``: the Grande plage of
 # Gâvres, a long beach of the ocean whose next one, 1.1 km away, is by the sea.
 SEA_FARTHER = {"osm:relation/15787524"}
+FARTHER_SHORE_KM = 2.0  # how far the shore of those is looked for
+# Beaches that the shape of the coast calls open and that have, or may have, calm water all the same: a reef or a bank that is not in
+# OpenStreetMap, breakwaters that leave a view between them, a harbour, a pond behind a bar of shingle. Seen on the IGN's aerial photographs
+# on 2026-12-26 (every open beach overseas was looked at, those of the mainland were not); these, by ``source:ref``, have no exposure.
+CALM_ON_THE_PHOTOGRAPH = {
+    "ign:PAIOROGR0000000024229399",  # Plage de la Saline
+    "ign:PAIOROGR0000000324386235",  # Plage de Piantarella
+    "ign:PAIOROGR0000000336503641",  # Grève de Porz Don
+    "ign:PAIOROGR0000001169868522",  # Plage de l'Autre Bord
+    "ign:PAIOROGR0000001169868635",  # Plage des Raisins Clairs
+    "ign:PAIOROGR0000001169868646",  # Plage de Gros Sable
+    "ign:PAIOROGR0000001169868771",  # Plage de Roseau
+    "ign:PAIOROGR0000001169869060",  # Plage de Petite Anse
+    "ign:PAIOROGR0000001169869123",  # Plage de la Feuillère
+    "ign:PAIOROGR0000001171439160",  # Baie Lucas
+    "ign:PAIOROGR0000001171439161",  # le Galion
+    "ign:PAIOROGR0000001171440732",  # Plage à Fanfan
+    "ign:PAIOROGR0000001172058291",  # Plage à Fifi
+    "ign:PAIOROGR0000001172058313",  # Plage de Petite Rivière
+    "ign:PAIOROGR0000001172058315",  # Plage du Souffleur
+    "ign:PAIOROGR0000001271242423",  # Plage Jupate
+    "ign:PAIOROGR0000001271275017",  # Plage de l'Autre Bord
+    "ign:PAIOROGR0000001369864474",  # Kawana
+    "ign:PAIOROGR0000002101673554",  # Plage des Bébés
+    "ign:PAIOROGR0000002101787791",  # Plage de la Ferriere
+    "ign:PAIOROGR0000002201519575",  # Plage de la Chapelle
+    "ign:PAIOROGR0000002203866044",  # Plage de la Baie
+    "ign:PAIOROGR0000002203906119",  # Plage de Montal
+    "ign:PAIOROGR0000002203906120",  # Plage des Alizés
+    "ign:PAIOROGR0000002205623099",  # Plage de la Caye d'Argent
+    "ign:PAIOROGR0000002205708377",  # Plage de Grand-Bourg
+    "ign:PAIOROGR0000002209532571",  # Plage de Bas du Fort
+    "ign:PAIOROGR0000002223717854",  # Plage de la Française
+    "ign:PAIOROGR0000002330158082",  # Plage de la Saline
+    "ign:PAIOROGR0000002341953209",  # Plage de l'Anse Laborde
+    "ign:PAIOROGR0000002341953226",  # Plage des Dauphins
+    "ign:PAIOROGR0000002341953236",  # Plage de l'Anse Talisseronde
+    "ign:PAIOROGR0000002341953239",  # Plage de l'Anse Feuillère
+    "ign:PAIOROGR0000002341953242",  # Plage de Grande Anse
+    "ign:PAIOROGR0000002500239434",  # Pointe Faula
+    "osm:node/12222615171",  # Bouée de la zone de baignade plage
+    "osm:node/13873717803",  # Petite Anse
+    "osm:relation/14614364",  # Plage de l'Anse Rivière
+    "osm:relation/4055819",  # Les Trois Roches
+    "osm:relation/9574880",  # Plage des Grandes Cayes
+    "osm:way/1196098598",  # Plage du Cruckin
+    "osm:way/1302857742",  # Plage de Maréchal
+    "osm:way/136316760",  # Plage de Grand Cul-de-Sac
+    "osm:way/136316762",  # Plage de Petit Cul-de-Sac
+    "osm:way/18893856",  # Grande Plage
+    "osm:way/475876732",  # Plage de l'Anse Tabarin
+    "osm:way/480873469",  # Plage de Cosmy
+    "osm:way/481039982",  # Plage de l'Anse Bonneville
+    "osm:way/481041976",  # Plage de l'Anse Azerot
+    "osm:way/482242769",  # Plage de Baie Coco
+    "osm:way/482991934",  # Plage de la Petite Anse Macabou
+    "osm:way/483033029",  # Plage de l'Anse Mitan
+    "osm:way/483215640",  # Plage d'Anse Grosse Roche
+    "osm:way/483230029",  # Plage de l'Anse aux Bois
+    "osm:way/483230281",  # Plage de l'Anse Michel
+    "osm:way/483233147",  # Plage de l'Îlet Chevalier
+    "osm:way/483639033",  # Plage de la Cherry
+    "osm:way/485581693",  # Plage d'Anse La Balle
+    "osm:way/487931695",  # Plages des Galets
+    "osm:way/576075962",  # Grèves de Kerroc'h
+    "osm:way/645333835",  # Plage d'Antigues
+}
 SAME_NAME_KM = 1.5
 MERGE_KM = 0.2
 CLOSED_ACCESS = {"private", "no"}
@@ -320,10 +390,25 @@ def build_beaches(
     return sorted(beaches, key=lambda b: (slug(b["name"]), b["id"]))
 
 
+def set_exposures(
+    beaches: list[dict[str, Any]], coast_lines: list[list[tuple[float, float]]], reefs: list[dict[str, Any]]
+) -> None:
+    """Write ``exposure`` on the beaches by the sea whose water is told for sure (``tools/beach_exposure.py``)."""
+    by_the_sea = [b for b in beaches if b["water"] == "sea"]
+    asked = [
+        (*b["at"], FARTHER_SHORE_KM if f"{b['source']}:{b['ref']}" in SEA_FARTHER else SHORE_KM) for b in by_the_sea
+    ]
+    coast = [[(lon, lat) for lat, lon in line] for line in coast_lines]
+    for beach, exposure in zip(by_the_sea, exposures(asked, coast, reef_lines(reefs)), strict=True):
+        if exposure is not None and f"{beach['source']}:{beach['ref']}" not in CALM_ON_THE_PHOTOGRAPH:
+            beach["exposure"] = exposure
+
+
 def beach_record(beach: dict[str, Any]) -> dict[str, Any]:
+    exposure = {"exposure": beach["exposure"]} if "exposure" in beach else {}
     return {
-        "id": beach["id"], "name": beach["name"], "lat": round(beach["at"][0], 4),
-        "lon": round(beach["at"][1], 4), "water": beach["water"], "source": beach["source"], "ref": beach["ref"],
+        "id": beach["id"], "name": beach["name"], "lat": round(beach["at"][0], 4), "lon": round(beach["at"][1], 4),
+        "water": beach["water"], **exposure, "source": beach["source"], "ref": beach["ref"],
     }  # fmt: skip
 
 
@@ -516,7 +601,7 @@ def main(argv: Optional[list[str]] = None) -> None:
     ign_beach_data = wfs(WFS_BEACHES, cache, "ign-beaches", args.offline)
     ign_lift_data = wfs(WFS_LIFTS, cache, "ign-lifts", args.offline)
     ign_coast_data = wfs(WFS_COAST, cache, "ign-coast", args.offline)
-    queries = osm_queries()
+    queries = {**osm_queries(), "reefs": reefs_query(OSM_TIMEOUT_S)}
     if args.offline:
         missing = [
             n
@@ -534,12 +619,14 @@ def main(argv: Optional[list[str]] = None) -> None:
     osm_data_utc = min([a["osm3s"]["timestamp_osm_base"] for a in raw.values()] + outline_dates)
     ign_read_utc = min(ign_beach_data["timeStamp"], ign_lift_data["timeStamp"], ign_coast_data["timeStamp"])
 
-    beaches = build_beaches(
-        ign_beaches(ign_beach_data), osm_beaches(raw["beach"]["elements"]), lines_of(ign_coast_data["features"])
-    )
+    coast_lines = lines_of(ign_coast_data["features"])
+    beaches = build_beaches(ign_beaches(ign_beach_data), osm_beaches(raw["beach"]["elements"]), coast_lines)
+    set_exposures(beaches, coast_lines, raw["reefs"]["elements"])
     counts = {
         "ign": sum(1 for b in beaches if b["source"] == "ign"), "osm": sum(1 for b in beaches if b["source"] == "osm"),
         "sea": sum(1 for b in beaches if b["water"] == "sea"), "inland": sum(1 for b in beaches if b["water"] == "inland"),
+        "open": sum(1 for b in beaches if b.get("exposure") == "open"),
+        "sheltered": sum(1 for b in beaches if b.get("exposure") == "sheltered"),
     }  # fmt: skip
     write(args.beaches, {
         "osm_data_utc": osm_data_utc, "ign_read_utc": ign_read_utc, "count": len(beaches), "counts": counts,

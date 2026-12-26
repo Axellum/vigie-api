@@ -255,7 +255,12 @@ class ZoneDailyForecast(BaseModel):
     """Daily forecast of a watched zone of the compact snapshot. Every numeric field is ``None`` when the provider did not supply it."""
 
     date: str = Field(..., description="Local calendar day, ISO 8601 (YYYY-MM-DD)")
-    code: Optional[int] = Field(default=None, description="WMO weather code of the day (most severe)")
+    code: Optional[int] = Field(
+        default=None,
+        description="WMO weather code of the day: the most severe of its daytime hours, 8:00 to 20:00 local time (ADR 0127). A rain of "
+        "the night alone is in `rain_mm` and in the hours, not in this code. When a daytime hour is unknown: the code "
+        "the source itself gives for the day, else null. From MET Norway, the only one to start at the present hour, that of the hours left",
+    )
     tmin: Optional[float] = Field(default=None, description="Minimum temperature (deg C)")
     tmax: Optional[float] = Field(default=None, description="Maximum temperature (deg C)")
     rain_mm: Optional[float] = Field(default=None, ge=0.0, description="Daily precipitation total (mm)")
@@ -276,6 +281,14 @@ class ZoneDailyForecast(BaseModel):
     )
 
 
+class NightRain(BaseModel):
+    """The rain of one night, 20:00 to 8:00 local time: ``night_rain`` of a day of ``/v1/point``."""
+
+    rain_mm: float = Field(ge=0.0, description="Rain of the night (mm), without the hours of snow; of what is left of it once it has begun")
+    peak_mm_h: float = Field(ge=0.0, description="Rain of its wettest hour (mm)")
+    heavy: bool = Field(description="A heavy rain is forecast in the night: 2.5 mm or more in one hour, or 10 mm or more in all (ADR 0128)")
+
+
 class DailyForecast(ZoneDailyForecast):
     """Daily forecast of ``/v1/point``: the zone's, with the wind of the day worked out from its hours (kept out of the compact
     snapshot, whose budget it would exceed and whose display does not read it)."""
@@ -294,6 +307,17 @@ class DailyForecast(ZoneDailyForecast):
         description="Strongest hourly gust of the day (km/h). Ours, worked out from the hours of the forecast; unknown when fewer "
         "than 18 of the 24 hours have a gust",
     )
+    night_rain: Optional[NightRain] = Field(
+        default=None,
+        description="Rain of the night that follows the day, from 20:00 to 8:00 local time, worked out by Vigie from `rain_hourly`: the "
+        "code of the day is that of its daytime and does not show it (ADR 0128). With `compact=false` only, from today to the fifth day "
+        "after it; the key is left out when the night is unknown, never for a dry one",
+    )
+
+    @model_serializer(mode="wrap")
+    def _leave_out_an_unknown_night(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
+        """The answers that never tell the night (compact, ``/v1/points``) read as they always did."""
+        return _without_keys_when(handler(self), self.night_rain is None, "night_rain")
 
 
 class HourlyWeatherPoint(BaseModel):
