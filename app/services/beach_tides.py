@@ -163,17 +163,19 @@ def clear_cache() -> None:
         _kept = None
 
 
-_turn = asyncio.Lock()
+_running: Optional[asyncio.Task[tuple[bytes, str]]] = None
 
 
 async def ready() -> tuple[bytes, str]:
-    """The answer of now without blocking the loop: at most one request at a time takes a thread for it, the others wait without one (the
-    first after a start takes a few seconds, and the threads are those of every route)."""
+    """The answer of now without blocking the loop: the requests that come while it is worked out wait for the same thread (the first
+    after a start takes a few seconds, and the threads are those of every route). A request that gives up leaves the work to the others."""
+    global _running
     kept = _kept
     if kept is not None and kept[0] == int(clock.wall() // STEP_S):
         return kept[1]
-    async with _turn:
-        return await clock.run_blocking(answer)
+    if _running is None or _running.done() or _running.get_loop() is not asyncio.get_running_loop():
+        _running = asyncio.create_task(clock.run_blocking(answer))
+    return await asyncio.shield(_running)
 
 
 def answer() -> tuple[bytes, str]:

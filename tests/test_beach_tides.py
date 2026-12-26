@@ -63,8 +63,10 @@ def test_the_turns_are_those_of_the_tide_at_the_point(answer: dict, some: int) -
     for place_id, _, _, number in rows:
         place = places[place_id]
         single = tides.tides_at(place.lat, place.lon, answer["start_utc"], beach_tides.WINDOW_S / 86400, 60, NOW)
+        end = beach_tides.WINDOW_S // 60  # its own minute left out: a turn a few seconds after the window rounds to it
         expected = [[(e.time_utc - answer["start_utc"]) // 60, int(e.kind == "high")] for e in single.extremes]
-        given = [turn[:2] for turn in answer["curves"][number] if 0 <= turn[0] <= beach_tides.WINDOW_S // 60]
+        expected = [turn for turn in expected if turn[0] < end]
+        given = [turn[:2] for turn in answer["curves"][number] if 0 <= turn[0] < end]
         assert given == expected, place_id
 
 
@@ -73,6 +75,8 @@ def test_a_beach_of_a_lake_has_no_tide(answer: dict) -> None:
     rows = [number for place_id, *_, number in answer["beaches"] if place_id in inland]
     assert len(rows) > 100
     assert set(rows) == {None}
+    # a beach of the ocean more than a kilometre from the line of the IGN is not one of a lake
+    assert next(row[3] for row in answer["beaches"] if row[0] == "beach-grande-plage-de-gavres-0b6e") is not None
     assert sum(number is not None for *_, number in answer["beaches"]) > 3000
 
 
@@ -134,6 +138,42 @@ async def test_the_requests_that_wait_for_it_do_not_take_a_thread_each(monkeypat
     most = 0
     assert await beach_tides.ready() == (b"{}", "tag") and most == 0  # the answer kept takes none
     beach_tides.clear_cache()
+
+
+def test_a_request_that_gives_up_or_fails_leaves_the_others_their_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    started = 0
+
+    async def run_blocking(_: Callable[[], tuple[bytes, str]]) -> tuple[bytes, str]:
+        nonlocal started
+        started += 1
+        mine = started
+        await asyncio.sleep(0.01)
+        if mine == 2:
+            raise ValueError("outside the table")
+        return b"{}", f"tag {mine}"
+
+    async def one_loop() -> None:
+        first = asyncio.create_task(beach_tides.ready())
+        await asyncio.sleep(0)
+        first.cancel()
+        # The work of the request that gave up goes on: the three that come next wait for it, without a thread each.
+        assert await asyncio.gather(*(beach_tides.ready() for _ in range(3))) == [(b"{}", "tag 1")] * 3
+        assert first.cancelled()
+        with pytest.raises(ValueError):
+            await beach_tides.ready()
+        assert await beach_tides.ready() == (b"{}", "tag 3")
+        left = asyncio.create_task(beach_tides.ready())  # not done when its loop ends
+        await asyncio.sleep(0)
+        assert not left.done()
+
+    async def another_loop() -> None:
+        assert await beach_tides.ready() == (b"{}", "tag 5")
+
+    beach_tides.clear_cache()
+    monkeypatch.setattr(clock, "_wall", lambda: float(NOW))
+    monkeypatch.setattr(clock, "run_blocking", run_blocking)
+    asyncio.run(one_loop())
+    asyncio.run(another_loop())
 
 
 def test_a_time_outside_the_table_is_a_503(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:

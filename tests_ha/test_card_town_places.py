@@ -316,7 +316,7 @@ def test_the_sheet_of_a_beach_has_its_weather_its_sea_its_tide_its_uv_and_its_ba
 
 def test_the_sheet_of_a_beach_says_the_turns_of_its_pill_and_a_lake_has_neither_waves_nor_tide() -> None:
     point = SEA["point"]
-    turns = [{"t": SEA_NOW + h * 3600, "kind": k, "h": 1.0} for h, k in ((-5, "low"), (1, "high"), (7, "low"))]
+    turns = [{"t": SEA_NOW + h * 3600, "kind": k, "h": m} for h, k, m in ((-5, "low", -1.2), (1, "high", 1.4), (7, "low", -1.3))]
     words = text(render(town=beach(extra=SEA, turns=turns, sea=True), now_ms=SEA_NOW * 1000)["page"])
     offset = point["utc_offset_s"]
     assert f"Marée : PM {hm(SEA_NOW + 3600, offset)} · BM {hm(SEA_NOW + 7 * 3600, offset)} · coef." in words
@@ -326,6 +326,88 @@ def test_the_sheet_of_a_beach_says_the_turns_of_its_pill_and_a_lake_has_neither_
     # the French coefficient means nothing in the Mediterranean nor overseas
     nice = text(render(town={**beach(extra=SEA, turns=turns, sea=True), "lat": 43.69, "lon": 7.26}, now_ms=SEA_NOW * 1000)["page"])
     assert "Marée : PM" in nice and "coef." not in nice
+    # nor the hours, where the sea hardly moves: its pill has the flag alone
+    still = [{**turn, "h": turn["h"] / 20} for turn in turns]
+    weak = text(render(town={**beach(extra=SEA, turns=still, sea=True), "lat": 43.69, "lon": 7.26}, now_ms=SEA_NOW * 1000)["page"])
+    assert "Marée : faible" in weak and "PM" not in weak and "BM" not in weak and "Vagues" in weak
+
+
+OPENED = r"""
+  // From the answer of `vigie/card/town_places` to the sheets that open on its pills: the card alone, its map left out.
+  const card = Object.create(VigieCard.prototype);
+  let drawn = 0;
+  Object.assign(card, { _lang: 'fr', _page: 'map', _config: { type: 'custom:vigie-card', entry_id: i.entry, _pages: ['map'] }, _mapData: { spots: [] }, _places: { list: [] },
+    _saved: i.saved || [], _townsAttr: 'Weather: test.', _mapTowns() {}, _mapMineLayout() {}, _renderSoon() { drawn++; }, _render() {},
+    _hass: { callWS: async (m) => (m.type === 'vigie/card/town_places' ? i.answer : m.type === 'vigie/card/mountain' ? i.mountain : i.sea) } });
+  const c = makeContext('fr', true, 480, { point: null }, card._config), sheets = {}, credits = {};
+  const open = async (sel) => {
+    card._mapSel = sel;
+    const t = card._sheetPlace();
+    await card._fetchPlaceSheet(t);
+    return mapTownSheet(c, { ...t, weather: null, ...card._placeSheetOf(t, t.id) });
+  };
+  await card._fetchTownPlaces([-180, -85, 180, 85], ['ski_area', 'beach']);
+  for (const p of card._townPlaces.list) sheets[p.id] = await open({ kind: 'town', id: p.id, town: p });
+  credits.layer = card._pillsCredit(true); credits.off = card._pillsCredit(false);
+  drawn = 0;
+  await card._askOwnMarks();
+  const own = drawn;
+  credits.own = card._pillsCredit(false); credits.both = card._pillsCredit(true);
+  for (const p of card._saved) sheets[p.id] = await open({ kind: 'mine', id: p.id });
+  clearTimeout(card._townPlacesTimer);
+  for (const h of (card._placeSheetTimers || new Map()).values()) clearTimeout(h);
+  return { sheets, credits, own };
+"""
+ALL_FIELDS = [*FIELDS, "lifts", "drop_m", "snow_fill", "snow_top_cm", "tide"]
+# Low water two hours before the hour of the recorded sea, high four hours after it; then a sea that hardly moves.
+OPENED_TIDES = {"start_utc": SEA_NOW - 2 * 3600, "curves": [[[0, 0, -190], [360, 1, 190], [720, 0, -190]], [[0, 0, -6], [360, 1, 8], [720, 0, -7]]]}
+
+
+def opened(entry: str, places: list[list[Any]], tides: dict[str, Any] | None = OPENED_TIDES, **more: Any) -> dict[str, Any]:
+    """Another ``entry`` each time: what is read for a sheet is kept for every card of the page."""
+    answer = {"fields": ALL_FIELDS, "places": places, "count": len(places), "retry_s": None, "refresh_s": 10800, "tides": tides,
+              "snow_day": "2026-11-28", "attribution": "Tide: test."}  # fmt: skip
+    got = run(OPENED, {"now_ms": SEA_NOW * 1000, "entry": entry, "answer": answer, "sea": SEA, "mountain": MOUNTAIN, **more})
+    return {**got, "sheets": {key: text(page) for key, page in got["sheets"].items()}}
+
+
+def listed_beach(place_id: str, lat: float, lon: float, curve: int | None) -> list[Any]:
+    return [place_id, place_id, lat, lon, "beach", None, None, None, None, curve]
+
+
+def test_the_sheet_reads_the_answer_its_pill_is_drawn_from() -> None:
+    listed = [listed_beach("sea", 43.483, -1.559, 0), listed_beach("lake", 43.09, -0.05, None), listed_beach("nice", 43.69, 7.26, 1),
+              listed_beach("salines", 14.4, -60.88, 0), ["ski-chamonix-0c1d", "Chamonix", 45.96, 6.96, "ski_area", 5, 900, 0.6, 150, None]]  # fmt: skip
+    got = opened("e1", listed)["sheets"]
+    high, low = SEA_NOW + 4 * 3600, SEA_NOW + 10 * 3600
+    offset = SEA["point"]["utc_offset_s"]
+    assert f"Marée : PM {hm(high, offset)} · BM {hm(low, offset)} · coef." in got["sea"] and "Vagues" in got["sea"]
+    assert "Vagues" not in got["lake"] and "Marée" not in got["lake"] and "UV max" in got["lake"]
+    assert "Marée : faible" in got["nice"] and "PM" not in got["nice"] and "Vagues" in got["nice"]
+    # the hours of a beach of Martinique are those of its own clock, four hours behind UTC
+    assert f"Marée : PM {hm(high, -4 * 3600)} · BM {hm(low, -4 * 3600)}" in got["salines"] and "coef." not in got["salines"]
+    # the snow of the sheet says the day of its model
+    model = datetime.fromisoformat(SNOW["model_date"])
+    assert "en haut" in got["ski-chamonix-0c1d"] and f"({model.day} nov." in got["ski-chamonix-0c1d"]
+    # an answer without the tides (an older instance) does not say which beach is by the sea: the sheet keeps its sea and its tide
+    old = opened("e2", [listed_beach("sea", 43.483, -1.559, None)], tides=None)["sheets"]["sea"]
+    assert "Vagues" in old and "Marée : " in old
+
+
+def test_a_beach_of_the_users_own_is_on_the_lake_it_is_near() -> None:
+    def kept(place_id: str, lat: float, lon: float) -> dict[str, Any]:
+        return {"id": place_id, "name": place_id, "lat": lat, "lon": lon, "icon": "waves"}
+
+    lake = listed_beach("lake", 43.09, -0.05, None)
+    near = opened("e3", [lake], saved=[kept("mine", 43.095, -0.05)])  # 0.6 km from it
+    assert "Vagues" not in near["sheets"]["mine"] and "Marée" not in near["sheets"]["mine"]
+    # 3 km from it, the place may be by the sea and not in the list: nothing is taken away
+    assert "Vagues" in opened("e4", [lake], saved=[kept("mine", 43.117, -0.05)])["sheets"]["mine"]
+    sea = opened("e5", [listed_beach("sea", 43.483, -1.559, 0)], saved=[kept("mine", 43.493, -1.559)])
+    assert "Marée : PM" in sea["sheets"]["mine"]
+    # the page is drawn again once its tide is read: who it comes from is under the map, the layer of the towns on or off
+    assert sea["own"] == 1 and near["credits"]["own"] is None
+    assert sea["credits"] == {"layer": "Weather: test. Tide: test.", "off": None, "own": "Tide: test.", "both": "Weather: test. Tide: test."}
 
 
 def test_a_beach_without_a_surf_spot_near_has_no_button_and_says_while_its_sea_is_read() -> None:

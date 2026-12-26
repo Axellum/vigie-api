@@ -312,7 +312,7 @@ const TEXT = {
     mp_kind_beach: 'Plage', mp_kind_ski: 'Domaine skiable', mp_go_beach: 'Plage', mp_go_mountain: 'Montagne', mp_go_beach_about: 'Page Mer : {n}, à {km}&nbsp;km',
     mp_pl_high: 'haute {t}', mp_pl_low: 'basse {t}', mp_pl_rising: 'la mer monte, haute à {t}', mp_pl_falling: 'la mer descend, basse à {t}',
     mp_pl_snow: 'neige {d}', mp_pl_bare: 'sans neige', mp_pl_snow_said: 'neige au sommet {d}', mp_pl_bare_said: 'pas de neige au sommet',
-    mp_beach_loading: 'Lecture de la mer de cette plage\u2026', mp_ski_loading: 'Lecture des altitudes de ce domaine\u2026', mp_part_failed: 'Pas encore lu : nouvel essai dans une minute.',
+    mp_beach_weak: 'faible', mp_beach_loading: 'Lecture de la mer de cette plage\u2026', mp_ski_loading: 'Lecture des altitudes de ce domaine\u2026', mp_part_failed: 'Pas encore lu : nouvel essai dans une minute.',
     mp_uv_max: 'UV max {v}', mp_ski_top: 'Sommet', mp_ski_foot: 'Pied', mp_ski_snow: 'Neige : {top} en haut, {foot} en bas', mp_ski_snow_one: 'Neige : {v}',
     mp_ski_no_alt: 'Ce domaine n\u2019a pas d\u2019altitude connue.', mp_own_no_alt: 'Pas de domaine skiable connu à moins de {km} km : ni altitudes, ni neige.',
     mp_icon_adds: 'Plage ajoute la mer et la marée à sa fiche, Montagne les altitudes et la neige du domaine skiable proche.',
@@ -630,7 +630,7 @@ const TEXT = {
     mp_kind_beach: 'Beach', mp_kind_ski: 'Ski area', mp_go_beach: 'Beach', mp_go_mountain: 'Mountain', mp_go_beach_about: 'Sea page: {n}, {km}&nbsp;km away',
     mp_pl_high: 'high {t}', mp_pl_low: 'low {t}', mp_pl_rising: 'the tide is rising, high at {t}', mp_pl_falling: 'the tide is falling, low at {t}',
     mp_pl_snow: 'snow {d}', mp_pl_bare: 'no snow', mp_pl_snow_said: 'snow at the top {d}', mp_pl_bare_said: 'no snow at the top',
-    mp_beach_loading: 'Reading the sea of this beach\u2026', mp_ski_loading: 'Reading the altitudes of this ski area\u2026', mp_part_failed: 'Not read yet: trying again in a minute.',
+    mp_beach_weak: 'weak', mp_beach_loading: 'Reading the sea of this beach\u2026', mp_ski_loading: 'Reading the altitudes of this ski area\u2026', mp_part_failed: 'Not read yet: trying again in a minute.',
     mp_uv_max: 'UV max {v}', mp_ski_top: 'Top', mp_ski_foot: 'Foot', mp_ski_snow: 'Snow: {top} at the top, {foot} at the foot', mp_ski_snow_one: 'Snow: {v}',
     mp_ski_no_alt: 'This ski area has no known altitude.', mp_own_no_alt: 'No ski area known within {km} km: neither altitudes nor snow.',
     mp_icon_adds: 'Beach adds the sea and the tide to its sheet, Mountain the altitudes and the snow of the ski area nearby.',
@@ -8898,6 +8898,7 @@ const TOWN_PLACE_ORDER = { ski_area: 2e6, beach: 2e6 + 1 }; // after every town 
 // ski areas, the beaches), then the ski areas with the most lifts, then the biggest drop, then by name (vigie-web `byImportance`).
 const townsFirst = (a, b) => a.order - b.order || (b.lifts ?? -1) - (a.lifts ?? -1) || (b.drop ?? -1) - (a.drop ?? -1) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 const PLACE_SPOT_KM = 5, PLACE_BATHING_KM = 1; // the surf spot of a beach's Sea page; its bathing site (the integration's rule)
+const OWN_LAKE_KM = 1; // a beach of the user's own this near a beach of a lake or a river is on it; farther, it may be by the sea and not in the list
 const OWN_AREA_KM = 10; // a mountain of the user's own: the ski area of its name (30 km around, the integration's rule), else the nearest within this
 const placeSheetsKept = new Map(); // `entry|place`: { at, data, failed, name } of the sheet of a beach or a ski area, for every card of the page
 // How far apart two points are, km (a plane is near enough at a few kilometres).
@@ -9139,7 +9140,8 @@ function mapTownSheet(c, t) {
 // What a beach adds to its sheet: its sea now (the waves, the water), its next high and low waters (and the coefficient), its UV
 // of the day, read for its point as a point touched on the map is (`vigie/card/data_at`), and the quality of the bathing site a
 // kilometre away at most (the rule of the Sea page). The turns of the sea are those its pill is drawn from (`turns`) when they are
-// read; a beach of a lake or a river (`sea` false) has neither the waves nor the tide of the sea near it.
+// read; a beach of a lake or a river (`sea` false) has neither the waves nor the tide of the sea near it. Where the sea hardly moves
+// (its pill has the flag alone), that is said, and no hour.
 // Where the French coefficient means something: the Atlantic, Channel and North Sea coasts of mainland France (vigie-web
 // `showsFrenchCoefficient`); the API works it out for any point.
 const frenchCoefficient = (lat, lon) => lat >= 43.2 && lat <= 51.2 && lon >= -5.8 && lon <= 2.7 && !(lat > 49.95 && lon < 1.45) && !(lat < 43.36 && lon < -1.79);
@@ -9152,12 +9154,14 @@ function beachPart(c, t) {
   const turns = t.sea === false ? [] : t.turns ? t.turns.map((e) => ({ kind: e.kind, time_utc: e.t })) : Array.isArray(x.tides?.extremes) ? x.tides.extremes : [];
   const today = (x.point.daily || []).find((d) => d && d.date === tc.dayKey(tc.now));
   if (num(today?.uv_max)) sea.push(c.t('mp_uv_max', { v: c.fmt(today.uv_max) }));
-  const next = ['high', 'low'].map((k) => turns.find((e) => e && e.kind === k && num(e.time_utc) && e.time_utc > tc.now))
+  const weak = t.sea !== false && !!t.turns && portNow(t.turns, tc.now)?.range < HARDLY_ANY_M;
+  const next = weak ? [] : ['high', 'low'].map((k) => turns.find((e) => e && e.kind === k && num(e.time_utc) && e.time_utc > tc.now))
     .filter(Boolean).sort((a, b) => a.time_utc - b.time_utc);
   const tide = next.map((e) => `${c.t(e.kind === 'high' ? 'high_short' : 'low_short')} <b>${hours.hm(e.time_utc)}</b>`);
   const coef = (frenchCoefficient(t.lat, t.lon) && Array.isArray(x.tides?.coefficients_estimated) ? x.tides.coefficients_estimated : []).filter((k) => num(k.brest_high_water_utc) && num(k.value))
     .sort((a, b) => Math.abs(a.brest_high_water_utc - tc.now) - Math.abs(b.brest_high_water_utc - tc.now))[0];
   if (tide.length && coef) tide.push(c.t('coef', { c: coef.value }));
+  if (weak) tide.push(`<b>${c.t('mp_beach_weak')}</b>`);
   return (sea.length ? `<div class="fpart">${sea.join(' · ')}</div>` : '') + (tide.length ? `<div class="fpart">${c.t('tide')}${sep}${tide.join(' · ')}</div>` : '') + quality;
 }
 // What a ski area adds to its sheet: its altitudes (the highest and the lowest end of its lifts) with the temperature now at each,
@@ -11554,15 +11558,19 @@ class VigieCard extends HTMLElement {
       }
       if (!answer || !Array.isArray(answer.places) || num(answer.retry_s)) continue; // asked again a minute later
       const near = nearestWithin(townPlacesOf(answer), p, PLACE_SPOT_KM);
-      marks.set(key, { tide: near?.tide || null, sea: near?.sea || null, snow: near?.snow ? { ...near.snow, top: null } : null, credit: near && typeof answer.attribution === 'string' ? answer.attribution : null });
+      marks.set(key, { tide: near?.tide || null, sea: near?.sea || (near?.sea === false && near.km <= OWN_LAKE_KM ? false : null), snow: near?.snow ? { ...near.snow, top: null } : null, credit: near && typeof answer.attribution === 'string' ? answer.attribution : null });
       asks.set(key, Date.now() + 1000 * (num(answer.refresh_s) ? clamp(answer.refresh_s, 60, 86400) : 86400));
-      if (this._page === 'map') this._mapMineLayout();
+      if (this._page === 'map') { this._mapMineLayout(); this._renderSoon(); } // its credit, and its sheet when it is open
     }
   }
   // Who the tides and the snow of the user's own places come from: drawn at any zoom, with the layer of the towns or without it.
   _ownMarksCredits() {
     const marks = savedOf(this._saved).filter(savedKind).map((p) => this._placeMarks?.get(ownMarkKey(p)));
     return marks.filter((m) => m && (m.tide || m.snow)).map((m) => m.credit);
+  }
+  // The credits of what the pills show: the towns and the places of the list while their layer is `drawn`, and the user's own places.
+  _pillsCredit(drawn) {
+    return [...new Set([...(drawn ? [this._townsAttr, this._placesAttr] : []), ...this._ownMarksCredits()])].filter(Boolean).join(' ') || null;
   }
   // A double click, a long press or a right click on the map: the weather of that point, in its sheet.
   _mapPick(lngLat) {
@@ -13637,7 +13645,7 @@ class VigieCard extends HTMLElement {
       c.townMoment = this._momentNow();
       c.townsAvailable = !this._townsOff;
       c.townsPaused = !!this._townsPaused;
-      c.townsAttribution = [...new Set([...(c.mapDrawn.towns ? [this._townsAttr, this._placesAttr] : []), ...this._ownMarksCredits()])].filter(Boolean).join(' ') || null;
+      c.townsAttribution = this._pillsCredit(c.mapDrawn.towns);
       const f = this._flowState, w = this._windState;
       c.flowOff = !!this._flowOff; c.windOff = !!this._windOff;
       c.flow = { status: !f || f.status === 'idle' || (f.status === 'loading' && !f.field) ? 'loading' : f.field ? 'ok' : f.status, valid: f?.field?.valid_utc, stale: !!f?.field?.stale };

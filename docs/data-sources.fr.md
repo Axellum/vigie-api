@@ -926,7 +926,7 @@ WFS de la Géoplateforme), complétées par les `natural=beach` nommées d'**Ope
 tronçon entier de côte que la BD TOPO range comme une plage (« Côte d'Opale », « Plages du Débarquement »), sont écartés. Seuls les territoires que la BD TOPO
 couvre sont gardés (France métropolitaine avec la Corse, Antilles françaises, Guyane, La Réunion, Mayotte, Saint-Pierre-et-Miquelon).
 `water` vaut `sea` à moins de 1 km de la limite terre-mer de l'IGN aux plus hautes eaux (`limite_terre_mer` de niveau `Plus hautes eaux`), `inland`
-sinon. Ces distances sont des réglages à nous.
+sinon ; la Grande plage de Gâvres, un peu plus loin, est mise à `sea` à la main. Ces distances sont des réglages à nous.
 
 **Domaines skiables** : les `landuse=winter_sports` nommés d'OpenStreetMap avec un contour (une voie ou un multipolygone). Les remontées en service de la
 BD TOPO (`transport_par_cable` : téléskis, télésièges, télécabines et téléphériques, autres remontées et tapis roulants ; pas les câbles de marchandises

@@ -989,7 +989,7 @@ WFS of the Géoplateforme), completed by the named `natural=beach` of **OpenStre
 stretch of coast that the BD TOPO files as a beach ("Côte d'Opale", "Plages du Débarquement"), are left out. Only the territories the BD TOPO
 covers are kept (metropolitan France with Corsica, the French West Indies, French Guiana, La Réunion, Mayotte, Saint-Pierre-et-Miquelon).
 `water` is `sea` within 1 km of the IGN's land and sea limit at high water (`limite_terre_mer` of level `Plus hautes eaux`), `inland`
-otherwise. These distances are settings of ours.
+otherwise; the Grande plage of Gâvres, a little farther, is set to `sea` by hand. These distances are settings of ours.
 
 **Ski areas**: the named `landuse=winter_sports` of OpenStreetMap with an outline (a way or a multipolygon). The lifts in service of the
 BD TOPO (`transport_par_cable`: drag lifts, chairlifts, gondolas and cable cars, other lifts and moving carpets; not the cables for goods
