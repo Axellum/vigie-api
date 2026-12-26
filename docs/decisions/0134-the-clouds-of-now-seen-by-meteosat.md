@@ -25,10 +25,22 @@ classes, those of the icons (under 20 %, 20 to 79 %, 80 % and more).
   Fading it to nothing at 4 hours leaves 0.1 %, and the error in 3 hours goes from 23.7 to 22.1, but the icon is right a little less often then (59.3 % against 60.7 %): the price of having no jump. The two last weights were set by hand, not learned.
 - Two of 1,595 images came without a single cloud, between two others at more than 90 %. The clearest true one had 16 %.
 - The gain now is 28 % of the error (95 % interval 22 to 34), 42 % by day and 20 % by night.
-- **By night the image is wrong more often than the forecast when it shows a clear or broken sky under an overcast forecast** (added on 2026-12-27, once this was looked at apart: low clouds are as warm as the ground).
-  Forecast of 80 % or more and image under 20 %, error of the forecast and of the image: 41.6 and 52.0 with the sun more than 18 degrees down (999 pairs), 43.7 and 50.2 from 6 degrees under the horizon to
-  the horizon (224), 52.7 and 40.2 from there to 5 degrees (124), 78 and 15 above 10 degrees (393). When the image adds clouds it is the better one at every hour. Keeping the forecast there while the sun is down
-  (point 10), on the 33,667 pairs that have the four hours:
+- **By night the forecast is the better one where it says overcast and the image does not** (added on 2026-12-27, once this was looked at apart: low clouds are as warm as the ground).
+  Error where the forecast has 80 % of clouds or more and the image less than 80 %, by height of the sun:
+
+| Sun | Pairs | Forecast | Image |
+|---|---:|---:|---:|
+| Under the horizon, all | 2,798 | 30.8 | 47.1 |
+| - more than 18 degrees under | 2,072 | 31.3 | 46.7 |
+| - 18 to 12 degrees under | 81 | 48.0 | 39.9 |
+| - 12 to 6 degrees under | 156 | 25.2 | 59.7 |
+| - 6 degrees under to the horizon | 489 | 27.6 | 46.2 |
+| 0 to 5 degrees up | 244 | 35.0 | 40.6 |
+| 5 to 10 degrees up | 162 | 41.0 | 39.6 |
+| Higher | 868 | 59.3 | 24.0 |
+
+  Under the horizon the forecast is better by 16 points (95 % interval by days 6 to 25). With the image under 20 % alone, the difference (41.6 and 52.2) is not certain. The other way round, when the image adds
+  clouds, it is the better one by night (46.5 and 14.8) as by day (44.3 and 15.0). Keeping the forecast there while the sun is down (point 10), on the 33,667 pairs that have the four hours:
 
 | Error / same sky, now | Forecast served | Image | Image, with point 10 |
 |---|---:|---:|---:|
@@ -68,7 +80,8 @@ The forecast compared is ARPEGE, read as it was published then. The stations are
 9. **Two switches**, read at start: `VIGIE_CLOUD_IMAGE=1` puts the image in the answers; `VIGIE_CLOUD_IMAGE_SHADOW=1` stores the difference and shows nothing. With neither, nothing is read
    and the answers are, byte for byte, those of before.
 10. **By night the image does not clear an overcast sky**: with the sun under the horizon, where the hour in progress of the forecast has 80 % of clouds or more (or, without an hour, where the weather of now is overcast) and the image
-   less than 80 %, the answer stays the forecast's, for the four hours. The image still adds the clouds the forecast lacks. At sunset and at sunrise the sky of such a place can change at once.
+   less than 80 %, the answer stays the forecast's, for the four hours. The image still adds the clouds the forecast lacks. The sky of such a place can change at once, at sunset, at sunrise, and
+   at a round hour of the night when the forecast goes over or under 80 %. The shadow does not see that: it compares the hours of one answer.
 
 ## How it will be judged, written before the first file
 
