@@ -5,13 +5,13 @@ the read of the models for a place, and the way into what is served:
 
 - the hours of the two days are the mean, in every answer, compact or not; the lowest and the highest of the day are those of its hours;
 - the passage takes ``SEAM_FADE_HOURS`` hours on each side: the first hours of the first day come from Météo-France's models, the first hours after
-  the second day go back to the forecast served there. Both seams are listed in ``seams_utc`` of ``temp_hourly``;
+  the second day go back to the forecast served there, and the lowest and the highest of that later day follow them. Both seams are listed in ``seams_utc`` of ``temp_hourly``;
 - the felt temperature moves by as much as the temperature; the dew point stays, and is never above the temperature.
 
 **Both days in full, or nothing changes**: an hour that one of the four models lacks, a height that is unknown, an instance that does not answer, a
 day out of the season, and what was served until then is served.
 
-What does not change: today, tomorrow (the trial misses more mild afternoons there), the days after, everything but the temperature, places out of
+What does not change: today, tomorrow (the trial misses more mild afternoons there), the days after but for that passage, everything but the temperature, places out of
 France, an altitude asked by the caller.
 """
 
@@ -194,6 +194,12 @@ def with_mean_temperature(
             if last + k * _H in served:
                 told[last + k * _H] = round(served[last + k * _H] + (told[last] - served[last]) * (SEAM_FADE_HOURS - k) / SEAM_FADE_HOURS, 1)
         seams.append(last)
+        # The day after the two has its first hours moved: its lowest and highest follow them when its 24 hours are known.
+        after = range(last + _H, last + 25 * _H, _H)
+        if all(t in served for t in after):
+            moved = [told.get(t, served[t]) for t in after]
+            date = datetime.fromtimestamp(after.start + offset, tz=timezone.utc).date().isoformat()
+            lowest_highest[date] = (min(moved), max(moved))
 
     def of(point: Any) -> Any:
         if not isinstance(point, HourlyWeatherPoint) or point.time_utc not in told or point.temp_c is None:

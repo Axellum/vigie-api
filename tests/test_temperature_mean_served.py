@@ -12,7 +12,6 @@ from typing import Any, Callable, Optional
 import httpx
 import pytest
 
-from app import clock
 from app.attribution import CREDITS
 from app.models.schemas import DeviceType
 from app.services import temperature_mean as tm
@@ -26,7 +25,7 @@ from app.services.temperature_mean_served import (
 )
 from tests import test_rain_mean_served as rain
 from tests.helpers import SimClock
-from tests.test_rain_mean_served import LYON, MIDNIGHT, NOW, OFFSET, TURIN, date, hours_of, label, point_of
+from tests.test_rain_mean_served import LYON, TURIN, date, hours_of, label, point_of
 
 CREDIT = CREDITS["temperature_of_several_models"].text
 Temperature = Callable[[int, int], float]  # (days after today, local hour) -> degrees
@@ -56,13 +55,13 @@ class World(rain.World):
         out: list[Optional[float]] = []
         for text in labels:
             t = self._time(text)
-            day, hour = (t - MIDNIGHT) // 86400, (t - MIDNIGHT) % 86400 // 3600
+            day, hour = (t - rain.MIDNIGHT) // 86400, (t - rain.MIDNIGHT) % 86400 // 3600
             out.append(None if (model, day, hour) in self.no_hour else of(day, hour))
         return out
 
     @staticmethod
     def _time(text: str) -> int:
-        return int(datetime.fromisoformat(text).replace(tzinfo=timezone.utc).timestamp()) - OFFSET
+        return int(datetime.fromisoformat(text).replace(tzinfo=timezone.utc).timestamp()) - rain.OFFSET
 
     def _with(self, answer: httpx.Response, model: str, of: Temperature, height: Optional[float]) -> httpx.Response:
         payload = answer.json()
@@ -84,11 +83,11 @@ class World(rain.World):
         return answer if "models" in request.url.params else self._with(answer, "best_match", self.best_c, 200.0)
 
     def temperatures(self) -> dict[str, Any]:
-        labels = [label(t) for t in range(MIDNIGHT, MIDNIGHT + 5 * 86400, 3600)]
+        labels = [label(t) for t in range(rain.MIDNIGHT, rain.MIDNIGHT + 5 * 86400, 3600)]
         hourly: dict[str, Any] = {"time": labels}
         for model in WORLD:
             hourly[f"temperature_2m_{model}"] = self._said(model, self.others_c[model], labels)
-        return {"utc_offset_seconds": OFFSET, "elevation": self.height, "hourly": hourly}
+        return {"utc_offset_seconds": rain.OFFSET, "elevation": self.height, "hourly": hourly}
 
     def reads(self) -> int:
         return sum(request.url.params.get("models") == MODELS for request in self.open_meteo.requests)
@@ -140,17 +139,17 @@ async def test_the_two_days_are_the_mean_and_tomorrow_is_not(switched_on: SimClo
     assert curve(point, 3) == [13.0] * 15 + [14.0] * 9
     # Back to ``best_match`` (11) in six hours.
     assert curve(point, 4) == [13.5, 13.0, 12.5, 12.0, 11.5, *[11.0] * 19]
-    assert point.temp_hourly.seams_utc == [MIDNIGHT + 2 * 86400 - 3600, MIDNIGHT + 4 * 86400 - 3600]
+    assert point.temp_hourly.seams_utc == [rain.MIDNIGHT + 2 * 86400 - 3600, rain.MIDNIGHT + 4 * 86400 - 3600]
     assert [(day.tmin, day.tmax) for day in point.daily[2:4]] == [(10.5, 14.0), (13.0, 14.0)]
     assert CREDIT in point.weather_attribution
     # Today, tomorrow, the later days and everything but the temperature stay.
     after = shown(point)
-    assert [after["daily"][n] for n in (0, 1, 4, 5)] == [before["daily"][n] for n in (0, 1, 4, 5)]
-    for n in (2, 3):
+    assert [after["daily"][n] for n in (0, 1, 5, 6)] == [before["daily"][n] for n in (0, 1, 5, 6)]
+    for n in (2, 3, 4):
         assert {**after["daily"][n], "tmin": 0, "tmax": 0} == {**before["daily"][n], "tmin": 0, "tmax": 0}
     warm = {"temp_c": 0, "feels_like_c": 0, "dew_point_c": 0}
     for old, new in zip(before["hourly"], after["hourly"], strict=True):
-        assert (new == old) if new["time_utc"] < MIDNIGHT + 2 * 86400 else ({**new, **warm} == {**old, **warm})
+        assert (new == old) if new["time_utc"] < rain.MIDNIGHT + 2 * 86400 else ({**new, **warm} == {**old, **warm})
 
 
 async def test_the_hours_and_the_curve_say_the_same(switched_on: SimClock, tmp_path: Path) -> None:
@@ -160,7 +159,7 @@ async def test_the_hours_and_the_curve_say_the_same(switched_on: SimClock, tmp_p
     for hour in point.hourly:
         assert hour.temp_c == told[hour.time_utc]
         assert hour.dew_point_c <= hour.temp_c and hour.feels_like_c == pytest.approx(hour.temp_c - 2, abs=0.11)
-    steps = [h for h in point.medium_hourly if h.time_utc < MIDNIGHT + 4 * 86400]
+    steps = [h for h in point.medium_hourly if h.time_utc < rain.MIDNIGHT + 4 * 86400]
     assert steps and all(hour.temp_c == told[hour.time_utc] for hour in steps)
     for n in (2, 3):
         assert (point.daily[n].tmin, point.daily[n].tmax) == (min(curve(point, n)), max(curve(point, n)))
@@ -174,7 +173,7 @@ async def test_a_compact_answer_has_the_same_days(switched_on: SimClock, tmp_pat
 
 async def test_a_colder_mean_takes_the_dew_point_down(switched_on: SimClock, tmp_path: Path) -> None:
     point = await point_of(World(**{model: flat(2.0) for model in WORLD}), tmp_path)
-    noon = next(hour for hour in point.hourly if hour.time_utc == MIDNIGHT + 2 * 86400 + 12 * 3600)
+    noon = next(hour for hour in point.hourly if hour.time_utc == rain.MIDNIGHT + 2 * 86400 + 12 * 3600)
     assert (noon.temp_c, noon.dew_point_c) == (4.0, 4.0)
 
 
@@ -219,17 +218,63 @@ async def test_a_source_that_fails_leaves_what_was_served(
     assert None not in after["temp_hourly"]["temp_c"][:100]
 
 
-async def test_an_instance_that_stops_answering_keeps_the_mean_six_hours_then_gives_way(switched_on: SimClock, tmp_path: Path) -> None:
+def set_time(clock: SimClock, patch: pytest.MonkeyPatch, local: str, offset: int = 7200) -> None:
+    """The clock and what the two servers say, moved forward to a local time."""
+    now = int(datetime.fromisoformat(local).replace(tzinfo=timezone.utc).timestamp()) - offset
+    clock.advance(now - SimClock.EPOCH - clock.now)
+    patch.setattr(rain, "OFFSET", offset)
+    patch.setattr(rain, "NOW", now)
+    patch.setattr(rain, "MIDNIGHT", (now + offset) // 86400 * 86400 - offset)
+
+
+async def test_an_instance_that_stops_answering_keeps_the_mean_six_hours_then_gives_way(
+    switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     world = World()
     service = world.service(tmp_path)
-    assert curve(await service.build_point_response(*LYON, device_type=DeviceType.WEB, compact=False), 2)[12] == 13.0
-    world.refuse_temperature = True
-    switched_on.advance(3 * 3600)
-    assert curve(await service.build_point_response(*LYON, device_type=DeviceType.WEB, compact=False), 2)[12] == 13.0
-    switched_on.advance(4 * 3600)
-    point = await service.build_point_response(*LYON, device_type=DeviceType.WEB, compact=False)
-    assert CREDIT not in point.weather_attribution and 13.0 not in point.temp_hourly.temp_c
-    assert None not in point.temp_hourly.temp_c[:100]
+    said = []
+    for local in ("08:10", "13:50", "14:30"):
+        set_time(switched_on, monkeypatch, f"2026-10-15T{local}")
+        point = await service.build_point_response(*LYON, device_type=DeviceType.WEB, compact=False)
+        said.append((curve(point, 3)[12], CREDIT in point.weather_attribution))
+        assert None not in curve(point, 2) + curve(point, 3)
+        world.refuse_temperature = True
+    assert said == [(13.0, True), (13.0, True), (11.0, False)]
+
+
+@pytest.mark.parametrize("compact", [False, True])
+@pytest.mark.parametrize(
+    ("local", "offset"),
+    [("2026-10-16T00:40", 7200), ("2026-10-16T06:10", 7200), ("2026-10-16T23:30", 7200), ("2026-12-26T00:40", 3600), ("2026-12-26T23:30", 3600)],
+)
+async def test_the_two_days_are_local_ones_at_any_hour(
+    switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, local: str, offset: int, compact: bool
+) -> None:
+    set_time(switched_on, monkeypatch, local, offset)
+    point = await point_of(World(best=flat(10.0)), tmp_path, compact=compact)
+    assert [day.date for day in point.daily[2:4]] == [date(2), date(3)]
+    assert [(day.tmin, day.tmax) for day in point.daily[2:4]] == [(10.5, 13.0), (13.0, 13.0)]
+    if not compact:
+        assert curve(point, 1) == [10.0] * 24 and curve(point, 2)[5:] == [13.0] * 19 and curve(point, 3) == [13.0] * 24
+        assert curve(point, 4) == [12.5, 12.0, 11.5, 11.0, 10.5, *[10.0] * 19]
+
+
+async def test_an_answer_read_before_midnight_still_does_after_it(switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    world = World()
+    service = world.service(tmp_path)
+    for local in ("2026-12-26T23:40", "2026-12-27T00:20"):
+        set_time(switched_on, monkeypatch, local, 3600)
+        point = await service.build_point_response(*LYON, device_type=DeviceType.WEB, compact=False)
+        assert curve(point, 2)[5:] == [13.0] * 19 and curve(point, 3) == [13.0] * 24
+    assert world.reads() == 1
+
+
+async def test_the_day_after_the_two_follows_its_hours(switched_on: SimClock, tmp_path: Path) -> None:
+    """``best_match`` alone sees the cold come at the end of the third day: its first hours are moved, and so is the lowest of the day."""
+    world = World(best=lambda day, hour: 1.0 + hour / 8 if (day, hour) >= (3, 18) else 11.0)
+    point = await point_of(world, tmp_path)
+    hours = curve(point, 4)
+    assert hours[0] > 5 and (point.daily[4].tmin, point.daily[4].tmax) == (min(hours), max(hours))
 
 
 @pytest.mark.parametrize(
@@ -291,7 +336,11 @@ async def test_one_read_an_hour_for_a_cell(switched_on: SimClock, tmp_path: Path
         await service.build_point_response(*LYON, device_type=DeviceType.WEB, compact=False)
         await service.build_points_response([LYON], hours=72)
     assert world.reads() == 1
-    assert clock.wall() >= NOW and date(2) == "2026-10-16"
+    # Another place of the same cell, and the node that is asked.
+    await service.build_point_response(45.77, 4.86, device_type=DeviceType.WEB, compact=False)
+    assert world.reads() == 1
+    asked = next(request.url.params for request in world.open_meteo.requests if request.url.params.get("models") == MODELS)
+    assert dict(asked) == temperature_mean_params(45.75, 4.85)
 
 
 @pytest.mark.parametrize(
@@ -307,7 +356,7 @@ async def test_one_read_an_hour_for_a_cell(switched_on: SimClock, tmp_path: Path
 )
 def test_an_answer_that_cannot_be_used_is_refused(spoil: Callable[[dict[str, Any]], Any]) -> None:
     good = World().temperatures()
-    day = range(MIDNIGHT, MIDNIGHT + 86400, 3600)
+    day = range(rain.MIDNIGHT, rain.MIDNIGHT + 86400, 3600)
     assert parse_temperature_mean(good, 0.0).of("ecmwf_ifs", day) == [14.0] * 24
     with pytest.raises(ValueError):
         parse_temperature_mean(spoil(good), 0.0)

@@ -1953,7 +1953,7 @@ class AggregatorService:
     async def _temperatures_of_models(self, lat: float, lon: float) -> Optional[TemperaturesOfModels]:
         """What the models of the mean say of the temperature of a place of France (ADR 0129); ``None`` elsewhere, when it is switched off and out
         of its season (nothing is asked then)."""
-        if self.temperature_mean is None or not temperature_mean_days(clock.wall(), 0):
+        if self.temperature_mean is None or not temperature_mean_days(clock.wall(), 7200):  # summer time at both ends of the season
             return None
         if "FR" not in self.vigilances.countries.countries_for_point(lat, lon):
             return None
