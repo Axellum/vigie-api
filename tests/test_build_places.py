@@ -155,7 +155,7 @@ def test_a_bathing_site_the_file_puts_far_from_its_commune_is_put_back() -> None
     """Pors Don of Ploubazlanec, whose position in the file is 35 km away by Ploumanac'h."""
     (ref, (at, near)), = tool.MOVED.items()
     commune, number = ref.split("/")
-    row = {**bathing_row(int(number), "PORS DON", 48.8289, -3.4954, department="22"), "code_geographique": commune}
+    row = {**bathing_row(int(number), "PORS DON", 48.8289, -3.4954, department="22"), "code_geographique": commune}  # vie-privee-ok
     fresh = tool.read_bathing([row])
     assert [(site["ref"], site["at"]) for site in fresh] == [(ref, at)]
     old = {"places": [{"type": "bathing", "ref": ref, "near": "Ploumanac'h"}]}

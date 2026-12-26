@@ -82,7 +82,7 @@ OVERSEAS_BBOXES = {
 # Bathing sites the file puts far from their commune, by ``ref``: where they are and the locality beside. Only one a source places for sure:
 # Pors Don of Ploubazlanec, put 35 km away by Ploumanac'h, is the "Grève de Porz Don" of the commune in the IGN's BD TOPO
 # (``PAIOROGR0000000336503641``, a beach of ``app/data/beaches.json.gz``).
-MOVED = {"22210/771": ((48.7934, -3.0234), "Ploubazlanec")}
+MOVED = {"22210/771": ((48.7934, -3.0234), "Ploubazlanec")}  # vie-privee-ok: a public beach
 COAST_KM = 2.0
 PORT_MERGE_KM = 1.5
 SAME_NAME_KM = 1.0  # two ports of the same name closer than this are one
