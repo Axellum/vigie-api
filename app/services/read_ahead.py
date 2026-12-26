@@ -26,6 +26,7 @@ class ReadAhead(ABC):
 
     about = "learned rain"
     what = ""  # what a failure leaves unread, for the log
+    where = ", in shadow"  # empty for what answers use
 
     def __init__(self) -> None:
         self._failed: dict[Hashable, tuple[int, float]] = {}  # how many times, and not to be asked again before
@@ -73,6 +74,6 @@ class ReadAhead(ABC):
             except Exception as error:  # an experiment never stops the API (rule 3)
                 said = self.redact(f"{type(error).__name__}: {error}")
                 if said != self._error:  # said once, not at each try
-                    logger.warning("%s, in shadow: %s was not read (%s)", self.about, self.what, said)
+                    logger.warning("%s%s: %s was not read (%s)", self.about, self.where, self.what, said)
                 self._error = said
             await asyncio.sleep(CHECK_EVERY_S)

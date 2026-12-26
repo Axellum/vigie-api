@@ -241,7 +241,8 @@ class CurrentWeather(BaseModel):
         "the place sets the "
         "intensity of the model's rain (61, 63, 65) or showers (80, 81, 82), and turns its drizzle (51 to 55) into rain at a "
         "moderate or heavy rate (slight below 2 mm/h, heavy from 8); no rain now with no rain measured within 1 km turns a "
-        "code of rain (61 to 65, 80 to 82) into 3 (overcast); `model_weather_code` then keeps the model's code",
+        "code of rain (61 to 65, 80 to 82) into 3 (overcast); `model_weather_code` then keeps the model's code. In metropolitan France, on an instance that reads the clouds Meteosat sees "
+        "(ADR 0134), a sky without rain nor fog (0 to 3) follows the image when it is dry around, and `model_weather_code` stays null",
     )
     model_weather_code: Optional[int] = Field(
         default=None,
@@ -362,7 +363,7 @@ class HourlyWeatherPoint(BaseModel):
     wind_deg: Optional[int] = Field(default=None, ge=0, le=360, description="Wind direction at 10 m (degrees)")
     cloud_cover_pct: Optional[int] = Field(default=None, ge=0, le=100, description="Total cloud cover (%)")
     cloud_low_pct: Optional[int] = Field(default=None, ge=0, le=100, description="Low-level cloud cover (%)")
-    cloud_mid_pct: Optional[int] = Field(default=None, ge=0, le=100, description="Mid-level cloud cover (%)")
+    cloud_mid_pct: Optional[int] = Field(default=None, ge=0, le=100, description="Mid-level cloud cover (%). Where the clouds of now follow the image of Meteosat (ADR 0134), what the image adds is put here: its height is not known")
     cloud_high_pct: Optional[int] = Field(default=None, ge=0, le=100, description="High-level cloud cover (%)")
     pressure_hpa: Optional[float] = Field(default=None, ge=0.0, description="Mean sea-level pressure (hPa)")
     uv_index: Optional[float] = Field(
@@ -450,7 +451,7 @@ class SkyHourly(BaseModel):
     start_utc: int = Field(description="Start of the first hour (UTC epoch seconds): the hour in progress")
     interval_minutes: int = Field(default=60, description="Length of a step (minutes)")
     cloud_low_pct: list[Optional[int]] = Field(description="Low-level cloud cover (%) of each step, 336 at most")
-    cloud_mid_pct: list[Optional[int]] = Field(description="Mid-level cloud cover (%) of each step")
+    cloud_mid_pct: list[Optional[int]] = Field(description="Mid-level cloud cover (%) of each step; what the image of Meteosat adds is put here, its height not being known (ADR 0134)")
     cloud_high_pct: list[Optional[int]] = Field(description="High-level cloud cover (%) of each step")
     shortwave_wm2: list[Optional[int]] = Field(
         description="Mean shortwave solar radiation on a horizontal surface over each step (W/m2), 0 at night",

@@ -470,7 +470,7 @@ FOR_ITS_CALLER = {
 # and MET Norway, the fallback of who has no share left: its only limit is of a second, over before the next request of anybody.
 FOR_EVERYONE = {
     "candhis_tr", "coops_sea_level", "dmi_sea_level", "dmi_stations", "dwd_lightning", "dwd_rain_forecast", "dwd_stations", "eccc_alerts",
-    "eccc_swob", "ecmwf_opendata", "fmi_sea_level", "fmi_stations", "geosphere_tawes", "geosphere_warnings", "kartverket_sea_level",
+    "eccc_swob", "ecmwf_opendata", "eumetsat_cloud_mask", "fmi_sea_level", "fmi_stations", "geosphere_tawes", "geosphere_warnings", "kartverket_sea_level",
     "knmi_stations", "knmi_warnings", "met_norway_fallback", "meteofrance_bra", "meteofrance_buoys", "meteofrance_cloud_field",
     "meteofrance_forests", "meteofrance_lightning", "meteofrance_obs", "meteofrance_radar", "meteofrance_rain_field",
     "meteofrance_rain_nowcast", "meteofrance_uv", "meteofrance_vigilance", "meteofrance_vigilance_overseas", "meteofrance_wind_field",

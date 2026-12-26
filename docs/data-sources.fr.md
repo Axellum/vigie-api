@@ -660,6 +660,18 @@ Stocker une exécution efface les exécutions plus anciennes de plus de 120 jour
 les 12 semaines au plus de la phase fantôme de l'ADR 0011 et le temps de la noter.
 
 
+## Nuages vus par Meteosat (éteint par défaut)
+
+`VIGIE_CLOUD_IMAGE=1` les met dans le ciel de maintenant et des heures suivantes en France métropolitaine, `VIGIE_CLOUD_IMAGE_SHADOW=1` garde l'écart à 117 stations et ne montre rien
+([ADR 0134](decisions/0134-the-clouds-of-now-seen-by-meteosat.md) (en anglais) ; `app/collectors/eumetsat_cloud_mask.py`, `app/services/cloud_image.py`, `app/services/cloud_image_shadow.py`).
+
+| Source | Ce qui est lu | Fréquence | Volume |
+|---|---|---|---|
+| **EUMETView d'EUMETSAT** (`eumetsat_cloud_mask`), `view.eumetsat.int/geoserver/ows`, couche WMS `msg_fes:clm` | Le masque de nuages sur la France métropolitaine, 410 sur 360 cases : nuage, terre dégagée ou mer dégagée | Une fois toutes les 15 minutes pour tout le monde, 20 minutes après l'heure de l'image (96 par jour) ; 5 minutes après un échec | Environ 9 Ko par image |
+
+Une image de plus de 50 minutes ne sert pas. Les stations du mode en ombre (`app/data/cloud-stations.json`) sont des stations publiques de Météo-France, demandées à la passerelle une fois par heure.
+
+
 ## Éclairs vus par Meteosat (lus en ombre, coupés par défaut, montrés à personne)
 
 `VIGIE_LIGHTNING_SHADOW=1` lit, toutes les cinq minutes, les éclairs de l'imageur de foudre de MTG-I1 entre 40 et 53 N, 8 O et 12 E

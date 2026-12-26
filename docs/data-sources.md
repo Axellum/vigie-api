@@ -725,6 +725,18 @@ Storing a run deletes the runs more than 120 days older (`VIGIE_PREALERT_TR_KEEP
 12 weeks of the shadow phase of ADR 0011 at most and time to score it.
 
 
+## Clouds seen by Meteosat (off by default)
+
+`VIGIE_CLOUD_IMAGE=1` puts them in the sky of now and of the next hours in metropolitan France, `VIGIE_CLOUD_IMAGE_SHADOW=1` stores the difference at 117 stations and shows nothing
+([ADR 0134](decisions/0134-the-clouds-of-now-seen-by-meteosat.md); `app/collectors/eumetsat_cloud_mask.py`, `app/services/cloud_image.py`, `app/services/cloud_image_shadow.py`).
+
+| Source | What is read | How often | Volume |
+|---|---|---|---|
+| **EUMETSAT's EUMETView** (`eumetsat_cloud_mask`), `view.eumetsat.int/geoserver/ows`, WMS layer `msg_fes:clm` | The Cloud Mask over metropolitan France, 410 by 360 cells: cloud, clear land or clear sea | Once every 15 minutes for everyone, 20 minutes after the time of the image (96 a day); 5 minutes after a failure | About 9 KB an image |
+
+An image more than 50 minutes old is not used. The stations of the shadow (`app/data/cloud-stations.json`) are public ones of Météo-France, asked of the gateway once an hour.
+
+
 ## Lightning seen by Meteosat (read in shadow, off by default, shown to nobody)
 
 `VIGIE_LIGHTNING_SHADOW=1` reads, every five minutes, the flashes of the Lightning Imager of MTG-I1 between 40 and 53 N, 8 W and 12 E

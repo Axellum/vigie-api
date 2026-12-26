@@ -258,7 +258,8 @@ Le nombre d'appels aux fournisseurs ne doit pas croître avec le nombre de clien
   dans `seams_utc`. En France sous 500 m, les températures des heures elles-mêmes viennent d'Open-Meteo à partir de 48 heures d'échéance, là
   où AROME s'arrête (`with_later_temperatures`, ADR 0028 amendé le 2026-12-25) : mêmes six heures pour passer de l'une à l'autre, et le
   surlendemain et le jour 3 prennent leur minimale et leur maximale sur ces heures. Avec `VIGIE_TEMPERATURE_MEAN=1`, d'octobre à avril, ces deux
-  jours sont la moyenne de quatre modèles à toute altitude (`with_mean_temperature`, ADR 0129). Les passages de la lune au-dessus du lieu (`moon`) sont calculés, pas demandés : `app/services/moon.py`, avec
+  jours sont la moyenne de quatre modèles à toute altitude (`with_mean_temperature`, ADR 0129).
+  Avec `VIGIE_CLOUD_IMAGE=1`, les nuages de maintenant et des heures suivantes en France tiennent compte de l'image de Meteosat, lue une fois pour tous (`cloud_image.py`, ADR 0134). Les passages de la lune au-dessus du lieu (`moon`) sont calculés, pas demandés : `app/services/moon.py`, avec
   astronomy-engine, dans un fil, gardés pour la journée.
 - **Un budget d'appels par source.** Chaque requête passe par `BaseCollector._get`, qui la compte
   (et son poids) sur une fenêtre glissante de 24 heures. Un fournisseur qui a un quota publié (Open-Meteo,
