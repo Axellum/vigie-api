@@ -146,6 +146,7 @@ words of the issuing services left as they are, the national services listed in 
 | `GET /v1/tides/field`, `GET /v1/tides/field/grid` | The tide constants of the open ocean, for a client that draws the tide on a map. |
 | `GET /v1/surf/spots/{spot_id}/seabed` | The sea floor under a surf spot, in five profiles (where a survey covers it). |
 | `GET /v1/beaches/map` | Every beach of the catalogue in one compact answer for a map. |
+| `GET /v1/beaches/tides` | The high and low waters of the next two days at every beach of France, in one compact answer for a map. |
 | `GET /v1/sea/buoys` | The latest record of the moored buoys of Météo-France. |
 | `GET /v1/radar/{area}`, `GET /v1/radar/{area}/tiles/...`, `GET /v1/radar/{area}/computed/...` | The radar images of an area and their tiles, measured, or **computed** between two measures for an animation. |
 | `GET /v1/scheduler/status` | The state of the scheduler that reads the sources on its own. |

@@ -32,7 +32,7 @@ STORE = r"""
 
 def test_the_layers_brought_back_beside_the_tides_stay_at_the_next_visit() -> None:
     out = run(STORE + r"""
-      const one = visit(), first = drawn(one);           // the tides alone at first, as chosen on 2026-12-22
+      const one = visit(), first = drawn(one);           // the tides and the towns alone at first (2026-12-22, the towns since 2026-12-26)
       one._mapToggle('flow');                            // a touch on the wind, ticked but held back: the layers come back
       const touched = [drawn(one), one._mapOn.flow], next = drawn(visit());
       const two = visit(); two._mapToggle('tide'); const without = drawn(two);
@@ -42,11 +42,23 @@ def test_the_layers_brought_back_beside_the_tides_stay_at_the_next_visit() -> No
       const none = visit(); none._mapOn = { towns: true, flow: true, wind: false, tide: true, radar: false }; const closed = drawn(none); none._tideOthersChoose(true);
       return { first, touched, next, without, again, back, after, closed, visit: drawn(none) };
     """, {})
-    assert out["first"] == "tide" and out["touched"] == ["towns,flow,tide,radar", True]
+    assert out["first"] == "tide,towns" and out["touched"] == ["towns,flow,tide,radar", True]
     assert out["next"] == "towns,flow,tide,radar"
     assert out["without"] == "towns,flow,radar" and out["again"] == "towns,flow,tide,radar"
-    assert out["back"] == "tide" and out["after"] == "tide"  # held back again, there too
-    assert out["closed"] == "tide" and out["visit"] == "towns,flow,tide"  # a browser that keeps nothing: for this visit
+    assert out["back"] == "tide,towns" and out["after"] == "tide,towns"  # held back again, there too
+    assert out["closed"] == "tide,towns" and out["visit"] == "towns,flow,tide"  # a browser that keeps nothing: for this visit
+
+
+def test_the_towns_stay_with_the_tides_at_now_and_are_turned_off_on_their_own() -> None:
+    out = run(STORE + r"""
+      const one = visit(); one._townMoment = 5;
+      const now = one._momentNow(); one._mapToggle('towns'); const off = [drawn(one), one._tidesFirst()];
+      one._mapToggle('towns'); const on = drawn(one); one._tideOthersChoose(true);
+      return { now, off, on, chosen: one._momentNow() };
+    """, {})
+    # the tides have a time of their own: the pills are of "now", without the bar of their moments
+    assert out["now"] == 0 and out["chosen"] == 5
+    assert out["off"] == ["tide", True] and out["on"] == "tide,towns"  # the other layers are not brought back by it
 
 
 def test_the_towns_wait_for_the_background_alone() -> None:

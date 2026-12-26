@@ -123,7 +123,7 @@ def test_a_beach_has_a_flag_and_a_ski_area_its_peaks_on_a_band_the_width_counts(
     out = run("""
       const c = makeContext('fr', true, 480, { point: null }, { type: 'custom:vigie-card' });
       const r = { kind: 'cloud', temp: 12 };
-      return [null, 'beach', 'ski_area'].map((k) => ({ html: pillHtml(c, 'Iraty', r, k), w: pillWidth(r, 'Iraty', k) }));
+      return [null, 'beach', 'ski_area'].map((k) => ({ html: pillHtml(c, 'Iraty', r, k), w: pillWidth(r, 'Iraty', bandWidth(k, false)) }));
     """, {})
     town, beach, ski = out
     assert 'class="pm"' not in town["html"]
@@ -131,8 +131,80 @@ def test_a_beach_has_a_flag_and_a_ski_area_its_peaks_on_a_band_the_width_counts(
     marks = [re.search(r'<span class="pm">(.*?)</span>', x["html"])[1] for x in (beach, ski)]  # type: ignore[index]
     assert marks[0] != marks[1]
     # the flag is white on the band: no colour of a bathing flag, which the list of the places does not say
-    assert set(re.findall(r"#[0-9a-f]{3,6}", marks[0])) == {"#fff"}
-    assert [beach["w"], ski["w"]] == [town["w"] + 25] * 2
+    assert set(re.findall(r"#[0-9a-f]{3,6}", marks[0])) == {"#fff", "#0b2b45"}  # and its dark outline
+    assert [beach["w"], ski["w"]] == [town["w"] + 27, town["w"] + 30]
+
+
+NOON = 1797678000  # 2026-12-19 at 11:00 UTC, noon on the coast of France
+# Low water at 09:00 UTC, high at 15:00, low at 21:00, 3.8 m between them; and a sea with hardly any tide.
+TURNS = {"start_utc": NOON - 2 * 3600, "curves": [[[0, 0, -190], [360, 1, 190], [720, 0, -190]], [[0, 0, -6], [360, 1, 8], [720, 0, -7]]]}
+MARKED = [*FIELDS, "lifts", "drop_m", "snow_fill", "snow_top_cm", "tide"]
+
+
+def day_of(now: int, before: int) -> str:
+    """The day so many days before that of an instant, as the snow model gives its own."""
+    return datetime.fromtimestamp(now - before * 86400, tz=UTC).date().isoformat()
+
+
+def test_a_beach_shows_its_tide_and_a_ski_area_its_snow() -> None:
+    out = run("""
+      const c = makeContext(i.lang, true, 480, { point: null }, { type: 'custom:vigie-card' });
+      const r = { kind: 'cloud', temp: 12, rain: null, wind: null, low: null };
+      const moments = { now: { kind: 'now' }, later: { kind: 'hour', t: i.now + 6 * 3600 }, tomorrow: { kind: 'local', days: 1, hour: 8 }, day: { kind: 'day', days: 2 } };
+      return townPlacesOf(i.answer).map((p) => Object.fromEntries(Object.entries(moments).map(([k, m]) => {
+        const at = placeAt(p, p, m, i.now), line = placeLine(c, p, at), html = pillHtml(c, p.name, r, p.kind, null, at, line);
+        return [k, { at, line, said: placeLine(c, p, at, true), html, w: pillWidth(r, 'x', bandWidth(p.kind, at.tide), null, line) }];
+      })));
+    """, {"lang": "fr", "now": NOON, "answer": {"fields": MARKED, "tides": TURNS, "snow_day": day_of(NOON, 1), "places": [
+        ["b1", "Hendaye", 43.375, -1.775, "beach", None, None, None, None, 0],
+        ["b2", "Anse", 14.6, -60.9, "beach", None, None, None, None, 0],
+        ["b3", "Nice", 43.69, 7.26, "beach", None, None, None, None, 1],
+        ["b4", "Lac", 45.8, 6.1, "beach", None, None, None, None, None],
+        ["s1", "Montets", 45.96, 6.96, "ski_area", 7, 1523, 0.5, 169, None],
+        ["s2", "Bas", 45.0, 6.0, "ski_area", 1, 57, 0.0, 0, None],
+        ["s3", "Pyr", 43.0, -1.0, "ski_area", 1, 57, None, None, None],
+    ]}})
+    hendaye, anse, nice, lake, montets, bare, unknown = out
+    # two hours after low water, a quarter full and rising; six hours later, falling from the high water of 16:00
+    assert hendaye["now"]["at"] == {"tide": {"full": 0.25, "rising": True, "next": NOON + 4 * 3600}}
+    assert hendaye["now"]["line"] == "haute 16\u00a0h" and hendaye["now"]["said"] == "la mer monte, haute à 16\u00a0h"
+    assert hendaye["later"]["line"] == "basse 22\u00a0h" and hendaye["later"]["at"]["tide"]["full"] == 0.75
+    assert 'class="pm sea"><i style="height:31%">' in hendaye["now"]["html"] and 'data-way="up"' in hendaye["now"]["html"]
+    assert 'data-way="down"' in hendaye["later"]["html"] and '<span class="l2">basse' in hendaye["later"]["html"]
+    assert anse["now"]["line"] == "haute 11\u00a0h"  # on the clock of the beach
+    # a whole day has no tide to tell, nor a sea with hardly any, nor a lake: the flag alone, on one line
+    for alone in (hendaye["day"], nice["now"], lake["now"]):
+        assert alone["at"] == {"tide": None} and alone["line"] == "" and "pm sea" not in alone["html"] and " two" not in alone["html"]
+    assert montets["now"]["line"] == "neige 1,7\u00a0m" and 'height="10.5"' in montets["now"]["html"]
+    assert montets["later"]["line"] == "neige 1,7\u00a0m"
+    for other in (montets["tomorrow"], montets["day"]):
+        assert other["line"] == "" and 'height="10.5"' in other["html"]  # the depth is not that of another day
+    assert bare["now"]["line"] == "sans neige" and 'height="1.4"' in bare["now"]["html"]
+    assert unknown["now"]["line"] == "" and "stroke-dasharray" in unknown["now"]["html"]
+    assert hendaye["now"]["w"] > lake["now"]["w"]
+
+
+def test_a_snow_model_that_stopped_is_no_longer_told_then_no_longer_drawn() -> None:
+    """Météo-France writes its model every day; it stopped for nine days in December 2026."""
+    out = run("""
+      return i.days.map((day) => {
+        const [p] = townPlacesOf({ fields: i.fields, snow_day: day, places: [i.place] });
+        return placeAt(p, p, { kind: 'now' }, i.now).snow;
+      });
+    """, {"now": NOON, "fields": MARKED, "place": ["s1", "Montets", 45.96, 6.96, "ski_area", 7, 1523, 0.5, 169, None],
+          "days": [day_of(NOON, 1), day_of(NOON, 3), day_of(NOON, 4), day_of(NOON, 15), day_of(NOON, 16), None]})
+    assert [snow and (snow["fill"], snow["top"]) for snow in out] == [(0.5, 169), (0.5, 169), (0.5, None), (0.5, None), None, None]
+
+
+def test_the_tide_is_asked_again_when_the_integration_says_while_the_view_does_not_move() -> None:
+    got = run(PLACES.replace("retry_s: i.retry ?? null }", "retry_s: null, refresh_s: 300, tides: i.tides }") + "", places(
+        zoom=10, features=bayonne_alone(), fields=MARKED, places=[[*HENDAYE, None, None, None, None, 0]], tides=TURNS, moves=[(0, 0, 10)]))
+    first, still = got["out"]
+    assert len([a for a in still["asked"] if "bbox" in a]) == 1 and "pl-beach" in first["html"]
+    late = run(PLACES.replace("retry_s: i.retry ?? null }", "retry_s: null, refresh_s: 300, tides: i.tides }")
+               .replace("card._mapTowns(); await settle(); await settle(); out.push(shot()); }", "card._townPlaces.oldAt = Date.now(); card._mapTowns(); await settle(); await settle(); out.push(shot()); }"), places(
+        zoom=10, features=bayonne_alone(), fields=MARKED, places=[[*HENDAYE, None, None, None, None, 0]], tides=TURNS, moves=[(0, 0, 10)]))["out"]
+    assert len([a for a in late[1]["asked"] if "bbox" in a]) == 2
 
 
 def test_a_beach_from_the_zoom_of_a_village_a_ski_area_from_a_towns_and_asked_again_only_out_of_the_box() -> None:
@@ -242,6 +314,102 @@ def test_the_sheet_of_a_beach_has_its_weather_its_sea_its_tide_its_uv_and_its_ba
     assert ">Plage</span></button>" in page and "data-open-mountain" not in page
 
 
+def test_the_sheet_of_a_beach_says_the_turns_of_its_pill_and_a_lake_has_neither_waves_nor_tide() -> None:
+    point = SEA["point"]
+    turns = [{"t": SEA_NOW + h * 3600, "kind": k, "h": m} for h, k, m in ((-5, "low", -1.2), (1, "high", 1.4), (7, "low", -1.3))]
+    words = text(render(town=beach(extra=SEA, turns=turns, sea=True), now_ms=SEA_NOW * 1000)["page"])
+    offset = point["utc_offset_s"]
+    assert f"Marée : PM {hm(SEA_NOW + 3600, offset)} · BM {hm(SEA_NOW + 7 * 3600, offset)} · coef." in words
+    # beside the sea, a lake: the API gives the waves and the tide of the sea near it
+    lake = text(render(town=beach(extra=SEA, sea=False), now_ms=SEA_NOW * 1000)["page"])
+    assert "Vagues" not in lake and "Marée" not in lake and "UV max" in lake
+    # the French coefficient means nothing in the Mediterranean nor overseas
+    nice = text(render(town={**beach(extra=SEA, turns=turns, sea=True), "lat": 43.69, "lon": 7.26}, now_ms=SEA_NOW * 1000)["page"])
+    assert "Marée : PM" in nice and "coef." not in nice
+    # nor the hours, where the sea hardly moves: its pill has the flag alone
+    still = [{**turn, "h": turn["h"] / 20} for turn in turns]
+    weak = text(render(town={**beach(extra=SEA, turns=still, sea=True), "lat": 43.69, "lon": 7.26}, now_ms=SEA_NOW * 1000)["page"])
+    assert "Marée : faible" in weak and "PM" not in weak and "BM" not in weak and "Vagues" in weak
+
+
+OPENED = r"""
+  // From the answer of `vigie/card/town_places` to the sheets that open on its pills: the card alone, its map left out.
+  const card = Object.create(VigieCard.prototype);
+  let drawn = 0;
+  Object.assign(card, { _lang: 'fr', _page: 'map', _config: { type: 'custom:vigie-card', entry_id: i.entry, _pages: ['map'] }, _mapData: { spots: [] }, _places: { list: [] },
+    _saved: i.saved || [], _townsAttr: 'Weather: test.', _mapTowns() {}, _mapMineLayout() {}, _renderSoon() { drawn++; }, _render() {},
+    _hass: { callWS: async (m) => (m.type === 'vigie/card/town_places' ? i.answer : m.type === 'vigie/card/mountain' ? i.mountain : i.sea) } });
+  const c = makeContext('fr', true, 480, { point: null }, card._config), sheets = {}, credits = {};
+  const open = async (sel) => {
+    card._mapSel = sel;
+    const t = card._sheetPlace();
+    await card._fetchPlaceSheet(t);
+    return mapTownSheet(c, { ...t, weather: null, ...card._placeSheetOf(t, t.id) });
+  };
+  await card._fetchTownPlaces([-180, -85, 180, 85], ['ski_area', 'beach']);
+  for (const p of card._townPlaces.list) sheets[p.id] = await open({ kind: 'town', id: p.id, town: p });
+  credits.layer = card._pillsCredit(true); credits.off = card._pillsCredit(false);
+  drawn = 0;
+  await card._askOwnMarks();
+  const own = drawn;
+  credits.own = card._pillsCredit(false); credits.both = card._pillsCredit(true);
+  for (const p of card._saved) sheets[p.id] = await open({ kind: 'mine', id: p.id });
+  clearTimeout(card._townPlacesTimer);
+  for (const h of (card._placeSheetTimers || new Map()).values()) clearTimeout(h);
+  return { sheets, credits, own };
+"""
+ALL_FIELDS = [*FIELDS, "lifts", "drop_m", "snow_fill", "snow_top_cm", "tide"]
+# Low water two hours before the hour of the recorded sea, high four hours after it; then a sea that hardly moves.
+OPENED_TIDES = {"start_utc": SEA_NOW - 2 * 3600, "curves": [[[0, 0, -190], [360, 1, 190], [720, 0, -190]], [[0, 0, -6], [360, 1, 8], [720, 0, -7]]]}
+
+
+def opened(entry: str, places: list[list[Any]], tides: dict[str, Any] | None = OPENED_TIDES, **more: Any) -> dict[str, Any]:
+    """Another ``entry`` each time: what is read for a sheet is kept for every card of the page."""
+    answer = {"fields": ALL_FIELDS, "places": places, "count": len(places), "retry_s": None, "refresh_s": 10800, "tides": tides,
+              "snow_day": "2026-11-28", "attribution": "Tide: test."}  # fmt: skip
+    got = run(OPENED, {"now_ms": SEA_NOW * 1000, "entry": entry, "answer": answer, "sea": SEA, "mountain": MOUNTAIN, **more})
+    return {**got, "sheets": {key: text(page) for key, page in got["sheets"].items()}}
+
+
+def listed_beach(place_id: str, lat: float, lon: float, curve: int | None) -> list[Any]:
+    return [place_id, place_id, lat, lon, "beach", None, None, None, None, curve]
+
+
+def test_the_sheet_reads_the_answer_its_pill_is_drawn_from() -> None:
+    listed = [listed_beach("sea", 43.483, -1.559, 0), listed_beach("lake", 43.09, -0.05, None), listed_beach("nice", 43.69, 7.26, 1),
+              listed_beach("salines", 14.4, -60.88, 0), ["ski-chamonix-0c1d", "Chamonix", 45.96, 6.96, "ski_area", 5, 900, 0.6, 150, None]]  # fmt: skip
+    got = opened("e1", listed)["sheets"]
+    high, low = SEA_NOW + 4 * 3600, SEA_NOW + 10 * 3600
+    offset = SEA["point"]["utc_offset_s"]
+    assert f"Marée : PM {hm(high, offset)} · BM {hm(low, offset)} · coef." in got["sea"] and "Vagues" in got["sea"]
+    assert "Vagues" not in got["lake"] and "Marée" not in got["lake"] and "UV max" in got["lake"]
+    assert "Marée : faible" in got["nice"] and "PM" not in got["nice"] and "Vagues" in got["nice"]
+    # the hours of a beach of Martinique are those of its own clock, four hours behind UTC
+    assert f"Marée : PM {hm(high, -4 * 3600)} · BM {hm(low, -4 * 3600)}" in got["salines"] and "coef." not in got["salines"]
+    # the snow of the sheet says the day of its model
+    model = datetime.fromisoformat(SNOW["model_date"])
+    assert "en haut" in got["ski-chamonix-0c1d"] and f"({model.day} nov." in got["ski-chamonix-0c1d"]
+    # an answer without the tides (an older instance) does not say which beach is by the sea: the sheet keeps its sea and its tide
+    old = opened("e2", [listed_beach("sea", 43.483, -1.559, None)], tides=None)["sheets"]["sea"]
+    assert "Vagues" in old and "Marée : " in old
+
+
+def test_a_beach_of_the_users_own_is_on_the_lake_it_is_near() -> None:
+    def kept(place_id: str, lat: float, lon: float) -> dict[str, Any]:
+        return {"id": place_id, "name": place_id, "lat": lat, "lon": lon, "icon": "waves"}
+
+    lake = listed_beach("lake", 43.09, -0.05, None)
+    near = opened("e3", [lake], saved=[kept("mine", 43.095, -0.05)])  # 0.6 km from it
+    assert "Vagues" not in near["sheets"]["mine"] and "Marée" not in near["sheets"]["mine"]
+    # 3 km from it, the place may be by the sea and not in the list: nothing is taken away
+    assert "Vagues" in opened("e4", [lake], saved=[kept("mine", 43.117, -0.05)])["sheets"]["mine"]
+    sea = opened("e5", [listed_beach("sea", 43.483, -1.559, 0)], saved=[kept("mine", 43.493, -1.559)])
+    assert "Marée : PM" in sea["sheets"]["mine"]
+    # the page is drawn again once its tide is read: who it comes from is under the map, the layer of the towns on or off
+    assert sea["own"] == 1 and near["credits"]["own"] is None
+    assert sea["credits"] == {"layer": "Weather: test. Tide: test.", "off": None, "own": "Tide: test.", "both": "Weather: test. Tide: test."}
+
+
 def test_a_beach_without_a_surf_spot_near_has_no_button_and_says_while_its_sea_is_read() -> None:
     page = render(town=beach(extra=None))["page"]
     assert "data-open-sea" not in page and "Lecture de la mer de cette plage…" in text(page)
@@ -265,7 +433,7 @@ def test_the_sheet_of_a_ski_area_has_its_altitudes_the_temperature_and_the_snow_
     assert "Les Grands Montets Domaine skiable · Maintenant ·" in words
     assert "Sommet 3 275 m -10° · Pied 1 235 m 1°" in words.replace("−", "-")
     depth = lambda cm: f"{cm / 100:.2f} m".replace(".", ",") if cm >= 100 else f"{cm} cm"  # noqa: E731
-    assert f"Neige : {depth(levels[-1]['depth_cm'])} en haut, {depth(levels[0]['depth_cm'])} en bas" in words
+    assert f"Neige : {depth(levels[-1]['depth_cm'])} en haut, {depth(levels[0]['depth_cm'])} en bas (" in words
     assert '<button class="go" data-open-mountain="ski-chamonix-0c1d">' in page and ">Montagne</span>" in page
     # without the Mountain page, no button; an area without an altitude says so
     assert "data-open-mountain" not in render(town=ski(extra=MOUNTAIN, mountain=False))["page"]

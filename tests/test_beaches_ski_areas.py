@@ -191,7 +191,9 @@ def test_the_beach_route_answers_with_the_licence_and_a_day_of_cache(client: Tes
         and body["count"] >= 3
         and body["beaches"][0]["distance_km"] <= body["beaches"][1]["distance_km"]
     )
-    assert set(body["beaches"][0]) == {"id", "name", "lat", "lon", "water", "distance_km", "source", "ref", "country"}
+    assert set(body["beaches"][0]) == {
+        "id", "name", "lat", "lon", "water", "exposure", "distance_km", "source", "ref", "country",
+    }  # fmt: skip
     assert {b["country"] for b in body["beaches"]} == {"FR"}
     sea = client.get("/v1/beaches", params={"water": "sea", "bbox": "-61.3,14.3,-60.7,14.9", "limit": 500}).json()
     assert sea["count"] > 50 and {b["water"] for b in sea["beaches"]} == {"sea"}

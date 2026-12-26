@@ -28,6 +28,8 @@ What Vigie works out (``derived`` in the answers):
 
 - ``water``: a beach within ``SEA_KM`` of the IGN's land and sea limit at high water (BD TOPO ``limite_terre_mer`` of level ``Plus
   hautes eaux``) is a ``sea`` beach; any other one is on a lake or a river (``inland``);
+- ``exposure``: whether a ``sea`` beach faces the open sea (``open``) or lies in sheltered water (``sheltered``: a marine lake, a lagoon, a
+  ria), from the shape of the same limit and the reefs of OpenStreetMap; left out when it is neither for sure (``tools/beach_exposure.py``);
 - what is not a beach: a beach tagged private or disused in OpenStreetMap, and a name of a whole stretch of coast (``NOT_A_BEACH``: "Côte
   d'Opale", "Plages du Débarquement"), which the BD TOPO files as a beach;
 - the merge of the two sources of beaches: a beach of OpenStreetMap is dropped when an IGN beach of the same name is within
@@ -66,6 +68,7 @@ from shapely.strtree import STRtree
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
+from tools.beach_exposure import SHORE_KM, exposures, reef_lines, reefs_query  # noqa: E402
 from tools.build_geometries import download  # noqa: E402
 from tools.build_places import Grid, clean  # noqa: E402
 from tools.build_spots import FRANCE, OVERPASS_URLS, distance_km, osm_ref, position, slug  # noqa: E402
@@ -100,6 +103,10 @@ TERRITORIES = {
 }
 
 SEA_KM = 1.0
+# Beaches by the sea whose limit at high water is farther than ``SEA_KM`` from their point, by ``source:ref``: the Grande plage of
+# Gâvres, a long beach of the ocean whose next one, 1.1 km away, is by the sea.
+SEA_FARTHER = {"osm:relation/15787524"}
+FARTHER_SHORE_KM = 2.0  # how far the shore of those is looked for
 SAME_NAME_KM = 1.5
 MERGE_KM = 0.2
 CLOSED_ACCESS = {"private", "no"}
@@ -308,7 +315,8 @@ def build_beaches(
     coast = coast_near(beaches, coast_lines)
     ids: dict[str, dict[str, Any]] = {}
     for beach in beaches:
-        beach["water"] = "sea" if coast.nearest(beach["at"], SEA_KM) is not None else "inland"
+        by_the_sea = f"{beach['source']}:{beach['ref']}" in SEA_FARTHER or coast.nearest(beach["at"], SEA_KM) is not None
+        beach["water"] = "sea" if by_the_sea else "inland"
         beach["id"] = f"beach-{slug(beach['name']) or 'unnamed'}-{_hash(beach['source'] + ':' + beach['ref'])}"
         if beach["id"] in ids:
             raise ValueError(f"two beaches with the id {beach['id']}: {beach['ref']} and {ids[beach['id']]['ref']}")
@@ -316,10 +324,25 @@ def build_beaches(
     return sorted(beaches, key=lambda b: (slug(b["name"]), b["id"]))
 
 
+def set_exposures(
+    beaches: list[dict[str, Any]], coast_lines: list[list[tuple[float, float]]], reefs: list[dict[str, Any]]
+) -> None:
+    """Write ``exposure`` on the beaches by the sea whose water is told for sure (``tools/beach_exposure.py``)."""
+    by_the_sea = [b for b in beaches if b["water"] == "sea"]
+    asked = [
+        (*b["at"], FARTHER_SHORE_KM if f"{b['source']}:{b['ref']}" in SEA_FARTHER else SHORE_KM) for b in by_the_sea
+    ]
+    coast = [[(lon, lat) for lat, lon in line] for line in coast_lines]
+    for beach, exposure in zip(by_the_sea, exposures(asked, coast, reef_lines(reefs)), strict=True):
+        if exposure is not None:
+            beach["exposure"] = exposure
+
+
 def beach_record(beach: dict[str, Any]) -> dict[str, Any]:
+    exposure = {"exposure": beach["exposure"]} if "exposure" in beach else {}
     return {
-        "id": beach["id"], "name": beach["name"], "lat": round(beach["at"][0], 4),
-        "lon": round(beach["at"][1], 4), "water": beach["water"], "source": beach["source"], "ref": beach["ref"],
+        "id": beach["id"], "name": beach["name"], "lat": round(beach["at"][0], 4), "lon": round(beach["at"][1], 4),
+        "water": beach["water"], **exposure, "source": beach["source"], "ref": beach["ref"],
     }  # fmt: skip
 
 
@@ -512,7 +535,7 @@ def main(argv: Optional[list[str]] = None) -> None:
     ign_beach_data = wfs(WFS_BEACHES, cache, "ign-beaches", args.offline)
     ign_lift_data = wfs(WFS_LIFTS, cache, "ign-lifts", args.offline)
     ign_coast_data = wfs(WFS_COAST, cache, "ign-coast", args.offline)
-    queries = osm_queries()
+    queries = {**osm_queries(), "reefs": reefs_query(OSM_TIMEOUT_S)}
     if args.offline:
         missing = [
             n
@@ -530,12 +553,14 @@ def main(argv: Optional[list[str]] = None) -> None:
     osm_data_utc = min([a["osm3s"]["timestamp_osm_base"] for a in raw.values()] + outline_dates)
     ign_read_utc = min(ign_beach_data["timeStamp"], ign_lift_data["timeStamp"], ign_coast_data["timeStamp"])
 
-    beaches = build_beaches(
-        ign_beaches(ign_beach_data), osm_beaches(raw["beach"]["elements"]), lines_of(ign_coast_data["features"])
-    )
+    coast_lines = lines_of(ign_coast_data["features"])
+    beaches = build_beaches(ign_beaches(ign_beach_data), osm_beaches(raw["beach"]["elements"]), coast_lines)
+    set_exposures(beaches, coast_lines, raw["reefs"]["elements"])
     counts = {
         "ign": sum(1 for b in beaches if b["source"] == "ign"), "osm": sum(1 for b in beaches if b["source"] == "osm"),
         "sea": sum(1 for b in beaches if b["water"] == "sea"), "inland": sum(1 for b in beaches if b["water"] == "inland"),
+        "open": sum(1 for b in beaches if b.get("exposure") == "open"),
+        "sheltered": sum(1 for b in beaches if b.get("exposure") == "sheltered"),
     }  # fmt: skip
     write(args.beaches, {
         "osm_data_utc": osm_data_utc, "ign_read_utc": ign_read_utc, "count": len(beaches), "counts": counts,

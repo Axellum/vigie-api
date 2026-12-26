@@ -164,7 +164,7 @@ def drawn(script: str, saved: list[dict[str, Any]], **more: Any) -> Any:
 def test_a_place_kept_is_drawn_as_a_town_with_its_mark_and_follows_the_moment() -> None:
     out = drawn("""
       card._mapMineLayout(); const waiting = pills();
-      await card._fetchMine(); await settle(); const read = pills(), at = asked[0].at.length;
+      await card._fetchMine(); await settle(); const read = pills(), at = asked.find((a) => a.type === 'vigie/card/towns').at.length;
       card._townMoment = 6; card._mapMineLayout(); const day = html.includes('class="lo"');
       return { waiting, read, at, day };
     """, [kept("Coin", 43.6, -1.5, "fish"), kept("Ma plage", 43.4, -1.6, "waves"), kept("Chalet", 43.05, -1.4, "mountain")])  # fmt: skip
@@ -235,6 +235,26 @@ def test_the_panels_at_the_bottom_take_their_own_room_not_the_whole_width() -> N
     assert out["bars"]["mine"][:2] == [["beside", "vigie-town own", True], ["under", "vigie-mine", False]]
     assert out["free"]["towns"] == ["left", "right"] and out["bars"]["towns"] == ["right"]
     assert out["taller"] == out["free"]  # the panels hold to the bottom: a card made taller frees what was under them
+
+
+def test_a_beach_of_the_users_own_has_the_tide_of_the_nearest_beach_at_any_zoom() -> None:
+    tides = {"start_utc": 0, "curves": [[[0, 0, -190], [360, 1, 190], [720, 0, -190]]]}
+    listed = [["beach-near", "Près", 43.41, -1.6, "beach", None, None, None, None, 0], ["beach-far", "Loin", 43.36, -1.6, "beach", None, None, None, None, None]]
+    out = drawn("""
+      const ts = Math.floor(Date.now() / 1000), call = card._hass.callWS, places = [];
+      i.tides.start_utc = ts - 2 * 3600;
+      card._hass.callWS = async (m) => { if (m.type !== 'vigie/card/town_places') return call(m); places.push(m);
+        return { fields: i.fields, places: m.kinds[0] === 'beach' ? i.listed : [], count: 2, retry_s: null, refresh_s: 10800, tides: i.tides, attribution: 'Tide: test.' }; };
+      map.getZoom = () => 6;
+      await card._fetchMine(); await settle(); await settle(); const read = pills(), sea = html.includes('pm sea'), lines = (html.match(/class="l2"/g) || []).length;
+      await card._askOwnMarks(); await settle();
+      return { read, sea, lines, places, credits: card._ownMarksCredits() };
+    """, [kept("Coin", 43.6, -1.5, "fish"), kept("Ma plage", 43.4, -1.6, "waves"), kept("Chalet", 43.05, -1.4, "mountain")],
+        tides=tides, listed=listed, fields=["id", "name", "lat", "lon", "kind", "lifts", "drop_m", "snow_fill", "snow_top_cm", "tide"])  # fmt: skip
+    # one ask for each beach and mountain of theirs, a small box around it, then not again before its time
+    assert [(p["kinds"], [round(v, 2) for v in p["bbox"]]) for p in out["places"]] == [(["beach"], [-1.68, 43.35, -1.52, 43.45]), (["ski_area"], [-1.48, 43.0, -1.32, 43.1])]
+    assert out["sea"] is True and out["lines"] == 1 and out["credits"] == ["Tide: test."]  # the mountain, abroad, shows nothing to credit
+    assert "la mer monte" in next(p["label"] for p in out["read"] if p["id"] == "ma-plage")
 
 
 def test_the_room_of_a_panel_is_the_one_it_has_on_the_page() -> None:

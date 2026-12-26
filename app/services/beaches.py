@@ -42,10 +42,10 @@ BEACHES_LICENCE = "ODbL-1.0 (OpenStreetMap), Licence Ouverte 2.0 (IGN, BD TOPO)"
 BEACHES_NOTE = (
     "A catalogue of beaches, not a forecast and not a statement that a beach is monitored, open or safe today. `water` says whether "
     "the beach is by the sea or on a lake or a river, as worked out by Vigie from a coastline: the IGN's land and sea limit in "
-    "France, OpenStreetMap's coastline elsewhere; `distance_km` is worked out by Vigie too. Outside France the beaches are "
-    "OpenStreetMap's alone."
+    "France, OpenStreetMap's coastline elsewhere; `distance_km` is worked out by Vigie too. `exposure` says, in France, whether a "
+    "beach by the sea faces the open sea, and is null when that is not sure. Outside France the beaches are OpenStreetMap's alone."
 )
-BEACHES_DERIVED = ["id", "water", "distance_km", "country", "merge of the IGN's beaches and those of OpenStreetMap"]
+BEACHES_DERIVED = ["id", "water", "exposure", "distance_km", "country", "merge of the IGN's beaches and those of OpenStreetMap"]
 BEACH_MAP_FIELDS = ("id", "name", "lat", "lon", "water", "country", "flag")
 BEACH_MAP_NOTE = (
     "A catalogue of beaches for a map, not a forecast and not a statement that a beach is monitored, open or safe today. `water` says "

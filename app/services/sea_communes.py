@@ -66,7 +66,8 @@ def _beach_beside(place: Place, around: dict[tuple[int, int], list[Any]]) -> Opt
                 km = haversine_km(place.lat, place.lon, beach.lat, beach.lon)
                 if km <= BEACH_KM and (best is None or km < best.distance_km):
                     best = NearBeach(
-                        id=beach.id, name=beach.name, lat=beach.lat, lon=beach.lon, water=beach.water, distance_km=km
+                        id=beach.id, name=beach.name, lat=beach.lat, lon=beach.lon, water=beach.water,
+                        exposure=beach.exposure, distance_km=km,
                     )
     return best.model_copy(update={"distance_km": round(best.distance_km, 2)}) if best else None
 

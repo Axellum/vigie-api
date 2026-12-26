@@ -57,6 +57,8 @@ def test_hossegor_has_its_seven_sites_with_the_beach_beside_and_no_port(client: 
     beaches = {b["place"]["name"]: b["beach"]["name"] for b in body["bathing"]}
     assert beaches["Blanche (Lac Marin)"] == "Plage Blanche"
     assert beaches["La Graviere"] == "Plage de la Gravière"
+    exposure = {b["beach"]["name"]: b["beach"]["exposure"] for b in body["bathing"]}
+    assert exposure["Plage de la Gravière"] == "open" and exposure["Plage Blanche"] == "sheltered"  # the ocean, the marine lake
     assert "geo.api.gouv.fr" in body["attribution"] and "OpenStreetMap" in body["attribution"]
     assert "IGN" in body["attribution"] and "beach" in body["derived"]
 
@@ -99,7 +101,7 @@ def test_the_beach_beside_is_near_and_real() -> None:
     for b in near:
         assert b.beach is not None
         beach = known[b.beach.id]
-        assert (beach.lat, beach.lon, beach.water) == (b.beach.lat, b.beach.lon, b.beach.water)
+        assert (beach.lat, beach.lon, beach.water, beach.exposure) == (b.beach.lat, b.beach.lon, b.beach.water, b.beach.exposure)
         assert haversine_km(b.place.lat, b.place.lon, beach.lat, beach.lon) <= sea_communes.BEACH_KM
 
 
