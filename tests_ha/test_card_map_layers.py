@@ -16,6 +16,7 @@ from custom_components.vigie.card import CARD_FILE
 
 from .test_card_tides import element
 from .test_card_towns import TOWNS, WEATHER
+from .test_card_towns import run as run_towns
 from .test_card_wind import run
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
@@ -110,7 +111,7 @@ def test_no_town_under_the_label_of_a_port() -> None:
     assert script != TOWNS
 
     def names(ports: list[list[int]]) -> list[str]:
-        return re.findall(r'<span class="nm">([^<]+)</span>', run(script, {"features": FEATURES, "weather": WEATHER, "ports": ports})["first"]["html"])
+        return re.findall(r'<span class="nm">([^<]+)</span>', run_towns(script, {"features": FEATURES, "weather": WEATHER, "ports": ports})["first"]["html"])
 
     assert names([]) == ["Bayonne", "Ciboure"]
     assert names([[200, 170, 330, 210]]) == ["Ciboure"]  # a label over Bayonne

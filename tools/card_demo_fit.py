@@ -278,13 +278,15 @@ HAS_WEATHER = r"""(c) => (c.shadowRoot.querySelector('.page').textContent.match(
 
 # What the page gives the card and says beside it, asked as the card asks (the Map page itself is not opened: its background comes
 # from a server the demo must not depend on): a town of the summary (Paris) now and not later, a town around a place (Anglet) later
-# too, a point of the sea neither; and every option of the configuration in the YAML.
+# too, a point of the sea neither; the summary whole, then no row for a card that holds it; and every option of the configuration in the YAML.
 ANSWERS = r"""async (c) => {
   const at = [[48.85, 2.35], [43.5, -1.5], [0, -30]], ask = (now) => c._hass.callWS({ type: 'vigie/card/towns', at, ...(now ? { now } : {}) });
   const [now, later] = [(await ask(true)).towns, (await ask(false)).towns], wrong = [], warm = (v) => typeof v === 'number' && v > -60 && v < 60;
   if (!warm(now[0].now?.temp_c) || !warm(now[1].now?.temp_c) || Math.abs(now[0].now.time_utc - Date.now() / 1000) > 7200 || now[0].weather) wrong.push('the towns now');
   if (later[0].weather || !warm(later[1].weather?.current?.temp_c) || later[1].weather.daily.length < 4 || 'now' in later[1]) wrong.push('the towns later');
   if (now[2].now || now[2].weather || later[2].weather) wrong.push('a town where none was recorded');
+  const whole = await c._hass.callWS({ type: 'vigie/card/towns_now' }), again = await c._hass.callWS({ type: 'vigie/card/towns_now', tag: whole.tag });
+  if (!whole.rows.some((r) => r[0] === 48.85 && r[1] === 2.35 && warm(r[whole.fields.indexOf('temp_c')])) || again.rows !== null) wrong.push('the summary whole');
   const said = document.getElementById('yaml').textContent, apart = ['type', 'entry_id', '_pages', 'start_page'];
   const lost = Object.keys(c._config).filter((k) => !k.startsWith('_') && !apart.includes(k) && !new RegExp(`^${k}:`, 'm').test(said));
   return [...wrong, ...lost.map((k) => `${k} is not in the YAML`)];

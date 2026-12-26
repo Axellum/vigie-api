@@ -33,15 +33,13 @@ HARNESS = r"""
   const map = { getZoom: () => 10, project, getSource: (id) => sources[id], hasImage: (id) => id in images, addImage: (id) => { images[id] = 1; },
     getStyle: () => ({ layers: [{ id: 'label_village', type: 'symbol', source: 'openmaptiles', 'source-layer': 'place' }] }),
     querySourceFeatures: (source, o) => (source === 'openmaptiles' && o.sourceLayer === 'place' ? features : []) };
-  let html = '';
-  const kids = [];
-  const box = { clientWidth: 400, clientHeight: 500, get children() { return kids; },
-    set innerHTML(h) { html = h; kids.length = 0; for (let n = h.split('<button').length - 1; n > 0; n--) kids.push({ style: {} }); } };
+  const box = townsBox(400, 500), kids = box.kids;
   const card = Object.create(VigieCard.prototype);
   const key = (lat, lon) => `${lat.toFixed(2)},${lon.toFixed(2)}`;
   Object.assign(card, { _gl: map, _lang: 'fr', _page: 'map', _render() {}, _renderSoon() {}, _mapBox: { querySelector: (s) => (s === '.carte-towns' ? box : null) },
     _config: { type: 'custom:vigie-card', entry_id: 'e1' },
     _hass: { callWS: async (m) => {
+      if (m.type === 'vigie/card/towns_now') throw { code: 'unknown_command' }; // an integration that gives the towns of a view only
       asked.push(m);
       if (m.now && i.old) { const err = new Error('extra keys not allowed'); err.code = 'invalid_format'; throw err; }
       const towns = m.at.map(([lat, lon]) => {
@@ -55,7 +53,7 @@ HARNESS = r"""
     } } });
   card._mapC = makeContext('fr', true, 480, { point: null }, { type: 'custom:vigie-card' });
   const settle = () => new Promise((r) => setTimeout(r, 0));
-  const pills = () => [...html.matchAll(/aria-label="([^"]+)"/g)].map((x) => x[1]);
+  const pills = () => [...box.html.matchAll(/aria-label="([^"]+)"/g)].map((x) => x[1]);
 """
 
 FEATURES = [
@@ -72,12 +70,12 @@ def test_now_comes_from_the_summary_and_another_moment_from_the_forecast() -> No
       card._mapTowns(); await settle();                          // the same towns in view: not asked again
       const again = asked.length;
       card._townMoment = 1; card._fetchTowns(); await settle();  // 3 hours later: the forecasts, read in full
-      card._pillKey = null; card._mapTownsLayout();
+      card._mapTownsLayout();
       const later = { asked: asked.slice(again).map((m) => ({ now: !!m.now, at: m.at })), pills: pills() };
-      card._townMoment = 0; card._pillKey = null; card._mapTownsLayout(); // back to "now": the forecasts read are fresh, they draw it
+      card._townMoment = 0; card._mapTownsLayout(); // back to "now": the forecasts read are fresh, they draw it
       return { now, again, later, back: pills() };
     """, {"features": FEATURES, "weather": WEATHER, "rows": ROWS})
-    assert out["now"]["asked"] == [{"now": True, "at": [[43.5, -1.45], [43.7, -1.05], [43.4, -1.65]]}] and out["again"] == 1
+    assert out["now"]["asked"] == [{"now": True, "at": [[43.5, -1.45], [43.4, -1.65], [43.7, -1.05]]}] and out["again"] == 1
     dax, ciboure = ROWS["43.70,-1.05"], ROWS["43.40,-1.65"]
     bayonne = WEATHER["43.50,-1.45"]["current"]
     # Bayonne from its forecast; Dax and Ciboure from their rows: the temperature, the model's rain of 3 hours, the gust
@@ -88,7 +86,7 @@ def test_now_comes_from_the_summary_and_another_moment_from_the_forecast() -> No
     ]
     assert out["now"]["attribution"] == "Résumé | Points"  # Bayonne is drawn from its forecast: both credits
     # another moment asks every cell in full, without `now`
-    assert out["later"]["asked"] == [{"now": False, "at": [[43.5, -1.45], [43.7, -1.05], [43.4, -1.65]]}]
+    assert out["later"]["asked"] == [{"now": False, "at": [[43.5, -1.45], [43.4, -1.65], [43.7, -1.05]]}]
     assert [re.sub(r" :.*", "", p) for p in out["later"]["pills"]] == ["Bayonne", "Dax", "Ciboure"]
     assert "pluie" not in " ".join(out["later"]["pills"])  # the recorded forecasts are dry
     # back to "now", the fresh forecasts draw it: the same rule of rain (the model's 3 hours), from the forecast
@@ -181,7 +179,7 @@ def test_a_pill_drawn_from_the_summary_takes_the_nowcast_once_its_cell_is_read_i
       card._mapTowns(); await settle();
       const first = pills();
       card._townMoment = 1; card._fetchTowns(); await settle();  // another moment reads the cells in full
-      card._townMoment = 0; card._pillKey = null; card._mapTownsLayout();
+      card._townMoment = 0; card._mapTownsLayout();
       return { first, back: pills() };
     """, {"features": FEATURES, "weather": weather, "rows": ROWS})
     row = ROWS["43.70,-1.05"]
@@ -203,7 +201,7 @@ def test_a_forecast_the_integration_kept_never_draws_now_over_the_summary() -> N
       card._mapTowns(); await settle();
       const t = { id: 'Dax@43.676,-1.054', name: 'Dax', lat: 43.676, lon: -1.0536 };
       card._mapSel = { kind: 'town', id: t.id, town: t };
-      const seen = () => { card._pillKey = null; card._mapTownsLayout(); return pills()[1]; };
+      const seen = () => { card._mapTownsLayout(); return pills()[1]; };
       const first = seen();
       await card._fetchTownSheet(t);                 // served what was kept, 50 minutes old
       const kept = seen(), sheet = !!townsKept.get(`${card._mapKey()}|${cellKey(townCell(t.lat, t.lon))}`)?.weather, later = [...timers];
@@ -270,7 +268,7 @@ def test_a_forecast_drawn_at_now_beside_a_row_is_drawn_again_once_it_is_fifteen_
     weather = {**WEATHER, "43.70,-1.05": {**dax, "rain_nowcast": {**dax["rain_nowcast"], "rate_5m_mm_h": [1.2] * 12}}}
     out = run(HARNESS + """
       card._mapTowns(); await settle();
-      const seen = () => { card._pillKey = null; card._mapTownsLayout(); return pills()[1]; };
+      const seen = () => { card._mapTownsLayout(); return pills()[1]; };
       const first = seen(), next = card._townsNextAt;
       __now = next;  // the card's minute (_idle) may fall right on it
       i.both = [];  // the integration serves the forecast beside the row only while it is fresh

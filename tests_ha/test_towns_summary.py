@@ -29,6 +29,7 @@ from custom_components.vigie.towns import (
     MARKS_FRESH_S,
     MARKS_RETRY_S,
     PLACES_PER_ASK,
+    SUMMARY_BEHIND_S,
     SUMMARY_FRESH_S,
     SUMMARY_MAX_AGE_S,
     SUMMARY_RETRY_S,
@@ -761,6 +762,15 @@ async def test_the_card_asks_now_through_home_assistant(
     assert [url.path for url in asked].count("/v1/towns/weather") == 1
     points = [url for url in asked if url.path == "/v1/points"]
     assert len(points) == 1 and points[0].query.getall("at") == ["43.5000,-1.4500"]
+    # the whole summary: the rows of the same answer, not asked of the instance again; then none for the card that holds its tag
+    await client.send_json_auto_id({"type": "vigie/card/towns_now"})
+    whole = (await client.receive_json())["result"]
+    assert len(whole["rows"]) == 7 and [*IN_SUMMARY[0]] in [row[:2] for row in whole["rows"]]
+    await client.send_json_auto_id({"type": "vigie/card/towns_now", "tag": whole["tag"]})
+    assert (await client.receive_json())["result"]["rows"] is None
+    assert len(aioclient_mock.mock_calls) == len(asked)
+    await client.send_json_auto_id({"type": "vigie/card/towns_now", "entry_id": "none"})
+    assert (await client.receive_json())["error"]["code"] == "not_found"
     for wrong in ({"at": [[43.5, -1.55]], "now": "yes"}, {"at": [["43.5", -1.55]]}, {"at": [[True, -1.55]]}):
         await client.send_json_auto_id({"type": "vigie/card/towns", **wrong})
         reply = await client.receive_json()
@@ -798,6 +808,48 @@ async def test_the_card_asks_the_places_of_a_box_through_home_assistant(
         await client.send_json_auto_id({"type": "vigie/card/town_places", **wrong})
         reply = await client.receive_json()
         assert not reply["success"] and reply["error"]["code"] == "invalid_format", wrong
+
+
+async def test_the_whole_summary_is_given_once_and_a_card_that_holds_it_gets_no_row_again(
+    reader: tuple[TownsReader, SummaryClient, Clock, Wall],
+) -> None:
+    towns, client, clock, wall = reader
+    first = await towns.everywhere()
+    rows = {(row[0], row[1]): dict(zip(first["fields"][2:], row[2:], strict=True)) for row in first["rows"]}
+    assert rows == summary_rows(SUMMARY)  # the rows a view of the map gets, all of them
+    assert first["fields"][:2] == ["lat", "lon"] and first["retry_s"] == SUMMARY_FRESH_S and first["attribution"] == SUMMARY["attribution"]
+    assert client.asked == [] and len(client.summary_asked) == 1  # nothing asked of /v1/points
+    # the same answer: no row, whether or not a view asked meanwhile; another tag: every row
+    await towns.read(IN_SUMMARY, summary=True)
+    assert (await towns.everywhere(first["tag"]))["rows"] is None and (await towns.everywhere("another"))["rows"] == first["rows"]
+    assert len(client.summary_asked) == 1
+    # past its time a newer one is read: its rows, under another tag
+    clock.now += SUMMARY_FRESH_S + 1
+    client.tag, client.summary["towns"] = '"new"', client.summary["towns"][:3]
+    newer = await towns.everywhere(first["tag"])
+    assert newer["tag"] != first["tag"] and 0 < len(newer["rows"]) < len(first["rows"])
+    # a row too old to draw is not given
+    wall.now += SUMMARY_MAX_AGE_S
+    assert (await towns.everywhere())["rows"] == []
+
+
+async def test_a_card_given_the_summary_held_while_a_newer_one_is_read_behind_asks_again_soon() -> None:
+    client, clock, tasks = SummaryClient(), Clock(), []
+
+    def spawn(coro: Any) -> asyncio.Task[None]:
+        tasks.append(asyncio.ensure_future(coro))
+        return tasks[-1]
+
+    towns = TownsReader(client, clock, wall=Wall(), spawn=spawn)  # type: ignore[arg-type]
+    first = await towns.everywhere()
+    clock.now += SUMMARY_FRESH_S + 1
+    client.tag, client.summary_gate = '"new"', asyncio.Event()
+    held = await towns.everywhere(first["tag"])
+    assert held["rows"] is None and held["retry_s"] == SUMMARY_BEHIND_S  # not waited for
+    client.summary_gate.set()
+    await asyncio.gather(*tasks)
+    newer = await towns.everywhere(first["tag"])
+    assert len(newer["rows"]) == len(first["rows"]) and newer["retry_s"] == SUMMARY_FRESH_S
 
 
 async def test_the_tag_goes_back_to_the_instance_and_its_304_is_read(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:

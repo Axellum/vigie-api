@@ -397,10 +397,10 @@ def test_the_flag_of_a_beach_is_never_the_green_of_the_card() -> None:
 REAL = r"""
   // The pins of the spots and the towns laid by the card itself, over the same map.
   delete card._mapPinsLayout; delete card._mapTownsLayout; card._mapRoom = () => {};
-  const layer = () => ({ clientWidth: 400, clientHeight: 500, children: [], innerHTML: '' }), pins = layer(), towns = layer();
+  const pins = { clientWidth: 400, clientHeight: 500, children: [], innerHTML: '' }, towns = townsBox(400, 500);
   card._mapBox = { querySelector: (s) => ({ '.carte-mine': box, '.carte-pins': pins, '.carte-towns': towns })[s] || null };
-  const townsAt = (list) => { card._towns = list.map(([id, lat, lon]) => ({ id, name: id, lat, lon })); keepTowns(card._mapKey(), card._towns.map((t) => { const [lat, lon] = townCell(t.lat, t.lon); return { lat, lon, weather: i.weather }; }), Date.now()); };
-  const drawnPins = () => [...pins.innerHTML.matchAll(/data-pin="([^"]*)"/g)].map((m) => m[1]), drawnTowns = () => [...towns.innerHTML.matchAll(/data-town="([^"]*)"/g)].map((m) => m[1]);
+  const townsAt = (list) => { card._townsAllOff = true; card._townPool = new Map(list.map(([id, lat, lon]) => [id, [{ id, of: id, name: id, lat, lon, from: 9, order: 1 }]])); card._townList = null; keepTowns(card._mapKey(), [...card._townPool.values()].flat().map((t) => { const [lat, lon] = townCell(t.lat, t.lon); return { lat, lon, weather: i.weather }; }), Date.now()); };
+  const drawnPins = () => [...pins.innerHTML.matchAll(/data-pin="([^"]*)"/g)].map((m) => m[1]), drawnTowns = () => towns.seen().map((k) => k.id);
 """
 
 
