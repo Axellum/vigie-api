@@ -439,6 +439,7 @@ const TEXT = {
     error: 'Les données de Vigie ne répondent pas pour le moment.',
     updated: 'Mis à jour à {t}', feels: 'ressenti {t}', gusts: 'rafales', kmh: 'km/h',
     warning: 'Vigilance {level}', level_yellow: 'jaune', level_orange: 'orange', level_red: 'rouge',
+    night_rain: 'Forte pluie dans la nuit {night}, environ {mm}&nbsp;mm', nights_rain: 'Forte pluie dans les nuits {nights}', night_of: 'de {from} à {to}', night_mm: '{night} (environ {mm}&nbsp;mm)', night_short: 'Forte pluie, nuit {night}', nights_short: 'Forte pluie, nuits de {nights}',
     fog_at: 'Brouillard mesuré à {km}&nbsp;km, à {t}', fog_near: 'Brouillard mesuré à moins de 1&nbsp;km, à {t}',
     rain_in: 'Pluie dans {n}&nbsp;min', about: 'environ {n}', rain_drops: 'Quelques gouttes possibles dans l\u2019heure', snow_drops: 'Quelques flocons possibles dans l\u2019heure',
     rain_by: 'probable d\u2019ici {b}', rain_between: 'probable de {a} à {b}', rain_now: 'Il pleut', rain_none: 'Pas de pluie dans l\u2019heure', rain_none_half: 'Pas de pluie dans la demi-heure',
@@ -752,6 +753,7 @@ const TEXT = {
     error: 'The data of Vigie do not answer for now.',
     updated: 'Updated at {t}', feels: 'feels like {t}', gusts: 'gusts', kmh: 'km/h',
     warning: '{level} warning', level_yellow: 'Yellow', level_orange: 'Orange', level_red: 'Red',
+    night_rain: 'Heavy rain on the night of {night}, about {mm}&nbsp;mm', nights_rain: 'Heavy rain on the nights of {nights}', night_of: '{from} to {to}', night_mm: '{night} (about {mm}&nbsp;mm)', night_short: 'Heavy rain, night of {night}', nights_short: 'Heavy rain, nights of {nights}',
     fog_at: 'Fog measured {km}&nbsp;km away, at {t}', fog_near: 'Fog measured less than 1&nbsp;km away, at {t}',
     rain_in: 'Rain in {n}&nbsp;min', about: 'about {n}', rain_drops: 'A few drops possible within the hour', snow_drops: 'A few flakes possible within the hour',
     rain_by: 'likely by {b}', rain_between: 'likely {a}\u2013{b}', rain_now: 'Raining', rain_none: 'No rain in the next hour', rain_none_half: 'No rain in the next half hour',
@@ -4142,6 +4144,24 @@ function fogLine(c) {
   return `<div class="brume-l" data-until="${f.measured_utc + f.max_age_minutes * 60}">${c.t(km > 0 ? 'fog_at' : 'fog_near', { km: c.fmt(km), t: c.hm(f.measured_utc) })}</div>`;
 }
 
+// The heavy rains of the nights of the days shown (`night_rain`, ADR 0128 of the API: 20:00 to 8:00, after the day), one line under
+// the days, as on the website: the icon of a day is that of its daytime and does not show them. The two days are always named, never
+// "tonight", which reads as the night just gone in the morning. `short`: on a page with no room left, one line without the amounts,
+// several nights by the day each follows ("Forte pluie, nuits de mar., mer. et ven."); `last`: nor any room above it.
+function nightRainLine(c, short = false, last = false) {
+  const all = forecastDays(c), today = c.dayKey(c.now), sky = c.styles.days === 'sky'; // the sky style starts tomorrow: tonight comes before its days
+  const list = sky ? [...all.filter((d) => d.date === today), ...daysShown(c, all.filter((d) => d.date > today))] : daysShown(c, all);
+  const nights = list.filter((d) => d.night_rain?.heavy === true && num(d.night_rain.rain_mm)).map((d) => {
+    const name = (iso, weekday = 'long') => new Intl.DateTimeFormat(c.lang, { weekday, timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
+    return { day: name(d.date, 'short'), night: c.t('night_of', { from: name(d.date), to: name(dayAfter(d.date, 1)) }), mm: c.fmt(d.night_rain.rain_mm) };
+  });
+  if (!nights.length) return '';
+  const several = (l) => `${l.slice(0, -1).join(', ')} ${c.lang === 'fr' ? 'et' : 'and'} ${l[l.length - 1]}`;
+  const words = nights.length === 1 ? c.t(short ? 'night_short' : 'night_rain', nights[0])
+    : short ? c.t('nights_short', { nights: several(nights.map((n) => n.day)) }) : c.t('nights_rain', { nights: several(nights.map((n) => c.t('night_mm', n))) });
+  return `<div class="nuit-l${short ? ' court' : ''}${short && last ? ' ras' : ''}"><svg viewBox="3 2 19 21" width="17" height="17" aria-hidden="true"><path d="M15.5 3.2a7 7 0 1 0 5.3 9.6 5.6 5.6 0 0 1-5.3-9.6Z" fill="${c.P.icon.lune}"/><path d="M6 17.5l-1.4 4M11 17.5l-1.4 4M16 17.5l-1.4 4" stroke="${stripTone(c.P, 'rain', 3)}" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg><span>${words}</span></div>`;
+}
+
 // Now on the home page: icon, temperature in its colour, the weather (on two lines at most) and the feeling; the gauges beside
 // it, 2 x 2. A phone's card (under 448 px inside) puts now in a column, icon and temperature over the words, to leave the gauges
 // the room of their words; when a text is still cut (measured in `_render`, `c.nowLess`), the gauges go under now, in a row.
@@ -4661,10 +4681,12 @@ function pageHome(c) {
   // the veil of the rain and the curve of the wind (the demo recorded on 2026-12-22).
   const give = sH === 'clouds' && hoursOn ? Math.min(18, Math.max(0, deep - closer * gaps - flat)) : sun;
   const H = { clouds: hoursBlock, classic: hoursClassic, sky: hoursSky }[sH] || hoursBlock, D = { clouds: daysBlock, classic: daysClassic, sky: daysSky }[sD] || daysBlock;
-  const hours = hoursOn ? H(c, W, cutH, give) : '', days = daysOn ? D(c, W, dayCols(W), cutD + flat, rest) : '';
-  // The line of a measured fog on the fullest page (snow in the hour and the pill of the avalanches, 4 to 20 px over, 2026-12-25): when
-  // nothing else gives back, the band of the sky leaves its place for as long as the fog is said (the page of the day has the sun too).
-  const still = deep - closer * gaps - flat - (sH === 'clouds' ? give : 0), noBand = still > 0 && on('now') && !!fogLine(c);
+  const hours = hoursOn ? H(c, W, cutH, give) : '', strip = daysOn ? D(c, W, dayCols(W), cutD + flat, rest) : '';
+  // The line of a measured fog on the fullest page (snow in the hour and the pill of the avalanches, 4 to 20 px over, 2026-12-25), and
+  // that of the heavy rains of the nights: when nothing else gives back, the band of the sky leaves its place for as long as one of
+  // them is said (the page of the day has the sun too).
+  const still = deep - closer * gaps - flat - (sH === 'clouds' ? give : 0), night = strip ? nightRainLine(c, snug, still > 0) : '', noBand = still > 0 && ((on('now') && !!fogLine(c)) || !!night);
+  const days = night ? `<div>${strip}${night}</div>` : strip; // one box: on a wide card the days are one row of the pile
   const band = on('sky_band') && !noBand ? skyBand(c, W, line ? 'ligne' : c.wide ? 64 : 60) : '';
   const usual = c.order.every((b, i) => b === HOME_BLOCKS[i]);
   if (c.wide) {
@@ -8033,6 +8055,11 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .now-t>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .now-t>span{font-size:11px;color:var(--vc-t2)}
 .brume-l{font-size:12px;line-height:1.25;margin-top:4px}
+.nuit-l{display:flex;align-items:center;gap:8px;font-size:12px;line-height:1.25;margin-top:6px}
+.nuit-l svg{flex:none}
+.nuit-l.court{margin-top:4px;gap:6px;line-height:1}
+.nuit-l.court.ras{margin-top:-1px}
+.nuit-l.court svg{width:12px;height:12px}
 .now-t .nl{display:flex;align-items:center;gap:4px;font-size:13px}
 .now-t>.wx{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.15}
 .horloge-tete{align-items:center}
