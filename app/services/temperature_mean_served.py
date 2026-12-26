@@ -129,7 +129,7 @@ class TemperatureMeanReader(CellReader[TemperaturesOfModels]):
     """The temperature of the models of the mean by cell of the forecast grid, on our own instance only."""
 
     WHAT = "the temperature of several models"
-    AT_ONCE = 1  # with the two of the chance of rain and the one of its mean, two of the six places of the instance stay for the weather
+    AT_ONCE = 1  # with the two of the chance of rain and the one of its mean, two of the six places of the instance stay for the weather (one with the wind of ADR 0133)
 
     def params(self, lat: float, lon: float) -> dict[str, str]:
         return temperature_mean_params(lat, lon)

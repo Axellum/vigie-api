@@ -1,0 +1,2 @@
+<!-- section: Commercial use (for the paid app to come) -->
+| `wind_direction_of_several_models` | Several models (through Open-Meteo), direction of the wind of the next three days in France | **allowed** | Météo-France's models: Licence Ouverte 2.0. ECMWF's and the DWD's open data: CC BY 4.0, whose changes must be said, as the credit does. Read on a self-hosted Open-Meteo only, never on its free API. | [1](https://www.ecmwf.int/en/forecasts/datasets/open-data), [2](https://www.dwd.de/EN/service/legal_notice/legal_notice.html) | 2026-12-26 |

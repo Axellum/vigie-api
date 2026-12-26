@@ -733,6 +733,15 @@ limites dans `app/data/daily-minimum.md`). Aucune source nouvelle, et aucune req
 | **Passerelle vigie-meteo** (`meteofrance_weather`) | Les heures de `meteofrance_seamless` déjà lues pour le point | Avec les jours du point | Aucune de plus |
 | **Open-Meteo auto-hébergé** (`open_meteo_hd`) | `hourly=temperature_2m` de `ecmwf_ifs`, `ncep_gfs013` et `dwd_icon_eu`, 5 jours | Une fois par heure au plus par maille de 0,05°, gardé 6 heures quand on ne peut pas le relire ; pas de mai à septembre | Une par maille ; jamais l'API publique |
 
+## Direction du vent des trois prochains jours en France dite par plusieurs modèles (éteinte par défaut)
+
+`VIGIE_WIND_DIRECTION_MEAN=1` : la direction de demain au troisième jour ; la force et les rafales ne changent pas ([ADR 0133](decisions/0133-the-direction-of-the-wind-told-by-three-models.md) (en anglais) ; `app/services/wind_direction_mean.py`).
+
+| Source | Ce qui est lu | Fréquence | Requêtes |
+| --- | --- | --- | --- |
+| **Passerelle vigie-meteo** (`meteofrance_weather`) | Les heures de `meteofrance_seamless` déjà lues pour le point | Avec les jours du point | Aucune de plus |
+| **Open-Meteo auto-hébergé** (`open_meteo_hd`) | `hourly=wind_speed_10m,wind_direction_10m` d'`ecmwf_ifs` et de `dwd_icon_eu`, 5 jours | Une fois par heure au plus par maille de 0,05°, gardé 6 heures quand on ne peut pas le relire | Une par maille ; jamais l'API publique |
+
 ## Pluie des prochains jours en France dite par plusieurs modèles (éteinte par défaut)
 
 `VIGIE_RAIN_MEAN=1` : la pluie de demain au cinquième jour ([ADR 0125](decisions/0125-the-rain-of-the-next-days-told-by-several-models.md) (en anglais) ; `app/collectors/rain_mean.py`).
