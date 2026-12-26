@@ -8956,7 +8956,7 @@ const cellKey = (cell) => `${cell[0].toFixed(2)},${cell[1].toFixed(2)}`;
 // with `now` also gives the summary's row of each cell, or none (a row it no longer holds is dropped at once); a cell drawn from its
 // row alone keeps no forecast here, so that another moment or its sheet asks for it. `readAt` is when the instance was read for it
 // (`age_s` of the integration, which serves a cell it kept at once and reads it again behind; without it, when it came).
-function keepTowns(key, towns, at, withNow = false) {
+function keepTowns(key, towns, at, withNow = false, againS = TOWN_FRESH_MS / 1000) {
   townsRev++;
   for (const t of towns) {
     if (!t || !num(t.lat) || !num(t.lon)) continue;
@@ -8966,7 +8966,7 @@ function keepTowns(key, towns, at, withNow = false) {
       if (!t.weather && t.now && typeof t.now === 'object') continue;
     }
     if (t.weather && typeof t.weather === 'object') townsKept.set(k, { at, weather: t.weather, readAt: num(t.age_s) && t.age_s > 0 ? at - t.age_s * 1000 : at });
-    else townsKept.set(k, { at: was?.weather ? was.at : at, weather: was?.weather || null, readAt: was?.weather ? was.readAt : at }); // kept as it was, asked again when it says
+    else townsKept.set(k, was?.weather ? was : { at, weather: null, readAt: at, until: at + 1000 * againS }); // kept as it was, asked again when it says
   }
 }
 // The row of the summary kept for a cell: the one of the whole summary, or of a later answer about the towns of a view.
@@ -8977,7 +8977,7 @@ function townRow(key, k) {
 // Until when a cell needs no question: that of what is kept of it, its row too for the moment "now".
 function townHeldUntil(key, k, withNow) {
   const e = townsKept.get(`${key}|${k}`), s = withNow ? townRow(key, k) : null;
-  return Math.max(e ? e.at + TOWN_FRESH_MS : 0, s ? s.at + TOWN_FRESH_MS : 0);
+  return Math.max(e ? e.until ?? e.at + TOWN_FRESH_MS : 0, s ? s.at + TOWN_FRESH_MS : 0);
 }
 // A town of the background (OpenMapTiles' `place` layer): its name as the map writes it, in the card's language when the tiles
 // have it; null for a country, a region, a suburb or a hamlet (vigie-web `townOf`).
@@ -12554,10 +12554,10 @@ class VigieCard extends HTMLElement {
     } finally { this._askingTowns = false; }
     const at = Date.now();
     if (answer && Array.isArray(answer.towns)) {
-      keepTowns(key, answer.towns, at, withNow);
+      const wait = num(answer.retry_s) ? clamp(answer.retry_s, 1, 900) : 900;
+      keepTowns(key, answer.towns, at, withNow, wait);
       if (typeof answer.attribution === 'string') this._townsAttr = answer.attribution;
       this._townsPaused = !!answer.paused;
-      const wait = num(answer.retry_s) ? clamp(answer.retry_s, 1, 900) : 900;
       this._townsNextAt = at + 1000 * wait;
       // Sooner than the card's round of 5 s (`_idle`): the cells the pace of the integration left for its next request.
       if (wait < 5) {
