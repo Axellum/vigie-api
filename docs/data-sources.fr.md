@@ -745,6 +745,11 @@ limites dans `app/data/daily-minimum.md`). Aucune source nouvelle, et aucune req
 | **Passerelle vigie-meteo** (`meteofrance_weather`) | Les heures de `meteofrance_seamless` déjà lues pour le point | Avec les jours du point | Aucune de plus |
 | **Open-Meteo auto-hébergé** (`open_meteo_hd`) | `hourly=temperature_2m` de `ecmwf_ifs`, `ncep_gfs013` et `dwd_icon_eu`, 5 jours | Une fois par heure au plus par maille de 0,05°, gardé 6 heures quand on ne peut pas le relire ; pas de mai à septembre | Une par maille ; jamais l'API publique |
 
+## Marge de la température des trois prochains jours en France (éteinte par défaut)
+
+`VIGIE_TEMPERATURE_RANGE=1` : les bornes de la température de demain au troisième jour, d'octobre à mars ([ADR 0135](decisions/0135-how-far-the-temperature-may-be-from-what-is-told.md) (en anglais) ; `app/services/temperature_range.py`).
+Ce qui est lu est ce que lit `VIGIE_TEMPERATURE_MEAN` (section ci-dessus), dans la même copie : avec les deux, toujours une requête par maille et par heure. Demandé pour une réponse complète seulement.
+
 ## Pluie des prochains jours en France dite par plusieurs modèles (éteinte par défaut)
 
 `VIGIE_RAIN_MEAN=1` : la pluie de demain au cinquième jour ([ADR 0125](decisions/0125-the-rain-of-the-next-days-told-by-several-models.md) (en anglais) ; `app/collectors/rain_mean.py`).

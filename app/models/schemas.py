@@ -484,6 +484,31 @@ class TempHourly(BaseModel):
     )
 
 
+class TemperatureRangeDay(BaseModel):
+    """The range of the lowest and of the highest temperature of a local day."""
+
+    date: str = Field(description="Local date, as in `daily`")
+    tmin_low: float = Field(description="Lower bound for the lowest temperature of the day (degrees Celsius)")
+    tmin_high: float = Field(description="Upper bound for the lowest temperature of the day (degrees Celsius)")
+    tmax_low: float = Field(description="Lower bound for the highest temperature of the day (degrees Celsius)")
+    tmax_high: float = Field(description="Upper bound for the highest temperature of the day (degrees Celsius)")
+
+
+class TemperatureRange(BaseModel):
+    """How far the temperature of the next three days in France may be from what is told (``/v1/point`` with ``compact=false``):
+    bounds the measured temperature falls between about `share_pct` times out of 100, by Vigie's calculation, from how far apart
+    three models are (ADR 0135). They always hold the temperature of `temp_hourly` and `daily`, which is not always in the middle.
+
+    The range of a day is that of its lowest and of its highest, each on its own: not the range of its hours."""
+
+    share_pct: int = Field(description="How often the measure is expected between the bounds (times out of 100)")
+    start_utc: int = Field(description="Start of the first hour (UTC epoch seconds): local midnight, tomorrow")
+    interval_minutes: int = Field(default=60, description="Length of a step (minutes)")
+    low_c: list[float] = Field(description="Lower bound (degrees Celsius) at the start of each hour from `start_utc` on, 72 at most")
+    high_c: list[float] = Field(description="Upper bound (degrees Celsius) of the same hours")
+    days: list[TemperatureRangeDay] = Field(description="The same days, from tomorrow on: three at most, fewer when a model lacks a later one")
+
+
 class CodeHourly(BaseModel):
     """The WMO weather code hour by hour over the days of the forecast (14 at most), from the hour in progress
     (``/v1/point`` with ``compact=false``), to draw the kind of weather (rain, drizzle, snow, fog, thunder) under the clouds
@@ -1283,6 +1308,12 @@ class PointResponse(BaseModel):
         "progress, from the same hours as `rain_hourly`. Populated only when `compact=false` and a provider gave hourly "
         "temperatures; null otherwise",
     )
+    temperature_range: Optional[TemperatureRange] = Field(
+        default=None,
+        description="The bounds the temperature of tomorrow to the third day is expected between about eight times out of ten, worked out by "
+        "Vigie from three models (ADR 0135). Only when `compact=false`, in metropolitan France and Corsica, from October to March, without "
+        "`elevation`, on an instance that turned it on; the key is left out otherwise",
+    )
     code_hourly: Optional[CodeHourly] = Field(
         default=None,
         description="The WMO weather code of each hour of the forecast (14 days at most) from the hour in progress, from the "
@@ -1364,10 +1395,11 @@ class PointResponse(BaseModel):
 
     @model_serializer(mode="wrap")
     def _fresh_reads_as_before(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
-        """``hazards_sources_stale``, ``current_age_s`` and ``daily_age_s`` are there only for an answer served stale: otherwise the
-        answer reads as it always did."""
+        """``hazards_sources_stale``, ``current_age_s`` and ``daily_age_s`` are there only for an answer served stale, and
+        ``temperature_range`` only where it is known: otherwise the answer reads as it always did."""
         data = _without_keys_when(handler(self), self.hazards_sources_stale is None, "hazards_sources_stale")
         data = _without_keys_when(data, self.current_age_s is None, "current_age_s")
+        data = _without_keys_when(data, self.temperature_range is None, "temperature_range")
         return _without_keys_when(data, self.daily_age_s is None, "daily_age_s")
 
 
