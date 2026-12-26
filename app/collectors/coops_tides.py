@@ -23,6 +23,7 @@ from typing import Any, NamedTuple, Optional, Union
 import httpx
 
 from app import clock
+from app.callers import for_everyone
 from app.collectors.base import BaseCollector, Collected, optional_float
 from app.collectors.official_tides import DAY_S, NotCovered, OfficialTide, until_tomorrow, window
 from app.collectors.sea_level_networks import position
@@ -119,6 +120,9 @@ def _day(unix: float) -> str:
 class CoopsTidesCollector(BaseCollector[Any]):
     """CO-OPS' tide prediction at its harmonic stations: the list once a week, two requests a day for each station asked."""
 
+    reads_a_place = True
+    read_weight = 2.0  # two requests a station
+
     def __init__(self, http_client: Optional[httpx.AsyncClient] = None) -> None:
         super().__init__(
             provider_id=SOURCE,
@@ -131,7 +135,8 @@ class CoopsTidesCollector(BaseCollector[Any]):
 
     async def stations(self) -> tuple[Station, ...]:
         """The harmonic prediction stations, read once a week."""
-        res = await self.fetch_ex(cache_key="stations", ttl_seconds=STATION_LIST_TTL_S, part="stations")
+        with for_everyone():
+            res = await self.fetch_ex(cache_key="stations", ttl_seconds=STATION_LIST_TTL_S, part="stations")
         return res.value
 
     async def prediction(self, station: Station) -> Answer:

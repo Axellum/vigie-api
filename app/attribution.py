@@ -179,6 +179,13 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "temperature_of_several_models",
+            "Several models (through Open-Meteo), temperature of two of the next days in France",
+            "Temperature in two and three days in France: worked out by Vigie from the forecasts of Météo-France (Licence Ouverte 2.0), ECMWF (CC BY 4.0), "
+            "NOAA and Deutscher Wetterdienst (CC BY 4.0)",
+            "ours",
+        ),
+        Credit(
             "era5",
             "Copernicus ERA5 (through Open-Meteo Historical API)",
             "Clouds of past years: ERA5 reanalysis, generated using Copernicus Climate Change Service information 2026, counted by Vigie",
@@ -736,6 +743,14 @@ CREDITS: dict[str, Credit] = {
             "Source: Météo-France, archive réseau nivo-météorologique (https://www.data.gouv.fr/datasets/68aeced879316c333d564f95, "
             "Licence Ouverte 2.0), measures of the stations run with partners for the watch of the snowpack, dated as in the answer "
             "(observed_utc); the choice of the station and its distance are calculated by Vigie",
+            "ours",
+        ),
+        Credit(
+            "meteofrance_snow_posts",
+            "Météo-France (daily climatology), snow on the ground at its posts",
+            "Source: Météo-France, données climatologiques de base quotidiennes "
+            "(https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-quotidiennes, Licence Ouverte 2.0), depth of snow read at the "
+            "posts, dated as in the answer (observed_utc); the choice of the posts and their distance are calculated by Vigie",
             "ours",
         ),
         Credit(

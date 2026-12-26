@@ -90,7 +90,9 @@ def test_the_two_forecast_requests_carry_every_former_variable() -> None:
     assert now["current"].split(",") == FORMER_CURRENT
     assert now["minutely_15"].split(",") == FORMER_MINUTELY_15
     # the hours of sunshine and the fresh snow of the days came later (2026-11-27), in the same request
-    assert daily["daily"].split(",") == [*FORMER_DAILY, "sunshine_duration", "snowfall_sum"]
+    # the weather code of the days is worked out from their hours, asked in the same request (ADR 0127)
+    assert ["weather_code", *daily["daily"].split(",")] == [*FORMER_DAILY, "sunshine_duration", "snowfall_sum"]
+    assert "weather_code" in daily["hourly"].split(",")
     assert "daily" not in now and "current" not in daily and "minutely_15" not in daily
 
 
@@ -106,10 +108,11 @@ def test_weight_of_the_forecast_before_and_after_the_split() -> None:
     assert collector.call_weight(daily) == 1.0
 
 
-def test_the_hourly_cloud_cover_rides_in_the_daily_request_for_free() -> None:
+def test_the_hourly_cloud_cover_and_weather_code_ride_in_the_daily_request_for_free() -> None:
     daily = OpenMeteoCollector.request_params("daily", 48.85, 2.35)
 
-    assert daily["hourly"] == "cloud_cover" and daily["forecast_hours"] == "48"
+    # whole local days: the daytime of today is asked for even in the evening
+    assert daily["hourly"] == "cloud_cover,weather_code" and "forecast_hours" not in daily and daily["forecast_days"] == "14"
     assert len(daily["daily"].split(",")) + len(daily["hourly"].split(",")) == 10  # the 10 variables of one call, not more
     assert OpenMeteoCollector().call_weight(daily) == 1.0
 

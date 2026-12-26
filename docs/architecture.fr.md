@@ -31,6 +31,7 @@ Deux dépôts coopèrent : **cette API** (Python, tourne sur le PC) et le **fir
 | `app/main.py` | Application FastAPI, routes, concentrateur WebSocket, planificateur facultatif (cycle de vie). |
 | `app/models/schemas.py` | Modèles Pydantic. Une valeur qu'un fournisseur n'a pas donnée est `None` ; aucun modèle n'a de nombre par défaut qui tienne lieu de donnée manquante. |
 | `app/collectors/grid.py`, `app/collectors/weights.py`, `app/collectors/budget.py` | Grilles de points (calage, réglages) ; poids d'une requête Open-Meteo ; quotas publiés et budget d'appels. |
+| `app/callers.py` | Pour qui une requête est lue : une empreinte de l'adresse que donne le proxy, ou personne (tout le monde), pour la part d'un budget d'appels qu'un appelant peut utiliser. |
 | `app/attribution.py` | Le crédit que demande chaque source : une seule table, lue par les modèles, les collecteurs, l'agrégateur et le tableau de bord (voir [`SOURCES.md`](../SOURCES.md) (en anglais)). |
 | `app/clock.py` | Source de temps des collecteurs, remplaçable par un test (horloge simulée). |
 | `app/collectors/base.py` | `BaseCollector` : client HTTP, disjoncteur (`CLOSED`, `OPEN`, `HALF_OPEN`), cache à durée de vie (TTL), regroupement des requêtes identiques, état de santé. |
@@ -69,7 +70,7 @@ Deux dépôts coopèrent : **cette API** (Python, tourne sur le PC) et le **fir
 | `app/models/events.py`, `app/services/events.py` | Les événements de `GET /v1/events` (ADR 0012) : les vigilances d'un pays, d'un phénomène et d'un niveau dont les périodes se recoupent et dont les zones sont proches, les séismes d'une même séquence, un tsunami avec ses messages, chacun des autres dangers ; leur score d'impact et leur famille, et les familles de `GET /v1/families` ; à nous, nommés dans `derived`, les vigilances et dangers à l'intérieur restant intacts. |
 | `app/services/events_cache.py`, `app/freshness.py`, `app/etag.py` | `GET /v1/events`, et avec une seconde instance `GET /v1/snapshot` et `GET /v1/geojson/hazards` (`ready_answers` ; un instantané de 90 s au plus, pour son `server_utc`), gardés prêts, déjà sérialisés, par jeu de paramètres (8 au plus, 64 MiB), chacun avec un `ETag` fort calculé une fois (un 304 pour un `If-None-Match` qui le nomme). À chaque cycle de 90 s, le planificateur fait l'instantané par défaut (et en écrit la copie dans SQLite : une requête n'écrit jamais) et recalcule les réponses que les visiteurs ont demandées dans le dernier jour et qui ne tiennent plus (`warm`, 32 jeux de paramètres au plus). Un calcul exécuté dans `freshness.watching()` note quelle entrée de cache chaque `BaseCollector.fetch_ex` a servie ; la réponse est servie de nouveau tant que chaque entrée est toujours celle du collecteur et toujours fraîche (un nouveau calcul n'enverrait aucune requête et lirait les mêmes objets), qu'aucune vigilance qu'elle contient n'a pris fin, et que l'état hors des caches (simulation, zones surveillées, réglages, registre) est le même. Une lecture échouée qu'on réessaiera, ou des documents CAP encore à lire (40 par requête), empêchent de la garder ; une lecture échouée derrière un disjoncteur qui n'envoie rien pendant un temps (celui du collecteur, ou celui de chaque service de l'OMM, `_quiet_until`) tient jusqu'à ce moment. `server_utc` et `fetched_age_s` sont ceux du moment où elle a été calculée ; `events_cache` de `GET /v1/health` compte les succès, les échecs et les réponses non gardées, et pourquoi des réponses n'ont pas été gardées ou ont été écartées (`not_kept_by`, `dropped_by` : la raison et le fournisseur, jamais une clé de cache). La compression reste au mandataire inverse. |
 | `app/collectors/travel.py`, `travel_codes.py`, `app/services/travel.py`, `travel_store.py`, `app/models/travel.py` | Les conseils aux voyageurs de cinq ministères étrangers (`GET /v1/travel`) : un collecteur par ministère, chaque flux lu en entier une fois par heure (les pages du FCDO seulement quand elles changent, gardées en base), les codes de pays, l'échelle commune et la comparaison (à nous, nommée dans `derived`), les versions archivées par l'instance (ADR 0014). |
-| `app/services/vigilance_archive.py` | L'archive des vigilances officielles (`GET /v1/vigilances/archive`) : chaque vigilance qu'une source liste, une fois par message et par zone, telle qu'elle a été servie, avec sa première et sa dernière observation, et les heures où chaque source a été lue. Elle écrit ce qui a changé et n'interroge aucun fournisseur. |
+| `app/services/vigilance_archive.py` | L'archive des vigilances officielles (`GET /v1/vigilances/archive`) : chaque vigilance qu'une source liste, une fois par message et par zone, telle qu'elle a été servie, avec sa première et sa dernière observation, et les heures où chaque source a été lue. Elle écrit ce qui a changé et n'interroge aucun fournisseur. Elle est lue une requête à la fois, dans un fil qui écrit aussi le JSON ; quelques-unes attendent, les suivantes reçoivent un 503 avec `Retry-After` ; les comptes de `/stats` sont gardés cinq minutes. |
 | `app/services/scheduler.py` | Collecte périodique facultative et envoi différentiel des alertes nouvelles ou qui s'aggravent. |
 | `app/routers/dashboard.py` | Page de supervision. |
 | `tools/capture_frame.py` | Capture une vraie trame dans un fichier. |
@@ -255,7 +256,8 @@ Le nombre d'appels aux fournisseurs ne doit pas croître avec le nombre de clien
   s'arrêtent à +144 h), `temp_hourly_of` étale la marche entre les deux prévisions sur les six heures après le raccord et le note
   dans `seams_utc`. En France sous 500 m, les températures des heures elles-mêmes viennent d'Open-Meteo à partir de 48 heures d'échéance, là
   où AROME s'arrête (`with_later_temperatures`, ADR 0028 amendé le 2026-12-25) : mêmes six heures pour passer de l'une à l'autre, et le
-  surlendemain et le jour 3 prennent leur minimale et leur maximale sur ces heures. Les passages de la lune au-dessus du lieu (`moon`) sont calculés, pas demandés : `app/services/moon.py`, avec
+  surlendemain et le jour 3 prennent leur minimale et leur maximale sur ces heures. Avec `VIGIE_TEMPERATURE_MEAN=1`, d'octobre à avril, ces deux
+  jours sont la moyenne de quatre modèles à toute altitude (`with_mean_temperature`, ADR 0129). Les passages de la lune au-dessus du lieu (`moon`) sont calculés, pas demandés : `app/services/moon.py`, avec
   astronomy-engine, dans un fil, gardés pour la journée.
 - **Un budget d'appels par source.** Chaque requête passe par `BaseCollector._get`, qui la compte
   (et son poids) sur une fenêtre glissante de 24 heures. Un fournisseur qui a un quota publié (Open-Meteo,
@@ -265,6 +267,18 @@ Le nombre d'appels aux fournisseurs ne doit pas croître avec le nombre de clien
   `fallback_used` est vrai, et ce qu'il n'a pas, comme la pluie à 15 minutes, reste inconnu),
   et l'entrée expirée d'Open-Meteo ne vient que quand MET Norway n'a pas de réponse fraîche. Les quatre API
   d'Open-Meteo partagent un seul budget. `GET /v1/providers` rapporte `calls_24h`, `weight_24h` et le quota.
+- **Une part de ce budget par appelant.** Un collecteur qui lit le lieu demandé par un appelant (`reads_a_place` : la météo,
+  l'air, la mer, les rivières et les nuages d'éclipse d'Open-Meteo, VigiEau, Géorisques, les marées de Kartverket et de NOAA
+  CO-OPS, les points de la passerelle vigie-meteo) donne à chacun au plus un cinquième du budget du fournisseur (`VIGIE_CALLER_SHARE`),
+  et 65 % d'une limite comptée sur moins d'une heure : quarante lieux lus pour la première fois y tiennent. Au-delà de sa part, un
+  appelant reçoit ce qu'il recevrait avec un budget épuisé (le cache, la source de secours, ou la valeur dite absente), et les autres
+  sont servis comme avant : le refus est celui de l'appelant, jamais noté contre le fournisseur ni contre le lieu, et
+  une lecture lancée par un autre est attendue. Ce que répond une instance Open-Meteo à soi ne compte dans aucune part, et reste servi
+  au-delà. Une réponse qu'une part a réduite est envoyée avec `Cache-Control: no-store`. L'appelant est l'adresse que le proxy donne
+  dans `X-Forwarded-For`, tenue sous forme d'empreinte avec une clé propre au processus (`app/callers.py`), jamais écrite ni journalisée. Une requête sans
+  cet en-tête (le site, qui demande pour tous ses visiteurs) et ce qui est lu pour tout le monde (les zones surveillées, les réponses tenues
+  prêtes, le planificateur) ne comptent dans la part de personne : seul le budget les limite. MET Norway, la source de secours, n'a pas
+  de part : sa limite est comptée sur une seconde. `vigie_api_provider_caller_refusals_total` compte les refus par fournisseur.
 - **Des TTL tirés du rythme propre de chaque source.** Chaque source est mise en cache le temps qu'elle met à changer, pas
   pour un 5 minutes rond : la table avec les preuves, l'URL de la source et ce qui n'a pas pu être vérifié
   est [`data-sources.fr.md`](data-sources.fr.md). MET Norway est interrogé comme l'exigent ses conditions : une requête

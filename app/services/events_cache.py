@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from typing import Any, Optional
 
 from app import clock, freshness
+from app.callers import for_everyone
 from app.etag import etag_of
 
 MAX_ENTRIES = 8  # sets of parameters kept (the world, its compact form, a few countries)
@@ -154,7 +155,7 @@ class EventsAnswers:
 
     async def _compute(self, key: Hashable, state: Callable[[], State], work: Callable[[], Awaitable[bytes]]) -> tuple[bytes, str]:
         before = state()
-        with freshness.watching() as witness:
+        with for_everyone(), freshness.watching() as witness:  # kept for every caller: in nobody's share of a call budget
             body = await work()
         # Kept only if what it read could be read again as is: nothing replaced it meanwhile, nothing failed, no state moved.
         if not witness.reusable:

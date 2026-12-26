@@ -9,11 +9,16 @@ themselves are added, in a straight line between the two levels around them when
 The station is a measure: the nearest one of Météo-France's snow network, within ``STATION_RADIUS_KM``, that measured in the last ``STATION_MAX_AGE_S``
 and stands between the base and the top (``STATION_ALTITUDE_MARGIN_M`` of margin). The model and the station can differ a lot (a station of a ski area
 may measure a groomed or a snowmade piste): both are given, neither replaces the other.
+
+A model that stopped (more than ``MODEL_MAX_AGE_DAYS`` old) is not shown any more: the readings of the climatological posts are given
+instead, each at its own place (ADR 0132).
 """
 
 from __future__ import annotations
 
 import math
+from dataclasses import asdict
+from datetime import UTC, date, datetime
 from typing import Optional
 
 from app import clock
@@ -23,15 +28,28 @@ from app.collectors.meteofrance_snow import (
     MODEL_LEVEL_STEP_M,
     MeteoFranceNivoCollector,
     MeteoFranceSnowModelCollector,
+    MeteoFranceSnowPostsCollector,
     NivoObservation,
+    PostReading,
+    SnowModelDay,
 )
-from app.models.snow import SnowDepthResponse, SnowLevel, SnowMassif, SnowStation
+from app.models.snow import SnowDepthResponse, SnowLevel, SnowMassif, SnowMeasure, SnowStation
 
 CREDIT_MODEL = ("meteofrance_snow_model",)
 CREDIT_STATION = ("meteofrance_nivo",)
 STATION_RADIUS_KM = 15.0
 STATION_MAX_AGE_S = 36 * 3600
 STATION_ALTITUDE_MARGIN_M = 300
+# The model is rewritten every day; past this age its depths are no longer given. Measured over the winter 2025-2026: an older map of
+# the model is wrong by more than 20 cm in the middle case, or 40 cm in two cases out of ten, after about two weeks (ADR 0132).
+MODEL_MAX_AGE_DAYS = 14
+MEASURE_MAX_AGE_DAYS = 3
+MEASURES_GIVEN = 3
+CREDIT_POSTS = ("meteofrance_snow_posts",)
+STOPPED_NOTE = (
+    "Météo-France's snow model has not given a new day for more than 14 days: its depths are no longer shown. The measures, when there are "
+    "any, are what its climatological posts read at their own places and altitudes, not the depth of the ski area or of a piste."
+)
 NOTE = (
     "Depths of Météo-France's snow model for the massif, on flat ground: a mean for the massif at each altitude, not a measure of the place, and "
     "not the depth of a piste. The station, when there is one, is a measure at its own altitude."
@@ -63,6 +81,29 @@ def levels_between(depths: dict[int, int], base_m: int, top_m: int) -> tuple[lis
     top, base = at(top_m), at(base_m)
     levels = ([top] if top else []) + inner + ([base] if base else [])
     return levels, any(level.interpolated for level in levels)
+
+
+def model_too_old(day: str, now_utc: float) -> bool:
+    """Whether a day of the model (YYYY-MM-DD) is too old to be shown."""
+    return (datetime.fromtimestamp(now_utc, tz=UTC).date() - date.fromisoformat(day)).days > MODEL_MAX_AGE_DAYS
+
+
+def measures_near(
+    readings: list[PostReading], *, lat: float, lon: float, base_m: int, top_m: int, now_utc: float
+) -> list[SnowMeasure]:
+    """The nearest recent readings of the posts between the base and the top (with the margin), the highest first."""
+    today = datetime.fromtimestamp(now_utc, tz=UTC).date()
+    found = []
+    for reading in readings:
+        if (today - datetime.fromtimestamp(reading.observed_utc, tz=UTC).date()).days > MEASURE_MAX_AGE_DAYS:
+            continue
+        if not base_m - STATION_ALTITUDE_MARGIN_M <= reading.elevation_m <= top_m + STATION_ALTITUDE_MARGIN_M:
+            continue
+        distance = _distance_km(lat, lon, reading.lat, reading.lon)
+        if distance <= STATION_RADIUS_KM:
+            found.append(SnowMeasure(**asdict(reading), distance_km=round(distance, 1)))
+    nearest = sorted(found, key=lambda m: m.distance_km)[:MEASURES_GIVEN]
+    return sorted(nearest, key=lambda m: -m.elevation_m)
 
 
 def nearest_station(
@@ -99,6 +140,7 @@ async def query_snow_depth(
     lon: float,
     base_m: int,
     top_m: int,
+    posts: Optional[MeteoFranceSnowPostsCollector] = None,
 ) -> SnowDepthResponse:
     """The snow on the ground of a place, or why there is none."""
     base = {"lat": lat, "lon": lon, "base_m": base_m, "top_m": top_m}
@@ -120,33 +162,37 @@ async def query_snow_depth(
             station = nearest_station(stations, lat=lat, lon=lon, base_m=base_m, top_m=top_m, now_utc=clock.wall())
         except Exception:
             station = None  # the measure is a complement: without it the model is still given
-    credits = CREDIT_MODEL + (CREDIT_STATION if station is not None else ())
-    derived = ["massif", "station.distance_km"] if station is not None else ["massif"]
+    day: Optional[SnowModelDay] = None
     try:
-        if model is None:
-            raise RuntimeError("no snow model")
-        day = await model.fetch_day()
+        day = await model.fetch_day() if model is not None else None
     except Exception:
+        day = None
+    stopped = day is not None and model_too_old(day.date, clock.wall())
+    measures: list[SnowMeasure] = []
+    if (day is None or stopped) and posts is not None:
+        try:
+            readings = await posts.fetch_readings()
+            measures = measures_near(readings, lat=lat, lon=lon, base_m=base_m, top_m=top_m, now_utc=clock.wall())
+        except Exception:
+            measures = []  # no measure is given: nothing stands in for it
+    credits = CREDIT_MODEL + (CREDIT_STATION if station is not None else ()) + (CREDIT_POSTS if measures else ())
+    derived = ["massif"] + (["station.distance_km"] if station is not None else [])
+    derived += ["measures.distance_km"] if measures else []
+    given = {"massif": massif, "station": station, "measures": measures, "derived": derived, "attribution": credit_text(*credits)}
+    if day is None:
         return SnowDepthResponse(
-            status="unavailable",
-            massif=massif,
-            station=station,
-            derived=derived,
-            note="Météo-France's snow model cannot be read right now; try again later.",
-            attribution=credit_text(*credits),
-            **base,
+            status="unavailable", note="Météo-France's snow model cannot be read right now; try again later.", **given, **base
         )
+    if stopped:
+        return SnowDepthResponse(status="unavailable", model_date=day.date, note=STOPPED_NOTE, **given, **base)
     levels, interpolated = levels_between(day.depths.get(code, {}), base_m, top_m)
     if interpolated:
         derived.append("levels.interpolated")
     return SnowDepthResponse(
         status="available" if levels else "unavailable",
-        massif=massif,
         model_date=day.date,
         levels=levels,
-        station=station,
-        derived=derived,
         note=NOTE if levels else "Météo-France's snow model gave no depth for this massif on its newest day.",
-        attribution=credit_text(*credits),
+        **given,
         **base,
     )

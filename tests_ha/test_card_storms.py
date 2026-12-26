@@ -77,7 +77,7 @@ def test_one_strike_is_said_in_the_singular() -> None:
 def test_rain_within_the_hour_keeps_the_rain_tile_until_the_storm_is_there() -> None:
     point = with_storms(ANGOULEME, TOMORROW)
     point["rain_nowcast"].update({"rate_5m_mm_h": [0.0, 0.0, 1.2, 2.0] + [0.0] * 8, "start_utc": EVENING - EVENING % 300})
-    assert "Pluie dans 10 min" in text(render(point)["home"]) and "Orage" not in text(render(point)["home"])
+    assert "Pluie dans environ 10 min" in text(render(point)["home"]) and "Orage" not in text(render(point)["home"])
     point = with_storms(point, {0: 0.5})
     assert "Orage possible jusqu’à 22 h" in text(render(point)["home"])  # the storm in progress wins
 

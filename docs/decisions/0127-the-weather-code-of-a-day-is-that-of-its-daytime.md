@@ -1,0 +1,48 @@
+# 0127. The weather code of a day is that of its daytime, 8:00 to 20:00
+
+- Status: accepted
+- Date: 2026-12-26
+
+## Context
+
+`daily[].code` of `/v1/point`, the zones of `/v1/snapshot` and the `DAY` lines of the frame carried the most severe code of the 24
+hours, as Open-Meteo gives it. Every client draws the icon of the day from it. A shower at 3:00 made a rainy day of a dry one.
+
+A trial on one year (2025-12 to 2026-12) compared rules on past forecasts and the hourly measures of public stations of metropolitan
+France. The figures below are those of 43 stations, forecast one, three and five days ahead, with the mean
+rain of several models of ADR 0125, but without its guard of 70 % of the members, and codes of rain worked out from the amounts.
+A false day of rain had under 0.2 mm from 8:00 to 20:00; a true one 1 mm or more; a strong one 10 mm, or 5 mm in one hour.
+
+| Rule | False days of rain, a year and a place | True ones missed | Strong ones missed |
+|---|---|---|---|
+| Most severe code of the 24 hours (before) | 44, 54, 63 | 5, 7, 17 % | 2, 4, 10 % |
+| **Most severe code from 8:00 to 20:00** | **22, 32, 44** | **9, 12, 23 %** | **3, 6, 12 %** |
+| Dominant weather, and the rain when it counts | 10, 17, 24 | 20, 26, 37 % | 7, 13, 19 % |
+
+With a false day of rain counted 1, a missed one 1.5 and a missed strong one 4, the last two rules cannot be told apart one and three
+days ahead; five days ahead the rule kept costs a little more (19.1 against 18.0 for 100 days, the gap being 0.1 to 2.1). The owner chose the one that misses fewer strong rains.
+
+## Decision
+
+1. The code of a day is the most severe code of the twelve hours that start from 8:00 to 19:00, local time of the place. Same rule
+   everywhere, for every source, compact or not (`app/collectors/day_code.py`).
+2. **Only the code changes.** `rain_mm`, `rain_probability_pct`, the wind and the temperatures still cover 24 hours; the hours keep their codes.
+3. The codes of the hours come with the days in the requests that exist already. For Open-Meteo, `weather_code` is asked by the hour
+   instead of by the day, for the 14 days: 10 variables still, the weight stays 1.0. From the Météo-France models, 25 more hours are
+   always asked, so that the third day has its daytime; they were already with ADR 0125.
+4. A day that lacks an hour of its daytime takes the code its source gives for the day, else none: a missing hour is not taken for a
+   fine one. MET Norway, whose first day starts now and whose later steps last six hours, uses the steps whose middle is in the
+   daytime, else what is left of the day. AROME-OM uses the hours of the daytime whose code is known.
+
+## Consequences
+
+- **A rain of the night alone no longer shows in the icon of the day**, today included: in the evening, a storm forecast at 22:00 is in
+  the hours, the total and the warnings, not in the icon. A mention of a strong rain at night would be another change.
+- MET Norway alone, the last resort, has no past hour: from 20:00 on, its code of today is that of the hours left, so a rain of the
+  evening shows then.
+- Open-Meteo writes a whole answer with one UTC offset: past a change of time, the daytime of the days after it is read one hour off, as
+  their rain totals already were.
+- A day can show a dry icon beside a rain total above 0.
+- The trial covers one year, not the snow nor the storms, and only metropolitan France; elsewhere the rule is a definition, not a result.
+  The rule kept was compared after the first results were known. To be scored again on what the instance really served, about 2027-01-24.
+- Going back is a revert: nothing is stored.

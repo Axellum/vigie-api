@@ -183,7 +183,7 @@ this API (the JSON answers give them: `rain_nowcast.start_utc` of `GET /v1/point
 | 0 | tag | `DAY` | |
 | 1 | `zone_id` | the zone the day belongs to | never |
 | 2 | `date` | local calendar day, ISO 8601 `YYYY-MM-DD` (not a weekday name: the display computes the weekday) | never |
-| 3 | `weather_code` | WMO code of the day (the most severe of the day) | empty |
+| 3 | `weather_code` | WMO code of the day (the most severe of its daytime, 8:00 to 20:00 local time, [ADR 0127](decisions/0127-the-weather-code-of-a-day-is-that-of-its-daytime.md)) | empty |
 | 4 | `tmin_c` | 1 decimal | empty |
 | 5 | `tmax_c` | 1 decimal | empty |
 | 6 | `rain_mm` | daily total, 1 decimal | empty |

@@ -31,6 +31,7 @@ Two repositories cooperate: **this API** (Python, runs on the PC) and the **disp
 | `app/main.py` | FastAPI application, routes, WebSocket hub, optional scheduler (lifespan). |
 | `app/models/schemas.py` | Pydantic models. A value a provider did not supply is `None`; no model has a default number standing for missing data. |
 | `app/collectors/grid.py`, `app/collectors/weights.py`, `app/collectors/budget.py` | Point grids (snapping, settings); weight of an Open-Meteo request; published quotas and the call budget. |
+| `app/callers.py` | Who a request is read for: a hash of the address the proxy gives, or nobody (everyone), for the share of a call budget one caller may use. |
 | `app/attribution.py` | The credit each source asks for: one table, read by the models, the collectors, the aggregator and the dashboard (see [`SOURCES.md`](../SOURCES.md)). |
 | `app/clock.py` | Time source of the collectors, replaceable by a test (simulated clock). |
 | `app/collectors/base.py` | `BaseCollector`: HTTP client, circuit breaker (`CLOSED`, `OPEN`, `HALF_OPEN`), TTL cache, request coalescing, health. |
@@ -69,7 +70,7 @@ Two repositories cooperate: **this API** (Python, runs on the PC) and the **disp
 | `app/models/events.py`, `app/services/events.py` | The events of `GET /v1/events` (ADR 0012): the warnings of one country, phenomenon and level whose periods overlap and whose areas are close, the earthquakes of one sequence, a tsunami with its messages, each other hazard; their impact score and family, and the families of `GET /v1/families`; ours, named in `derived`, the warnings and hazards inside untouched. |
 | `app/services/events_cache.py`, `app/freshness.py`, `app/etag.py` | `GET /v1/events`, and with a second instance `GET /v1/snapshot` and `GET /v1/geojson/hazards` (`ready_answers`; a snapshot at most 90 s, for its `server_utc`), kept ready, already serialized, per set of parameters (8 at most, 64 MiB), each with a strong `ETag` worked out once (a 304 for an `If-None-Match` that names it). Every 90 s cycle the scheduler makes the default snapshot (and writes its copy to SQLite: a request never writes) and works out again the answers visitors asked for within the last day that no longer hold (`warm`, 32 sets of parameters at most). A computation run inside `freshness.watching()` notes which cache entry each `BaseCollector.fetch_ex` served; the answer is served again while every entry is still the collector's own and still fresh (a new computation would send no request and read the same objects), no warning in it has ended, and the state outside the caches (simulation, watched zones, settings, registry) is the same. A failed read that would be tried again, or CAP documents still to be read (40 per request), keep it from being kept; a failed read behind a circuit that sends nothing for a while (the collector's, or the one of each WMO service, `_quiet_until`) holds until then. `server_utc` and `fetched_age_s` are those of the moment it was worked out; `events_cache` of `GET /v1/health` counts hits, misses and answers not kept, and why answers were not kept or were dropped (`not_kept_by`, `dropped_by`: the reason and the provider, never a cache key). Compression stays with the reverse proxy. |
 | `app/collectors/travel.py`, `travel_codes.py`, `app/services/travel.py`, `travel_store.py`, `app/models/travel.py` | The travel advice of five foreign ministries (`GET /v1/travel`): one collector per ministry, each feed read whole an hour at a time (the FCDO's pages only when they change, kept in the database), the country codes, the common scale and the comparison (ours, named in `derived`), the versions archived by the instance (ADR 0014). |
-| `app/services/vigilance_archive.py` | The archive of the official warnings (`GET /v1/vigilances/archive`): each warning a source lists, once per message and area, as it was served, with its first and last sighting, and the hours each source was read. It writes what changed and asks no provider. |
+| `app/services/vigilance_archive.py` | The archive of the official warnings (`GET /v1/vigilances/archive`): each warning a source lists, once per message and area, as it was served, with its first and last sighting, and the hours each source was read. It writes what changed and asks no provider. It is read one request at a time, in a thread that also writes the JSON; a few more wait, the next ones get a 503 with `Retry-After`; the counts of `/stats` are kept five minutes. |
 | `app/services/scheduler.py` | Optional periodic collection and differential push of new or worsening alerts. |
 | `app/routers/dashboard.py` | Supervision page. |
 | `tools/capture_frame.py` | Captures a real frame to a file. |
@@ -254,7 +255,8 @@ The number of calls to the providers must not grow with the number of clients. W
   stop at +144 h), `temp_hourly_of` spreads the step between the two forecasts over the six hours after the seam and lists the seam
   in `seams_utc`. In France under 500 m the temperatures of the hours themselves come from Open-Meteo from 48 hours ahead on, where
   AROME ends (`with_later_temperatures`, ADR 0028 amended on 2026-12-25): same six hours to pass from one to the other, and the day after
-  tomorrow and day 3 take their minimum and maximum from these hours. The passes of the Moon over the place (`moon`) are computed, not asked: `app/services/moon.py`, with
+  tomorrow and day 3 take their minimum and maximum from these hours. With `VIGIE_TEMPERATURE_MEAN=1`, from October to April, these two
+  days are the mean of four models at every height (`with_mean_temperature`, ADR 0129). The passes of the Moon over the place (`moon`) are computed, not asked: `app/services/moon.py`, with
   astronomy-engine, in a thread, kept for the day.
 - **A call budget per source.** Every request goes through `BaseCollector._get`, which counts it
   (and its weight) over a sliding window of 24 hours. A provider with a published quota (Open-Meteo,
@@ -264,6 +266,17 @@ The number of calls to the providers must not grow with the number of clients. W
   `fallback_used` is true, and what it does not have, such as the 15-minute rain, stays unknown),
   and the expired Open-Meteo entry comes only when MET Norway has no fresh answer. The four Open-Meteo
   APIs share one budget. `GET /v1/providers` reports `calls_24h`, `weight_24h` and the quota.
+- **A share of that budget per caller.** A collector that reads the place a caller asks for (`reads_a_place`: the weather,
+  the air, the sea, the rivers and the eclipse clouds of Open-Meteo, VigiEau, Géorisques, the tides of Kartverket and NOAA
+  CO-OPS, the points of the vigie-meteo gateway) gives each caller at most a fifth of the provider's budget (`VIGIE_CALLER_SHARE`),
+  and 65 % of a limit counted over less than an hour: forty places read for the first time fit in it. Past its share a caller gets
+  what it would get with the budget used up (the cache, the fallback, or the value said missing), and the others are read for as
+  before: the refusal is that of the caller, never noted against the provider or the place, and a read someone else
+  started is waited for. What an Open-Meteo instance of one's own answers counts in no share, and stays served past it. An answer a
+  share reduced leaves with `Cache-Control: no-store`. The caller is the address the proxy gives in
+  `X-Forwarded-For`, held as a hash under a key of the process (`app/callers.py`), never written nor logged. A request without that header
+  (the site, which asks for all its visitors) and what is read for everyone (the watched zones, the answers kept ready, the scheduler)
+  are in nobody's share: only the budget limits them. MET Norway, the fallback, has no share: its limit is one of a second. `vigie_api_provider_caller_refusals_total` counts the refusals per provider.
 - **TTLs from the sources' own rhythm.** Each source is cached for the time it takes to change, not
   for a round 5 minutes: the table with the evidence, the source URL and what could not be verified
   is [`data-sources.md`](data-sources.md). MET Norway is asked as its terms require: a conditional

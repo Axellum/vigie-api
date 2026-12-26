@@ -139,6 +139,9 @@ def quarter_hour_amounts(rates: list[float]) -> list[float]:
 class MeteoGatewayRainCollector(BaseCollector[RainSlices]):
     """PIAF rain of a point through the gateway, cached per cell of the PIAF grid (0.01 degree, ``VIGIE_GRID_RAIN_NOWCAST_DEG``)."""
 
+    reads_a_place = True
+    read_weight = 1.0
+
     def __init__(
         self,
         base_url: str,

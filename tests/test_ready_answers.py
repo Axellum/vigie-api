@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from app.collectors.base import CollectorUnavailableError
 from app.models.schemas import CircuitState, SeverityLevel
 from app.services import aggregator as aggregator_module
 from app.services.events_cache import EventsAnswers
@@ -181,7 +182,22 @@ async def test_the_geojson_matches_its_model(world: World, usgs: Usgs, monkeypat
     assert body == model.model_dump(mode="json", by_alias=True)
 
 
-def test_the_events_have_an_etag_and_a_304(world: World, usgs: Usgs) -> None:
+def test_the_events_have_an_etag_and_a_304(world: World, usgs: Usgs, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The sources the world does not simulate fail in the same words at each read. Unreachable here, what they say depends on the
+    # failures the earlier tests left: a breaker that opens between the two reads changes the answer, and its tag with it.
+    down = AsyncMock(side_effect=CollectorUnavailableError("not in this test"))
+    sources = world.aggregator
+    for source, read in (
+        (sources.dwd, "fetch_status"),
+        (sources.eccc, "fetch_alerts"),
+        (sources.metservice, "fetch_feed"),
+        (sources.vigicrues, "fetch_flow"),
+        (sources.swic, "fetch_source"),
+        (sources.smhi, "fetch_warnings"),
+        (sources.geosphere, "fetch_warnings"),
+    ):
+        monkeypatch.setattr(source, read, down)
+    monkeypatch.setattr(sources.vigilances, "swic_registry", None)
     first = world.client.get("/v1/events")
     assert first.status_code == 200 and "etag" in first.headers
     assert world.client.get("/v1/events", headers={"If-None-Match": first.headers["etag"]}).status_code == 304

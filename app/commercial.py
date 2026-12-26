@@ -210,6 +210,14 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-12-25",
         ),
         CommercialUse(
+            "temperature_of_several_models",
+            "allowed",
+            "Météo-France's models: Licence Ouverte 2.0. ECMWF's and the DWD's open data: CC BY 4.0, whose changes must be said, as the credit "
+            "does. NOAA's: public domain. The British model of the mean in shadow (CC BY-SA) is not in it. Read on a self-hosted Open-Meteo only, never on its free API.",
+            ("https://www.ecmwf.int/en/forecasts/datasets/open-data", "https://www.dwd.de/EN/service/legal_notice/legal_notice.html"),
+            "2026-12-26",
+        ),
+        CommercialUse(
             "era5",
             "allowed",
             "Copernicus licence: any lawful use (including commercial) with the credit 'Generated using Copernicus Climate Change "
@@ -619,6 +627,18 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
                 "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
             ),
             "2026-11-29",
+        ),
+        CommercialUse(
+            "meteofrance_snow_posts",
+            "allowed",
+            "Licence Ouverte 2.0 (Etalab), as the page of the dataset on data.gouv.fr states it (read on 2026-12-26): reuse, commercial "
+            "included, with the source named, the date of the data given and the data not altered. The choice of the posts and their "
+            "distance are Vigie's.",
+            (
+                "https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-quotidiennes",
+                "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+            ),
+            "2026-12-26",
         ),
         CommercialUse(
             "georisques",

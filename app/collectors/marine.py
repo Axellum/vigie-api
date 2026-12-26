@@ -99,6 +99,8 @@ class OpenMeteoMarineCollector(BaseCollector[MarineConditions]):
 
     BASE_URL = "https://marine-api.open-meteo.com/v1/marine"
 
+    reads_a_place = True
+
     def __init__(
         self, http_client: Optional[httpx.AsyncClient] = None, grid_deg: Optional[float] = None
     ) -> None:
@@ -116,6 +118,10 @@ class OpenMeteoMarineCollector(BaseCollector[MarineConditions]):
         self.grid_deg = (
             grid_deg if grid_deg is not None else grid_step_from_env("VIGIE_GRID_MARINE_DEG", DEFAULT_MARINE_GRID_DEG)
         )
+
+    @property
+    def asks_own_instance(self) -> bool:
+        return self.BASE_URL.rstrip("/") != DEFAULT_OPEN_METEO_MARINE_URL.rstrip("/")
 
     def call_weight(self, params: Mapping[str, str]) -> float:
         """Weight of one request under the Open-Meteo rule (9 current variables: 1.0)."""
