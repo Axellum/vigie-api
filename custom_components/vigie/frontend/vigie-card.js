@@ -12634,8 +12634,13 @@ class VigieCard extends HTMLElement {
     const wants = (t) => Date.now() > townHeldUntil(key, cellOf(t), now);
     let asked = drawn.filter(lacks);
     if (asked.some(wants)) asked = asked.concat(soon.filter(lacks));
-    // More of them than a question takes (a wide card): those without weather first, the others in the questions after.
-    if (asked.length > TOWNS_PER_ASK) asked = [...asked.filter(wants), ...asked.filter((t) => !wants(t))].slice(0, TOWNS_PER_ASK);
+    // More of them than a question takes (a wide card): first those that show no weather and were not asked for, then those the pace of
+    // the integration left without (`retry_s`: they are in the question it is asked again), then those to read again.
+    if (asked.length > TOWNS_PER_ASK) {
+      const bare = (t) => !(now && townRow(key, cellOf(t))?.row) && !townsKept.get(`${key}|${cellOf(t)}`)?.weather;
+      const turn = new Map(asked.map((t) => [t, (bare(t) ? 0 : 2) + (wants(t) ? 0 : 1)]));
+      asked = [...asked].sort((a, b) => turn.get(a) - turn.get(b)).slice(0, TOWNS_PER_ASK);
+    }
     const ids = `${key}|${this._momentNow()}|${asked.map((t) => t.id).join('|')}`;
     if (ids === this._townsKey) return;
     this._townsKey = ids;

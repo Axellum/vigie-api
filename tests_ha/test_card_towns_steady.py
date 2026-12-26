@@ -188,6 +188,25 @@ def test_a_wide_card_asks_for_all_its_towns_a_question_after_the_other() -> None
     assert max(out["asks"]) == 40 and len(out["asks"]) == 2 and out["more"] == 0
 
 
+def test_the_towns_the_pace_of_the_integration_left_without_weather_are_the_ones_asked_again() -> None:
+    """A question every four seconds at most (``GAP_S``): the second one comes back without weather, and it is that one that is asked again."""
+    out = steady("""
+      const real = Date.now, timers = []; let clock = real(), last = 0; Date.now = () => clock;
+      setTimeout = (f, ms) => { if (ms >= 1000) timers.push([f, ms]); return timers.length; };
+      const send = card._hass.callWS;
+      card._hass.callWS = async (m) => { const a = await send(m); if (m.type !== 'vigie/card/towns') return a;
+        const early = clock - last < 4000; if (!early) last = clock; return { ...a, retry_s: early ? 4 : 300, towns: early ? a.towns.map((t) => ({ ...t, weather: null })) : a.towns }; };
+      const read = () => box.seen().filter((k) => k.innerHTML.includes('°</b>')).length;
+      card._page = 'map'; card.isConnected = true; globalThis.document = { ...globalThis.document, hidden: false }; card._mapLayersDrawn = () => ({ towns: true });
+      W = 1800; H = 900; box.clientWidth = W; box.clientHeight = H; card._mapTowns(); await settle();
+      const first = read(), drawn = box.seen().length;
+      for (let k = 0; k < 3 && timers.length; k++) { const [f, ms] = timers.pop(); timers.length = 0; clock += ms; f(); await settle(); card._mapTownsLayout(); await settle(); }
+      Date.now = real;
+      return { first, drawn, read: read() };
+    """, "pace", refuse="unknown_command")  # fmt: skip
+    assert out["first"] < out["drawn"] and out["read"] == out["drawn"]
+
+
 def test_a_beach_never_takes_the_place_of_a_town_and_waits_for_the_background() -> None:
     beach = ["beach-x", "Plage", 45.0, 1.0, "beach"]
     out = steady("""
