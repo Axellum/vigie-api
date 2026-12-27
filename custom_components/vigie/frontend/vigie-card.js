@@ -248,7 +248,7 @@ const VERDICT_COLOUR = { good: 'vert', possible: 'jaune', poor: 'rouge' };
 // --------------------------------------------------------------------------------------------------------------------- words
 // The words of the card are written in French and English, below. Another language (frontend/lang/, docs/card-languages.md) is
 // translated from the English: its file is read only on a screen in that language, and a text it does not have is said in English.
-// `LANG_FILES`: the languages there are, with the digest of their file (scripts/card_languages.py writes them). `OPEN_LANGS`: those
+// `LANG_FILES`: the languages there are, with the digest of their file (scripts/card_languages.mjs writes them). `OPEN_LANGS`: those
 // a card may be shown in; the others stay hidden, in English.
 const LANG_FILES = { de: '5113c1b6ec40', es: '5113c1b6ec40', it: '5113c1b6ec40', nl: '5113c1b6ec40' };
 const OPEN_LANGS = [];
@@ -284,7 +284,7 @@ function langOf(hass, again) {
   if (code === 'fr' || TEXT[code]) return code;
   if (OPEN_LANGS.includes(code) && LANG_FILES[code]) {
     if (!langLoads.has(code)) langLoads.set(code, import(`${CARD_HOME}lang/${code}.js?v=${LANG_FILES[code]}`)
-      .then((m) => { holdWords(code, m.default); return true; }, () => false)); // unread: the card stays in English until the page is loaded again
+      .then((m) => { holdWords(code, m.default); return true; }).catch(() => false)); // unread, or not a file of words: the card stays in English until the page is loaded again
     langLoads.get(code).then((read) => { if (read) again(); });
   }
   return 'en';
@@ -14547,6 +14547,7 @@ class VigieCardEditor extends HTMLElement {
     this._renderOrders();
     this._renderStations();
     const root = this.shadowRoot;
+    for (const [id] of EDITOR_SECTIONS) root.querySelector(`#r-${id}>summary`).innerHTML = this._t(`r_${id}`); // each time: the file of a language may come later
     root.getElementById('look-help').innerHTML = `<div class="help">${this._t('look_colours')}</div>`;
     root.getElementById('alerts-help').innerHTML = `<div class="help">${this._t('alerts_help')}</div>`;
     if (!this._formReady) { root.getElementById('form').innerHTML = this._formReady === false ? `<div class="fallback">${this._t('no_form')}</div>` : ''; return; }
@@ -14774,7 +14775,7 @@ class VigieCardEditor extends HTMLElement {
     const fmt = new Intl.NumberFormat(this._lang || 'en'), heights = num(a.foot_m) && num(a.top_m) ? `${fmt.format(a.foot_m)}\u2013${fmt.format(a.top_m)}\u00a0m` : '';
     return [a.name, heights, far && num(a.distance_km) ? `${fmt.format(a.distance_km)}\u00a0km` : ''].filter(Boolean).join(' · ');
   }
-  _tf(key, vars) { return Object.entries(vars).reduce((t, [k, v]) => t.split(`{${k}}`).join(v), this._t(key)); }
+  _tf(key, vars) { return Object.entries(vars).reduce((t, [k, v]) => t.split(`{${k}}`).join(v), agreed(this._t(key), vars.n)); }
   _order() {
     const chosen = Array.isArray(this._config.pages) ? pagesOf(this._config.pages) : []; // `alerts` and `normal` of an old card are the Place page
     const order = Array.isArray(this._config._order) ? this._config._order : null;

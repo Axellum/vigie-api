@@ -21,7 +21,7 @@ const TABLES = ['TEXT', 'PHENOMENON', 'WMO', 'CONDITION', 'REASON', 'EDITOR_TEXT
 
 // Not translated before the owner of the card approves the words: the levels of the official warnings, what limits a forecast, and what
 // is said of personal data. The same rule as the website's (vigie-web, scripts/translations.mjs).
-const HELD_KEYS = /rivacy|isclaimer|^(locate|settings|home)Note$|\.homeNote$|\.browserHelp$|whatKept$|^account\.delete|^level_(yellow|orange|red|green)$|^warning(_of)?$|^vigilance\./;
+const HELD_KEYS = /rivacy|isclaimer|^(locate|settings|home)Note$|\.homeNote$|\.browserHelp$|whatKept$|^account\.delete|^level_(yellow|orange|red|green)$|^warning(_of)?$|^vigilance\.|_safety$|^(sf|aval|sarg_view)_note$/;
 const HELD_TEXTS = /\{level\}|\b(does|do) not replace\b|\bnot for (navigation|safety)\b|\bpersonal data\b|\bconsent\b|\b(stays?|kept) in (your|this) browser\b|\bsent to (nobody|the site)\b|\bshown to nobody\b|\bnor a warning\b|\bnot a (current )?warning\b|\bdoes not mean there is none\b|\bthe site keeps\b|^official warning\b|\b(red|orange|yellow|green) (\w+ )?warnings?\b/i;
 export const isHeld = ({ en, key }) => (key !== undefined && HELD_KEYS.test(key)) || HELD_TEXTS.test(en);
 
@@ -63,6 +63,7 @@ export function faults(words, texts) {
     if (variables(english) !== variables(said)) fault(`its variables are "${variables(said)}", the English text has "${variables(english)}"`);
     if (tags(english) !== tags(said)) fault(`its tags are "${tags(said)}", the English text has "${tags(english)}"`);
     if (edges(english) !== edges(said)) fault('the spaces at its ends are not those of the English text');
+    if (/[[\]]/.test(said.replace(/\[[^[\]|]*\|[^[\]|]*\]/g, ''))) fault('a word that goes with a count is written [one|several]');
     if (place === undefined ? held.has(english) : isHeld({ en: english, key: place })) fault('held: its words wait for approval (docs/card-languages.md)');
   }
   return found;

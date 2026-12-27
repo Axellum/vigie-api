@@ -195,9 +195,8 @@ def _remove_copy(folder: Path) -> None:
         (maplibre / name).unlink(missing_ok=True)
         (maplibre / f"{name}.gz").unlink(missing_ok=True)
     languages = folder / "lang"
-    for source in LANG_FOLDER.glob("*.js"):
-        (languages / source.name).unlink(missing_ok=True)
-        (languages / f"{source.name}.gz").unlink(missing_ok=True)
+    for path in (*languages.glob("??.js"), *languages.glob("??.js.gz")):  # also a language an older version had
+        path.unlink(missing_ok=True)
     for name in LOCAL_NAMES:
         (folder / name).unlink(missing_ok=True)
     for empty in (maplibre, languages, folder):
