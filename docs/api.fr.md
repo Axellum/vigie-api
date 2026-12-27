@@ -18,7 +18,7 @@ Home Assistant, sur des réponses de l'API enregistrées en trois lieux publics.
 
 | Vous voulez | Allez à |
 | :--- | :--- |
-| Vigie dans Home Assistant : vigilances, météo et une carte | **[Installer Vigie dans Home Assistant](install-home-assistant.fr.md)**, cinq étapes, sans clé |
+| Vigie dans Home Assistant : vigilances, météo et une carte | **[Installer Vigie dans Home Assistant](install-home-assistant.fr.md)**, pas à pas, sans clé |
 | Un écran sans Home Assistant | [Meridien](https://github.com/Axellum/meridien), début de projet |
 | Une carte des vigilances dans le navigateur | [vigie.auxfilsdesidees.fr](https://vigie.auxfilsdesidees.fr) |
 | L'API elle-même | [Essayer](#essayer), puis [lancer la vôtre](run.fr.md#lancer) |
