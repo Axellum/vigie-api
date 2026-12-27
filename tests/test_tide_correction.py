@@ -105,11 +105,20 @@ def test_a_gauge_wrong_for_over_an_hour_has_no_recent_measure() -> None:
     assert tc.trailing_anomaly(mjd, gap, mjd_from_unix(NOW)) is None
 
 
-def test_a_rising_surge_is_kept_whole() -> None:
+@pytest.mark.parametrize(("rise_min", "held_min", "top"), [(180, 60, 2.6), (180, 120, 2.4), (120, 240, 2.6)])
+def test_a_surge_that_rises_fast_is_kept_whole(rise_min: int, held_min: int, top: float) -> None:
     mjd = mjd_from_unix(NOW) - np.arange(800)[::-1] * MINUTE
-    gap = np.linspace(0.0, 1.8, 800)
+    calm = 800 - rise_min - held_min
+    gap = np.concatenate([np.full(calm, 0.2), np.linspace(0.2, top, rise_min), np.full(held_min, top)])
     found = tc.trailing_anomaly(mjd, gap, mjd_from_unix(NOW))
     assert found is not None and found[2] == tc.WINDOW_MINUTES + 1
+    assert found[0] == pytest.approx(gap[-found[2] :].mean()) and found[1] == pytest.approx(mjd[-1])
+
+
+def test_two_groups_of_measures_give_the_implausible_mean() -> None:
+    mjd = mjd_from_unix(NOW) - np.arange(746)[::-1] * MINUTE
+    found = tc.trailing_anomaly(mjd, np.where(np.arange(746) < 373, 0.3, 10.0), mjd_from_unix(NOW))
+    assert found is not None and found[0] > tc.MAX_ANOMALY_M
 
 
 def test_the_stations_are_inside_the_model_and_have_a_datum() -> None:
