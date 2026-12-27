@@ -513,7 +513,7 @@ def _within(value: Any, low: float, high: float) -> Optional[float]:
 
 def _percent(value: Any) -> Optional[int]:
     """A provider percentage as a whole number of 0 to 100, or ``None`` when it is missing or cannot be true."""
-    number = _within(value, -ROUNDING, 100.0 + ROUNDING)
+    number = _within(value, -ROUNDING, 110.0)  # an air above saturation is a little over 100 %
     return None if number is None else min(100, max(0, int(round(number))))
 
 
@@ -525,13 +525,13 @@ def _wmo_code(value: Any) -> Optional[int]:
 
 def _direction(value: Any) -> Optional[int]:
     """A wind direction in whole degrees of 0 to 359, or ``None`` when it is missing or cannot be true."""
-    number = _within(value, 0.0, 360.0)
+    number = _within(value, -ROUNDING, 360.0 + ROUNDING)
     return None if number is None else int(round(number)) % 360
 
 
-def _amount(value: Any, high: float, digits: int = 1) -> Optional[float]:
+def _amount(value: Any, high: float, digits: int = 1, low: float = -ROUNDING) -> Optional[float]:
     """An amount (rain, wind, UV index...) of 0 to ``high``, or ``None`` when it is missing or cannot be true."""
-    number = _within(value, -ROUNDING, high)
+    number = _within(value, low, high)
     return None if number is None else round(max(0.0, number), digits)
 
 
@@ -1468,7 +1468,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
                 cloud_high_pct=_percent(read("cloud_cover_high", idx, nxt)),
                 pressure_hpa=_pressure(read("pressure_msl", idx, nxt)),
                 uv_index=_amount(read("uv_index", idx, nxt), MAX_UV_INDEX),
-                shortwave_wm2=_amount(read("shortwave_radiation", idx, nxt), MAX_RADIATION_WM2),
+                shortwave_wm2=_amount(read("shortwave_radiation", idx, nxt), MAX_RADIATION_WM2, low=-10.0),
                 weather_code=_wmo_code(read("weather_code", idx, nxt)),
                 is_day=_optional_bool(read("is_day", idx, nxt)),
                 freezing_level_m=None if freezing is None else int(round(freezing)),
@@ -1685,12 +1685,16 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
                     )
 
             entry = by_day.setdefault(
-                day_key, {"temps": [], "winds": [], "rain": None, "rain_unknown": False, "codes": [], "day_codes": []}
+                day_key, {"temps": [], "winds": [], "rain": None, "impossible": set(), "codes": [], "day_codes": []}
             )
             t_val = _temperature(inst.get("air_temperature"))
+            if t_val is None and optional_float(inst.get("air_temperature")) is not None:
+                entry["impossible"].add("temps")  # the extremes of the other hours would pass for those of the day
             if t_val is not None:
                 entry["temps"].append(t_val)
             w_val = _metno_wind_kmh(inst.get("wind_speed"))
+            if w_val is None and optional_float(inst.get("wind_speed")) is not None:
+                entry["impossible"].add("winds")
             if w_val is not None:
                 entry["winds"].append(w_val)
             rain_raw, most = optional_float((n1.get("details") or {}).get("precipitation_amount")), MAX_HOURLY_RAIN_MM
@@ -1699,7 +1703,7 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
             if rain_raw is not None:
                 rain_val = _within(rain_raw, -ROUNDING, most)
                 if rain_val is None:  # the sum of the other steps would pass for the rain of the day
-                    entry["rain_unknown"] = True
+                    entry["impossible"].add("rain")
                 else:
                     entry["rain"] = (entry["rain"] or 0.0) + max(0.0, rain_val)
             code = _wmo_from_metno_symbol(
@@ -1721,11 +1725,11 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
                     date=day_key,
                     # The most severe symbol of the daytime (ADR 0127; WMO codes grow with severity), else of what is left of the day.
                     code=max(vals["day_codes"] or vals["codes"], default=None),
-                    tmin=round(min(vals["temps"]), 1) if vals["temps"] else None,
-                    tmax=round(max(vals["temps"]), 1) if vals["temps"] else None,
-                    rain_mm=None if vals["rain"] is None or vals["rain_unknown"] else round(vals["rain"], 1),
+                    tmin=round(min(vals["temps"]), 1) if vals["temps"] and "temps" not in vals["impossible"] else None,
+                    tmax=round(max(vals["temps"]), 1) if vals["temps"] and "temps" not in vals["impossible"] else None,
+                    rain_mm=None if vals["rain"] is None or "rain" in vals["impossible"] else round(vals["rain"], 1),
                     rain_probability_pct=None,
-                    wind_max=round(max(vals["winds"]), 1) if vals["winds"] else None,
+                    wind_max=round(max(vals["winds"]), 1) if vals["winds"] and "winds" not in vals["impossible"] else None,
                     uv_max=None,
                 )
             )
