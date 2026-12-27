@@ -1488,9 +1488,11 @@ const PROVIDERS = ['Météo-France', 'Vigicrues', 'VigiEau', 'Atmo France', 'Met
 // The tide models are named with who makes them available (vigie-api ADR 0105: FES2022b of AVISO, REFMAR gauges of the Shom). A
 // model is named only when the answer names it: its credit or its `model` ("EOT20", "FES2022b", "FES2022b + REFMAR").
 const PROVIDER_NAMES = { FES2022: 'FES2022 (AVISO)', REFMAR: 'REFMAR (Shom)' };
+// The clouds of now seen by Meteosat (vigie-api ADR 0134): EUMETSAT asks for this notice, with its year, so it is kept word for word.
+const EUMETSAT_NOTICE = /Contains modified EUMETSAT Meteosat Cloud Mask \d{4}/;
 function providers(...credits) {
   const text = credits.filter((c) => typeof c === 'string').join(' ');
-  return PROVIDERS.filter((p) => text.includes(p)).map((p) => PROVIDER_NAMES[p] || p);
+  return [...PROVIDERS.filter((p) => text.includes(p)).map((p) => PROVIDER_NAMES[p] || p), ...(EUMETSAT_NOTICE.exec(text) || [])];
 }
 
 // ---------------------------------------------------------------------------------------------------------- the context
@@ -1566,7 +1568,8 @@ const title = (text, src = '') => `<div class="titre"><span>${text}</span>${src 
 function foot(c, names, extra = '') {
   if (!names.length) return extra ? `<div class="pied">${extra}</div>` : '';
   const colon = c.lang === 'fr' ? '&nbsp;: ' : ': ';
-  return `<div class="pied">${c.t('data')}${colon}${names.map(esc).join(', ')}${extra} · ${c.t('relayed')}</div>`;
+  const notices = names.filter((n) => EUMETSAT_NOTICE.test(n)), who = names.filter((n) => !notices.includes(n)); // `extra` is said of the providers
+  return `<div class="pied">${c.t('data')}${colon}${[who.map(esc).join(', ') + extra, ...notices, c.t('relayed')].filter(Boolean).join(' · ')}</div>`;
 }
 
 function sortedWarnings(c) {

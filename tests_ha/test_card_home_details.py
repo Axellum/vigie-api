@@ -14,6 +14,7 @@ import json
 import re
 import shutil
 import subprocess
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -470,6 +471,16 @@ def test_details_give_the_rain_until_tomorrow_noon_the_three_magnifiers_and_the_
     assert "grêle" not in details  # on a phone, hail and visibility only when there is some
     assert "grêle : non · visibilité : bonne" in text(render(ANGOULEME, width=480)["details"])
     assert "Données : Météo-France" in details  # the credits stay on this page
+
+
+def test_details_keep_the_notice_of_eumetsat_when_the_answer_carries_it() -> None:
+    """The clouds of now seen by Meteosat (ADR 0134): the notice as `app/attribution.py` writes it, with the year of the answer."""
+    notice = "Contains modified EUMETSAT Meteosat Cloud Mask 2026"
+    assert notice.replace("2026", "[Year]") in (Path(__file__).parents[1] / "app" / "attribution.py").read_text(encoding="utf-8")
+    said = f"{notice} (https://view.eumetsat.int, CC BY 4.0). The cloud cover of now and of the next hours is worked out by Vigie from this image and the forecast"
+    seen = {**ANGOULEME, "weather_attribution": f"{ANGOULEME['weather_attribution']} | {said}"}
+    assert f"PE-AROME) · {notice} · relayées par Vigie" in text(render(seen)["details"])
+    assert "EUMETSAT" not in text(render(ANGOULEME)["details"])  # an answer that did not use the image
 
 
 def test_details_add_the_rows_of_snow_and_of_strong_gusts_when_there_are_some() -> None:
