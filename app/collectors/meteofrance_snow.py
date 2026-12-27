@@ -50,6 +50,7 @@ MODEL_COLUMNS = ("num_massif", "dat", "altitude", "exposition", "pente", "neiget
 NIVO_COLUMNS = ("lat", "lon", "Altitude", "name", "validity_time", "ht_neige", "ssfrai")
 POSTS_COLUMNS = ("NUM_POSTE", "NOM_USUEL", "LAT", "LON", "ALTI", "AAAAMMJJ", "NEIGETOT06", "QNEIGETOT06")
 DOUBTFUL = "2"  # Météo-France's quality code of a value its controls doubt
+MAX_DEPTH_CM = 3000  # ours: the deepest snow ever measured is 1,182 cm (Mount Ibuki, Japan, 1927)
 MISSING = ("", "-99", "mq")
 
 
@@ -105,23 +106,27 @@ def parse_snow_model(content: bytes) -> SnowModelDay:
         altitude = int(row["altitude"])
         if altitude % MODEL_LEVEL_STEP_M:
             raise ValueError(f"an altitude of the model is not on its {MODEL_LEVEL_STEP_M} m grid: {altitude}")
-        depth = round(float(value))
-        if depth < 0:
-            raise ValueError("a depth of snow is negative")
+        depth = _depth_cm(round(float(value)))
+        if depth is None:
+            continue
         depths.setdefault(int(row["num_massif"]), {})[altitude] = depth
     if not depths:
         raise ValueError("the model file has no depth of snow on flat ground")
     return SnowModelDay(date=f"{newest[:4]}-{newest[4:6]}-{newest[6:]}", depths=depths)
 
 
+def _depth_cm(centimetres: float) -> Optional[int]:
+    """A depth in whole centimetres; ``None`` over ``MAX_DEPTH_CM``: a filler, not snow. ``ValueError`` when it is negative."""
+    if centimetres < 0:
+        raise ValueError("a depth of snow is negative")
+    return round(centimetres) if centimetres <= MAX_DEPTH_CM else None
+
+
 def _metres_to_cm(value: str) -> Optional[int]:
     value = value.strip()
     if value in MISSING:
         return None
-    centimetres = round(float(value) * 100)
-    if centimetres < 0:
-        raise ValueError("a depth of snow is negative")
-    return centimetres
+    return _depth_cm(round(float(value) * 100))
 
 
 def parse_nivo(content: bytes) -> list[NivoObservation]:
@@ -171,9 +176,9 @@ def parse_posts(content: bytes, *, since: str) -> list[PostReading]:
             newest[post] = (day, row)
     readings = []
     for day, row in newest.values():
-        depth = round(float(row["NEIGETOT06"]))
-        if depth < 0:
-            raise ValueError("a depth of snow is negative")
+        depth = _depth_cm(round(float(row["NEIGETOT06"])))
+        if depth is None:
+            continue
         observed = datetime(int(day[:4]), int(day[4:6]), int(day[6:]), 6, tzinfo=UTC)
         readings.append(
             PostReading(
