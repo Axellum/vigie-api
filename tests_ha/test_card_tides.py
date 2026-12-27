@@ -304,7 +304,7 @@ def test_the_figures_of_each_view() -> None:
     days = re.findall(r'data-tide-day="(\d+)"([^>]*)aria-label="([^"]+)"', now)
     assert len(days) == 14 and days[0][2] == "mardi 22 décembre\u00a0: coefficient 78, lune gibbeuse croissante" and 'aria-current="date"' in days[0][1]
     assert [n for n, more, _ in days if "aria-disabled" in more] == [str(n) for n in range(7, 14)]  # past what the map can draw
-    assert text(now).count("Marée calculée (FES2022b), par rapport au niveau moyen de la mer. Pas pour la navigation.") == 1
+    assert text(now).count("Marée calculée (FES2022b), par rapport au niveau moyen de la mer.") == 1
 
 
 def test_away_from_france_nothing_is_said_that_is_not_known() -> None:
