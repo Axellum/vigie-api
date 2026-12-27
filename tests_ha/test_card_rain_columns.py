@@ -3,7 +3,7 @@ since 2026-12-20, the owner: "the veil").
 
 The hours and the days draw their rain as a veil at the finest step of the answer (the nowcast, AROME-PI's quarter hours, then
 the hours; the days hour by hour), as the drawn sky draws it: its height logarithmic and its colours those of the drawn sky, with
-their scale in the title of the days. Each hour writes its amount under it, else its chance of rain; each day its amount, and no
+their scale in the title of the days. Each hour writes its amount under it, then its chance of rain; each day its amount, and no
 chance. The strips go on over every hour of `hourly` (72) and every day of `daily`, scrolled sideways. The hours of sunshine and
 the strip of AROME-PI's quarter hours are on the Details page only. The answer is the one recorded at Angoulême on 2026-11-22; the
 rain of each case is made up and labelled as such. Drawn by Node outside a browser (``card_render.cjs``); the scrolling itself is
@@ -105,10 +105,10 @@ def test_the_scale_of_the_veil_is_in_the_title_of_the_days() -> None:
     assert "soleil · pluie · vent" not in text(home) and "pluie · vent" not in text(home)
 
 
-def test_the_hours_write_their_amount_or_else_their_chance_the_days_their_amount_or_dry() -> None:
+def test_the_hours_write_their_amount_and_their_chance_the_days_their_amount_or_dry() -> None:
     """Made-up rain at every hour of 14 days (`rain_hourly`) and a chance of rain each hour and each day: past the nowcast and
-    AROME-PI (the first six hours, from the recorded answer: dry, then a little rain), each hour writes its amount; the days write
-    theirs (the daily total, since 2026-12-12), else "dry", or their chance alone when it is one in two or more. Dry hours write their chance."""
+    AROME-PI (the first six hours, from the recorded answer: dry, then a little rain), each hour writes its amount, and its chance on the
+    line below; the days write theirs (the daily total, since 2026-12-12), else "dry", or their chance alone when it is one in two or more."""
     point = copy.deepcopy(ANGOULEME)
     point["rain_hourly"] = {"start_utc": HOUR, "interval_minutes": 60, "mm_per_step": [0.6] * 336}
     for h in point["hourly"]:
@@ -117,8 +117,8 @@ def test_the_hours_write_their_amount_or_else_their_chance_the_days_their_amount
         d["rain_probability_pct"] = 40
     home = render(point)["home"]
     hours = amounts_of_hours(hours_block(home))
-    assert len(hours) == 72 and hours[6:] == ["0,6 mm"] * 66
-    assert all(x == "40 %" or x.endswith(" mm") for x in hours[:6]) and "40 %" in hours[:6] and " sec " not in f" {text(hours_block(home))} "
+    assert len(hours) == 144 and hours[6:72] == ["0,6 mm"] * 66 and hours[72:] == ["40 %"] * 72
+    assert all(x == "" or x.endswith(" mm") for x in hours[:6]) and "" in hours[:6] and " sec " not in f" {text(hours_block(home))} "
     assert amounts(days_block(home)) == ["21 mm", "0,5 mm", "4 mm", "8 mm", "sec", "sec", "sec", "0,8 mm", "sec", "sec"]
     assert "%" not in text(days_block(home))
     for d in point["daily"]:
