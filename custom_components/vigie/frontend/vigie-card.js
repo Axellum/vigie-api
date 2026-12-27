@@ -272,6 +272,8 @@ function translate(lang, words, value, key) {
   if (!value || typeof value !== 'object') return value;
   return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, translate(lang, words, v, k)]));
 }
+// "{n} [Tag|Tage]" with the word that goes with the count, the second one without a count.
+const agreed = (text, n) => text.replace(/\[([^[\]|]*)\|([^[\]|]*)\]/g, Number(n) === 1 ? '$1' : '$2');
 function holdWords(lang, words) {
   for (const table of [TEXT, PHENOMENON, WMO, CONDITION, REASON, EDITOR_TEXT]) table[lang] = translate(lang, words, table.en);
 }
@@ -1569,8 +1571,9 @@ function makeContext(lang, dark, width, data, config) {
   const offset = num(point?.utc_offset_s) ? point.utc_offset_s : -new Date().getTimezoneOffset() * 60;
   const now = Math.floor(Date.now() / 1000);
   const t = (key, vars = {}) => {
-    const s = TEXT[lang]?.[key] ?? TEXT.en[key] ?? key;
+    let s = TEXT[lang]?.[key] ?? TEXT.en[key] ?? key;
     if (typeof s !== 'string') return s;
+    if (lang !== 'fr' && lang !== 'en') s = agreed(s, vars.n);
     return (spdUnit === 'kmh' ? s : s.replaceAll('km/h', WIND_UNITS[spdUnit][lang === 'fr' ? 2 : 1])).replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
   };
   // An unknown value is written as nothing, never a dash (the owner, 2026-12-20: "enlève le tiret"): its callers leave out its words.

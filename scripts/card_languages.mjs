@@ -21,8 +21,8 @@ const TABLES = ['TEXT', 'PHENOMENON', 'WMO', 'CONDITION', 'REASON', 'EDITOR_TEXT
 
 // Not translated before the owner of the card approves the words: the levels of the official warnings, what limits a forecast, and what
 // is said of personal data. The same rule as the website's (vigie-web, scripts/translations.mjs).
-const HELD_KEYS = /rivacy|isclaimer|^level_(yellow|orange|red|green)$|^warning(_of)?$|^vigilance\./;
-const HELD_TEXTS = /\b(does|do) not replace\b|\bnot for (navigation|safety)\b|\bpersonal data\b|\bconsent\b|^official warning\b|\b(red|orange|yellow|green) (\w+ )?warnings?\b/i;
+const HELD_KEYS = /rivacy|isclaimer|^(locate|settings|home)Note$|\.homeNote$|\.browserHelp$|whatKept$|^account\.delete|^level_(yellow|orange|red|green)$|^warning(_of)?$|^vigilance\./;
+const HELD_TEXTS = /\{level\}|\b(does|do) not replace\b|\bnot for (navigation|safety)\b|\bpersonal data\b|\bconsent\b|\b(stays?|kept) in (your|this) browser\b|\bsent to (nobody|the site)\b|\bshown to nobody\b|\bnor a warning\b|\bnot a (current )?warning\b|\bdoes not mean there is none\b|\bthe site keeps\b|^official warning\b|\b(red|orange|yellow|green) (\w+ )?warnings?\b/i;
 export const isHeld = ({ en, key }) => (key !== undefined && HELD_KEYS.test(key)) || HELD_TEXTS.test(en);
 
 /** The card run in a bare context, with its tables and what it does of a language. */
@@ -31,7 +31,7 @@ export function openCard(source = readFileSync(CARD, 'utf8')) {
   context.window = context;
   vm.createContext(context);
   vm.runInContext(source, context, { filename: 'vigie-card.js' });
-  return vm.runInContext(`({ tables: { ${TABLES.join(', ')} }, LANG_FILES, OPEN_LANGS, COMPASS, THOUSANDS, holdWords, langOf, dayMonth })`, context);
+  return vm.runInContext(`({ tables: { ${TABLES.join(', ')} }, LANG_FILES, OPEN_LANGS, agreed, COMPASS, THOUSANDS, holdWords, langOf, dayMonth })`, context);
 }
 
 /** Every text of the card in English, with its French and its key (the name of the property it is in). */

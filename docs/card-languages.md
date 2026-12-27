@@ -8,6 +8,7 @@ English, as before.
   whose English changed since, is said in English: a pull request that adds a text writes French and English, and waits for nobody.
 - `"<key> ¦ <English>"` translates a text at one place only, `<key>` being the name of its property in the table.
 - `{names}`, tags and `&nbsp;` stay. A file holds no character past Latin-1: `\u2019` for a typographic apostrophe.
+- `{n} [Tag|Tage]` gives the word that agrees with the count `{n}`.
 - The dates, the decimal mark and the compass of each language are in the card (`dayMonth`, `THOUSANDS`, `COMPASS`).
 - The card reads the file of a language only where Home Assistant is in it. It asks for it by the digest of its content
   (`LANG_FILES`), so a browser keeps it until it changes.

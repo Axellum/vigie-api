@@ -6,6 +6,7 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -14,7 +15,7 @@ SCRIPT = ROOT / "scripts" / "card_languages.mjs"
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
 
 
-def node(code: str) -> dict:
+def node(code: str) -> Any:
     head = f"const m = await import({json.dumps(SCRIPT.as_uri())}); const card = m.openCard();\n"
     result = subprocess.run(["node", "--input-type=module", "-e", head + code], capture_output=True, encoding="utf-8", check=False)
     assert result.returncode == 0, result.stderr
@@ -48,6 +49,11 @@ def test_a_language_says_its_words_and_english_where_it_has_none() -> None:
 def test_the_day_and_the_month_in_each_language() -> None:
     said = node("""console.log(JSON.stringify(Object.fromEntries(['fr', 'en', 'de', 'es', 'it', 'nl'].map((l) => [l, card.dayMonth(l, 1, 'x', ' ')]))));""")
     assert said == {"fr": "1<sup>er</sup> x", "en": "x 1", "de": "1. x", "es": "1 de x", "it": "1 x", "nl": "1 x"}
+
+
+def test_a_word_agrees_with_its_count() -> None:
+    said = node("console.log(JSON.stringify([1, '1', 2, 0, undefined].map((n) => card.agreed('{n} [Tag|Tage]', n))));")
+    assert said == ["{n} Tag", "{n} Tag", "{n} Tage", "{n} Tage", "{n} Tage"]
 
 
 def test_the_check_sees_the_faults_it_is_there_for() -> None:
