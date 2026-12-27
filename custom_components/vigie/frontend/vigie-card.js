@@ -1171,6 +1171,10 @@ const figureBox = (txt, fs, x, top) => {
   const w = fs * (0.56 * txt.replace(/[^0-9]/g, '').length + (txt.startsWith('\u2212') ? 0.55 : 0) + 0.38) + 2;
   return { x: x - w / 2, y: top, w, h: fs * 1.2 };
 };
+// The top of the label of a low `v` written under its point, at `top` and `h` px tall: across the line of 0 (`vals` and `y`, as
+// `freezeLine`'s), it goes down just under it, so that the line stays whole (the owner, 2026-12-27). A low of the frost has its
+// point under the line already, and the figures over their point stay where they are: the line gives way to them.
+const lowTop = (vals, y, v, top, h) => (v >= 0 && crosses0(vals) && top <= y + 1 && y - 1 <= top + h ? y + 2 : top);
 // The stops of a gradient through the temperatures from `lo` to `hi` (a gauge, a thermometer): one a degree, 48 at most, so the
 // break at 0 °C shows.
 const tempRamp = (P, lo, hi) => {
@@ -2678,6 +2682,7 @@ function oneCurve(c, C, list, g) {
     C.pts.filter((p, i) => i % every === 0 || i === C.pts.length - 1).map((p) => `<stop offset="${r1(clamp(xOf(p.t) / wa, 0, 1) * 100)}%" stop-color="${tempColour(P, p.v)}"/>`).join('') + '</linearGradient>';
   const nights = g.nightSpan ? '' : C.nights.map(([a, b]) => `<rect x="${r1(xOf(a))}" y="${56 + dC}" width="${r1(xOf(b) - xOf(a))}" height="${H - 56 - dC}" fill="${P.nuitJours}" fill-opacity="${P.nuitJoursA}"/>`).join('');
   const holes = []; // the boxes of the figures, for the line of 0 to give way to them
+  const vals = [...C.pts.map((p) => p.v), ...list.flatMap((d, i) => (on(i) ? [] : [d.tmax, d.tmin]))]; // the curves', for that line
   let s = '';
   const line = smooth(xy);
   g.clear?.lines.push(line);
@@ -2707,7 +2712,7 @@ function oneCurve(c, C, list, g) {
   for (const tp of g.daily ? C.daily : C.turns) {
     const p = xy[tp.i], v = C.pts[tp.i].v, txt = `${c.deg(v)}°`, fs = tp.top ? 16 : 14, h = fs + 3;
     const w = fs * (0.56 * txt.replace(/[^0-9]/g, '').length + (txt.startsWith('\u2212') ? 0.55 : 0) + 0.38) + 2;
-    const box = { x: g.daily ? clamp(p.x - w / 2, cw * tp.day + 2, cw * (tp.day + 1) - 2 - w) : clamp(p.x - w / 2, 0, wa - w), y: tp.top ? p.y - 27 : p.y + 7, w, h };
+    const box = { x: g.daily ? clamp(p.x - w / 2, cw * tp.day + 2, cw * (tp.day + 1) - 2 - w) : clamp(p.x - w / 2, 0, wa - w), y: tp.top ? p.y - 27 : lowTop(vals, yOf(0), v, p.y + 7, h), w, h };
     if (laid.some((q) => box.x < q.x + q.w && q.x < box.x + box.w && box.y < q.y + q.h && q.y < box.y + box.h)) continue;
     laid.push(box);
     holes.push(box);
@@ -2716,15 +2721,15 @@ function oneCurve(c, C, list, g) {
     labels += `<span class="lb" style="left:${r1(box.x + w / 2 - 22)}px;top:${r1(box.y)}px;width:44px;font-size:${fs}px;${tp.top ? '' : 'font-weight:500;'}color:${ink(v, box.x + w / 2, box.y + fs * 0.6, !tp.top)}">${txt}</span>`;
   }
   for (const r of runs) for (const i of r) {
-    const d = list[i];
-    g.clear?.boxes.push({ x: mx[i].x - 16, y: mx[i].y - 26, w: 32, h: 19 }, { x: mn[i].x - 16, y: mn[i].y + 8, w: 32, h: 17 });
-    holes.push(figureBox(`${c.deg(d.tmax)}\u00b0`, 16, mx[i].x, mx[i].y - 27), figureBox(`${c.deg(d.tmin)}\u00b0`, 14, mn[i].x, mn[i].y + 7));
+    const d = list[i], yn = lowTop(vals, yOf(0), d.tmin, mn[i].y + 7, 14 * 1.2);
+    g.clear?.boxes.push({ x: mx[i].x - 16, y: mx[i].y - 26, w: 32, h: 19 }, { x: mn[i].x - 16, y: yn + 1, w: 32, h: 17 });
+    holes.push(figureBox(`${c.deg(d.tmax)}\u00b0`, 16, mx[i].x, mx[i].y - 27), figureBox(`${c.deg(d.tmin)}\u00b0`, 14, mn[i].x, yn));
     labels += `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 27)}px;width:44px;font-size:16px;color:${ink(d.tmax, mx[i].x, mx[i].y - 17.4, false)}">${c.deg(d.tmax)}°</span>` +
-      `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(mn[i].y + 7)}px;width:44px;font-size:14px;font-weight:500;color:${ink(d.tmin, mn[i].x, mn[i].y + 15.4, false)}">${c.deg(d.tmin)}°</span>`;
+      `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(yn)}px;width:44px;font-size:14px;font-weight:500;color:${ink(d.tmin, mn[i].x, yn + 8.4, false)}">${c.deg(d.tmin)}°</span>`;
   }
   // The "0\u00b0" of the freezing line, its middle 8 px from the left and 7 px above the line, read on the night and the veil there.
   const z = yOf(0) - 7, zeroInk = g.ink ? g.ink(0, 8, z, nightsAt(8, z).flatMap((night) => [null, veilAt(z - 7), veilAt(z + 7)].map((veil) => [night, veil]))) : null;
-  const zero = freezeLine(P, [...C.pts.map((p) => p.v), ...list.flatMap((d, i) => (on(i) ? [] : [d.tmax, d.tmin]))], yOf(0), wa, holes, zeroInk);
+  const zero = freezeLine(P, vals, yOf(0), wa, holes, zeroInk);
   return `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true"><defs>${defs}</defs>${nights}${zero}${s}</svg>${labels}`;
 }
 
@@ -2876,16 +2881,17 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   // The curve's nights start under the clouds, under the line of sunshine: for it, that line is a part of the clouds' height.
   // A figure written across the edge of a day (the curve goes on from one day to the next) reads on the columns of both.
   const dayInk = (v, x, y, sets) => tempOnGlow(P, v, [...new Set([x - 13, x + 13].map((e) => clamp(Math.floor(e / cw), 0, n - 1)))].map((i) => paints[i]), y, Hb, sets);
+  const both = list.flatMap((d) => [d.tmax, d.tmin]), yLow = (d, i) => lowTop(both, yOf(0), d.tmin, mn[i].y + 7, 14 * 1.2);
   if (C) b += oneCurve(c, C, list, { cw, wa, n, cut, dC: dC + sh - k + top0, yOf, mx, mn, id, dot, on, lo, hi, ink: dayInk, nightSpan: [nTop, nBot] });
   else b += `<svg class="ov" style="top:0" width="${r1(wa)}" height="${176 - cut + dC + sh - k + top0}" viewBox="0 0 ${r1(wa)} ${176 - cut + dC + sh - k + top0}" aria-hidden="true"><defs>` +
     `<linearGradient id="${id}b" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${tempColour(P, mean('tmax'))}" stop-opacity=".2"/><stop offset="1" stop-color="${tempColour(P, mean('tmin'))}" stop-opacity=".16"/></linearGradient>` +
     tempStops(P, `${id}x`, list.map((d) => d.tmax), wa) + tempStops(P, `${id}n`, list.map((d) => d.tmin), wa) + '</defs>' +
-    freezeLine(P, list.flatMap((d) => [d.tmax, d.tmin]), yOf(0), wa, list.flatMap((d, i) => [figureBox(`${c.deg(d.tmax)}\u00b0`, 16, mx[i].x, mx[i].y - 27), figureBox(`${c.deg(d.tmin)}\u00b0`, 14, mn[i].x, mn[i].y + 7)])) +
+    freezeLine(P, both, yOf(0), wa, list.flatMap((d, i) => [figureBox(`${c.deg(d.tmax)}\u00b0`, 16, mx[i].x, mx[i].y - 27), figureBox(`${c.deg(d.tmin)}\u00b0`, 14, mn[i].x, yLow(d, i))])) +
     `<path d="${band}" fill="url(#${id}b)"/><path d="${maxD}" fill="none" stroke="url(#${id}x)" stroke-width="4" stroke-linecap="round"/>` +
     `<path d="${minD}" fill="none" stroke="url(#${id}n)" stroke-width="3" stroke-linecap="round"/>` +
     list.map((d, i) => dot(mx[i], tempColour(P, d.tmax)) + dot(mn[i], tempColour(P, d.tmin))).join('') + '</svg>';
   if (!C) b += list.map((d, i) => `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 27)}px;width:44px;font-size:16px;color:${dayInk(d.tmax, mx[i].x, mx[i].y - 17.4)}">${c.deg(d.tmax)}°</span>` +
-    `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(mn[i].y + 7)}px;width:44px;font-size:14px;font-weight:500;color:${dayInk(d.tmin, mn[i].x, mn[i].y + 15.4)}">${c.deg(d.tmin)}°</span>`).join('');
+    `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(yLow(d, i))}px;width:44px;font-size:14px;font-weight:500;color:${dayInk(d.tmin, mn[i].x, yLow(d, i) + 8.4)}">${c.deg(d.tmin)}°</span>`).join('');
   // The light: its band reaches 2 px into the top of the zone of the rain.
   if (dL) {
     const yL = 179 - cut + dC + sh - k + top0, hb = dL - 1, top = Math.max(60, ...lit.map((p) => clearSky(c, p.a, p.a + 10800)));
@@ -3987,16 +3993,17 @@ function daysSky(c, w, nMax, cut = 0, rest = 0) {
   const mx = list.map((d, i) => ({ x: cw * (i + 0.5), y: yOf(d.tmax) })), mnp = list.map((d, i) => ({ x: cw * (i + 0.5), y: yOf(d.tmin) }));
   const dot = (p, col) => `<circle cx="${r1(p.x)}" cy="${r1(p.y)}" r="3.5" fill="${SKY.halo}" stroke="${col}" stroke-width="2.3"/>`;
   let curve = '';
+  const both = list.flatMap((d) => [d.tmax, d.tmin]), yLow = (d, i) => lowTop(both, yOf(0), d.tmin, mnp[i].y + 6, 13 * 1.2);
   const clear = { lines: [], boxes: [] }; // where the falling drops give way (`fallMask`): the curves, their figures
   if (C) curve = oneCurve(cI, { ...C, nights: [] }, list, { cw, wa, n, cut: 0, dC: H - 176, yOf, mx, mn: mnp, id: `${id}x`, dot, on, lo, hi, veil: false, halo: SKY.halo, clear, daily: true });
-  else curve = `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true"><defs>${tempStops(I, `${id}a`, list.map((d) => d.tmax), wa)}${tempStops(I, `${id}b`, list.map((d) => d.tmin), wa)}</defs>${freezeLine(I, list.flatMap((d) => [d.tmax, d.tmin]), yOf(0), wa, list.flatMap((d, i) => [figureBox(`${c.deg(d.tmax)}\u00b0`, 15, mx[i].x, mx[i].y - 23), figureBox(`${c.deg(d.tmin)}\u00b0`, 13, mnp[i].x, mnp[i].y + 6)]))}` +
+  else curve = `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true"><defs>${tempStops(I, `${id}a`, list.map((d) => d.tmax), wa)}${tempStops(I, `${id}b`, list.map((d) => d.tmin), wa)}</defs>${freezeLine(I, both, yOf(0), wa, list.flatMap((d, i) => [figureBox(`${c.deg(d.tmax)}\u00b0`, 15, mx[i].x, mx[i].y - 23), figureBox(`${c.deg(d.tmin)}\u00b0`, 13, mnp[i].x, yLow(d, i))]))}` +
     `<path d="${smooth(mx)}" fill="none" stroke="url(#${id}a)" stroke-width="3.5" stroke-linecap="round"/><path d="${smooth(mnp)}" fill="none" stroke="url(#${id}b)" stroke-width="3" stroke-linecap="round"/>` +
     list.map((d, i) => dot(mx[i], tempColour(I, d.tmax)) + dot(mnp[i], tempColour(I, d.tmin))).join('') + '</svg>' +
     list.map((d, i) => `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 23)}px;width:44px;font-size:15px;color:${tempColour(I, d.tmax)}">${c.deg(d.tmax)}°</span>` +
-      `<span class="lb" style="left:${r1(mnp[i].x - 22)}px;top:${r1(mnp[i].y + 6)}px;width:44px;font-size:13px;font-weight:500;color:${tempColour(I, d.tmin)}">${c.deg(d.tmin)}°</span>`).join('');
+      `<span class="lb" style="left:${r1(mnp[i].x - 22)}px;top:${r1(yLow(d, i))}px;width:44px;font-size:13px;font-weight:500;color:${tempColour(I, d.tmin)}">${c.deg(d.tmin)}°</span>`).join('');
   if (!C) {
     clear.lines.push(smooth(mx), smooth(mnp));
-    list.forEach((d, i) => clear.boxes.push({ x: mx[i].x - 15, y: mx[i].y - 21, w: 30, h: 18 }, { x: mnp[i].x - 15, y: mnp[i].y + 8, w: 30, h: 16 }));
+    list.forEach((d, i) => clear.boxes.push({ x: mx[i].x - 15, y: mx[i].y - 21, w: 30, h: 18 }, { x: mnp[i].x - 15, y: yLow(d, i) + 2, w: 30, h: 16 }));
   }
   if (falls.s) svg += fallMask(`${id}fm`, wa, H, clear.lines, clear.boxes);
   const head = list.map((d) => `<div class="dh"><b style="color:${SKY.text}">${tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}${stormOfDay(c, d.date) ? boltInline(13, stormColour(I, stormOfDay(c, d.date))) : ''}</b></div>`);
