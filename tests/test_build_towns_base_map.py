@@ -360,8 +360,8 @@ def test_the_beaches_and_ski_areas_of_the_shipped_list_are_what_the_tool_makes_o
     assert (report["ski_areas"], report["beaches"]) == (len(_catalogue(tool.SKI_AREAS_FILE, "areas")), len(_catalogue(tool.BEACHES_FILE, "beaches")))
     assert report["left_out_abroad"] == {
         tw.KIND_SKI_AREA: [
-            "Champéry – Les Crosets – Champoussin – Morgins (CH)", "Claviere (IT)", "Courmayeur (IT)", "Dôle-Tuffes (CH)",
-            "Espace Liberté (CH)", "Estación de esquí de Candanchú (ES/FR)", "Grandvalira (AD)", "La Thuile (IT)",
+            "Champéry – Les Crosets – Champoussin – Morgins (CH)", "Claviere (IT/FR)", "Courmayeur (IT)", "Dôle-Tuffes (CH)",
+            "Espace Liberté (CH/FR)", "Estación de esquí de Candanchú (ES/FR)", "Grandvalira (AD)", "La Thuile (IT)",
             "Riserva Bianca – Limone Piemonte (IT)",
         ],
         tw.KIND_BEACH: ["Plage du Larvotto (FR/MC)"],
