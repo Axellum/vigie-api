@@ -334,6 +334,17 @@ def test_warnings_that_were_not_read_are_never_said_absent() -> None:
         assert "Vigicrues" not in text(render({**base, "data": data}, width=width)["page"]).split("Massif")[0]
 
 
+def test_warnings_that_no_place_can_be_given_are_never_said_absent() -> None:
+    """Italy, Greece, Croatia, Poland: the source answered, with warnings whose areas have no outline here (`not_matchable`)."""
+    base = demo("chamonix")
+    unknown = {"max_level": None, "note": None, "vigilances": [], "warnings_read": True, "rivers_read": None}
+    data = {**base["data"], "warnings": {**base["data"]["warnings"], **unknown}}
+    for width in (374, 720):
+        words = text(render({**base, "data": data}, width=width)["page"])
+        assert "Vigilances inconnues" in words
+        assert "pas de vigilance" not in words and "Aucune vigilance" not in words
+
+
 def test_the_summary_of_chamonix_says_the_seven_things_on_one_page() -> None:
     words = text(render()["page"])
     # The warnings and the rivers of Vigicrues.
