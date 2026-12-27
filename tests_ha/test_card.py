@@ -311,6 +311,8 @@ def test_the_card_draws_its_last_answer_at_once(tmp_path: Path) -> None:
     assert 0 <= out["stored_age_ms"] < 60_000
     assert loading(out["other_spot_before"])
     assert "est décochée" in out["failed_after"]
+    assert "réessaie tout seul" in out["reasons"]["entry_waiting"] and "a été supprimé" in out["reasons"]["entry_gone"]
+    assert "désactivée ou en erreur" in out["reasons"]["entry_off"]
     assert loading(out["old_before"])
     # The answers that come back together (the data, its Place page): drawn once, at the next frame; before it, the card shows
     # the one drawing it made when it got Home Assistant, which says it is loading.

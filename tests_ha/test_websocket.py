@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
+from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
@@ -230,6 +231,34 @@ async def test_an_entry_without_the_option_says_so(
     answer = await ask(hass_ws_client, hass, {"type": "vigie/card/data", "entry_id": entry.entry_id})
     assert not answer["success"] and answer["error"]["code"] == "weather_off"
     answer = await ask(hass_ws_client, hass, {"type": "vigie/card/data", "entry_id": "nope"})
-    assert not answer["success"] and answer["error"]["code"] == "not_found"
+    assert not answer["success"] and said(answer) == ("not_found", "entry_gone")
+    answer = await ask(hass_ws_client, hass, {"type": "vigie/card/data"})  # the card as the picker adds it, without an entry
+    assert not answer["success"] and answer["error"]["code"] == "weather_off"
     entries = (await ask(hass_ws_client, hass, {"type": "vigie/card/entries"}))["result"]
     assert entries == [{"entry_id": entry.entry_id, "title": "Vigie Test", "weather_and_card": False}]
+
+
+def said(answer: dict[str, Any]) -> tuple[str, str | None]:
+    """The code of a refusal, that every card knows, and the reason beside it."""
+    return answer["error"]["code"], answer["error"].get("translation_key")
+
+
+async def test_an_entry_not_loaded_yet_is_not_said_missing(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, mock_instance: Callable[..., None], biarritz_entry: MockConfigEntry, no_stream: None
+) -> None:
+    """The instance does not answer when Home Assistant starts: the entry is there, Home Assistant tries again."""
+    mock_instance(status=500)
+    await setup_entry(hass, biarritz_entry)
+    assert biarritz_entry.state is ConfigEntryState.SETUP_RETRY
+    for chosen in ({}, {"entry_id": biarritz_entry.entry_id}):
+        answer = await ask(hass_ws_client, hass, {"type": "vigie/card/data", **chosen})
+        assert not answer["success"] and said(answer) == ("not_found", "entry_waiting")
+        answer = await ask(hass_ws_client, hass, {"type": "vigie/card/data_at", "lat": 43.5, "lon": -1.5, **chosen})
+        assert not answer["success"] and said(answer) == ("not_found", "entry_waiting")
+    await hass.config_entries.async_set_disabled_by(biarritz_entry.entry_id, ConfigEntryDisabler.USER)
+    answer = await ask(hass_ws_client, hass, {"type": "vigie/card/data", "entry_id": biarritz_entry.entry_id})
+    assert not answer["success"] and said(answer) == ("not_found", "entry_off")
+    await hass.config_entries.async_remove(biarritz_entry.entry_id)
+    for chosen in ({}, {"entry_id": biarritz_entry.entry_id}):  # no place left to choose
+        answer = await ask(hass_ws_client, hass, {"type": "vigie/card/data", **chosen})
+        assert not answer["success"] and said(answer) == ("not_found", None)
