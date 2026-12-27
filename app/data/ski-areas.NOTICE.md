@@ -1,6 +1,6 @@
 # Notice: `ski-areas.json.gz`
 
-This file is a **database made from OpenStreetMap and from the IGN's BD TOPO and RGE ALTI**. It is **not** under the MIT licence of the code of this
+This file is a **database made from OpenStreetMap and from the IGN's BD TOPO and RGE ALTI**. It is **not** under the licence of the code of this
 repository: the part made from OpenStreetMap is under the licence of the database it comes from, and any copy or adaptation of it must be
 too. The IGN's part is under the Licence Ouverte and needs only its credit.
 
@@ -20,5 +20,5 @@ too. The IGN's part is under the Licence Ouverte and needs only its credit.
 - **This file** (and every database made from it) is ODbL 1.0 for what comes from OpenStreetMap; the IGN's lifts and heights keep their Licence
   Ouverte, which asks for the source and the date and, as the project reads it, lets them travel in the same file. Whoever receives the
   file receives this notice.
-- **The code** of the API that reads it is a separate work under the MIT licence; the answers of `GET /v1/ski/areas` carry the credits of
+- **The code** of the API that reads it is a separate work under its own licence; the answers of `GET /v1/ski/areas` carry the credits of
   both sources. That reading of the licences is the project's, **not a lawyer's advice**.

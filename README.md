@@ -1084,7 +1084,18 @@ How each one is cached and what it costs in calls: [`docs/data-sources.md`](docs
 
 ## Licence, data and credits
 
-The code is under the [MIT licence](LICENSE). **The data is not covered by it**: it belongs to each
+The code is free software under the [GNU Affero General Public License, version 3 or later](LICENSE), **except the Home
+Assistant integration and its card** ([`custom_components/vigie/`](custom_components/vigie)), which stay under the
+[MIT licence](custom_components/vigie/LICENSE). In short (the text of the licence is what counts):
+
+- use it, change it and run it for yourself as you like;
+- if you pass it on, or let others use a version you changed over a network, offer them its source under the same licence;
+- what was published under the MIT licence before this change stays under it;
+- the licence covers the code, not the name Vigie or its logo: please give a changed version another name.
+
+Copyright © 2026 Axel Duviella. <!-- vie-privee-ok -->
+
+**The data is not covered by it**: it belongs to each
 provider and stays under that provider's own terms. [`SOURCES.md`](SOURCES.md) lists, for each source,
 the licence, the terms, the credit it asks for, its quota, and what could not be verified.
 
@@ -1106,7 +1117,7 @@ the licence, the terms, the credit it asks for, its quota, and what could not be
   other people, or turn it off on an instance that serves them (`VIGIE_ENABLE_METSERVICE=0`; on by default, the Docker
   image keeps it on) ([`SOURCES.md`](SOURCES.md)).
 - The file of named active faults (`app/data/gem-active-faults.geojson.gz`, used for `near_places`) is **CC BY-SA 4.0**
-  (GEM Global Active Faults Database, Styron and Pagani 2020), not MIT: share-alike, with its notice beside it
+  (GEM Global Active Faults Database, Styron and Pagani 2020), not the licence of the code: share-alike, with its notice beside it
   ([`app/data/README.md`](app/data/README.md), [`SOURCES.md`](SOURCES.md)).
 - The national services of the WMO registry (`VIGIE_WMO_SOURCES`): the terms of each issuer count, and most were not found or
   restrict copying. The default reads only the 7 whose own terms were read and allow relaying them; `all` is for an instance
