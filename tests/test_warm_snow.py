@@ -66,6 +66,11 @@ def test_after_a_cold_night_the_icon_follows_the_hours_and_the_snow_goes_with_it
     assert other_source["daily_10d"][0].snowfall_cm == 1.3  # no hour said snow: they do not judge the amount
 
 
+def test_a_cold_day_of_snow_keeps_it_when_its_hours_come_from_a_run_without_snow() -> None:
+    day = without_warm_snow(_bundle(-2.0, 73, 5.0, [-2.0] * 24, [3] * 24))["daily_10d"][0]
+    assert (day.code, day.snowfall_cm) == (73, 5.0)
+
+
 def test_the_rain_the_snow_hid_is_told_at_its_own_strength() -> None:
     """The codes of snow come before those of heavy rain: a day never cold is not made lighter than its hours."""
     for tmin in (3.5, 5.5):

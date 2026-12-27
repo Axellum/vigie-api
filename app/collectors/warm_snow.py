@@ -51,8 +51,11 @@ def _day(day: Any, before: Mapping[int, int], after: Mapping[int, int], offset_s
         midnight = int(datetime.fromisoformat(day.date).replace(tzinfo=timezone.utc).timestamp()) - offset_s
         hours = [midnight + h * _H for h in range(24)]
     if code in RAIN_FOR_SNOW:
-        told = [after.get(t) for t in hours[DAY_START_H:DAY_END_H]]
-        if told and all(c is not None and c not in RAIN_FOR_SNOW for c in told):
+        daytime = hours[DAY_START_H:DAY_END_H]
+        told = [after.get(t) for t in daytime]
+        # Hours that never had snow come from another run than the day: in cold air they do not take its snow away.
+        had_snow = any(before.get(t) in RAIN_FOR_SNOW for t in daytime)
+        if told and (never_cold or had_snow) and all(c is not None and c not in RAIN_FOR_SNOW for c in told):
             code = max(c for c in told if c is not None)
         elif never_cold:
             code = RAIN_FOR_SNOW[code]
