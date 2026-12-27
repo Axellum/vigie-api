@@ -220,8 +220,8 @@ def test_a_long_headline_is_cut_for_display_only() -> None:
 # ---------------------------------------------------------------- the changes
 
 
-def tracked(*vigilances: dict[str, Any], sources: list[dict[str, Any]] | None = None):
-    return read(*vigilances, sources=sources)
+def tracked(*vigilances: dict[str, Any], sources: list[dict[str, Any]] | None = None, **kwargs: Any):
+    return read(*vigilances, sources=sources, **kwargs)
 
 
 def test_the_first_answer_is_the_baseline_and_changes_nothing() -> None:
@@ -325,6 +325,29 @@ def test_an_answer_that_could_not_be_read_whole_ends_nothing() -> None:
     tracker.update(tracked(wind, sources=[coverage("meteofrance")]))
     assert tracker.update(tracked(sources=[coverage("meteofrance", status="stale", age_s=None)])) == ()
     assert tracker.update(tracked(sources=[coverage("meteofrance", status="stale", age_s=600)]))[0].kind == "ended"
+
+
+def test_a_source_that_stays_incomplete_ends_a_warning_at_its_own_end_and_tells_the_next_one() -> None:
+    tracker = ChangeTracker()
+    sources = [coverage("swic", "MX", status="stale", age_s=None, source_id="mx-smn-es")]
+    first = vigilance("swic:mx-smn-es:1:0", source="swic", country="MX", level="RED", expires=SERVER_UTC + 3600)
+    tracker.update(tracked(sources=sources))
+    assert [c.kind for c in tracker.update(tracked(first, sources=sources))] == ["new"]
+    assert tracker.update(tracked(sources=sources)) == ()  # no longer listed, not past its end: maybe unread
+    later = SERVER_UTC + 7200
+    assert [c.kind for c in tracker.update(tracked(sources=sources, server_utc=later))] == ["ended"]
+    second = vigilance("swic:mx-smn-es:2:0", source="swic", country="MX", level="RED", expires=later + 3600)
+    assert [c.kind for c in tracker.update(tracked(second, sources=sources, server_utc=later))] == ["new"]
+
+
+def test_each_service_of_the_registry_is_a_source_of_its_own() -> None:
+    """Norway: NVE incomplete, MET Norway answering. The warnings of MET Norway still end, and the next ones are told."""
+    tracker = ChangeTracker()
+    sources = [coverage("swic", "NO", source_id="no-met-en"), coverage("swic", "NO", status="stale", age_s=None, source_id="no-nve-xx")]
+    wind = vigilance("swic:no-met-en:1:0", source="swic", country="NO")
+    tracker.update(tracked(wind, sources=sources))
+    assert [c.kind for c in tracker.update(tracked(sources=sources))] == ["ended"]
+    assert [c.kind for c in tracker.update(tracked(wind, sources=sources))] == ["new"]
 
 
 def test_a_source_that_answers_for_the_first_time_sets_its_own_baseline() -> None:

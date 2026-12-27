@@ -424,6 +424,17 @@ def keep_the_strongest(vigilances: tuple[Vigilance, ...]) -> dict[str, Vigilance
     return kept
 
 
+def _coverage_key(item: Coverage) -> str:
+    """The key of a source: a service of the WMO registry is one of its own."""
+    return f"{item.source}:{item.source_id}" if item.source_id else item.source
+
+
+def _vigilance_source_key(vigilance: Vigilance) -> str:
+    """The key of the source of a warning (a registry warning carries its service in its id: ``swic:<service>:<identifier>:...``)."""
+    parts = vigilance.id.split(":", 2)
+    return f"swic:{parts[1]}" if vigilance.source == "swic" and len(parts) > 2 else vigilance.source
+
+
 def _countries_stood_in(coverage: tuple[Coverage, ...]) -> set[str | None]:
     """The countries where MeteoAlarm stands in for their national service: the API asks it beside another general source only then."""
     return {item.country for item in coverage if item.general and item.source != STAND_IN_SOURCE}
@@ -438,7 +449,9 @@ class ChangeTracker:
     - a warning is "the same" by its ``track_key``; ``upgraded`` is a higher level, both known;
     - a source that does not answer ends nothing: what it said before stands until it answers again;
     - a source that answers for the first time after the baseline sets its own baseline;
-    - a source whose answer could not be read whole (``stale`` with no age) ends nothing either;
+    - a source whose answer could not be read whole (``stale`` with no age) ends nothing before the warning's own end: it may stay so
+      for long, and the next warning of the kind has to be told;
+    - the services of the WMO registry are each a source of their own (Norway has two);
     - the copies MeteoAlarm gives while it stands in for a national service are shown, but they are no change: their keys are not the
       national service's, so each would be told again, then told ended when the service comes back.
     """
@@ -454,11 +467,17 @@ class ChangeTracker:
             tuple(v for v in data.vigilances if not (v.source == STAND_IN_SOURCE and v.country in stood_in))
         )
         lines = [item for item in data.coverage if not (item.source == STAND_IN_SOURCE and item.country in stood_in)]
-        silent = {item.source for item in lines if item.status == "unavailable" or (item.status == "stale" and item.fetched_age_s is None)}
-        answered = {item.source for item in lines if item.status != "unavailable"}
+        silent = {_coverage_key(item) for item in lines if item.status == "unavailable"}
+        partial = {_coverage_key(item) for item in lines if item.status == "stale" and item.fetched_age_s is None}
+        answered = {_coverage_key(item) for item in lines if item.status != "unavailable"}
         previous, known = self._tracked, self._answered
-        if previous is not None and silent:
-            current = {**{key: v for key, v in previous.items() if v.source in silent}, **current}
+        if previous is not None and (silent or partial):
+            kept = {
+                key: v
+                for key, v in previous.items()
+                if _vigilance_source_key(v) in silent or (_vigilance_source_key(v) in partial and v.is_active(data.server_utc))
+            }
+            current = {**kept, **current}
         self._tracked, self._answered = current, known | answered
         if previous is None:
             return ()
@@ -466,7 +485,7 @@ class ChangeTracker:
         for key, vigilance in current.items():
             before = previous.get(key)
             if before is None:
-                if vigilance.source in known:
+                if _vigilance_source_key(vigilance) in known:
                     changes.append(Change(EVENT_NEW, vigilance))
             elif level_rank(vigilance.level) > level_rank(before.level) >= 0:
                 changes.append(Change(EVENT_UPGRADED, vigilance, before.level))

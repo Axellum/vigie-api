@@ -161,6 +161,9 @@ The events come from comparing each read of the instance with the one before. Th
 - `upgraded` is a higher level, both known; a lower level is not an event (the sensor shows it);
 - a source that does not answer ends nothing: what it said before stands until it answers again, and a source that
   answers for the first time after the baseline sets its own baseline;
+- an answer that could not be read whole ends a warning only once its own end is past;
+- while MeteoAlarm stands in for the national service of a country, its copies of the warnings are shown but fire nothing: a
+  warning that appears meanwhile fires `new` when the national service is back, if it is still in force;
 - when one read brings several changes, each one is delivered as its own event.
 
 Example, verified by the tests (`tests_ha/test_documentation.py` plays it): a notification when a warning of at least
