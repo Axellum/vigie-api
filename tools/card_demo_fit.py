@@ -630,8 +630,9 @@ def main(argv: list[str] | None = None) -> int:
                                 # The page of a beach has three tabs (Beach, Surf, Wind) on the same hour: the two others are
                                 # judged the same way, then Beach back. This is what the parts of the sea were on the page
                                 # before it (its 24 checks stopped when it left that page).
-                                for tab in ("surf", "wind"):
-                                    card.evaluate("(c, t) => { c._seaTab = t; c._render(); }", tab)
+                                # The Surf tab twice: its section, then the detail of it (distances, survey, profiles).
+                                for tab, detail in (("surf", False), ("surf", True), ("wind", False)):
+                                    card.evaluate("(c, [t, d]) => { c._seaTab = t; c._seaCut = d; c._render(); }", [tab, detail])
                                     found = (
                                         []
                                         if card.evaluate(
@@ -643,14 +644,14 @@ def main(argv: list[str] | None = None) -> int:
                                     mark += "+" + judge(
                                         page,
                                         width,
-                                        f"{place}_{lang}_sea{i + 1}_{tab}_{width}",
+                                        f"{place}_{lang}_sea{i + 1}_{tab}{'_detail' if detail else ''}_{width}",
                                         found,
                                         args.out,
                                         problems,
                                         by_range=True,
                                         may_grow=True,
                                     )
-                                    card.evaluate("(c) => { c._seaTab = 'plage'; c._render(); }")
+                                    card.evaluate("(c) => { c._seaTab = 'plage'; c._seaCut = false; c._render(); }")
                                 marks.append(mark)
                             row.append(f"{width}:{'/'.join(marks)}")
                         print(f"{place} {lang} sea ({beaches} beaches): {' '.join(row)}")
