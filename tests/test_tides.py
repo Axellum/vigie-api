@@ -256,7 +256,7 @@ def test_the_tide_along_a_coast(client: TestClient) -> None:
 )
 def test_the_coast_and_the_point_tell_the_same_tide(client: TestClient, bbox: str, gauges: bool) -> None:
     """The map of the coast and ``GET /v1/tides`` at each of its points: the same height now and the same next high and low waters. Near a
-    REFMAR gauge the point had the gauge's tide and the map the model's, up to a metre apart. Away from the gauges the point is
+    REFMAR gauge the point had the gauge's tide and the map the model's, up to 1.35 m apart. Away from the gauges the point is
     interpolated between cells and the map is not: 2 cm."""
     body = client.get("/v1/tides/coast", params={"bbox": bbox, "limit": 1000}).json()
     covered = 0

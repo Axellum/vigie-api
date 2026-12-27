@@ -98,8 +98,9 @@ The review of #428 (read against the REFMAR records of 14 to 21 December and aga
 ## Amendment of 2026-12-27: the coast map takes the gauges too
 
 `GET /v1/tides/coast` read the FES2022b cell alone, and `GET /v1/tides` the gauge that covers the point: the same place had two tides. Over
-the 496 cells of metropolitan France that a gauge covers, compared every minute for two days, the greatest gap of a cell was 34 cm at the
-median, 60 cm for one cell in ten and 1.01 m at most; the next high water was 8 minutes apart at the median, 31 for one in ten. A cell that
+the 467 cells of metropolitan France that a gauge covers (with the rule on another water, below), compared every 10 minutes for 30 days, the
+greatest gap of a cell was 42 cm at the median, 67 cm for one cell in ten and 1.35 m at most; the next high water was 8 minutes apart at the
+median, 30 for one in ten. A cell that
 a gauge covers now has the tide of that gauge on the map as well (same rule, `harmonic_station_for`), and the credit of the map names REFMAR
 when one did. Elsewhere the map keeps the cell itself where `/v1/tides` interpolates between cells: 2 cm at most over 346 points.
 This makes the two answers agree; it measures nothing new about which tide is closer to the sea.

@@ -826,7 +826,7 @@ def _coastal_tides(
     back = 13 * 60 // COAST_STEP_MINUTES
     times = now + np.arange(-back * COAST_STEP_MINUTES, COAST_HOURS * 60 + 1, COAST_STEP_MINUTES) * MINUTE
     curves = tide_model.heights(tide_model.constants_at(positions[chosen]), times) if len(chosen) else np.zeros((0, len(times)))
-    # A point a gauge covers has the tide of that gauge, as ``tides_at`` gives it there: the map and the page of a place say the same.
+    # A point a gauge covers has the tide of that gauge, as ``tides_at`` gives it there.
     of_gauge: dict[str, np.ndarray] = {}
     with shared_oscillations():
         for i, index in enumerate(chosen):
