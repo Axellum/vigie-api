@@ -2,6 +2,9 @@
 
 *[Lire ce document en français](README.fr.md)*
 
+<!-- The parts between the ha-marketplace markers are left out of the page the Home Assistant Marketplace shows (2026.12 and later):
+they are about the API. tests_ha/test_files.py holds what stays. -->
+<!-- ha-marketplace:exclude-start -->
 Official weather warnings and natural hazards from around the world, gathered from public sources and served by
 one API: JSON, GeoJSON, OASIS CAP 1.2, or a compact text frame for small screens.
 
@@ -25,10 +28,16 @@ Assistant, on answers of the API recorded at three public places.
 | :---: | :---: |
 | ![The world map of the Vigie website: the point of the moment, the alerts the strongest first, the hazards on the map](docs/images/website-en.png) | ![Meridien rendered on a PC, in French: the time, 11 degrees, rain in 15 minutes, the curve of the hours and five days](docs/images/meridien.png) |
 
+<!-- ha-marketplace:exclude-end -->
+
+In Home Assistant, Vigie gives the official weather warnings of a place, its weather, the rain of the next hour, the earthquakes near it
+and a dashboard card.
+
 A personal project, made with the help of AI and shared in case it helps someone. It comes as is, with
 no promise of support, availability or accuracy. It is not an official warning service: follow the warnings
 of your national authorities ([before you rely on it](#before-you-rely-on-it)).
 
+<!-- ha-marketplace:exclude-start -->
 ## Try it
 
 The public instance behind the website answers the read routes, with no key:
@@ -66,6 +75,8 @@ Service in the United States, and Vigicrues for the rivers of France) from publi
 It sticks to the international standards: GeoJSON (IETF RFC 7946), OASIS CAP 1.2 for the warnings, the levels and
 words of the issuing services left as they are, the national services listed in the WMO registry, UTC timestamps.
 
+<!-- ha-marketplace:exclude-end -->
+
 ## Before you rely on it
 
 > **This is not an official warning service.** The alerts are relayed from public feeds. They can be
@@ -76,6 +87,7 @@ words of the issuing services left as they are, the national services listed in 
 > (`null` in JSON, an empty field in the frame). It never shows a plausible default. See
 > [ADR 0001](docs/decisions/0001-two-repos-no-fabricated-data-frame-format.md).
 
+<!-- ha-marketplace:exclude-start -->
 ## Endpoints
 
 | Endpoint | Purpose |
@@ -768,11 +780,20 @@ with a message otherwise; the reads always work), and on a public instance they 
 `/v1/simulate`. Details, numbers and what is not verified: [`docs/data-sources.md`](docs/data-sources.md) and
 [ADR 0008](docs/decisions/0008-sensitive-points.md).
 
+<!-- ha-marketplace:exclude-end -->
+
 ## Home Assistant
 
 `custom_components/vigie` is a Home Assistant integration that connects Home Assistant to any Vigie API instance
 (the public instance `https://vigie.auxfilsdesidees.fr` is prefilled, or your own): no API key, no account and no YAML
-needed.
+needed. **There is no server to install**: the API it reads already runs on the public instance.
+
+<!-- ha-marketplace:exclude-start -->
+[![Open Vigie in the Marketplace, or in HACS before Home Assistant 2026.11](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Axellum&repository=vigie-api&category=integration)
+[![Once it is installed, add the Vigie integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=vigie)
+
+The first button adds Vigie to your Home Assistant; the second one, once it is installed, opens its form.
+<!-- ha-marketplace:exclude-end -->
 
 | Home: gauges, 5-min rain, 70 h & 14 days | Sea: waves, tides and activity verdicts | Mountain: snow depth, top/base & avalanches |
 | :---: | :---: | :---: |
@@ -785,8 +806,8 @@ What the integration provides for each watched place (one entry per place):
   automations, plus Météo-France-compatible sensors for existing cards ([ADR 0046](docs/decisions/0046-home-assistant-meteo-france-format-sensors.md)).
 - **Nearby earthquakes**: a strongest-earthquake sensor and a `new_earthquake` event entity (USGS and EMSC), kept
   separate from official weather warnings.
-- **Weather of the place** (on by default, optional): a `weather` entity and four sensors — rain in the next hour
-  (5-minute PIAF steps in metropolitan France), strongest gust of the next hours, next high tide, and gap to the normal
+- **Weather of the place** (on by default, optional): a `weather` entity and five sensors — rain in the next hour
+  (5-minute PIAF steps in metropolitan France), next rain, strongest gust of the next hours, next high tide, and gap to the normal
   of the month ([ADR 0042](docs/decisions/0042-home-assistant-weather-of-the-place-and-card.md)).
 - **Built-in dashboard card (`vigie-card`)**: ships with the integration and loads automatically with no manual
   dashboard resource to add ([ADR 0044](docs/decisions/0044-home-assistant-card-as-a-dashboard-resource.md)). It
@@ -798,6 +819,7 @@ What the integration provides for each watched place (one entry per place):
 (options, entities, automation examples, card configuration and limits): [`docs/home-assistant.md`](docs/home-assistant.md).
 It comes as is, like the rest of the project, and it is not an official warning service either.
 
+<!-- ha-marketplace:exclude-start -->
 ## Run
 
 Python 3.12 or newer (the CI covers 3.12 and 3.13).
@@ -1082,6 +1104,8 @@ CI (`.github/workflows/`):
 Licence, terms, credit, quota and clauses of each source, and what is not verified: [`SOURCES.md`](SOURCES.md).
 How each one is cached and what it costs in calls: [`docs/data-sources.md`](docs/data-sources.md).
 
+<!-- ha-marketplace:exclude-end -->
+
 ## Licence, data and credits
 
 The code is free software under the [GNU Affero General Public License, version 3 or later](LICENSE), **except the Home
@@ -1102,6 +1126,7 @@ the licence, the terms, the credit it asks for, its quota, and what could not be
 - Every block of data in the JSON responses carries an `attribution` field with the credit its source
   asks for (the compact frame has no such field). The texts are declared in
   [`app/attribution.py`](app/attribution.py).
+<!-- ha-marketplace:exclude-start -->
 - Whether each source's terms allow **commercial use** (for the paid app to come: the website and this API stay
   free) is declared once in [`app/commercial.py`](app/commercial.py) and listed in
   [`SOURCES.md`](SOURCES.md#commercial-use-for-the-paid-app-to-come): allowed, forbidden or not verified. A new source
@@ -1133,3 +1158,4 @@ the licence, the terms, the credit it asks for, its quota, and what could not be
 - [`docs/home-assistant.md`](docs/home-assistant.md): the Home Assistant integration in full.
 - [`docs/decisions/`](docs/decisions): architecture decision records.
 - [`CHANGELOG.md`](CHANGELOG.md), [`AGENTS.md`](AGENTS.md) (guide for AI coding agents).
+<!-- ha-marketplace:exclude-end -->
