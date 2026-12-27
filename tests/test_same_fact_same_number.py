@@ -52,22 +52,29 @@ PLACES: dict[str, tuple[float, float, float]] = {
 }
 RECORDED_PARTS: dict[str, dict[str, str]] = {
     "amsterdam": {part: f"open_meteo_icon_d2/best_match_{part}" for part in ("now", "daily", "hourly")},
-    # Its current conditions were not recorded: those of Amsterdam, on the same clock, stand in. Nothing here compares them with its hours.
+    # Its current conditions were not recorded: those of Amsterdam stand in, dated of its own clock (``NOW_AT``: the weather of weeks ago is
+    # refused). Nothing here compares them with its hours.
     "brest": {"now": "open_meteo_icon_d2/best_match_now", **{part: f"open_meteo_rain_chance/best_match_{part}" for part in ("daily", "hourly")}},
 }
+NOW_AT = {"brest": "2026-12-25T14:30"}
 
 
 def _json(name: str) -> Any:
     return json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
 
 
-def _open_meteo(parts: dict[str, str]) -> Provider:
+def _open_meteo(parts: dict[str, str], now_at: Optional[str] = None) -> Provider:
     def answer(request: httpx.Request) -> httpx.Response:
         params = request.url.params
         if params.get("models") == OpenMeteoCollector.FREEZING_MODEL:
             return httpx.Response(503)
         part = "hourly" if "past_hours" in params else "daily" if "daily" in params else "now"
-        return httpx.Response(200, json=_json(parts[part])) if part in parts else httpx.Response(503)
+        if part not in parts:
+            return httpx.Response(503)
+        payload = _json(parts[part])
+        if part == "now" and now_at:
+            payload["current"]["time"] = now_at
+        return httpx.Response(200, json=payload)
 
     return Provider(answer=answer)
 
@@ -83,7 +90,7 @@ def _service(place: str, tmp_path: Path) -> AggregatorService:
         )
     if place == "fort_de_france":
         return recorded_points._overseas_service(tmp_path, recorded_points._gateway_overseas(), recorded_points._open_meteo(place))
-    return make_service(tmp_path / f"{place}.db", open_meteo=OpenMeteoCollector(http_client=_open_meteo(RECORDED_PARTS[place]).client()))
+    return make_service(tmp_path / f"{place}.db", open_meteo=OpenMeteoCollector(http_client=_open_meteo(RECORDED_PARTS[place], NOW_AT.get(place)).client()))
 
 
 async def _point(service: AggregatorService, place: str, compact: bool = False) -> dict[str, Any]:
