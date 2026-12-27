@@ -665,7 +665,10 @@ colonne ou de sa case, et suit le nom de chaque jour orageux, de la couleur de s
 qu'il prévoit (en France, environ deux jours), et au-delà ou hors de France un code du temps d'orage (95 à 99), compté comme
 probable ; pas d'éclair quand aucun des deux n'en donne. Les températures prennent leur couleur d'une seule échelle pour toute
 la carte : sous 0 °C, des couleurs à elles, de la lavande au violet, puis au magenta à mesure qu'il fait plus froid ; un chiffre
-écrit « 0° » ou moins les prend, un chiffre écrit « 1° » la rampe des jours plus doux. Les courbes des nuages et du ciel dessiné marquent 0 °C d'un trait pointillé quand elles le traversent, qui s'interrompt sous
+écrit « 0° » ou moins les prend. Dès 1 °C : bleu, blanc à 14 °C, vert de 18 à 20, jaune jusqu'à 24, puis rouge à 35, en plus foncé
+sur un thème clair (`docs/temperature-scale.json`, la référence de tous les affichages de Vigie). La courbe des jours écrit une basse
+par nuit et une haute par jour, à leur heure.
+Les courbes des nuages et du ciel dessiné marquent 0 °C d'un trait pointillé quand elles le traversent, qui s'interrompt sous
 les chiffres écrits en travers. Le ressenti et l'eau de mer sont colorés comme l'air. Chaque chiffre se lit à 4,5:1 au moins là où
 il est écrit : sur la carte et les tuiles, sur les colonnes du style Nuages (à travers leur teinte à la hauteur du chiffre, sous
 tout le chiffre : à cheval sur le bord d'une nuit ou de deux jours, sur les deux) et sur la scène de la plage, sombre dans les
