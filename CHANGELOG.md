@@ -5,6 +5,158 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-27
+
+### Added
+
+- **The tide at the beaches**: `GET /v1/beaches/tides` gives the high and low waters of the next two days at every beach of France
+  that faces the open sea, in one compact answer, so that a map can draw the tide on the pill of a beach without a request for each. The same tide as
+  `GET /v1/tides` at the point of the beach; none for a beach of a lake or a river.
+- **Home Assistant card**: under the days of the home page, a line names the rainy nights to come (20:00 to 8:00, from 2.5 mm in one hour or 10 mm in all),
+  with about how much: the icon of a day is that of its daytime and does not show it (`night_rain`, ADR 0128). Without this field
+  of the API, nothing is said.
+- **The clouds of now from the image of Meteosat, off by default** (`VIGIE_CLOUD_IMAGE=1`, ADR 0134): in metropolitan France, when it is dry and without mist, the cloud cover and the icon of
+  now follow what the satellite sees, then go back to the forecast over four hours. One image is read every 15 minutes for everyone. `VIGIE_CLOUD_IMAGE_SHADOW=1` only stores the difference, served to nobody.
+- **The lowest temperature of the next three days, learned on four models, in shadow, off by default** (`VIGIE_DAILY_MINIMUM_SHADOW=1`, ADR 0116): worked out
+  four times a day at public stations and kept to be compared with what they measure. Nothing of it is shown or served.
+- **Natural disasters of a commune: `cell`** on `GET /v1/history/catnat`. A client that sends the node of its grid cell gets
+  `cell_communes`, the decrees of every commune a place of that cell can be in, and picks its own without sending the position (the page of
+  Saint-Malo gave those of Dinard).
+- Home Assistant card: one short line under now, "Fog measured 8 km away, at 07:36", only while the nearest usable ground station of Météo-France measures fog (metropolitan France, `measured_fog` of `GET /v1/point`). It is a measure at that station, not a forecast: the icon and the words of the weather do not change.
+- `measured_fog` in `GET /v1/point` (`compact=false`, metropolitan France): whether the nearest usable ground station of Météo-France measures fog now, with its distance, the visibility and the time of the measure. A measure at the station, not a forecast: the weather code does not follow it (ADR 0123).
+- **The temperature of the next 24 hours corrected by the stations around, in shadow, off by default** (`VIGIE_NEAR_STATIONS_SHADOW=1`, ADR 0126): worked out eight times a day at 150 public stations of France, whose
+  own measures are only read to judge it, and stored beside the temperature that is served. Served to nobody.
+- **`/v1/point` tells a heavy rain of the night apart from the icon of the day** (`daily[].night_rain`, `compact=false`, today to the fifth day after it,
+  ADR 0128): the rain from 20:00 to 8:00, its wettest hour, and `heavy` from 2.5 mm in one hour or 10 mm in all. In a trial on one year at 98 stations
+  of France, one day ahead, it told 72 % of the nights of heavy rain, and 11 % of the mentions came with less than 1 mm.
+- **The rain of the next five days as the mean of several models, in shadow, off by default** (`VIGIE_RAIN_MEAN_SHADOW=1`, ADR 0121): worked out four
+  times a day at 279 public stations of France and stored with what each model said, served to nobody. It will be compared with the rain gauges before
+  anything is decided.
+- **The rain of tomorrow to the fifth day in France told by several models, off by default** (`VIGIE_RAIN_MEAN=1`, ADR 0125): their mean says whether it
+  rains, the model served until then keeps saying how much. In a trial at 1,340 rain gauges, fewer alarms were false (29 % instead of 32 for the next day,
+  40 instead of 45 in three days) and as many strong rains were found; fewer small ones are found on the fourth and fifth days. The rain of a day is the
+  sum of its hours. To be turned off by hand on 1 June: no summer has proved it.
+- **The learned rain from 90 minutes to 6 hours, in shadow, off by default** (`VIGIE_RAIN_SIX_HOURS_SHADOW=1`, ADR 0118): the chances of rain of five more windows,
+  worked out from AROME-PI, ICON-D2-RUC and AROME, and from what the radar and the gauges say. Written beside the others. Nothing of it is shown or served.
+- **The chance of rain of the next five days learned on six models, in shadow, off by default** (`VIGIE_RAIN_SIX_SHADOW=1`, ADR 0122): worked out four times a day at the 279 public stations of the plain mean, stored with
+  what each model said and how old it was, served to nobody. A model that is missing does not stop the others.
+- **The learned rain told of the three additions at once, in shadow, off by default** (`VIGIE_RAIN_TOGETHER_SHADOW=1`, ADR 0117): the terrain and the air above,
+  whether the showers on their way grow or fade, and the two rain forecasts, in one calculation written beside the others. Nothing of it is shown or served.
+- Communes of the coast: `GET /v1/sea/communes` lists the communes of France that have a monitored bathing site of the sea, and
+  `GET /v1/sea/communes/{id}` gives all the bathing sites and the ports of one in a single answer (ADR 0130).
+- **The temperature of the next five days as the mean of seven models, in shadow, off by default** (`VIGIE_TEMPERATURE_MEAN_SHADOW=1`, ADR 0124): worked out four times a day at 279 public stations, each model brought to the
+  height of the station first, and stored beside the temperature that is served, to be judged over more than a season. Served to nobody. The list of the models is one setting (`VIGIE_TEMPERATURE_MEAN_MODELS`).
+- **The temperature in two and three days in France as the mean of four models, off by default** (`VIGIE_TEMPERATURE_MEAN=1`, ADR 0129), from October to
+  April. In a trial over a year at 99 stations, the mean error of these months was 6 % lower in two days and 8 % lower in three, with as much frost found.
+  Tomorrow does not change: the mean missed more mild afternoons there. When a model is missing, what was served until then is served.
+
+### Changed
+
+- **Archive of the warnings**: it is read one request at a time, outside the event loop; a request that finds several waiting gets a
+  503 with `Retry-After`. The counts of `/v1/vigilances/archive/stats` are kept five minutes, and its oldest day is now counted whole.
+  A `since` or `until` after 2100 is refused with a 422.
+- **More bathing sites say whether they face the open sea**: `exposure` of `GET /v1/sea/places` (and of the places of
+  `GET /v1/sea/communes`), `open`, `sheltered`, or `null` when neither is sure. A site without a beach of the catalogue beside it, such as
+  Le Tréport, now has an answer of its own: 358 sites fewer are without one. 92 sites lose theirs, in a harbour,
+  the mouth of a river, a basin or a closed cove; so do 115 beaches of `GET /v1/beaches`, beside them or near, which were given the tide and the
+  waves of the open sea (ADR 0131).
+- **The tide only where the beach faces the open sea**: a beach of France says whether it does (`exposure` of `GET /v1/beaches`: `open`,
+  `sheltered`, or `null` when that is not sure), worked out from the shape of the coast. `GET /v1/beaches/tides` gives a tide to the `open`
+  beaches only, so the maps no longer show the tide and the waves of the ocean on a marine lake, a lagoon or behind a reef.
+- **Fewer beaches of mainland France and Corsica are given the tide and the waves of the open sea**: the `open` beaches without a
+  bathing site beside them were looked at on aerial photographs too. 229 of them, behind a breakwater, in a narrow cove, at the
+  bottom of a bay or where it cannot be told, have no `exposure` any more; nor have 46 beaches near them, and 58 bathing sites
+  (ADR 0131).
+- **The tide and the waves are back at a few beaches**: 3 beaches and 4 bathing sites the shape of the coast says nothing sure of, at
+  Binic, Cap-d'Ail, Quiberon, Sainte-Marie-la-Mer and Sausset-les-Pins, are `open`: two readers, apart, both saw them face the open
+  sea on aerial photographs (ADR 0131).
+- **Call budgets**: one caller now gets at most a share of the budget of a provider asked place by place (`VIGIE_CALLER_SHARE`,
+  0.2 by default; what an Open-Meteo instance of your own answers does not count). Past it, it gets what it would get with the budget
+  used up: what the cache holds, the fallback source, or a value said missing. An instance without a proxy that sets
+  `X-Forwarded-For` is unchanged.
+- **Home Assistant card**: a rain on its way is no longer said to the minute. The tile says "Rain in about 20 min", with the
+  window it is likely to start in, written and drawn behind the bars (metropolitan France and Corsica). It is the first step
+  above 0.7 mm/h; with weaker steps only, the tile says that a few drops are possible within the hour. The sentence of today's
+  page says the same. This is the rule of the website. The sensors do not change.
+- **The weather code of a day is now the most severe of its daytime, 8:00 to 20:00 local time, instead of its 24 hours** (`daily[].code`, the zones and the
+  frame, ADR 0127): a shower at 3:00 no longer makes a rainy day. In a trial on one year at 43 stations of France, half as many dry days were shown as
+  rainy for the next day (22 a year instead of 44), and 3 % of the strong rains were missed instead of 2. A rain of the night alone stays in the hours
+  and in the rain total of the day.
+- Chance of rain in France: it is now that of ECMWF's ensemble everywhere, up to the 14th day. In part of the west and the south
+  (Brest, Nantes, Biarritz, Marseille…) it was the American ensemble's, which gave more false alarms there when set against the rain gauges, and stopped after
+  about ten days. Asked of a self-hosted Open-Meteo only; without one, nothing changes (ADR 0119).
+- France under 500 m: from 48 hours ahead on, the temperature, the felt temperature and the dew point of the hours of `/v1/point`
+  (`compact=false`) and `/v1/points` come from Open-Meteo's `best_match`, as the minimum and maximum of day 3 do since 2026-12-22,
+  instead of ARPEGE. Over one year and 68 stations the mean error falls from 1.74 to 1.28 °C two days ahead. The passage takes six
+  hours and is listed in `seams_utc`; the minimum and maximum of the days it reaches follow the hours. Wind, gusts and rain do not change.
+- **Home Assistant card**: the copy of the card that Home Assistant serves leaves out its lines of comments, about a quarter less to
+  download at the first display after an update. The file of the integration keeps them.
+- **Home Assistant card**: on the Map page, the pill of a beach shows the tide at all times: the sea stands behind its white flag as
+  high as the tide is full, an arrow says whether it rises or falls, and a second line gives the hour of the next high or low water.
+  The peaks of a ski area are white as far down as the snow of Météo-France's model comes, with the depth of the snow at the top while the model is
+  not older than 3 days; the sheet of a ski area gives its day. The sheet of a beach of a lake no longer has the waves and the tide
+  of the sea near it, and where the sea hardly moves it says that the tide is weak instead of its hours. The beaches and
+  the mountains kept by the user have them too. The towns and the beaches now stay on the map while the layer of the tides is on.
+  An older instance, without `GET /v1/beaches/tides`, keeps the flag alone.
+- **Home Assistant card**: on the Map page, the towns stay where they are when the map moves. Moving it no longer takes away towns
+  that are still in view, coming closer only adds some, and going away takes each away once, without blinking. The name of a town is
+  shown at once and its weather after, in the same pill. The card asks the integration for the summary of the towns whole
+  (`vigie/card/towns_now`), once for every card of the page, so that a town the map comes to has its weather at once at "now"; nothing
+  more is asked of the API. With an integration without this command, the card asks for the towns of each view, as before.
+  A beach or a ski area comes in only when the towns leave it its room for half a zoom at least. The label of a surf spot stops at the left edge
+  of the map instead of jumping to the right over the towns.
+- **Home Assistant card, Surf tab**: the gust written small under the wind takes the colour of its step, as on the page of the beach.
+- **Home Assistant card, the wind of the Sea page on the one scale**: the wind and gust tiles of the page and of its Surf and Wind tabs take the
+  colour of their step (blue, and orange for any gust, until now). The same for the wind of a weather entity on the home page, in
+  km/h, m/s, mph or knots. The table of the page takes the step of the exact speed, as its tiles: 19.6 km/h, written 20, has none.
+- Home Assistant installation guide: says that the Marketplace and HACS ask for a free GitHub account (a copy by hand does not), that the Marketplace first shows a warning to tick, and that a copy by hand is taken from the latest release.
+- **Home Assistant integration 0.15.0**: what is listed here for the card and the integration since 0.14.0 (with 1.8.0). An entry and a card set up
+  with 0.14.0 keep their settings and their entities.
+- Chance of rain of the hours in France: it is now the chance of rain in that hour alone, corrected by Vigie from two years of rain gauges. It
+  was ECMWF's figure for the three hours around, far too high for one hour (where it said 60 %, it rained about one time in four). That figure
+  stays in the new field `precipitation_probability_3h_pct`. The chance of a day is unchanged (ADR 0120).
+- **By night the image of Meteosat no longer clears a sky the forecast says overcast** (`VIGIE_CLOUD_IMAGE=1`, ADR 0134): it takes low clouds for a clear sky more often then. It still adds the clouds the
+  forecast lacks, and nothing changes by day. The files of the shadow say where the rule applied (`kept_overcast`).
+- Snow on the ground (`GET /v1/snow/depth`, `/v1/ski/snow-summary`): a snow model more than 14 days old is no longer shown; `/v1/snow/depth` then gives the dated readings of the climatological posts of Météo-France near the place (`measures`).
+
+### Fixed
+
+- The bathing site Pors Don of Ploubazlanec is in its commune: its source puts it 35 km away, by Ploumanac'h. Its place is the beach of the
+  IGN's BD TOPO there.
+- **Beaches**: the Grande plage of Gâvres is by the sea; its point is a little over a kilometre from the coastline of the IGN and it was
+  filed as the beach of a lake.
+- **Normals and records of a place**: `GET /v1/climate/normals` takes `elevation` and sets a temperature only against a station within
+  200 m of that altitude (a day by the sea no longer beats the record of a station 1,000 m up); `GET /v1/point` gives the altitude of its
+  temperatures, `forecast_elevation_m` (ADR 0027, amendment).
+- **The light of the drawn sky follows the clouds Meteosat sees** (`VIGIE_CLOUD_IMAGE=1`, ADR 0134): where the image added clouds, `sky_hourly.shortwave_wm2` kept the light of the forecast, and the sky stayed bright blue
+  behind an overcast icon. The radiation of `hourly` and of `/v1/points` is unchanged.
+- **Drought**: many places read at once no longer use up the budget of VigiEau so soon: the extra reads of the coast stop at half of
+  it and one caller gets 40 % at most. A coastal place whose ground cannot be read is not known, never "no restriction".
+- Drought of a grid cell of 0.05 degree (`cell`, the site) on the coast: when the node of the cell is in the water, `/v1/drought` and `/v1/point` read VigiEau on the
+  ground of the cell and say so (`cell_part`), instead of "no restriction" for a town under restrictions (ADR 0092, amendment).
+- Drought of a grid cell of 0.01 degree (`cell`, the Android app) on the coast: when VigiEau's node is in no zone, `/v1/drought` and `/v1/point` read the nodes one
+  step around it, on the ground first, and say so (`cell_part`), instead of "no restriction" for a town under restrictions (ADR 0092, amendment).
+- **Rivers and groundwater** (`GET /v1/water/levels`): when Hub'Eau gives the list of the wells near a place but not their levels, the note says that the
+  groundwater could not be read, instead of answering as for a place with no well. The same for the last 48 hours and the mean flow of
+  the month of the main river station.
+- Home Assistant card: when Home Assistant restarts or the connection to it is cut, a card of an open dashboard keeps what it showed for about 5 minutes and asks again after 5 seconds, then less and less often; one card out of two could go to « The data of Vigie do not answer for now » until the data came back.
+- Home Assistant card: the notice of EUMETSAT for the clouds seen by Meteosat is written with the other sources, under the pages whose weather used that image. The weather entity already carried it in its `attribution`.
+- Home Assistant card: the sheet of a town wrote the rain of the day from 0.1 mm and its pill on the map drew a drop from 0.2 mm
+  for a whole day, where the strips of the days said « dry »: a forecast day is now « dry » under 0.5 mm there too. The hours,
+  the page of one day, the comparison with the records and the measures of the stations still give the bare amount.
+- Home Assistant card: when it finds no loaded entry, it says why. An instance that did not answer when Home Assistant started: Home Assistant tries again by itself; the place of the card removed: edit the card and choose its place; the entry disabled or in error: see it in the settings; the option « Weather of the place and dashboard card » unticked: said for a card without a chosen place too. All said « No Vigie entry is loaded in Home Assistant ».
+- Home Assistant integration: after a cut of a few seconds (the instance restarting, a line down), the warnings, the earthquakes and the weather are read again about a minute later, then less and less often; their entities stayed unavailable for 5 to 10 minutes. A server that asks to wait (429, 503) is still obeyed.
+- West of Germany north of the box of PIAF (49.35 to 53.79 degrees north, 2.19 to 7.66 degrees east, so Muenster, the Emsland and East Frisia): DWD ICON-D2 is asked by its name, as in the Netherlands, so the rain of the next hour is read by quarter hours instead of the hour cut in four, and the current conditions, today, tomorrow and the next 48 hours come from the 2 km model instead of the 9 km one (ADR 0071, amendment).
+- **An old answer no longer stands for now while the weather sources are out**: `current` is given for 6 hours at most, then null; the rain of an hour that has ended and the days that are over are left out (also just after midnight, when the first day was still yesterday), in `/v1/point`, `/v1/points`, `/v1/snapshot` and the frame; the days to come stay. A warning drawn from the sea or the air more than 6 hours ago no longer raises `local_alert_level`, and those blocks and the rivers' are null past 24 hours. When both weather providers are out, the more recent of their last answers is served. New fields, absent when fresh: `current_age_s` and `daily_age_s` in `/v1/point`, `fetched_age_s` in `marine`, `flood_risk` and `air_quality`. The Home Assistant integration keeps the days to come of a town or a beach whose `current` is null.
+- **A source that is out no longer says "nothing" from its last answer**: an avalanche source whose last bulletin is over gives `unavailable` (null in `/v1/point`), not "no bulletin in force"; "no drought restriction" read more than 24 hours ago becomes `unavailable`, in `/v1/point`, `/v1/drought` and `/v1/drought/departments`, for one type of water too; the aurora products count as unread past 6 hours (24 for the Kp forecast), as do the clouds of the aurora and of the eclipses past 6 hours and the forest fire danger past 24 hours; the snow summary of the ski areas drops a snowfall read more than 24 hours ago. New fields: `stale` and `fetched_age_s` in the `drought` block and `/v1/forest-fire`, `fetched_age_s` in the two drought routes, `stale_sources` in `/v1/sky/aurora`, `next_24h_until_utc` in `storms` when one of the next 24 hours is missing (all absent otherwise), and `snowfall_read_utc` in the snow summary. The Home Assistant card says that the avalanche bulletin is unavailable, no longer "not covered".
+- **Pre-alert for Turkey (experimental)**: the stored levels are no longer kept for ever: a run is deleted when a newer one is stored and it is more than 120 days older (`VIGIE_PREALERT_TR_KEEP_DAYS`, `0` keeps everything).
+- The state of the sea was named one step too rough: `sea_state_label` and the Home Assistant card now follow the scale of the
+  World Meteorological Organization (code table 3700), « agitée » (`MODERATE`) from 1.25 to 2.5 m and no longer from 0.5 m, with
+  the French names of Météo-France's marine guide. `sea_state_label` may now also be `SLIGHT` (0.5 to 1.25 m) or `VERY_HIGH`
+  (9 to 14 m).
+- **An answer that cannot be read is no longer taken for "nothing to report"**: when a source answers HTTP 200 with an empty object, an error written in JSON or an empty document, its last answer is kept and marked stale, or the source is unavailable. Until now the earthquakes (USGS, EMSC), the events of GDACS, the volcanoes of the USGS and the warnings of the United States became an empty list read as a calm world; a place became "without sea", "outside Géorisques" or a massif "without an avalanche bulletin"; the days of the forecast, the hours, the drought, the chances of rain and snow, the stations and buoys of Météo-France and the travel advice of three ministries could be emptied. A bench asks every source of the API with nine kinds of such answers (`tests/every_source.py`).
+- Official warnings that could not be read are no longer taken for "no warning". In Home Assistant, the maximum level, the binary sensor and the two Météo-France-style sensors are unknown when no general source of a country of the place answered, or only with an answer read over 3 hours ago; the surf and beach verdicts (`warnings: unknown`) follow the same rule. Vigicrues, the tsunami messages or Norway's NVE alone no longer prove that nothing is in force. The card then says "Warnings unknown" (and "Vigicrues: not read") instead of no warning. A warning already read stays while it is in force.
+
 ## [1.8.0] - 2026-12-24
 
 ### Added
