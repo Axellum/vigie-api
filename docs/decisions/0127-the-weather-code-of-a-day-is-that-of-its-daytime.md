@@ -59,6 +59,7 @@ a total of 0.0 mm and 7 hours of sun.
 3. Snow, freezing rain, fog and thunder keep their code. No amount changes.
 4. When it rains now (`rain_nowcast.wet_now`), the hour in progress takes the code of `current` if its own is dry. The same day, on the
    coast of the Landes, the radar saw rain in an hour forecast at 0.0 mm: there the amount was the wrong one, and it stays so.
+   The code of the day does not follow the rain of now either.
 
 A drizzle of less than 0.1 mm in the hour is no longer drawn: small rains may be missed, on purpose. A day made of such hours alone can
 have a dry icon beside a total. Not covered: `current` (its amount may cover 15 minutes only, too short to call it dry), the towns of the
