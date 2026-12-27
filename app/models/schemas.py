@@ -290,6 +290,17 @@ class NightRain(BaseModel):
     heavy: bool = Field(description="A heavy rain is forecast in the night: 2.5 mm or more in one hour, or 10 mm or more in all (ADR 0128)")
 
 
+class TimedTemperature(BaseModel):
+    """A temperature and its hour: ``night_low`` and ``day_high`` of a day of ``/v1/point``."""
+
+    temp_c: float = Field(description="Temperature (deg C)")
+    time_utc: int = Field(description="Its hour (Unix time, UTC): the first one when several hours reach it")
+    whole: bool = Field(
+        description="Every hour of the night (of the day) is still to come. False once it has begun: this is then the lowest (the highest) "
+        "of what is left of it, which `tmin` and `tmax` may exceed"
+    )
+
+
 class DailyForecast(ZoneDailyForecast):
     """Daily forecast of ``/v1/point``: the zone's, with the wind of the day worked out from its hours (kept out of the compact
     snapshot, whose budget it would exceed and whose display does not read it)."""
@@ -315,10 +326,25 @@ class DailyForecast(ZoneDailyForecast):
         "after it; the key is left out when the night is unknown, never for a dry one",
     )
 
+    night_low: Optional[TimedTemperature] = Field(
+        default=None,
+        description="Lowest temperature of the night that ends in the morning of the day, from the sunset of the day before to one hour after "
+        "the sunrise, worked out by Vigie from `temp_hourly` (ADR 0142): one low a night, where `tmin` is that of the 24 hours of the date. "
+        "With `compact=false` only; the key is left out when the night is over or one of its hours is unknown",
+    )
+    day_high: Optional[TimedTemperature] = Field(
+        default=None,
+        description="Highest temperature of the day from its sunrise to its sunset, worked out as `night_low` (ADR 0142); the key is left out "
+        "when the day is over or one of its hours is unknown",
+    )
+
     @model_serializer(mode="wrap")
-    def _leave_out_an_unknown_night(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
+    def _leave_out_what_is_unknown(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
         """The answers that never tell the night (compact, ``/v1/points``) read as they always did."""
-        return _without_keys_when(handler(self), self.night_rain is None, "night_rain")
+        data = handler(self)
+        for key in ("night_rain", "night_low", "day_high"):
+            data = _without_keys_when(data, getattr(self, key) is None, key)
+        return data
 
 
 class HourlyWeatherPoint(BaseModel):
