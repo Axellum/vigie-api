@@ -3,6 +3,7 @@
     "step": {
       "user": {
         "title": "Een plaats volgen",
+        "description": "Het adres van een server van de Vigie-API en de plaats waarvan je de officiële weerwaarschuwingen wilt, en de aardbevingen in de buurt. De openbare server en je thuiszone worden voorgesteld. Dit is geen officiële waarschuwingsdienst: volg de waarschuwingen van je nationale autoriteiten.",
         "data": {
           "name": "Naam",
           "url": "Adres van de instantie",
@@ -48,21 +49,69 @@
           "river_radius_km": "Straal voor rivieren",
           "quake_radius_km": "Straal voor aardbevingen",
           "quake_min_magnitude": "Minimale magnitude van aardbevingen",
-          "weather_and_card": "Weer van de plaats en dashboardkaart"
+          "weather_and_card": "Weer van de plaats en dashboardkaart",
+          "experimental_prealert": "Experimentele vroege waarschuwing voor Turkije (niet officieel)"
         },
         "data_description": {
           "scan_interval": "Minuten tussen twee keer lezen van de instantie (1 tot 60). Als de instantie zelf een seintje geeft, wordt er eerder gelezen.",
           "river_radius_km": "Tot op welke afstand van de plaats een riviervak nog telt, in kilometers (Frankrijk, Vigicrues; 1 tot 50).",
+          "quake_radius_km": "Op welke afstand van de plaats een aardbeving meetelt, in kilometers (10 tot 3000). Aardbevingen zijn een aparte laag (USGS, EMSC), geen officiële waarschuwingen.",
           "quake_min_magnitude": "De kleinste magnitude die wordt getoond en gemeld (4,5 tot 9). De bronnen die de API leest, vermelden niets onder 4,5.",
-          "weather_and_card": "Standaard aan. Leest elke 10 minuten het weer van de plaats uit de instantie (en veel minder vaak het getij, de normalen van de maand en de wind die in de buurt is gemeten), voegt een weerentiteit en drie sensoren toe en levert de gegevens voor de Vigie-kaart. In Frankrijk komt het weer van Météo-France, elders van Open-Meteo, dat Home Assistant ook zelf kan lezen: zet de optie daar uit om alleen de waarschuwingen te houden."
+          "weather_and_card": "Standaard aan. Leest elke 10 minuten het weer van de plaats uit de instantie (en veel minder vaak het getij, de normalen van de maand en de wind die in de buurt is gemeten), voegt een weerentiteit en drie sensoren toe en levert de gegevens voor de Vigie-kaart. In Frankrijk komt het weer van Météo-France, elders van Open-Meteo, dat Home Assistant ook zelf kan lezen: zet de optie daar uit om alleen de waarschuwingen te houden.",
+          "experimental_prealert": "Standaard uit. Een proef van Vigie, die nog wordt verbeterd: niveaus die Vigie berekent uit de ECMWF-verwachting voor de provincie van Turkije waarin de plaats ligt, met eigen drempels. Het is geen officiële waarschuwing en mag daar niet voor worden gehouden: volg de waarschuwingen van de Turkse meteorologische dienst (MGM). Werkt alleen met een server die deze vroege waarschuwing berekent."
         }
       }
     }
   },
   "entity": {
     "sensor": {
+      "max_level": {
+        "name": "Hoogste niveau",
+        "state": {
+          "none": "Geen",
+          "yellow": "Geel",
+          "orange": "Oranje",
+          "red": "Rood"
+        }
+      },
+      "weather_alert": {
+        "name": "Weerwaarschuwing",
+        "state": {
+          "green": "Groen",
+          "yellow": "Geel",
+          "orange": "Oranje",
+          "red": "Rood"
+        }
+      },
+      "vigilance_today": {
+        "name": "Waarschuwing vandaag",
+        "state": {
+          "green": "Groen",
+          "yellow": "Geel",
+          "orange": "Oranje",
+          "red": "Rood"
+        }
+      },
+      "vigilance_tomorrow": {
+        "name": "Waarschuwing morgen",
+        "state": {
+          "green": "Groen",
+          "yellow": "Geel",
+          "orange": "Oranje",
+          "red": "Rood"
+        }
+      },
       "strongest_earthquake": {
         "name": "Sterkste aardbeving"
+      },
+      "experimental_prealert": {
+        "name": "Vroege waarschuwing (experimenteel, niet officieel)",
+        "state": {
+          "none": "Geen",
+          "watch": "Let op",
+          "strong": "Sterk",
+          "severe": "Ernstig"
+        }
       },
       "rain_next_hour": {
         "name": "Regen in het komende uur"
@@ -92,8 +141,14 @@
         }
       }
     },
+    "binary_sensor": {
+      "warning_active": {
+        "name": "Waarschuwing actief"
+      }
+    },
     "event": {
       "vigilance": {
+        "name": "Waarschuwing",
         "state_attributes": {
           "event_type": {
             "state": {

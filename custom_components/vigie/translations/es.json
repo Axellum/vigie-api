@@ -3,6 +3,7 @@
     "step": {
       "user": {
         "title": "Vigilar un lugar",
+        "description": "La dirección de una instancia de la API de Vigie y el lugar del que quiere recibir los avisos meteorológicos oficiales, y los terremotos cercanos. Se proponen la instancia pública y su zona Casa. Esto no es un servicio oficial de avisos: siga los avisos de sus autoridades nacionales.",
         "data": {
           "name": "Nombre",
           "url": "Dirección de la instancia",
@@ -48,21 +49,69 @@
           "river_radius_km": "Radio de los ríos",
           "quake_radius_km": "Radio de los terremotos",
           "quake_min_magnitude": "Magnitud mínima de los terremotos",
-          "weather_and_card": "Tiempo del lugar y tarjeta del panel de control"
+          "weather_and_card": "Tiempo del lugar y tarjeta del panel de control",
+          "experimental_prealert": "Aviso preliminar experimental para Turquía (no oficial)"
         },
         "data_description": {
           "scan_interval": "Minutos entre dos consultas a la instancia (de 1 a 60). Si la instancia ofrece notificaciones y envía una, se consulta antes.",
           "river_radius_km": "Hasta qué distancia del lugar cuenta un tramo de río, en kilómetros (Francia, Vigicrues; de 1 a 50).",
+          "quake_radius_km": "A qué distancia del lugar cuenta un terremoto, en kilómetros (de 10 a 3000). Los terremotos son una capa aparte (USGS, EMSC), no son avisos oficiales.",
           "quake_min_magnitude": "La magnitud más pequeña que se muestra y se anuncia (de 4,5 a 9). Las fuentes que lee la API no incluyen nada por debajo de 4,5.",
-          "weather_and_card": "Activado por defecto. Lee el tiempo del lugar en la instancia cada 10 minutos (y, con mucha menos frecuencia, su marea, los valores normales del mes y el viento medido cerca), añade una entidad meteorológica y tres sensores, y da sus datos a la tarjeta de Vigie. En Francia el tiempo viene de Météo-France; en los demás países, de Open-Meteo, que Home Assistant puede leer por sí mismo: desactive allí esta opción para conservar solo los avisos."
+          "weather_and_card": "Activado por defecto. Lee el tiempo del lugar en la instancia cada 10 minutos (y, con mucha menos frecuencia, su marea, los valores normales del mes y el viento medido cerca), añade una entidad meteorológica y tres sensores, y da sus datos a la tarjeta de Vigie. En Francia el tiempo viene de Météo-France; en los demás países, de Open-Meteo, que Home Assistant puede leer por sí mismo: desactive allí esta opción para conservar solo los avisos.",
+          "experimental_prealert": "Desactivado por defecto. Una prueba de Vigie, en fase de mejora: niveles calculados por Vigie a partir de la predicción del ECMWF para la provincia de Turquía donde está el lugar, con sus propios umbrales. No es un aviso oficial y no debe tomarse por tal: siga los avisos del servicio meteorológico estatal turco (MGM). Solo funciona con una instancia que calcule este aviso preliminar."
         }
       }
     }
   },
   "entity": {
     "sensor": {
+      "max_level": {
+        "name": "Nivel máximo",
+        "state": {
+          "none": "Ninguno",
+          "yellow": "Amarillo",
+          "orange": "Naranja",
+          "red": "Rojo"
+        }
+      },
+      "weather_alert": {
+        "name": "Aviso meteorológico",
+        "state": {
+          "green": "Verde",
+          "yellow": "Amarillo",
+          "orange": "Naranja",
+          "red": "Rojo"
+        }
+      },
+      "vigilance_today": {
+        "name": "Aviso para hoy",
+        "state": {
+          "green": "Verde",
+          "yellow": "Amarillo",
+          "orange": "Naranja",
+          "red": "Rojo"
+        }
+      },
+      "vigilance_tomorrow": {
+        "name": "Aviso para mañana",
+        "state": {
+          "green": "Verde",
+          "yellow": "Amarillo",
+          "orange": "Naranja",
+          "red": "Rojo"
+        }
+      },
       "strongest_earthquake": {
         "name": "Terremoto más fuerte"
+      },
+      "experimental_prealert": {
+        "name": "Aviso preliminar (experimental, no oficial)",
+        "state": {
+          "none": "Ninguno",
+          "watch": "Atención",
+          "strong": "Fuerte",
+          "severe": "Grave"
+        }
       },
       "rain_next_hour": {
         "name": "Lluvia en la próxima hora"
@@ -92,8 +141,14 @@
         }
       }
     },
+    "binary_sensor": {
+      "warning_active": {
+        "name": "Aviso activo"
+      }
+    },
     "event": {
       "vigilance": {
+        "name": "Aviso",
         "state_attributes": {
           "event_type": {
             "state": {

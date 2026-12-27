@@ -3,6 +3,7 @@
     "step": {
       "user": {
         "title": "Einen Ort beobachten",
+        "description": "Die Adresse einer Instanz der Vigie-API und der Ort, dessen amtliche Wetterwarnungen Sie erhalten möchten, sowie die Erdbeben in seiner Nähe. Vorgeschlagen werden die öffentliche Instanz und Ihre Zone „Zuhause“. Dies ist kein amtlicher Warndienst: Befolgen Sie die Warnungen Ihrer nationalen Behörden.",
         "data": {
           "name": "Name",
           "url": "Adresse der Instanz",
@@ -48,21 +49,69 @@
           "river_radius_km": "Umkreis für Flüsse",
           "quake_radius_km": "Umkreis für Erdbeben",
           "quake_min_magnitude": "Mindestmagnitude der Erdbeben",
-          "weather_and_card": "Wetter des Ortes und Dashboard-Karte"
+          "weather_and_card": "Wetter des Ortes und Dashboard-Karte",
+          "experimental_prealert": "Experimentelle Vorwarnung für die Türkei (nicht amtlich)"
         },
         "data_description": {
           "scan_interval": "Minuten zwischen zwei Abfragen der Instanz (1 bis 60). Meldet sich die Instanz selbst, sofern sie das anbietet, wird früher gelesen.",
           "river_radius_km": "Bis zu welcher Entfernung vom Ort ein Flussabschnitt noch zählt, in Kilometern (Frankreich, Vigicrues; 1 bis 50).",
+          "quake_radius_km": "In welcher Entfernung vom Ort ein Erdbeben zählt, in Kilometern (10 bis 3000). Die Erdbeben sind eine eigene Ebene (USGS, EMSC), keine amtlichen Warnungen.",
           "quake_min_magnitude": "Die kleinste Magnitude, die angezeigt und gemeldet wird (4,5 bis 9). Die Quellen der API führen nichts unter 4,5.",
-          "weather_and_card": "Standardmäßig aktiviert. Liest alle 10 Minuten das Wetter des Ortes von der Instanz (und viel seltener die Gezeiten, die Normalwerte des Monats und den in der Nähe gemessenen Wind), fügt eine Wetter-Entität und drei Sensoren hinzu und liefert der Vigie-Karte ihre Daten. In Frankreich kommt das Wetter von Météo-France, anderswo von Open-Meteo, das Home Assistant auch selbst lesen kann: Deaktivieren Sie die Option dort, um nur die Warnungen zu behalten."
+          "weather_and_card": "Standardmäßig aktiviert. Liest alle 10 Minuten das Wetter des Ortes von der Instanz (und viel seltener die Gezeiten, die Normalwerte des Monats und den in der Nähe gemessenen Wind), fügt eine Wetter-Entität und drei Sensoren hinzu und liefert der Vigie-Karte ihre Daten. In Frankreich kommt das Wetter von Météo-France, anderswo von Open-Meteo, das Home Assistant auch selbst lesen kann: Deaktivieren Sie die Option dort, um nur die Warnungen zu behalten.",
+          "experimental_prealert": "Standardmäßig ausgeschaltet. Ein Test von Vigie, der noch verbessert wird: Stufen, die Vigie aus der ECMWF-Vorhersage für die Provinz der Türkei berechnet, in der der Ort liegt, mit eigenen Schwellenwerten. Dies ist keine amtliche Warnung und darf nicht als solche verstanden werden: Befolgen Sie die Warnungen des türkischen staatlichen Wetterdienstes (MGM). Funktioniert nur mit einer Instanz, die diese Vorwarnung berechnet."
         }
       }
     }
   },
   "entity": {
     "sensor": {
+      "max_level": {
+        "name": "Höchste Stufe",
+        "state": {
+          "none": "Keine",
+          "yellow": "Gelb",
+          "orange": "Orange",
+          "red": "Rot"
+        }
+      },
+      "weather_alert": {
+        "name": "Wetterwarnung",
+        "state": {
+          "green": "Grün",
+          "yellow": "Gelb",
+          "orange": "Orange",
+          "red": "Rot"
+        }
+      },
+      "vigilance_today": {
+        "name": "Warnung heute",
+        "state": {
+          "green": "Grün",
+          "yellow": "Gelb",
+          "orange": "Orange",
+          "red": "Rot"
+        }
+      },
+      "vigilance_tomorrow": {
+        "name": "Warnung morgen",
+        "state": {
+          "green": "Grün",
+          "yellow": "Gelb",
+          "orange": "Orange",
+          "red": "Rot"
+        }
+      },
       "strongest_earthquake": {
         "name": "Stärkstes Erdbeben"
+      },
+      "experimental_prealert": {
+        "name": "Vorwarnung (experimentell, nicht amtlich)",
+        "state": {
+          "none": "Keine",
+          "watch": "Achtung",
+          "strong": "Stark",
+          "severe": "Schwer"
+        }
       },
       "rain_next_hour": {
         "name": "Regen in der nächsten Stunde"
@@ -92,8 +141,14 @@
         }
       }
     },
+    "binary_sensor": {
+      "warning_active": {
+        "name": "Warnung aktiv"
+      }
+    },
     "event": {
       "vigilance": {
+        "name": "Warnung",
         "state_attributes": {
           "event_type": {
             "state": {

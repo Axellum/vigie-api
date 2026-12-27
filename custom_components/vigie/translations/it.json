@@ -3,6 +3,7 @@
     "step": {
       "user": {
         "title": "Seguire un luogo",
+        "description": "L’indirizzo di un’istanza dell’API Vigie e il luogo di cui vuoi gli avvisi meteo ufficiali, e i terremoti nelle vicinanze. Sono proposte l’istanza pubblica e la tua zona Casa. Questo non è un servizio di avviso ufficiale: segui gli avvisi delle tue autorità nazionali.",
         "data": {
           "name": "Nome",
           "url": "Indirizzo dell’istanza",
@@ -48,21 +49,69 @@
           "river_radius_km": "Raggio dei fiumi",
           "quake_radius_km": "Raggio dei terremoti",
           "quake_min_magnitude": "Magnitudo minima dei terremoti",
-          "weather_and_card": "Meteo del luogo e scheda della plancia"
+          "weather_and_card": "Meteo del luogo e scheda della plancia",
+          "experimental_prealert": "Avviso preliminare sperimentale per la Turchia (non ufficiale)"
         },
         "data_description": {
           "scan_interval": "Minuti tra due letture dell’istanza (da 1 a 60). Se l’istanza invia una notifica, la lettura avviene prima.",
           "river_radius_km": "Fino a quale distanza dal luogo conta un tratto di fiume, in chilometri (Francia, Vigicrues; da 1 a 50).",
+          "quake_radius_km": "A quale distanza dal luogo un terremoto conta, in chilometri (da 10 a 3000). I terremoti sono uno strato a parte (USGS, EMSC), non avvisi ufficiali.",
           "quake_min_magnitude": "La magnitudo più piccola mostrata e annunciata (da 4,5 a 9). Le fonti lette dall’API non riportano nulla sotto 4,5.",
-          "weather_and_card": "Attivo per impostazione predefinita. Legge il meteo del luogo dall’istanza ogni 10 minuti (e, molto più di rado, la marea, i valori normali del mese e il vento misurato nelle vicinanze), aggiunge un’entità meteo e tre sensori, e fornisce i dati alla scheda di Vigie. In Francia il meteo viene da Météo-France; altrove da Open-Meteo, che Home Assistant può leggere da solo: lì si può disattivare l’opzione per tenere solo gli avvisi."
+          "weather_and_card": "Attivo per impostazione predefinita. Legge il meteo del luogo dall’istanza ogni 10 minuti (e, molto più di rado, la marea, i valori normali del mese e il vento misurato nelle vicinanze), aggiunge un’entità meteo e tre sensori, e fornisce i dati alla scheda di Vigie. In Francia il meteo viene da Météo-France; altrove da Open-Meteo, che Home Assistant può leggere da solo: lì si può disattivare l’opzione per tenere solo gli avvisi.",
+          "experimental_prealert": "Disattivato per impostazione predefinita. Una prova di Vigie, in via di miglioramento: livelli calcolati da Vigie a partire dalla previsione dell’ECMWF per la provincia della Turchia in cui si trova il luogo, con soglie proprie. Non è un avviso ufficiale e non va preso per tale: segui gli avvisi del servizio meteorologico turco (MGM). Funziona solo con un’istanza che calcola questo avviso preliminare."
         }
       }
     }
   },
   "entity": {
     "sensor": {
+      "max_level": {
+        "name": "Livello massimo",
+        "state": {
+          "none": "Nessuno",
+          "yellow": "Giallo",
+          "orange": "Arancione",
+          "red": "Rosso"
+        }
+      },
+      "weather_alert": {
+        "name": "Avviso meteo",
+        "state": {
+          "green": "Verde",
+          "yellow": "Giallo",
+          "orange": "Arancione",
+          "red": "Rosso"
+        }
+      },
+      "vigilance_today": {
+        "name": "Avviso oggi",
+        "state": {
+          "green": "Verde",
+          "yellow": "Giallo",
+          "orange": "Arancione",
+          "red": "Rosso"
+        }
+      },
+      "vigilance_tomorrow": {
+        "name": "Avviso domani",
+        "state": {
+          "green": "Verde",
+          "yellow": "Giallo",
+          "orange": "Arancione",
+          "red": "Rosso"
+        }
+      },
       "strongest_earthquake": {
         "name": "Terremoto più forte"
+      },
+      "experimental_prealert": {
+        "name": "Avviso preliminare (sperimentale, non ufficiale)",
+        "state": {
+          "none": "Nessuno",
+          "watch": "Attenzione",
+          "strong": "Forte",
+          "severe": "Grave"
+        }
       },
       "rain_next_hour": {
         "name": "Pioggia nella prossima ora"
@@ -92,8 +141,14 @@
         }
       }
     },
+    "binary_sensor": {
+      "warning_active": {
+        "name": "Avviso attivo"
+      }
+    },
     "event": {
       "vigilance": {
+        "name": "Avviso",
         "state_attributes": {
           "event_type": {
             "state": {
