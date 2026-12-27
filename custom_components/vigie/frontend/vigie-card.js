@@ -250,7 +250,7 @@ const VERDICT_COLOUR = { good: 'vert', possible: 'jaune', poor: 'rouge' };
 // translated from the English: its file is read only on a screen in that language, and a text it does not have is said in English.
 // `LANG_FILES`: the languages there are, with the digest of their file (scripts/card_languages.mjs writes them). `OPEN_LANGS`: those
 // a card may be shown in; the others stay hidden, in English.
-const LANG_FILES = { de: '5c6163480586', es: 'f7c961e5d674', it: '2674401a418c', nl: '7760098c2e42' };
+const LANG_FILES = { de: 'dd528ee196a6', es: '16104e8d83c1', it: 'b14f46c1f9cc', nl: '24f3b4ce87f3' };
 const OPEN_LANGS = [];
 const THOUSANDS = { fr: '&nbsp;', en: ',', de: '.', es: '&nbsp;', it: '.', nl: '.' };
 // North, east, south, west: the "O" of the French west is the east of a German or a Dutch compass.
@@ -295,7 +295,7 @@ const TEXT = {
     day_dry12: 'Sec ces 12 prochaines heures', day_drops: 'Quelques gouttes', day_dry_to: 'Sec jusqu\u2019à {t}', day_gusts_to: ', rafales fortes jusqu\u2019à {t}', day_gusts_near: ', rafales fortes vers {t}',
     day_dry: 'Sec toute la journée', day_showers: 'Averses', day_all: 'toute la journée', day_on_off: 'par moments', day_from_to: 'de {a} à {b}', day_between: 'entre {a} et {b}', day_midnight: 'minuit',
     day_range: 'de {a} à {b}', day_gust_peak: ', rafales à {v}&nbsp;km/h vers {t}', day_wind: 'Vent du jour : {v}&nbsp;km/h', day_wind_gust: ', rafales {v}', day_too_far: 'Pas d\u2019heure par heure si loin.',
-    day_no_hour: 'Pas de prévision à cette heure', day_now: 'maintenant', day_in: 'dans {n}&nbsp;h', day_no_warning: 'aucune vigilance à cette heure', day_chance: 'chance {n}&nbsp;%',
+    day_no_hour: 'Pas de prévision à cette heure', day_now: 'maintenant', day_in: 'dans {n}&nbsp;h', day_no_warning: 'aucune vigilance à cette heure', day_chance: 'chance {n}&nbsp;%', day_radar: 'vu par le radar',
     day_ribbon: 'Heure par heure', day_drag: 'glisser pour choisir l\u2019heure', day_sky: 'Ciel', day_temp: 'Temp.', day_wind_k: 'Vent', day_sun: 'Soleil', day_uv: 'UV max', day_rain_chance: 'Chance de pluie',
     day_rise: 'Lever', day_set: 'Coucher', day_moon: 'Lune', day_previous: 'Jour précédent', day_next: 'Jour suivant', day_open: 'Ouvrir la journée', touch_open: 'Ouvrir la page {p}', day_days: 'Les jours',
     page_home: 'Accueil', page_details: 'Journée', page_alerts: 'Alertes', page_sea: 'Mer', page_mountain: 'Montagne', page_normal: 'Normal ?',
@@ -620,7 +620,7 @@ const TEXT = {
     day_dry12: 'Dry for the next 12 hours', day_drops: 'A few drops', day_dry_to: 'Dry until {t}', day_gusts_to: ', strong gusts until {t}', day_gusts_near: ', strong gusts around {t}',
     day_dry: 'Dry all day', day_showers: 'Showers', day_all: 'all day', day_on_off: 'on and off', day_from_to: 'from {a} to {b}', day_between: 'between {a} and {b}', day_midnight: 'midnight',
     day_range: 'from {a} to {b}', day_gust_peak: ', gusts of {v}&nbsp;km/h around {t}', day_wind: 'Wind of the day: {v}&nbsp;km/h', day_wind_gust: ', gusts {v}', day_too_far: 'No hour by hour this far ahead.',
-    day_no_hour: 'No forecast for this hour', day_now: 'now', day_in: 'in {n}&nbsp;h', day_no_warning: 'no warning at this hour', day_chance: 'chance {n}%',
+    day_no_hour: 'No forecast for this hour', day_now: 'now', day_in: 'in {n}&nbsp;h', day_no_warning: 'no warning at this hour', day_chance: 'chance {n}%', day_radar: 'seen by the radar',
     day_ribbon: 'Hour by hour', day_drag: 'slide to choose the hour', day_sky: 'Sky', day_temp: 'Temp.', day_wind_k: 'Wind', day_sun: 'Sunshine', day_uv: 'Max UV', day_rain_chance: 'Chance of rain',
     day_rise: 'Sunrise', day_set: 'Sunset', day_moon: 'Moon', day_previous: 'Previous day', day_next: 'Next day', day_open: 'Open the day', touch_open: 'Open the {p} page', day_days: 'The days',
     page_home: 'Home', page_details: 'Day', page_alerts: 'Alerts', page_sea: 'Sea', page_mountain: 'Mountain', page_normal: 'Normal?',
@@ -2888,7 +2888,7 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   if (RW !== 'figures') b += `<svg class="ov" style="top:${yR}px" width="${r1(wa)}" height="${zone + 2}" viewBox="0 0 ${r1(wa)} ${zone + 2}" aria-hidden="true">${rainWay(c, RW, hourly, xDay, zone, `${id}r`, clip, 2, start0)}</svg>`;
   b += cells(n, yR + zone + 3, list.map((d, i) => {
     const mm = num(d.rain_mm) ? d.rain_mm : null, wet = wetDay(mm);
-    const txt = mm === null ? '' : wet ? `${mm < 1 ? c.fmt(mm, 1) : c.fmt(mm)}&nbsp;mm` : c.t('dry');
+    const txt = dayRainText(c, d);
     const gc = num(info[i].gust) ? stripTone(P, 'gust', info[i].gust) : null, wc = num(d.wind_max) ? stripTone(P, 'wind', d.wind_max) : null;
     return `<div class="db">${am ? `<b class="dm" style="color:${wet ? dayRainTone(c, d) : P.t3}">${txt}</b>` : ''}` +
       (WW !== 'figures' ? '' : `<span class="vt2"${wc ? ` style="color:${wc}"` : ''}>${num(info[i].deg) && num(d.wind_max) && roomy(d.wind_max) ? arrow(9, info[i].deg, wc || P.t3) : ''}${num(d.wind_max) ? `${c.spd(d.wind_max)}<small>${c.t('kmh')}</small>` : ''}</span>`) +
@@ -3068,7 +3068,7 @@ function daysClassic(c, w, nMax, cut = 0, rest = 0) {
       const wet = wetDay(d.rain_mm), col = wet ? dayRainTone(c, d) : null;
       const chance = wet && roomy && num(d.rain_probability_pct) ? `<small style="color:${stripTone(P, 'chance', d.rain_probability_pct) || P.t3}">${d.rain_probability_pct}&nbsp;%</small>` : '';
       rain = wet ? `<span class="kr" style="color:${col}">${drop(10, col)}${d.rain_mm < 1 ? c.fmt(d.rain_mm, 1) : c.fmt(d.rain_mm)}&nbsp;mm${chance}</span>`
-        : `<span class="kr" style="color:${P.t3};font-weight:500">${c.t('dry')}</span>`;
+        : `<span class="kr" style="color:${P.t3};font-weight:500">${dayRainText(c, d)}</span>`;
     }
     // A day without sun in the muted grey of the theme, made to read at 4.5:1 on the tiles (its grey read at 3.9 in the dark theme).
     const sc = num(d.sunshine_h) ? (d.sunshine_h >= 0.05 ? stripTone(P, 'sun', d.sunshine_h) || P.t3 : readableOn(P.t4, stripGrounds(lightPalette(P) ? 'light' : 'dark'))) : null;
@@ -3921,7 +3921,7 @@ function hoursSky(c, w, cut = 0, give = 0) {
 // then its sky from midnight to midnight, the clouds packed in its top and what falls under them by the hour, the one
 // temperature curve on it (`dayCurve`: its peaks and dips at their hour; the days after it their high and low), and at its foot
 // the arc of the day filled with its light and the rain of its hours in a veil under the strokes of the arc; under the sky the
-// rain of the day ("2 mm", else "dry") and the band of its strongest wind (`windBand`). `nMax`: the days in view of the other styles, one less here.
+// rain of the day ("2 mm", else "dry" or its chance alone) and the band of its strongest wind (`windBand`). `nMax`: the days in view of the other styles, one less here.
 // `cut`: px the card is over; `rest`: what is still over with the curve at its flattest; below 0, px the page leaves (the curve
 // taller).
 function daysSky(c, w, nMax, cut = 0, rest = 0) {
@@ -3994,7 +3994,7 @@ function daysSky(c, w, nMax, cut = 0, rest = 0) {
   s += cells(n, 2, head);
   s += cells(n, yRain, list.map((d) => {
     const mm = num(d.rain_mm) ? d.rain_mm : null, wet = wetDay(mm);
-    const txt = mm === null ? '' : wet ? `${mm < 1 ? c.fmt(mm, 1) : c.fmt(mm)}&nbsp;mm` : c.t('dry');
+    const txt = dayRainText(c, d);
     return `<div class="db"><b class="dm" style="color:${wet ? dayRainTone(c, d, I) : I.t3}">${txt}</b></div>`;
   }));
   s += cells(n, yWind + wind.at, wind.cells);
@@ -4911,7 +4911,10 @@ function dayRead(c) {
   const start = day === today ? hourStartOf(c, c.now) : dayStartOf(c, day);
   // Day or night by the sun, at this minute for the hour in progress (as the home page's "now"), in the middle of the others.
   const co = c.point?.coordinates, lightAt = (t, i, h) => (num(co?.lat) && num(co?.lon) ? sunUp(co.lat, co.lon, day === today && !i ? c.now : t + 1800) : h?.day !== false);
-  const rows = Array.from({ length: DAY_HOURS }, (_, i) => { const t = start + i * 3600, h = by.get(t) || null; return { t, h, night: !lightAt(t, i, h) }; });
+  // The rain the radar sees goes before the forecast of the hour in progress, which can be dry: its sky is then the one of now.
+  const falls = day === today && measuredNow(c) === true, code = c.point?.current?.weather_code;
+  const now = (h) => (h && precipCode(code) && !precipCode(h.code) ? { ...h, code } : h);
+  const rows = Array.from({ length: DAY_HOURS }, (_, i) => { const t = start + i * 3600, h = by.get(t) || null, rains = falls && !i; return { t, h: rains ? now(h) : h, rains, night: !lightAt(t, i, h) }; });
   const i = num(c.dayTime) ? Math.floor((c.dayTime - start) / 3600) : -1;
   // The lowest and the highest of a day whose 24 hours are all served are those of its curve, so that the band never says other figures.
   const ends = (iso) => {
@@ -4957,11 +4960,11 @@ function comingRain(c, end) {
 }
 // A whole day in one sentence, from the hours its ribbon draws: "Sec toute la journée, de 7° à 12°.", "Pluie de 14 h à 18 h, 4 mm, de 7° à
 // 12°.", "Averses entre 9 h et 18 h..." when it stops and starts, then the strong gusts. '' when the rain or the temperature of one of
-// the hours is unknown: nothing is claimed of a day read in part.
-function wholeDayWords(c, rows) {
+// the hours is unknown: nothing is claimed of a day read in part. Without an amount, a day likelier wet than dry says its chance.
+function wholeDayWords(c, rows, chance) {
   if (rows.some((r) => !num(r.h?.mm) || !num(r.h?.temp))) return '';
   const wet = rows.flatMap((r, i) => (r.h.mm >= 0.1 ? [i] : [])), n = rows.length;
-  let sky = c.t('day_dry');
+  let sky = dayRain(0, chance) === 'dry' ? c.t('day_dry') : `${c.t('day_rain_chance')} ${c.fmt(chance)}&nbsp;%`;
   if (wet.length) {
     const a = wet[0], b = wet[wet.length - 1], total = sum(rows.map((r) => r.h.mm)), steady = wet.length >= 0.7 * (b - a + 1), whole = a === 0 && b === n - 1;
     const snow = wet.filter((i) => SNOW_CODES.has(rows[i].h.code)).length * 2 > wet.length;
@@ -5012,10 +5015,13 @@ function dayHour(c, D, r, lanes, far) {
       `${end !== null ? `<small>${c.t('until', { t: `${c.dayKey(end) === c.dayKey(r.t) ? '' : `${c.dayName(c.dayKey(end))} `}${c.hm(end)}` })}</small>` : ''}` : i ? blank : `<small>${c.t(c.data?.warnings?.warnings_read === false ? 'warnings_unknown' : 'day_no_warning')}</small>`}</div>`;
   }
   const temp = `${num(h.code) ? icon(P, atNight(wmoKind(h.code), !r.night), 32) : ''}${num(h.temp) ? `<b style="color:${tempColour(P, h.temp)}">${degOf(c, h.temp)}</b>` : ''}`;
-  const rain = num(h.mm) ? `${drop(15, P.pluie)}<span${h.mm >= 0.1 ? ` style="color:${P.pluie}"` : ''}>${h.mm >= 0.1 ? mmText(c, h.mm) : c.t('dry')}</span>` : '';
+  const said = hourRain(h.mm, h.p, r.rains), falls = said === 'amount' || said === 'raining';
+  const words = said === 'amount' ? mmText(c, h.mm) : said === 'raining' ? inSentence(c.lang, c.t(SNOW_CODES.has(h.code) ? 'snow_now' : 'rain_now')) : said === 'chance' ? `${c.fmt(h.p)}&nbsp;%` : c.t('dry');
+  const rain = said ? `${drop(15, P.pluie)}<span${falls ? ` style="color:${P.pluie}"` : ''}>${words}</span>` : '';
+  const under = said === 'raining' ? c.t('day_radar') : said === 'chance' ? inSentence(c.lang, c.t('day_rain_chance')) : num(h.p) ? c.t('day_chance', { n: c.fmt(h.p) }) : '';
   const gust = num(h.gust) ? `${c.t('gusts_abbr')}&nbsp;${c.spd(h.gust)}` : '';
   const wind = far ? '' : col(num(h.wind) ? `${num(h.deg) ? arrow(15, h.deg, P.vent) : ''}<span>${c.spd(h.wind)}&nbsp;${c.t('kmh')}</span>` : '', [num(h.deg) ? c.t('part_dirs')[c.sector(h.deg)] : '', gust].filter(Boolean).join(' · '));
-  return `${s}<div class="jr-l">${col(temp, num(h.feels) ? c.t('feels', { t: tempSpan(c, h.feels) }) : '')}${col(rain, num(h.p) ? c.t('day_chance', { n: c.fmt(h.p) }) : '')}${wind}</div>`;
+  return `${s}<div class="jr-l">${col(temp, num(h.feels) ? c.t('feels', { t: tempSpan(c, h.feels) }) : '')}${col(rain, under)}${wind}</div>`;
 }
 // The ribbon of the 24 hours, a column each, tinted by its sun (gold) or its night (blue): the sky (an icon, the clouds by level), the
 // temperature, the rain in bars, the wind with its strongest gust; the hour chosen ringed in green under its pill.
@@ -5053,7 +5059,7 @@ function dayRibbon(c, D, index, dayWind) {
     for (const [k, dy] of a === b ? [[a, -8]] : [[a, -8], [b, 16]]) late += `<text x="${r1(clamp(pts[k].x, gx + 12, w - G.right - 12))}" y="${r1(pts[k].y + dy)}" font-size="13" font-weight="700" fill="${tempColour(P, vs[k])}" ${mid} ${halo}>${degOf(c, vs[k])}</text>`;
   }
   // The rain, by the square root of its amount as the app: a drizzle is seen, a downpour does not fill the row; "sec" only when every
-  // hour is known and dry; a bolt over the hours of lightning.
+  // hour is known and said dry, in a day said dry; a bolt over the hours of lightning.
   const mm = rows.map((r) => r.h?.mm), known = mm.filter(num), foot = 194;
   if (known.length) {
     const total = sum(known), top = Math.max(2, ...known), wd = Math.max(3, Math.min(14, step * 0.62));
@@ -5061,7 +5067,7 @@ function dayRibbon(c, D, index, dayWind) {
     if (known.some((v) => v >= 0.1)) {
       s += word(plain(mmText(c, total)), 8, 190, P.pluie, bold);
       mm.forEach((v, i) => { if (num(v) && v >= 0.1) { const bh = 5 + 27 * Math.sqrt(Math.min(v, top) / top); s += `<rect x="${r1(xC(i) - wd / 2)}" y="${r1(foot - bh)}" width="${r1(wd)}" height="${r1(bh)}" rx="${r1(Math.min(3, wd / 2))}" fill="${rainColour(P, v)}"/>`; } });
-    } else if (known.length === DAY_HOURS) late += word(c.t('dry'), gx + gw / 2, 185, P.t2, `${mid} ${halo}`);
+    } else if (rows.every((r) => hourRain(r.h?.mm, r.h?.p, r.rains) === 'dry') && (D.day === D.today || dayRain(0, D.daily.get(D.day)?.rain_probability_pct) === 'dry')) late += word(c.t('dry'), gx + gw / 2, 185, P.t2, `${mid} ${halo}`);
   }
   rows.forEach((r, i) => { const l = stormLevel(c, r.t, r.t + 3600); if (l) s += `<g transform="translate(${r1(xC(i) - 5)},150) scale(.42)"><path d="M13 2 L4 14 H11 L10 22 L20 9 H13 Z" fill="${stormColour(P, l)}"/></g>`; });
   // The wind from 0, its strongest gust, an arrow every three hours (where it goes); on a day too far for it, the wind of the day.
@@ -5096,7 +5102,7 @@ function dayFoot(c, D) {
 function pageDetails(c) {
   const W = c.W, D = dayRead(c), today = D.day === D.today, d = D.daily.get(D.day), at = D.days.indexOf(D.day);
   const st = c.point?.short_term, pr = c.point?.probabilities, rn = c.point?.rain_nowcast;
-  const words = (today ? nextHoursWords(c, D.rows) : wholeDayWords(c, D.rows)) || dailyWords(c, d);
+  const words = (today ? nextHoursWords(c, D.rows) : wholeDayWords(c, D.rows, d?.rain_probability_pct)) || dailyWords(c, d);
   const drawn = D.rows.some((r) => r.h), far = drawn && !D.rows.some((r) => num(r.h?.wind)), whole = D.rows.every((r) => num(r.h?.wind) && num(r.h?.gust));
   // The wind of the day: in the ribbon when no hour has one, over it when some have none, or a stronger one would be kept silent.
   const wind = today || whole ? '' : dayWindWords(c, d, D.rows), lanes = Math.max(0, ...D.rows.map((r) => warningsAt(c, r.t).length));
@@ -9110,6 +9116,18 @@ const PILL_H = 44, PILL_TWO_H = 56, PILL_GAP = 4, PILL_POINT = 7; // a pill (of 
 // of a station have their own.
 const WET_DAY_MM = 0.5;
 const wetDay = (mm) => num(mm) && mm >= WET_DAY_MM;
+// What an hour and a day say of their rain, the one rule of the API, the website, the Android app and the card (`tests_ha/rain-word.json`):
+// "dry" asks for hardly any water and less than one chance in two of rain, else the chance speaks alone; the rain the radar sees now
+// (`measured`) goes before a dry forecast. 'amount', 'raining', 'chance', 'dry'; null when nothing is known.
+const WET_HOUR_MM = 0.1, LIKELY_PCT = 50;
+const dryOrChance = (mm, p) => (!num(mm) ? null : num(p) && p >= LIKELY_PCT ? 'chance' : 'dry');
+const hourRain = (mm, p, measured) => (num(mm) && mm >= WET_HOUR_MM ? 'amount' : measured ? 'raining' : dryOrChance(mm, p));
+const dayRain = (mm, p) => (wetDay(mm) ? 'amount' : dryOrChance(mm, p));
+// The rain of a day in a tile: "2 mm", "dry", or its chance alone ("98 %"); '' unknown.
+function dayRainText(c, d) {
+  const said = dayRain(d.rain_mm, d.rain_probability_pct);
+  return !said ? '' : said === 'dry' ? c.t('dry') : said === 'chance' ? `${c.fmt(d.rain_probability_pct)}&nbsp;%` : `${d.rain_mm < 1 ? c.fmt(d.rain_mm, 1) : c.fmt(d.rain_mm)}&nbsp;mm`;
+}
 const RAIN_SHOWN_MM = 0.2, GUST_SHOWN_KMH = 45, WIND_SHOWN_KMH = 30;
 const TOWN_FRESH_MS = 15 * 60 * 1000; // a town's weather read again after this (the integration keeps it as long)
 const MAP_LAYER_IDS = ['towns', 'flow', 'wind', 'tide', 'radar']; // the wind's two, the tide field and the radar, off at first

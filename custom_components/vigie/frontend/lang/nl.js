@@ -971,6 +971,7 @@ export default {
   'rising tide': 'opkomend water',
   'rough': 'ruw',
   'sea floor surveyed': 'zeebodem gemeten',
+  'seen by the radar': 'gezien door de radar',
   'short': 'kort',
   'short period': 'korte periode',
   'significant': 'aanzienlijk',

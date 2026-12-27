@@ -1002,6 +1002,7 @@ export default {
   'sea_height.high ¦ high': 'alte',
   'sea_height.low ¦ low': 'basse',
   'sea_height.moderate ¦ moderate': 'moderate',
+  'seen by the radar': 'visto dal radar',
   'short': 'corto',
   'short period': 'periodo corto',
   'significant': 'significativo',
