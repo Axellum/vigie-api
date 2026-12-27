@@ -46,7 +46,7 @@ os.environ["VIGIE_KEPT_ANSWERS"] = "0"
 
 from app import clock as app_clock  # noqa: E402
 from app.attribution import AIR_QUALITY, FLOOD, SPACE_WEATHER, credit_text  # noqa: E402
-from app.collectors.base import Fetched  # noqa: E402
+from app.collectors.base import BaseCollector, Fetched  # noqa: E402
 from app.collectors.meteoalarm import MeteoAlarmFeed  # noqa: E402
 from app.collectors.vigieau import parse_zones_v2_payload  # noqa: E402
 from app.main import aggregator, app  # noqa: E402
@@ -172,6 +172,26 @@ def _source_history_of_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.services.provider_history import ProviderHistory
 
     monkeypatch.setattr(aggregator, "provider_history", ProviderHistory(lambda: aggregator.storage, aggregator.get_listed_collectors))
+
+
+def _sources_of_the_application() -> dict[str, Any]:
+    """The sources plugged into the shared aggregator, each under the name of its attribute."""
+    return {name: value for name, value in vars(aggregator).items() if isinstance(value, BaseCollector)}
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_teardown() -> Iterator[None]:
+    """Every test uses the one aggregator of the application: a source a test puts there (or takes away) must be gone once the test
+    is over, or the next test of the process reads it. A fixture could not see that, as ``monkeypatch`` may undo its work after it."""
+    yield
+    left = _sources_of_the_application()
+    changed = sorted(name for name in {*_SOURCES, *left} if left.get(name) is not _SOURCES.get(name))
+    for name in changed:  # the next test must not pay for this one
+        setattr(aggregator, name, _SOURCES.get(name))
+    assert not changed, f"the test left the shared aggregator with other sources (use monkeypatch.setattr): {', '.join(changed)}"
+
+
+_SOURCES = _sources_of_the_application()
 
 
 @pytest.fixture()
