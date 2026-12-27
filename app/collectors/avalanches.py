@@ -31,7 +31,7 @@ import html
 import json
 import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, ClassVar, Optional, Sequence
@@ -291,10 +291,20 @@ def _bulletin_subdivision(bulletin: AvalancheBulletin) -> Optional[str]:
     return next(iter(subs)) if len(subs) == 1 else None
 
 
+# A bulletin whose end is missing or cannot be read is in force for this long after it begins (or after its publication), ours: the
+# services publish one a day. Past it, or with no date at all, nothing says that it still holds.
+NO_END_VALID_FOR = timedelta(hours=24)
+
+
 def is_bulletin_active(bulletin: AvalancheBulletin, now_utc: datetime) -> bool:
-    """Return True only when ``now_utc`` falls inside the bulletin's validity window."""
-    if bulletin.valid_until is not None and now_utc > bulletin.valid_until:
-        return False
+    """Return True only when ``now_utc`` falls inside the bulletin's validity window (``NO_END_VALID_FOR`` when it has no end)."""
+    if bulletin.valid_until is not None:
+        if now_utc > bulletin.valid_until:
+            return False
+    else:
+        begins = bulletin.valid_from or bulletin.publication_time
+        if begins is None or now_utc > begins + NO_END_VALID_FOR:
+            return False
     if bulletin.valid_from is not None and now_utc < bulletin.valid_from:
         return False
     return True
