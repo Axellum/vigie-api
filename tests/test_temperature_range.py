@@ -186,7 +186,9 @@ async def test_nothing_is_asked_where_it_is_not_told(switched_on: SimClock, tmp_
         await point_of(world, tmp_path, TURIN),
         await point_of(world, tmp_path, compact=True),
         await service.build_point_response(*LYON, device_type=DeviceType.WEB, compact=False, elevation_m=900),
+        await service.build_points_response([LYON, TURIN]),
     ]
+    assert await service.warm_point(*LYON)
     monkeypatch.setattr("app.services.temperature_range.MONTHS", frozenset({7}))
     said.append(await point_of(world, tmp_path))
     assert world.reads() == 0 and all("temperature_range" not in point.model_dump_json() for point in said)

@@ -748,7 +748,7 @@ limites dans `app/data/daily-minimum.md`). Aucune source nouvelle, et aucune req
 ## Marge de la température des trois prochains jours en France (éteinte par défaut)
 
 `VIGIE_TEMPERATURE_RANGE=1` : les bornes de la température de demain au troisième jour, d'octobre à mars ([ADR 0135](decisions/0135-how-far-the-temperature-may-be-from-what-is-told.md) (en anglais) ; `app/services/temperature_range.py`).
-Ce qui est lu est ce que lit `VIGIE_TEMPERATURE_MEAN` (section ci-dessus), dans la même copie : avec les deux, toujours une requête par maille et par heure. Demandé pour une réponse complète seulement.
+Ce qui est lu est ce que lit `VIGIE_TEMPERATURE_MEAN` (section ci-dessus), dans la même copie : avec les deux, toujours une requête par maille et par heure. Demandé seulement pour la réponse complète de `/v1/point`.
 
 ## Pluie des prochains jours en France dite par plusieurs modèles (éteinte par défaut)
 

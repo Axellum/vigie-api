@@ -1819,11 +1819,13 @@ class AggregatorService:
         elevation_m: Optional[int] = None,
         half_hour: bool = True,
         forecast_grid_deg: Optional[float] = None,
+        temperature_range: bool = False,
     ) -> tuple[Optional[dict[str, Any]], bool]:
         """The weather of a GPS point (``_fetch_weather_sources``), with the rain of the next hour from Météo-France PIAF when
         the gateway is configured and answers for the point (``_with_piaf_rain``), and in Martinique and Guadeloupe the rain of
         the next half hour from Météo-France's radar extended by the gateway (``_with_radar_half_hour``) unless ``half_hour`` is
-        false (the zones of ``/v1/dashboard``, whose screens read four quarter-hours of the weather provider)."""
+        false (the zones of ``/v1/dashboard``, whose screens read four quarter-hours of the weather provider). ``temperature_range``:
+        what the range of the temperature is worked out from is read too (ADR 0135), for the only answer that tells it."""
         bundle, fallback_used = await self._fetch_weather_sources(
             lat,
             lon,
@@ -1831,6 +1833,7 @@ class AggregatorService:
             include_hourly=include_hourly,
             elevation_m=elevation_m,
             forecast_grid_deg=forecast_grid_deg,
+            temperature_range=temperature_range,
         )
         if bundle is not None:
             bundle = _without_what_is_over(bundle, utc_offset_s, clock.wall())
@@ -1901,6 +1904,7 @@ class AggregatorService:
         elevation_m: Optional[int] = None,
         include_hourly: bool = False,
         grid_deg: Optional[float] = None,
+        temperature_range: bool = False,
     ) -> Optional[dict[str, Any]]:
         """The weather of a point in France from the Météo-France models (``merge_france_bundle``); ``None`` when this is not
         configured, the point is outside the box, or the gateway cannot give it: Open-Meteo's public API then gives the weather.
@@ -1925,7 +1929,7 @@ class AggregatorService:
             self._uv_grids(),
             _or_none(self.open_meteo.fetch_hourly(lat, lon, elevation_m=elevation_m, expired_fallback=False)) if include_hourly else _none_coro(),
             self._rain_of_models(lat, lon),
-            self._temperatures_of_models(lat, lon, include_hourly) if elevation_m is None else _none_coro(),
+            self._temperatures_of_models(lat, lon, temperature_range) if elevation_m is None else _none_coro(),
             return_exceptions=True,
         )
         if isinstance(france, BaseException):
@@ -1960,7 +1964,7 @@ class AggregatorService:
             french_hours = [*(france.get("hourly_all") or []), *(france.get("later_hours") or [])]
             if self.temperature_mean is not None:
                 bundle = with_mean_temperature(bundle, temperatures, french_hours, france.get("elevation_m"), clock.wall())
-            if self.temperature_range is not None and france.get("elevation_m") is not None:
+            if temperature_range and self.temperature_range is not None and france.get("elevation_m") is not None:
                 bundle = {**bundle, "temperature_models": ModelsHere(french_hours, temperatures, france["elevation_m"])}
         if bundle is None or not isinstance(rain_of_models, tuple):
             return bundle
@@ -1975,12 +1979,12 @@ class AggregatorService:
         forecast, chance = await asyncio.gather(self.rain_mean.at(*cell), self.open_meteo.rain_chance.at(*cell))
         return forecast, chance
 
-    async def _temperatures_of_models(self, lat: float, lon: float, full: bool) -> Optional[TemperaturesOfModels]:
-        """What the models of the mean say of the temperature of a place of France, for the mean itself (ADR 0129) and, in a ``full`` answer, for
-        the range of the temperature (ADR 0135); ``None`` elsewhere, when both are switched off and out of their season (nothing is asked then)."""
+    async def _temperatures_of_models(self, lat: float, lon: float, for_the_range: bool) -> Optional[TemperaturesOfModels]:
+        """What the models of the mean say of the temperature of a place of France, for the mean itself (ADR 0129) and, when it is
+        asked, for the range of the temperature (ADR 0135); ``None`` elsewhere, when both are switched off and out of their season (nothing is asked then)."""
         now = clock.wall()  # summer time at both ends of the seasons
         reader = self.temperature_mean if temperature_mean_days(now, 7200) else None
-        if reader is None and full and temperature_range_days(now, 7200):
+        if reader is None and for_the_range and temperature_range_days(now, 7200):
             reader = self.temperature_range
         if reader is None:
             return None
@@ -2038,6 +2042,7 @@ class AggregatorService:
         include_hourly: bool = False,
         elevation_m: Optional[int] = None,
         forecast_grid_deg: Optional[float] = None,
+        temperature_range: bool = False,
     ) -> tuple[Optional[dict[str, Any]], bool]:
         """Fetch the weather of a GPS point: Open-Meteo, then MET Norway, then the stale cache.
 
@@ -2062,7 +2067,12 @@ class AggregatorService:
         forecast cell. AROME-OM is then left aside: its gateway route takes no altitude, Open-Meteo gives the weather instead.
         """
         france = await self._france_bundle(
-            lat, lon, elevation_m=elevation_m, include_hourly=include_hourly, grid_deg=forecast_grid_deg
+            lat,
+            lon,
+            elevation_m=elevation_m,
+            include_hourly=include_hourly,
+            grid_deg=forecast_grid_deg,
+            temperature_range=temperature_range,
         )
         if france is None and elevation_m is None and self.meteofrance_overseas is not None:
             overseas = await self._overseas_bundle(lat, lon, include_hourly=include_hourly)
@@ -3207,6 +3217,7 @@ class AggregatorService:
                 include_hourly=not compact,
                 elevation_m=elevation_m,
                 forecast_grid_deg=fine_grid_deg,
+                **({"temperature_range": True} if self.temperature_range is not None and not compact else {}),
             ),
             self.collect_hazards_reading(),
             self.get_space_weather_safe(),

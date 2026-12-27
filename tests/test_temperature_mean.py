@@ -472,7 +472,7 @@ async def test_a_turn_moves_nothing_of_what_is_served(scene: Scene, tmp_path: Pa
 
 def test_nothing_that_serves_reads_it() -> None:
     """Only ``app/main.py`` names the shadow, to start it, and no route does. The calculation has one reader more, which asks the models itself
-    (ADR 0129): what the shadow stores is read by nothing that serves."""
+    (ADR 0129), and the range reads the models with it (ADR 0135): what the shadow stores is read by nothing that serves."""
 
     def readers(pattern: str) -> set[str]:
         files = {path.relative_to(ROOT / "app").as_posix(): path.read_text(encoding="utf-8") for path in (ROOT / "app").rglob("*.py")}
@@ -481,7 +481,7 @@ def test_nothing_that_serves_reads_it() -> None:
     calculation, in_shadow, served = (f"services/temperature_mean{part}.py" for part in ("", "_shadow", "_served"))
     assert readers(r"temperature_mean_shadow|temperature-mean") == {"main.py", calculation, in_shadow}
     assert readers(r"import temperature_mean\b|services\.temperature_mean\b") == {"main.py", in_shadow, served}
-    assert readers(r"temperature_mean_served") == {"services/aggregator.py"}
+    assert readers(r"temperature_mean_served") == {"services/aggregator.py", "services/temperature_range.py"}
     source = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
     assert not re.search(r"temperature_mean", source.split("app = FastAPI(", 1)[1])  # where the routes are
 

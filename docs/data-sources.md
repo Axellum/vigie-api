@@ -812,7 +812,7 @@ the change of the showers is 12 numbers a gauge in the file the gateway already 
 ## Range of the temperature of the next three days in France (off by default)
 
 `VIGIE_TEMPERATURE_RANGE=1`: the bounds of the temperature of tomorrow to the third day, from October to March ([ADR 0135](decisions/0135-how-far-the-temperature-may-be-from-what-is-told.md); `app/services/temperature_range.py`).
-What is read is that of `VIGIE_TEMPERATURE_MEAN` (the section above), from the same copy: with both on there is still one request by cell and by hour. Asked for a full answer only.
+What is read is that of `VIGIE_TEMPERATURE_MEAN` (the section above), from the same copy: with both on there is still one request by cell and by hour. Asked for the full answer of `/v1/point` only.
 
 ## Rain of the next days in France told by several models (off by default)
 
