@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import math
 import os
-from collections import Counter
 from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional, Union
@@ -375,7 +374,8 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
         observed_raw = curr.get("time")
         observed_time = observed_raw.strip() if isinstance(observed_raw, str) and observed_raw.strip() else None
         obs_idx = OpenMeteoAirQualityCollector._observed_hour_index(curr, times)
-        hours_of_day = Counter(ts[:10] for ts in times)
+        last_index = {ts[:10]: i for i, ts in enumerate(times) if ts[11:13] == "23"}  # the days whose last hour is in the answer
+        last_known: dict[PollenSpecies, int] = {}
 
         current_fields: dict[str, Optional[float]] = {}
         current_by_species: dict[PollenSpecies, Optional[float]] = {}
@@ -399,7 +399,10 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
                 if idx >= len(series) or len(ts) < 10:
                     continue
                 val = optional_float(series[idx])
-                if val is None or val < 0.0:
+                if val is None:
+                    continue
+                last_known[species] = idx
+                if val < 0.0:
                     continue
                 day = ts[:10]
                 day_buckets.setdefault(day, {}).setdefault(species, []).append(val)
@@ -412,7 +415,7 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
             day_fields = {
                 f"{species}_max_grains_m3": (
                     # The forecast ends inside the last day: the peak of a few hours of a day is not the day's.
-                    round(max(per_species[species]), 1) if len(per_species.get(species, ())) == hours_of_day[day] else None
+                    round(max(per_species[species]), 1) if per_species.get(species) and last_known[species] >= last_index.get(day, len(times)) else None
                 )
                 for species in POLLEN_SPECIES
             }

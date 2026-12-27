@@ -267,6 +267,19 @@ def test_a_day_the_forecast_does_not_cover_has_no_peak() -> None:
     pollens = OpenMeteoAirQualityCollector.parse_pollens(_local_payload(7200, "2027-06-10T00:00", known_hours=74))
     assert pollens is not None
     assert [(day.date, day.grass_max_grains_m3) for day in pollens.daily] == [("2027-06-10", 23.0), ("2027-06-11", 23.0), ("2027-06-12", 23.0)]
+    cut = _local_payload(7200, "2027-06-10T00:00")
+    cut["hourly"] = {name: values[:74] for name, values in cut["hourly"].items()}  # the hours themselves stop at 1:00
+    assert OpenMeteoAirQualityCollector.parse_pollens(cut) == pollens
+
+
+@pytest.mark.parametrize("hole", [None, -0.01])
+def test_an_hour_missing_inside_a_day_keeps_its_peak(hole: float | None) -> None:
+    payload = _local_payload(7200, "2027-06-10T13:00")
+    payload["hourly"]["grass_pollen"][3] = payload["hourly"]["grass_pollen"][95] = hole
+    pollens = OpenMeteoAirQualityCollector.parse_pollens(payload)
+    assert pollens is not None
+    # A null at the end of the series is where the forecast stops; a negative value was received, and is not used.
+    assert [day.grass_max_grains_m3 for day in pollens.daily] == [23.0, 23.0, 23.0, *([] if hole is None else [22.0])]
 
 
 def test_the_current_hour_is_found_in_a_time_zone_of_half_hours() -> None:
