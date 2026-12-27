@@ -374,8 +374,8 @@ async def test_small_cells_that_share_a_node_of_vigieau_share_its_surroundings(t
 
 
 @pytest.mark.asyncio
-async def test_a_small_cell_that_cannot_be_read_says_no_restriction_only_on_the_ground(tmp_path: Path) -> None:
-    for name, node, node_stands in (("nice", (43.7, 7.26), True), ("dinard", (48.64, -2.04), False)):
+async def test_a_small_cell_that_cannot_be_read_is_not_known(tmp_path: Path) -> None:
+    for name, node in (("nice", (43.7, 7.26)), ("dinard", (48.64, -2.04))):
 
         def answer(request: httpx.Request, asked: tuple[str, ...] = tuple(coord_str(v) for v in node)) -> httpx.Response:
             params = request.url.params
@@ -386,7 +386,7 @@ async def test_a_small_cell_that_cannot_be_read_says_no_restriction_only_on_the_
 
         service = make_service(tmp_path / f"small-{name}.db", vigieau=VigiEauCollector(http_client=Provider(answer=answer).client()))
         point = await service.build_point_response(lat=node[0], lon=node[1], cell=APP_CELL)
-        assert (point.drought is not None and point.drought.status == "confirmed_none") if node_stands else point.drought is None
+        assert point.drought is None
 
 
 @pytest.mark.asyncio
@@ -477,9 +477,9 @@ async def test_a_bad_moment_of_vigieau_does_not_hide_a_zone_for_an_hour(tmp_path
 
 
 @pytest.mark.asyncio
-async def test_a_part_of_the_cell_that_cannot_be_read_costs_a_node_on_the_ground_nothing(tmp_path: Path) -> None:
-    """Only the node is read, the others fail: on the ground (Nice) its answer stands; in the water (Dinard) nothing is known."""
-    for name, node, node_stands in (("nice", NICE_NODE, True), ("dinard", DINARD_NODE, False)):
+async def test_a_part_of_the_cell_that_cannot_be_read_is_never_no_restriction(tmp_path: Path) -> None:
+    """Only the node is read, the others fail: nothing is known, in the water (Dinard) or on the ground of the borders (Nice, Cancale)."""
+    for name, node in (("nice", NICE_NODE), ("cancale", (48.70, -1.85)), ("dinard", DINARD_NODE)):
         asked = tuple(coord_str(v) for v in snap_to_grid(node[0], node[1], 0.02))
 
         def answer(request: httpx.Request, asked: tuple[str, ...] = asked) -> httpx.Response:
@@ -491,10 +491,7 @@ async def test_a_part_of_the_cell_that_cannot_be_read_costs_a_node_on_the_ground
 
         service = make_service(tmp_path / f"{name}.db", vigieau=VigiEauCollector(http_client=Provider(answer=answer).client()))
         point = await service.build_point_response(lat=node[0], lon=node[1], cell=CELL)
-        if node_stands:
-            assert point.drought is not None and point.drought.status == "confirmed_none"
-        else:
-            assert point.drought is None
+        assert point.drought is None
 
 
 @pytest.mark.parametrize("node", [(46.15, 6.05), (46.2, 6.2), (47.6, 7.6), (49.95, 4.4)])

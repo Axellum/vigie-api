@@ -109,7 +109,7 @@ answer of the node it was read with, while the nodes without a zone are otherwis
 node was asked in the same minute and says `confirmed_none`, so that an empty answer of a bad moment of VigiEau does not hide a zone for
 an hour. When another client had the same node read earlier, nothing is remembered until that answer ends, and the nodes without a
 zone are read every five minutes meanwhile. When the part of the cell cannot be read, or only an old answer without a zone stands in for it, a node on the ground keeps its answer, and a node in the water has none: it never says "no
-restriction".
+restriction". (Replaced by the last amendment: no node keeps its answer then.)
 
 Left as it is: a client that sends a cell of 0.01 degree, which mostly holds no other node of VigiEau's grid (the Android app; see the
 next amendment), and a position sent without `cell`.
@@ -133,3 +133,32 @@ above: 41 of the 49 points were right before, 49 after. At the point of the sear
 Perros-Guirec (alert), Roscoff, Douarnenez and Lorient (vigilance, which the app does not show: it speaks from an alert on). For 85
 other towns, nearly all on the coast: 156 of 170 before, 167 after. The three left: Agde (two points), wrong before and after, and one
 point of Port-Vendres, right before, wrong after. A place free of any restriction may read its neighbour's zone, as above.
+
+## Amendment (2026-12-27): the ground of the coast leaves the budget to the others
+
+VigiEau allows 300 requests in 15 minutes and this API sends 270 at most. On 2026-12-27, two minutes after a restart, a check of many
+places used the 270 at once: with nothing in memory, the drought was gone for every place for 14 minutes. A place costs one request
+when it is in a zone, two when it is in none, and up to five on the coast by the amendments above.
+
+- **The requests around a node of the coast** are sent only while less than half of the budget is used. Past it the last zone held is
+  given with its age; otherwise the drought is not known. When VigiEau does not answer at all, or the budget is
+  used up, the last answer of a cell read whole is given with its age, "no restriction" included (24 hours at most for that one).
+- **Ground that cannot be read is never "no restriction"**, whatever the reason and wherever the node is. Until now a node on the
+  ground kept its answer, but the simplified borders put on the ground some nodes that are in the water (Cancale, Perros-Guirec).
+- **One caller has 40 % of the budget** (108 requests in 15 minutes, 65 % before).
+
+New places read one after the other before the drought is missing, with VigiEau simulated (`cell` of 0.05 and, on the coast, of 0.01):
+
+| Places | Before | After |
+|---|---:|---:|
+| inland, in a zone | 270 | 270 |
+| inland, in no zone | 135 | 135 |
+| coast, a zone on the ground | 108 | 55, and the places inland still answer |
+| coast, no zone | 56 | 28, and the places inland still answer |
+
+Not taken: one confirmation of "no restriction" shared by the points of a department for a minute (about 200 places inland instead of
+135). When VigiEau cannot read its own certifications it answers a point in a zone like a point in none; the shared confirmation would
+then say "no restriction" there for an hour.
+
+Left as it is: a restart still empties the memory, since the places asked are not written to disk (ADR 0099). A request without a
+caller (a program on the same host) has no share, so it can still use up the budget.

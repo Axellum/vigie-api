@@ -271,7 +271,7 @@ The number of calls to the providers must not grow with the number of clients. W
 - **A share of that budget per caller.** A collector that reads the place a caller asks for (`reads_a_place`: the weather,
   the air, the sea, the rivers and the eclipse clouds of Open-Meteo, VigiEau, Géorisques, the tides of Kartverket and NOAA
   CO-OPS, the points of the vigie-meteo gateway) gives each caller at most a fifth of the provider's budget (`VIGIE_CALLER_SHARE`),
-  and 65 % of a limit counted over less than an hour: forty places read for the first time fit in it. Past its share a caller gets
+  and 65 % of a limit counted over less than an hour (40 % for the drought): forty places read for the first time fit in it. Past its share a caller gets
   what it would get with the budget used up (the cache, the fallback, or the value said missing), and the others are read for as
   before: the refusal is that of the caller, never noted against the provider or the place, and a read someone else
   started is waited for. What an Open-Meteo instance of one's own answers counts in no share, and stays served past it. An answer a

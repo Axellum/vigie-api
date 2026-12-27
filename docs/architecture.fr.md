@@ -272,7 +272,7 @@ Le nombre d'appels aux fournisseurs ne doit pas croître avec le nombre de clien
 - **Une part de ce budget par appelant.** Un collecteur qui lit le lieu demandé par un appelant (`reads_a_place` : la météo,
   l'air, la mer, les rivières et les nuages d'éclipse d'Open-Meteo, VigiEau, Géorisques, les marées de Kartverket et de NOAA
   CO-OPS, les points de la passerelle vigie-meteo) donne à chacun au plus un cinquième du budget du fournisseur (`VIGIE_CALLER_SHARE`),
-  et 65 % d'une limite comptée sur moins d'une heure : quarante lieux lus pour la première fois y tiennent. Au-delà de sa part, un
+  et 65 % d'une limite comptée sur moins d'une heure (40 % pour la sécheresse) : quarante lieux lus pour la première fois y tiennent. Au-delà de sa part, un
   appelant reçoit ce qu'il recevrait avec un budget épuisé (le cache, la source de secours, ou la valeur dite absente), et les autres
   sont servis comme avant : le refus est celui de l'appelant, jamais noté contre le fournisseur ni contre le lieu, et
   une lecture lancée par un autre est attendue. Ce que répond une instance Open-Meteo à soi ne compte dans aucune part, et reste servi
