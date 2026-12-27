@@ -34,6 +34,10 @@ the sea floor for 145 spots of Nouvelle-Aquitaine, but no endpoint served it and
    (a rule of thumb, nothing observed); the tide of Vigie, relative to the mean level of its model, is laid on the heights of the
    survey (IGN69) as if both were the same level, and the Beach page says that the gap is not worked out. The foot of the dune is read at
    +4 m IGN69, and the sand width runs from it to the waterline. No type of break, no best tide and no board advice is given.
+   *Changed on 2026-12-27*: the foot is the first ground at +4 m, going up from the edge of the water, of a rise that goes a metre
+   higher (a bump of the beach is not the dune). No width of the sand is said when such a rise stands between the edge of the water and
+   the one it has at +1 m: the water is then behind rocks, or in a hollow behind the dune. No distance from the edge is given either to
+   waves past ground more than a metre out of the water; a bar less than a metre out of it is crossed.
 5. **Never filled in.** A point of the profile without a value stays without one: the section is cut there, a breaking point is
    not drawn across a gap, and a profile that is more than half empty is not drawn at all (the page then says there is no survey for this
    beach and keeps the rest). Outside the 145 spots, nothing is drawn in its place.

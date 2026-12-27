@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import copy
 import datetime as dt
+import gzip
 import json
 import re
 import shutil
 import subprocess
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -73,6 +75,21 @@ process.stdout.write(vm.runInContext(`(() => {
     surf: pageSurf(c), plage: pagePlage(c), pages: availablePages(c, PAGE_IDS),
     breaks: i.floor_tests ? i.floor_tests.map(([tide, hs]) => { const f = seabedOf(c.beach); if (!f) return 'nofloor'; const b = breakAt(f, tide, hs); return b.why === 'here' ? b.m : b.why; }) : null });
 })()`, context));
+"""
+
+
+WIDTHS = r"""
+const fs = require('fs'), vm = require('vm');
+const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+const context = { console, HTMLElement: class {}, customElements: { get: () => undefined, define: () => {} } };
+context.window = context;
+vm.createContext(context);
+vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context, { filename: 'vigie-card.js' });
+context.__input = input;
+process.stdout.write(vm.runInContext(`JSON.stringify(Object.fromEntries(Object.entries(__input.spots).flatMap(([id, spot]) => {
+  const floor = seabedOf({ seabed: { profile: __input.profile, profiles: spot.profiles } });
+  return floor ? [[id, __input.tides.map((tide) => sandWidth(floor, tide))]] : [];
+})))`, context));
 """
 
 
@@ -295,6 +312,43 @@ def test_the_edge_of_the_water_is_the_one_the_waves_reach() -> None:
     ends = render(beach(seabed=raised(450, 500, 70)), floor_tests=[[1.6, 1.1]])
     assert ends["breaks"] == ["land"] and "bord de l’eau" in text(ends["surf"])
     assert "inconnu, ce profil finit hors de l’eau." in text(ends["surf"]) and "plus loin que" not in text(ends["surf"])
+
+
+def test_the_sand_never_grows_with_the_tide_on_any_surveyed_beach() -> None:
+    """At low tide the water is behind the rocks of Pontaillac: they were taken for the dune, with 27 m of sand at low tide for 31 m at
+    high tide (review of 2026-12-27). No width is said there; the others keep theirs."""
+    survey = json.loads(gzip.decompress((Path(__file__).parents[1] / "app" / "data" / "surf-seabed-profiles.json.gz").read_bytes()))
+    tides = [i / 4 for i in range(-10, 11)]
+    result = subprocess.run(
+        ["node", "-e", WIDTHS, str(CARD_FILE)], input=json.dumps({"spots": survey["spots"], "profile": survey["profile"], "tides": tides}),
+        capture_output=True, text=True, encoding="utf-8", check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    widths = json.loads(result.stdout)
+    assert len(widths) == 140
+    for spot, row in widths.items():
+        said = [width for width in row if width is not None]
+        assert said == sorted(said, reverse=True), spot
+    pontaillac = dict(zip(tides, widths["royan-plage-de-pontaillac"], strict=True))
+    assert pontaillac[-1] is None and pontaillac[0] > pontaillac[1] > pontaillac[2] > 0
+    aix = dict(zip(tides, widths["ile-d-aix-plage-de-l-anse-de-la-croix"], strict=True))
+    assert aix[-2] > aix[2] > 0 and aix[2.5] is None  # at the highest tides, the moat of the fort
+
+
+def test_waves_that_break_past_the_survey_are_at_no_distance_across_rocks() -> None:
+    """At Chaucre "more than 270 m from the edge" crossed 2.5 m of rock out of the water (review of 2026-12-27)."""
+    def said(rock: bool) -> str:
+        survey = copy.deepcopy(SEABED)
+        if rock:
+            for row in survey["profiles"]:
+                row[(150 + 100) // 5 : (200 + 100) // 5 + 1] = [70] * 11
+        data = beach(seabed=survey)
+        for hour in data["forecast"]["hours"]:
+            hour["swell"]["height_m"] = 9.0
+        return text(render(data)["surf"])
+
+    assert "Les vagues cassent plus au large que le fond mesuré, à plus de" in said(rock=False)
+    assert "Les vagues cassent plus au large que le fond mesuré." in said(rock=True)
 
 
 def test_what_the_section_names_is_inside_it_when_the_water_is_far_out() -> None:

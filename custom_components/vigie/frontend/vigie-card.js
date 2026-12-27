@@ -7384,6 +7384,7 @@ const CUT_BRIDGE_M = 50;   // a gap of the survey up to this is joined by a stra
 const CUT_STRETCH = 5;      // the heights of the section against its distances, the same for every beach
 const BREAK_SHARE = 0.78;   // a wave breaks where the water is about 1.3 times as deep as it is high: a rule of thumb, ours
 const DUNE_FOOT_M = 4;      // the foot of the dune, read at +4 m IGN69 (ours)
+const MID_TIDE_M = 1;       // the water of most hours of the Atlantic coast is near it, IGN69: the beach is the one it reaches (ours)
 const SAND = { dry: '#e6cf9c', pale: '#f1ead6', dash: '#8a744a', ink: '#3a2e10' };  // surveyed, joined over a gap, its dashes, the words on it; its top: the palette's `sableTrait`
 const bottomWords = { sand: 'sf_b_sand', rock: 'sf_b_rock', gravel: 'sf_b_gravel', mixed: 'sf_b_mixed', mud: 'sf_b_mud' };
 
@@ -7426,11 +7427,16 @@ function shoreOf({ Z, first, last }, tide) {
   for (; d > first; d -= 1) { const z = Z(d - 1); if (z === null) return null; if (z > tide) return d; }
   return null;
 }
-// The foot of the dune behind that edge: going up from the water, the first ground at +4 m IGN69 of a rise that goes a metre
-// higher (a bump of the beach at 4.1 to 4.3 m halved the sand of two beaches of Hossegor).
+// The foot of the dune: going up from the edge of the water, the first ground at +4 m IGN69 of a rise that goes a metre higher (a
+// bump of the beach at 4.1 to 4.3 m halved the sand of two beaches of Hossegor). `null` where such a rise stands between that edge
+// and the one at `MID_TIDE_M`: the water is then behind the rocks of Pontaillac at low tide (they were taken for the dune: 27 m of
+// sand, 31 m at high tide), or in the moat of a fort at high tide (Île-d'Aix), and the sand is not one width (review of 2026-12-27).
 function footOf(floor, shore) {
+  if (shore === null) return null;
+  const mid = shoreOf(floor, MID_TIDE_M) ?? shore, from = Math.min(mid, shore);
+  for (let d = from; d < Math.max(mid, shore); d += 1) if (floor.Z(d) >= DUNE_FOOT_M + 1) return null;
   let foot = null;
-  for (let d = shore ?? floor.first - 1; d >= floor.first; d -= 1) {
+  for (let d = shore; d >= floor.first; d -= 1) {
     const z = floor.Z(d);
     if (z === null) continue;
     if (z <= DUNE_FOOT_M) foot = null; else { foot ??= d + 1; if (z >= DUNE_FOOT_M + 1) return foot; }
@@ -7670,8 +7676,9 @@ function surfCut(c, w, floor, o) {
   const whole = open || (o.shore !== null && slid > 400 && o.shore < slid - 480), d1 = whole ? 500 : slid, d0 = whole || slid === 400 ? cutFrom(o.shore, o.brk) : slid - 490;
   const off = brk?.why === 'here' && o.shore !== null ? Math.round((brk.m - o.shore) / 5) * 5 : null, past = o.shore === null ? 0 : Math.floor((Math.min(500, floor.last) - o.shore) / 10) * 10;
   let above = false; // ground clear of the water between its edge and the waves: a distance from the edge would cross it
-  for (let d = o.shore ?? 501; off !== null && d < brk.m; d += 1) if (floor.Z(d) > o.tide + 1) above = true;
-  const words = above ? c.t('cut_past_land', { h: c.fmt(o.hs / BREAK_SHARE, 1) }) : !brk ? c.t('sf_breaks_unknown') : off === 0 ? c.t('cut_at_edge') : brk.why === 'farther' && past > 0 ? c.t('cut_farther', { m: past }) : brk.why === 'here' ? c.t(off === null ? 'cut_here_only' : 'cut_here', { m: off, h: c.fmt(o.hs / BREAK_SHARE, 1) })
+  const to = off !== null ? brk.m : brk?.why === 'farther' ? Math.min(500, floor.last) : 0;
+  for (let d = o.shore ?? 501; d < to; d += 1) if (floor.Z(d) > o.tide + 1) above = true;
+  const words = above ? c.t(off === null ? 'cut_farther_any' : 'cut_past_land', { h: c.fmt(o.hs / BREAK_SHARE, 1) }) : !brk ? c.t('sf_breaks_unknown') : off === 0 ? c.t('cut_at_edge') : brk.why === 'farther' && past > 0 ? c.t('cut_farther', { m: past }) : brk.why === 'here' ? c.t(off === null ? 'cut_here_only' : 'cut_here', { m: off, h: c.fmt(o.hs / BREAK_SHARE, 1) })
     : c.t({ farther: 'cut_farther_any', nearer: 'cut_nearer', dry: 'cut_dry', land: 'cut_land', unknown: 'cut_unknown', flat: 'cut_flat' }[brk.why]);
   const dashed = open && floor.gaps.some((g) => g.joined && g.b[0] > d0 && g.a[0] < d1);
   const svg = beachCut(c, w, floor, { ...o, d0, d1, top: open ? 12 : 11, bottom: open ? -14 : -10, detail: open }), hatch = cutHatched(floor, d0, d1), hatched = hatch || dashed ? `${c.t(!dashed ? 'cut_hatched' : hatch ? 'cut_both' : 'cut_dashed')} ` : '';
