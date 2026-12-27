@@ -175,20 +175,36 @@ def _source_history_of_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _sources_of_the_application() -> dict[str, Any]:
-    """The sources plugged into the shared aggregator, each under the name of its attribute."""
-    return {name: value for name, value in vars(aggregator).items() if isinstance(value, BaseCollector)}
+    """The sources plugged into the shared aggregator, each under the name of its attribute, and the places left empty (a source that is off)."""
+    return {
+        name: value
+        for name, value in vars(aggregator).items()
+        if isinstance(value, BaseCollector) or (value is None and not name.startswith("_"))
+    }
 
 
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_teardown() -> Iterator[None]:
     """Every test uses the one aggregator of the application: a source a test puts there (or takes away) must be gone once the test
     is over, or the next test of the process reads it. A fixture could not see that, as ``monkeypatch`` may undo its work after it."""
-    yield
-    left = _sources_of_the_application()
-    changed = sorted(name for name in {*_SOURCES, *left} if left.get(name) is not _SOURCES.get(name))
-    for name in changed:  # the next test must not pay for this one
+    try:
+        yield
+    except BaseException as error:
+        if left := _put_the_sources_back():
+            error.add_note(left)
+        raise
+    left = _put_the_sources_back()
+    assert not left, left
+
+
+def _put_the_sources_back() -> str:
+    """Undo what the test left on the shared aggregator, so that the next one does not pay for it, and say what it was."""
+    now = vars(aggregator)
+    changed = sorted(name for name, source in _SOURCES.items() if now.get(name) is not source)
+    changed += sorted(name for name, value in now.items() if name not in _SOURCES and isinstance(value, BaseCollector))
+    for name in changed:
         setattr(aggregator, name, _SOURCES.get(name))
-    assert not changed, f"the test left the shared aggregator with other sources (use monkeypatch.setattr): {', '.join(changed)}"
+    return f"the test left the shared aggregator with other sources (use monkeypatch.setattr): {', '.join(changed)}" if changed else ""
 
 
 _SOURCES = _sources_of_the_application()
