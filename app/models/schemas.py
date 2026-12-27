@@ -278,7 +278,7 @@ class ZoneDailyForecast(BaseModel):
         "threshold, calculated from the model's radiation)",
     )
     snowfall_cm: Optional[float] = Field(
-        default=None, ge=0.0, description="Fresh snow of the day (cm), as the model gives it (Open-Meteo's snowfall sum)"
+        default=None, ge=0.0, description="Fresh snow of the day (cm), as the model gives it (Open-Meteo's snowfall sum); 0 when its hours of snow are all at 4 °C or more"
     )
 
 

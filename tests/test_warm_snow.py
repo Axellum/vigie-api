@@ -1,12 +1,21 @@
-"""The snow a source says in warm air is told as rain (ADR 0135)."""
+"""The snow a source says in warm air is told as rain (ADR 0136)."""
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, Optional
 
+import pytest
+
+from app import clock
 from app.collectors.warm_snow import without_warm_snow
-from app.models.schemas import DailyForecast, HourlyWeatherPoint
+from app.collectors.weather import OpenMeteoCollector
+from app.models.schemas import CurrentWeather, DailyForecast, DeviceType, HourlyWeatherPoint
+from app.services.towns_weather import parse_location
+from tests import samples
+from tests.helpers import SimClock, make_service
+from tests.test_point_hourly import _open_meteo_hourly_payload, _open_meteo_router
 
 DAY = "2027-01-01"
 MIDNIGHT = int(datetime(2027, 1, 1, tzinfo=timezone.utc).timestamp()) - 3600  # Paris
@@ -47,9 +56,30 @@ def test_the_compact_answer_has_no_hours_and_goes_by_the_minimum_of_the_day() ->
     assert without_warm_snow(bundle)["daily_10d"][0].code == 85
 
 
-def test_after_a_cold_night_the_icon_follows_the_hours_and_the_snow_of_the_day_stays() -> None:
-    out = without_warm_snow(_bundle(1.8, 85, 1.3, [1.8] * 8 + [4.1] * 16, _snowy(10, 13)))
-    assert (out["daily_10d"][0].code, out["daily_10d"][0].snowfall_cm) == (80, 1.3)
+def test_after_a_cold_night_the_icon_follows_the_hours_and_the_snow_goes_with_its_last_hour() -> None:
+    temps = [1.8] * 8 + [4.1] * 16
+    out = without_warm_snow(_bundle(1.8, 85, 1.3, temps, _snowy(10, 13)))
+    assert (out["daily_10d"][0].code, out["daily_10d"][0].snowfall_cm) == (80, 0.0)
+    night = without_warm_snow(_bundle(1.8, 85, 1.3, temps, _snowy(5, 13)))
+    assert (night["daily_10d"][0].code, night["daily_10d"][0].snowfall_cm) == (80, 1.3)  # it snowed at 5:00
+    other_source = without_warm_snow(_bundle(1.8, 3, 1.3, temps, [3] * 24))
+    assert other_source["daily_10d"][0].snowfall_cm == 1.3  # no hour said snow: they do not judge the amount
+
+
+def test_the_rain_the_snow_hid_is_told_at_its_own_strength() -> None:
+    """The codes of snow come before those of heavy rain: a day never cold is not made lighter than its hours."""
+    for tmin in (3.5, 5.5):
+        heavy = [65 if 9 <= h < 15 else 71 if h == 15 else 3 for h in range(24)]
+        assert without_warm_snow(_bundle(tmin, 71, 0.2, [5.7] * 24, heavy))["daily_10d"][0].code == 65
+        showers = [82 if h == 9 else 85 if h == 10 else 3 for h in range(24)]
+        assert without_warm_snow(_bundle(tmin, 85, 0.2, [5.7] * 24, showers))["daily_10d"][0].code == 82
+
+
+def test_the_weather_of_now_says_no_snow_in_warm_air() -> None:
+    for temp, code in ((7.0, 80), (3.9, 85), (None, 85)):
+        bundle = {"current": CurrentWeather(temp_c=temp, weather_code=85), "daily_10d": []}
+        assert without_warm_snow(bundle)["current"].weather_code == code
+        assert bundle["current"].weather_code == 85  # the cached object is not changed
 
 
 def test_snow_stays_snow_near_zero_and_where_one_end_of_the_hour_is_cold() -> None:
@@ -71,3 +101,31 @@ def test_a_day_that_lacks_an_hour_keeps_its_code() -> None:
     bundle = _bundle(1.8, 85, 0.2, [5.0] * 24, _snowy(10, 13))
     bundle["code_hours"] = bundle["code_hours"][:19]
     assert without_warm_snow(bundle)["daily_10d"][0].code == 85
+
+
+@pytest.mark.parametrize("compact", [False, True])
+@pytest.mark.parametrize(("air", "code", "snow"), [(6.0, 80, 0.0), (1.0, 85, 0.4)])
+async def test_the_answer_of_a_point_goes_through_the_rule(
+    compact: bool, air: float, code: int, snow: float, sim_clock: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sample = samples.open_meteo_payload()
+    offset = sample["utc_offset_seconds"]
+    today = datetime.fromtimestamp(clock.wall() + offset, tz=timezone.utc).date()
+    size = len(sample["daily"]["time"])
+    sample["daily"]["time"] = [(today + timedelta(days=n)).isoformat() for n in range(size)]
+    sample["daily"].update(weather_code=[85] * size, temperature_2m_min=[air] * size, snowfall_sum=[0.4] * size)
+    monkeypatch.setattr(samples, "open_meteo_payload", lambda: sample)
+    payload = _open_meteo_hourly_payload(forecast_hours=336, offset_s=offset)
+    hours = len(payload["hourly"]["time"])
+    payload["hourly"].update(weather_code=[85] * hours, temperature_2m=[air] * hours)
+    service = make_service(tmp_path / "snow.db", open_meteo=OpenMeteoCollector(http_client=_open_meteo_router(payload).client()))
+    point = await service.build_point_response(40.71, -74.01, device_type=DeviceType.WEB, compact=compact)
+    assert {(day.code, day.snowfall_cm) for day in point.daily[1:5]} == {(code, snow)}
+
+
+def test_a_town_of_the_map_follows_it_too() -> None:
+    def item(temp: float) -> dict[str, Any]:
+        return {"current_units": {"temperature_2m": "°C"}, "current": {"time": "2027-01-01T12:00", "temperature_2m": temp, "weather_code": 85}}
+
+    readings = [parse_location(item(temp), "open_meteo") for temp in (6.0, 1.0)]
+    assert [r.weather_code for r in readings if r is not None] == [80, 85]

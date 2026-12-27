@@ -96,7 +96,7 @@ async def test_the_answer_tells_the_nights_of_its_hours(
     rain = {end - timedelta(hours=1): round(0.01 * (i % 37), 2) for i, end in enumerate(ends)}
     payload["hourly"]["precipitation"] = list(rain.values())
     payload["hourly"]["weather_code"] = [73 if start.hour == 23 else 61 for start in rain]  # it snows at 23:00
-    payload["hourly"]["temperature_2m"] = [1.0] * len(rain)  # in air cold enough for it (ADR 0135)
+    payload["hourly"]["temperature_2m"] = [1.0] * len(rain)  # in air cold enough for it (ADR 0136)
     service = make_service(tmp_path / "night.db", open_meteo=OpenMeteoCollector(http_client=_open_meteo_router(payload).client()))
     point = await service.build_point_response(40.71, -74.01, device_type=DeviceType.WEB, compact=compact)
     written = point.model_dump(mode="json")["daily"]

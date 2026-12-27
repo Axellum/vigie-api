@@ -1,4 +1,4 @@
-# 0135. No snow told in air at 4 °C or more
+# 0136. No snow told in air at 4 °C or more
 
 - Status: proposed. The owner decides, on the icons before and after.
 - Date: 2026-12-27
@@ -20,18 +20,21 @@ stations of the northern hemisphere (Jennings et al. 2018, Nature Communications
 
 1. An hour whose code says snow, and whose temperature is **4 °C or more** at its start and at its end, takes the code of rain of the same
    strength: 71, 73, 75 to 61, 63, 65; 77 to 61; 85, 86 to 80, 82. An unknown temperature changes nothing.
-2. A day whose minimum is 4 °C or more has no snow: same codes, `snowfall_cm` 0. The water stays in `rain_mm`, which counted it already.
-3. Another day keeps its amount of snow. Its icon follows its hours when they are all known and none from 8:00 to 20:00 is of snow any more.
+2. The icon of a day of snow is the most severe code of its hours from 8:00 to 20:00 (ADR 0127) when they are all known and none is of snow
+   any more: the snow may have hidden a heavier rain. Else a day whose minimum is 4 °C or more takes the code of rain of the same strength.
+3. `snowfall_cm` is 0 when the minimum is 4 °C or more, or when the hours of the day, all known, had snow and have none left. The water stays
+   in `rain_mm`, which counted it already.
 4. It is applied last, to `/v1/point`, `/v1/points`, the snapshot and the frame alike (`app/collectors/warm_snow.py`): no request more, and
    neither the amounts of rain nor what the rules of ADR 0125 read are changed. The rain of the night (ADR 0128) is worked out after it, and
-   so counts these hours as rain.
+   so counts these hours as rain. The weather of now, before the radar judges it, and the towns of the map (`/v1/towns/weather`) follow
+   point 1 with their one temperature.
 
 4 °C is far on the side of the source: between 2 and 4 °C, where wet snow happens, nothing changes.
 
 ## Consequences
 
 - The temperature is that of the ground of the grid point, or of the altitude asked: over a ski area asked at its altitude, snow stays snow.
-- The compact answer, which reads no hour, goes by the minimum alone: a day with a cold night and a warm afternoon may keep an icon of snow
-  there that `compact=false` does not have.
+- The compact answer reads no hour of Open-Meteo: past the hours of Météo-France it goes by the minimum alone. A day with a cold night and a
+  warm afternoon may keep there an icon of snow that `compact=false` does not have, and a heavy rain hidden by snow be told lighter.
+- The sleet of MET Norway (68, 69, 83, 84) is left as it is: it says rain and snow mixed.
 - What this does not show: no gauge or observer was read for it. The bound comes from the publications, and is not tuned on France.
-- The current conditions are left alone: their rain is judged by the radar and the stations.
