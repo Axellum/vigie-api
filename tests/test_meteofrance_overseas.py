@@ -21,6 +21,7 @@ from app.collectors.meteofrance_overseas import (
     MeteoFranceOverseasCollector,
     current_weather,
     daily_forecasts,
+    hourly_points,
     in_overseas_box,
     merge_overseas_bundle,
     meteo_overseas_enabled_from_env,
@@ -157,10 +158,30 @@ def local_midnight_hour(offset: int = OFFSET) -> int:
     raise AssertionError
 
 
+def test_a_day_holds_the_values_of_its_own_hours_from_midnight_to_midnight() -> None:
+    """The temperature and the wind of midnight open a day, they do not close the day before; the rain and the gust of the step of
+    midnight are those of the hour that ends there, and stay in the day before."""
+    midnight = local_midnight_hour() - 1
+    steps = {k: hour(midnight + k, temp=28.0, rain=0.0, gust=30.0) for k in range(49)}
+    steps[0].update(temperature_c=21.0, wind_kmh=50.0, wind_direction_deg=270.0, gust_kmh=99.0, precip_mm=40.0)
+    steps[24].update(temperature_c=35.0, wind_kmh=70.0, wind_direction_deg=270.0, gust_kmh=80.0, precip_mm=2.0)
+    raw = parse_gateway_overseas(payload(list(steps.values())))
+    first, second = daily_forecasts(raw)
+    assert (first.tmin, first.tmax, first.wind_max, first.gust_max, first.rain_mm) == (21.0, 28.0, 50.0, 80.0, 2.0)
+    assert (second.tmin, second.tmax, second.wind_max, second.gust_max, second.rain_mm) == (28.0, 35.0, 70.0, 30.0, 0.0)
+    hours = hourly_points(raw)
+    for n, day in enumerate((first, second)):
+        own = hours[24 * n : 24 * (n + 1)]
+        assert {(datetime.fromtimestamp(h.time_utc, tz=timezone.utc) + timedelta(seconds=OFFSET)).date().isoformat() for h in own} == {day.date}
+        assert (day.tmin, day.tmax) == (min(h.temp_c for h in own), max(h.temp_c for h in own))
+        assert (day.wind_max, day.gust_max) == (max(h.wind_kmh for h in own), max(h.wind_gust_kmh for h in own))
+        assert day.rain_mm == sum(h.precipitation_mm for h in own)
+
+
 def test_only_the_days_whose_24_hours_are_all_there_are_given_and_their_values_are_the_hours() -> None:
     start = local_midnight_hour()
     # one full local day and a few hours of the next: the full day is given, the partial one is not
-    steps = [hour(start + i, temp=20.0 + i, rain={5: 5.0, 12: 1.0}.get(i, 0.0), cloud=10.0) for i in range(24 + 6)]
+    steps = [hour(start - 1 + i, temp=20.0 + i, rain={6: 5.0, 13: 1.0}.get(i, 0.0), cloud=10.0) for i in range(25 + 5)]
     steps[7]["wind_kmh"] = 44.0
     raw = parse_gateway_overseas(payload(steps))
     days = daily_forecasts(raw)
@@ -176,7 +197,7 @@ def test_only_the_days_whose_24_hours_are_all_there_are_given_and_their_values_a
 @pytest.mark.parametrize(("known", "total"), [(24, 120.0), (23, None), (4, None), (0, None)])
 def test_a_part_of_the_rain_of_a_day_is_not_its_total(known: int, total: Optional[float]) -> None:
     start = local_midnight_hour()
-    steps = [hour(start + i, rain=5.0 if i < known else None) for i in range(24)]
+    steps = [hour(start - 1 + i, rain=5.0 if 1 <= i <= known else None) for i in range(25)]
     (day,) = daily_forecasts(parse_gateway_overseas(payload(steps)))
     assert day.rain_mm == total
     assert (day.tmin, day.wind_max) == (28.0, 18.0)
@@ -185,7 +206,7 @@ def test_a_part_of_the_rain_of_a_day_is_not_its_total(known: int, total: Optiona
 @pytest.mark.parametrize(("known", "strongest"), [(24, 18.0), (18, 18.0), (17, None), (1, None)])
 def test_the_maximum_wind_needs_most_of_the_day(known: int, strongest: Optional[float]) -> None:
     start = local_midnight_hour()
-    steps = [hour(start + i) for i in range(24)]
+    steps = [hour(start - 1 + i) for i in range(25)]
     for step in steps[known:]:
         step["wind_kmh"] = None
     (day,) = daily_forecasts(parse_gateway_overseas(payload(steps)))
@@ -194,7 +215,7 @@ def test_the_maximum_wind_needs_most_of_the_day(known: int, strongest: Optional[
 
 def test_a_day_with_a_missing_hour_is_not_given() -> None:
     start = local_midnight_hour()
-    steps = [hour(start + i) for i in range(24) if i != 9]
+    steps = [hour(start - 1 + i) for i in range(25) if i != 9]
     assert daily_forecasts(parse_gateway_overseas(payload(steps))) == []
 
 
@@ -214,7 +235,7 @@ def public_daily() -> dict[str, Any]:
 
 def test_the_bundle_takes_the_models_days_and_completes_them_with_the_public_ones() -> None:
     start = local_midnight_hour()
-    raw = parse_gateway_overseas(payload([hour(start + i, temp=20.0 + i) for i in range(24)]))
+    raw = parse_gateway_overseas(payload([hour(start - 1 + i, temp=20.0 + i) for i in range(25)]))
     bundle = merge_overseas_bundle(raw, public_daily(), NOW + 3600 * start)
     assert bundle is not None
     assert bundle["provider_name"] == "Météo-France (AROME Outre-mer)" and bundle["utc_offset_s"] == OFFSET and bundle["rain_next_60m"] is None
@@ -229,7 +250,7 @@ def test_the_bundle_takes_the_models_days_and_completes_them_with_the_public_one
 
 def test_the_public_total_stands_for_a_rain_the_model_knows_in_part() -> None:
     start = local_midnight_hour()
-    raw = parse_gateway_overseas(payload([hour(start + i, rain=5.0 if i else None) for i in range(24)]))
+    raw = parse_gateway_overseas(payload([hour(start - 1 + i, rain=5.0 if i > 1 else None) for i in range(25)]))
     public = public_daily()
     public["daily_10d"] = [day.model_copy(update={"rain_mm": 111.0}) for day in public["daily_10d"]]
     bundle = merge_overseas_bundle(raw, public, NOW + 3600 * start)
@@ -249,13 +270,13 @@ def test_in_the_afternoon_today_comes_from_the_public_days_when_the_model_no_lon
     days = bundle["daily_10d"]
     today = (datetime.fromtimestamp(NOW + 3600 * (start + 13), tz=timezone.utc) + timedelta(seconds=OFFSET)).date()
     assert days[0].date == today.isoformat() and days[0].tmax == 31.0  # the public day (n = 0), not dropped
-    assert days[1].date == (today + timedelta(days=1)).isoformat() and days[1].tmin == 31.0  # the model's full day
+    assert days[1].date == (today + timedelta(days=1)).isoformat() and days[1].tmin == 30.0  # the model's full day
     assert all(day.date >= today.isoformat() for day in days)
 
 
 def test_without_the_public_part_the_bundle_has_the_models_days_only_and_no_open_meteo_credit() -> None:
     start = local_midnight_hour()
-    raw = parse_gateway_overseas(payload([hour(start + i) for i in range(24)]))
+    raw = parse_gateway_overseas(payload([hour(start - 1 + i) for i in range(25)]))
     bundle = merge_overseas_bundle(raw, None, NOW + 3600 * start)
     assert bundle is not None and len(bundle["daily_10d"]) == 1 and bundle["daily_10d"][0].rain_probability_pct is None
     assert credit_text("open_meteo") not in bundle["attribution"] and credit_text("meteofrance_overseas") in bundle["attribution"]

@@ -69,9 +69,9 @@ def test_the_clouds_kept_are_the_48_hours_from_the_one_in_progress(sim_clock: Si
 def overseas(wet_hour: int) -> OverseasRaw:
     offset = -4 * 3600
     midnight = int(datetime(2026, 11, 28, tzinfo=timezone.utc).timestamp()) - offset
-    # the step that ends the hour ``h`` is one hour after its start
+    # the step that ends the hour ``h`` is one hour after its start; the first one, at midnight, opens the day
     steps = tuple(
-        OverseasHour(midnight + (h + 1) * 3600, 28.0, 70.0, 10.0, 20.0, 90.0, 1013.0, 40.0, 3.0 if h == wet_hour else 0.0) for h in range(24)
+        OverseasHour(midnight + (h + 1) * 3600, 28.0, 70.0, 10.0, 20.0, 90.0, 1013.0, 40.0, 3.0 if h == wet_hour else 0.0) for h in range(-1, 24)
     )
     return OverseasRaw(midnight, offset, steps)
 
