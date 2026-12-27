@@ -143,9 +143,9 @@ def test_the_service_lists_the_collector_only_with_a_key(tmp_path: Path, monkeyp
     assert SAMPLE_KEY not in str(keyed.get_providers_health())
 
 
-def test_http_route(world: World, sim_clock: SimClock) -> None:
+def test_http_route(world: World, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch) -> None:
     _set_now(sim_clock, NOW)
-    world.aggregator.meteofrance_buoys = MeteoFranceBuoysCollector(SAMPLE_KEY, http_client=_client([]))
+    monkeypatch.setattr(world.aggregator, "meteofrance_buoys", MeteoFranceBuoysCollector(SAMPLE_KEY, http_client=_client([])))
     r = world.client.get(f"/v1/sea/buoys?near_lat={MARSEILLE[0]}&near_lon={MARSEILLE[1]}&radius_km=160&limit=5")
     assert r.status_code == 200 and r.headers["Cache-Control"] == "public, max-age=600"
     body = r.json()
@@ -155,5 +155,5 @@ def test_http_route(world: World, sim_clock: SimClock) -> None:
     assert world.client.get("/v1/sea/buoys?near_lat=43").status_code == 422
     assert world.client.get("/v1/sea/buoys?radius_km=10").status_code == 422
 
-    world.aggregator.meteofrance_buoys = None
+    monkeypatch.setattr(world.aggregator, "meteofrance_buoys", None)
     assert world.client.get("/v1/sea/buoys").json()["status"] == "not_configured"

@@ -737,7 +737,7 @@ Storing a run deletes the runs more than 120 days older (`VIGIE_PREALERT_TR_KEEP
 An image more than 50 minutes old is not used. The stations of the shadow (`app/data/cloud-stations.json`) are public ones of Météo-France, asked of the gateway once an hour.
 
 
-## Lightning seen by Meteosat (read in shadow, off by default, shown to nobody)
+## Lightning seen by Meteosat (off by default)
 
 `VIGIE_LIGHTNING_SHADOW=1` reads, every five minutes, the flashes of the Lightning Imager of MTG-I1 between 40 and 53 N, 8 W and 12 E
 ([ADR 0064](decisions/0064-lightning-seen-by-meteosat-read-in-shadow.md); `app/collectors/dwd_lightning.py`, `app/services/lightning_shadow.py`).
@@ -748,6 +748,10 @@ An image more than 50 minutes old is not used. The stations of the shadow (`app/
 
 The fields and how the time of a flash is worked out are in the docstring of the collector. The flashes are stored in `lightning-shadow/` next to the
 database for 30 days. "No flash" is only written of a layer that was read, with the time of its newest image; a read that failed leaves no file.
+The newest image read is about 4 minutes old, less than 8 minutes 95 % of the time (measured from 2026-12-23 to 26, ADR 0064).
+
+`VIGIE_LIGHTNING=1` serves the last hour of these reads (`GET /v1/lightning/recent`, [ADR 0137](decisions/0137-the-lightning-of-the-last-hour-for-the-map.md),
+`app/services/lightning_recent.py`), without a request more. Each flash is moved 8.9 km to the south and 3.1 km to the west, to be over its rain.
 
 
 ## Learned rain in France (worked out in shadow, off by default, shown to nobody)

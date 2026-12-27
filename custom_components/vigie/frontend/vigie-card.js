@@ -246,8 +246,52 @@ const LEVEL_RANK = { yellow: 1, orange: 2, red: 3 };
 const VERDICT_COLOUR = { good: 'vert', possible: 'jaune', poor: 'rouge' };
 
 // --------------------------------------------------------------------------------------------------------------------- words
+// The words of the card are written in French and English, below. Another language (frontend/lang/, docs/card-languages.md) is
+// translated from the English: its file is read only on a screen in that language, and a text it does not have is said in English.
+// `LANG_FILES`: the languages there are, with the digest of their file (scripts/card_languages.mjs writes them). `OPEN_LANGS`: those
+// a card may be shown in; the others stay hidden, in English.
+const LANG_FILES = { de: '5113c1b6ec40', es: '5113c1b6ec40', it: '5113c1b6ec40', nl: '5113c1b6ec40' };
+const OPEN_LANGS = [];
+const THOUSANDS = { fr: '&nbsp;', en: ',', de: '.', es: '&nbsp;', it: '.', nl: '.' };
+// North, east, south, west: the "O" of the French west is the east of a German or a Dutch compass.
+const COMPASS = { fr: 'NESO', en: 'NESW', de: 'NOSW', es: 'NESO', it: 'NESO', nl: 'NOZW' };
+// "1er janvier" (its "er" raised), "January 1", "1. Januar", "1 de enero", "1 gennaio".
+function dayMonth(lang, day, month, space) {
+  if (lang === 'en') return `${month}${space}${day}`;
+  return `${lang === 'fr' && day === 1 ? '1<sup>er</sup>' : lang === 'de' ? `${day}.` : day}${lang === 'es' ? `${space}de` : ''}${space}${month}`;
+}
+// A name inside a sentence: a German noun keeps its capital.
+const inSentence = (lang, name) => (lang === 'de' ? name : name.toLowerCase());
+// A text or a table of texts, its English side given, in the words of a language: `words` is "English" or "key \u00a6 English" -> translation.
+function translate(lang, words, value, key) {
+  if (typeof value === 'string') {
+    if (/^[NESW]{1,2}$/.test(value)) return value.replace(/./g, (l) => COMPASS[lang]['NESW'.indexOf(l)]);
+    return words[`${key} \u00a6 ${value}`] ?? words[value] ?? value;
+  }
+  if (Array.isArray(value)) return value.map((v) => translate(lang, words, v, key));
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, translate(lang, words, v, k)]));
+}
+// "{n} [Tag|Tage]" with the word that goes with the count, the second one without a count.
+const agreed = (text, n) => text.replace(/\[([^[\]|]*)\|([^[\]|]*)\]/g, Number(n) === 1 ? '$1' : '$2');
+function holdWords(lang, words) {
+  for (const table of [TEXT, PHENOMENON, WMO, CONDITION, REASON, EDITOR_TEXT]) table[lang] = translate(lang, words, table.en);
+}
+const langLoads = new Map();
+// The language of Home Assistant when the card has its words, else English; `again()` once the file of an open language is read.
+function langOf(hass, again) {
+  const code = String(hass?.locale?.language || hass?.language || 'en').toLowerCase().split(/[-_]/)[0];
+  if (code === 'fr' || TEXT[code]) return code;
+  if (OPEN_LANGS.includes(code) && LANG_FILES[code]) {
+    if (!langLoads.has(code)) langLoads.set(code, import(`${CARD_HOME}lang/${code}.js?v=${LANG_FILES[code]}`)
+      .then((m) => { holdWords(code, m.default); return true; }).catch(() => false)); // unread, or not a file of words: the card stays in English until the page is loaded again
+    langLoads.get(code).then((read) => { if (read) again(); });
+  }
+  return 'en';
+}
 const TEXT = {
   fr: {
+    at_port: 'à {name}',
     day_dry12: 'Sec ces 12 prochaines heures', day_drops: 'Quelques gouttes', day_dry_to: 'Sec jusqu\u2019à {t}', day_gusts_to: ', rafales fortes jusqu\u2019à {t}', day_gusts_near: ', rafales fortes vers {t}',
     day_dry: 'Sec toute la journée', day_showers: 'Averses', day_all: 'toute la journée', day_on_off: 'par moments', day_from_to: 'de {a} à {b}', day_between: 'entre {a} et {b}', day_midnight: 'minuit',
     day_range: 'de {a} à {b}', day_gust_peak: ', rafales à {v}&nbsp;km/h vers {t}', day_wind: 'Vent du jour : {v}&nbsp;km/h', day_wind_gust: ', rafales {v}', day_too_far: 'Pas d\u2019heure par heure si loin.',
@@ -571,6 +615,7 @@ const TEXT = {
     parts_note_short_nomax: 'Mer du vent : dans le sens du vent', bathing_source: 'ministère de la Santé (data.gouv.fr)',
   },
   en: {
+    at_port: 'at {name}',
     day_dry12: 'Dry for the next 12 hours', day_drops: 'A few drops', day_dry_to: 'Dry until {t}', day_gusts_to: ', strong gusts until {t}', day_gusts_near: ', strong gusts around {t}',
     day_dry: 'Dry all day', day_showers: 'Showers', day_all: 'all day', day_on_off: 'on and off', day_from_to: 'from {a} to {b}', day_between: 'between {a} and {b}', day_midnight: 'midnight',
     day_range: 'from {a} to {b}', day_gust_peak: ', gusts of {v}&nbsp;km/h around {t}', day_wind: 'Wind of the day: {v}&nbsp;km/h', day_wind_gust: ', gusts {v}', day_too_far: 'No hour by hour this far ahead.',
@@ -1526,15 +1571,16 @@ function makeContext(lang, dark, width, data, config) {
   const offset = num(point?.utc_offset_s) ? point.utc_offset_s : -new Date().getTimezoneOffset() * 60;
   const now = Math.floor(Date.now() / 1000);
   const t = (key, vars = {}) => {
-    const s = TEXT[lang]?.[key] ?? TEXT.en[key] ?? key;
+    let s = TEXT[lang]?.[key] ?? TEXT.en[key] ?? key;
     if (typeof s !== 'string') return s;
+    if (lang !== 'fr' && lang !== 'en') s = agreed(s, vars.n);
     return (spdUnit === 'kmh' ? s : s.replaceAll('km/h', WIND_UNITS[spdUnit][lang === 'fr' ? 2 : 1])).replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
   };
   // An unknown value is written as nothing, never a dash (the owner, 2026-12-20: "enlève le tiret"): its callers leave out its words.
   const fmt = (v, digits = 0) => {
     if (!num(v)) return '';
     const s = digits ? String(Math.round(v * 10 ** digits) / 10 ** digits) : String(Math.round(v));
-    return (lang === 'fr' ? s.replace('.', ',') : s).replace('-', '\u2212'); // the sign of a figure, never a hyphen
+    return (lang === 'en' ? s : s.replace('.', ',')).replace('-', '\u2212'); // the sign of a figure, never a hyphen
   };
   // The units of the card (`wind_unit`, `temp_unit`): every figure is kept, coloured and compared in km/h and \u00b0C, and written in these.
   const spdUnit = unitOf(config?.wind_unit, WIND_UNITS), degUnit = unitOf(config?.temp_unit, TEMP_UNITS);
@@ -1615,7 +1661,7 @@ function header(c, onAlerts) {
   let right, two;
   if (LEVEL_COLOUR[level]) {
     const col = c.P[LEVEL_COLOUR[level]], top = warningGroups(c)[0], phen = top && top.level === level ? PHENOMENON[c.lang][top.phenomenon] : null;
-    const words = (said) => (phen ? c.t('warning_of', { p: c.lang === 'fr' ? phen : phen.toLowerCase(), level: said }) : c.t('warning', { level: said }));
+    const words = (said) => (phen ? c.t('warning_of', { p: c.lang === 'fr' ? phen : inSentence(c.lang, phen), level: said }) : c.t('warning', { level: said }));
     const pill = (inside) => `<button class="pastille" data-go="alerts" style="background:${col};color:${c.P.sur};font-size:${c.wide ? 17 : 14}px">${glyph('danger', 16, c.P.sur, 2.4)}${inside}</button>`;
     right = pill(words(c.t(`level_${level}`)));
     two = pill(`<span class="sur2">${words(`<span>${c.t(`level_${level}`)}</span>`)}</span>`); // the level on a line of its own (`clockTop`)
@@ -1659,7 +1705,7 @@ function momentOfPoint(c) {
   const isDay = dayNow(currentHours(c)[0]?.is_day, coords?.lat, coords?.lon, c.now);
   const kind = atNight(wmoKind(cur.weather_code), isDay);
   let label = WMO[c.lang]?.[cur.weather_code] ?? null;
-  if (isDay === false && cur.weather_code === 0) label = c.lang === 'fr' ? 'Nuit claire' : 'Clear night';
+  if (isDay === false && cur.weather_code === 0) label = CONDITION[c.lang]['clear-night'];
   return { kind, temp: cur.temp_c, feels: cur.feels_like_c, label, wind: cur.wind_kmh, gust: cur.gust_kmh, deg: cur.wind_deg };
 }
 // The hours of the answer from the current hour (API ADR 0040); none when the instance does not give them.
@@ -1761,7 +1807,7 @@ const httpUrl = (u) => typeof u === 'string' && /^https?:\/\//.test(u);
 // "demain", "après-demain", a day name, or nothing for today; then the hour when asked.
 function dayWord(c, ts, withHour) {
   const d = Math.round((Date.parse(`${c.dayKey(ts)}T00:00:00Z`) - Date.parse(`${c.dayKey(c.now)}T00:00:00Z`)) / 86400000);
-  const day = d === 0 ? '' : d === 1 ? c.t('tomorrow') : d === 2 ? c.t('day_after') : c.dayName(c.dayKey(ts)).toLowerCase();
+  const day = d === 0 ? '' : d === 1 ? c.t('tomorrow') : d === 2 ? c.t('day_after') : inSentence(c.lang, c.dayName(c.dayKey(ts)));
   return [day, withHour ? c.hm(ts) : ''].filter(Boolean).join(' ');
 }
 const dateWord = (c, iso) => {
@@ -2013,7 +2059,7 @@ function soilItem(c, all) {
   if (!(sm && sm.status === 'available' && k && (all || k[0] !== 'normal'))) return null;
   return {
     id: 'soil', tone: ['rouge', 'orange', 'jaune'].includes(k[1]) ? k[1] : 'neutre', glyph: 'secheresse', name: c.t('soil'),
-    word: c.t('soil_class')[k[0]], pill: `${c.t('soil')} · ${c.t('soil_class')[k[0]].toLowerCase()}`, det: '', soil: k,
+    word: c.t('soil_class')[k[0]], pill: `${c.t('soil')} · ${inSentence(c.lang, c.t('soil_class')[k[0]])}`, det: '', soil: k,
     note: c.t('soil_note'), attribution: sm.attribution,
   };
 }
@@ -4174,7 +4220,7 @@ function nightRainLine(c, short = false, last = false) {
     return { day: name(d.date, 'short'), night: c.t('night_of', { from: name(d.date), to: name(dayAfter(d.date, 1)) }), mm: c.fmt(d.night_rain.rain_mm) };
   });
   if (!nights.length) return '';
-  const several = (l) => `${l.slice(0, -1).join(', ')} ${c.lang === 'fr' ? 'et' : 'and'} ${l[l.length - 1]}`;
+  const several = (l) => `${l.slice(0, -1).join(', ')} ${c.t('mp_tide_and')} ${l[l.length - 1]}`;
   const words = nights.length === 1 ? c.t(short ? 'night_short' : 'night_rain', nights[0])
     : short ? c.t('nights_short', { nights: several(nights.map((n) => n.day)) }) : c.t('nights_rain', { nights: several(nights.map((n) => c.t('night_mm', n))) });
   return `<div class="nuit-l${short ? ' court' : ''}${short && last ? ' ras' : ''}"><svg viewBox="3 2 19 21" width="17" height="17" aria-hidden="true"><path d="M15.5 3.2a7 7 0 1 0 5.3 9.6 5.6 5.6 0 0 1-5.3-9.6Z" fill="${c.P.icon.lune}"/><path d="M6 17.5l-1.4 4M11 17.5l-1.4 4M16 17.5l-1.4 4" stroke="${stripTone(c.P, 'rain', 3)}" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg><span>${words}</span></div>`;
@@ -4210,7 +4256,7 @@ function clockTop(c, head, bar) {
   const P = c.P, less = c.clockLess || 0, d = c.local(c.now), day = d.getUTCDate();
   const wd = new Intl.DateTimeFormat(c.lang, { weekday: less >= 2 ? 'short' : 'long', timeZone: 'UTC' }).format(d).replace('.', '');
   const mo = new Intl.DateTimeFormat(c.lang, { month: less >= 2 ? 'short' : 'long', timeZone: 'UTC' }).format(d).replace('.', '');
-  const date = c.lang === 'fr' ? `${day === 1 ? '1<sup>er</sup>' : day}&nbsp;${mo}` : `${mo}&nbsp;${day}`;
+  const date = dayMonth(c.lang, day, mo, '&nbsp;');
   const big = Math.round((c.wide ? 46 : 40) * (less >= 4 ? 0.75 : less >= 2 ? 0.85 : 1));
   const clock = `<div class="horloge"><span class="hh" data-tz="${c.offset}" data-day="${c.dayKey(c.now)}" style="font-size:${big}px">${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}</span>` +
     `<span class="jd"><b>${esc(capital(wd))}</b><span>${date}</span></span></div>`;
@@ -4532,7 +4578,7 @@ function rainChips(c, until) {
     let what;
     if (r.wet) {
       const k = kindWord(c, r.kind || 'rain');
-      what = r.rs.length && Math.max(...r.rs) < RAIN_MODERATE ? c.t('light_kind', { k: c.lang === 'fr' ? k : k.toLowerCase() }) : k;
+      what = r.rs.length && Math.max(...r.rs) < RAIN_MODERATE ? c.t('light_kind', { k: c.lang === 'fr' ? k : inSentence(c.lang, k) }) : k;
     } else what = i > 0 && i < runs.length - 1 && r.to - r.from < 3 * 3600 ? c.t('lull') : c.t('dry_word');
     const st = r.wet ? rain : dry;
     return `<span class="pp" style="background:${st.bg};border-color:${st.bd}"><i style="background:${st.dot}"></i>${what}<span>\u2192 ${c.hm(r.to)}</span></span>`;
@@ -4574,7 +4620,7 @@ function quarterBlock(c, w) {
   const P = c.P, n = steps.length, cw = w / n, colon = colonOf(c), amounts = steps.some((x) => num(x.rain_mm));
   const gy = amounts ? 42 : 46, gh = amounts ? 34 : 36;  // with the amounts the curve leaves them room under it
   const said = (level) => level && (level !== 'none' || w >= 420);
-  const right = [said(st.hail?.level) ? `${c.t('hail').toLowerCase()}${colon}${c.t(`hail_${st.hail.level}`)}` : '', said(st.visibility?.level) ? `${c.t('visibility').toLowerCase()}${colon}${c.t(`vis_${st.visibility.level}`)}` : ''].filter(Boolean).join(' · ');
+  const right = [said(st.hail?.level) ? `${inSentence(c.lang, c.t('hail'))}${colon}${c.t(`hail_${st.hail.level}`)}` : '', said(st.visibility?.level) ? `${inSentence(c.lang, c.t('visibility'))}${colon}${c.t(`vis_${st.visibility.level}`)}` : ''].filter(Boolean).join(' · ');
   let s = section(c.t('quarter_until', { t: c.hm(steps[n - 1].time_utc) }), right) + `<div class="cols" style="width:${r1(w)}px;height:92px">`;
   const g = steps.map((x) => (num(x.wind_gust_kmh) ? x.wind_gust_kmh : null)), gv = g.filter(num);
   if (gv.length >= 2) {
@@ -4605,7 +4651,7 @@ function quarterBlock(c, w) {
     let end = -Infinity;
     for (const r of runs) {
       if (!r.wet) continue;
-      const amount = r.mm >= 0.05 ? `${c.fmt(r.mm, r.mm < 10 ? 1 : 0)} mm` : '', kind = kindWord(c, r.kind || 'rain').toLowerCase();
+      const amount = r.mm >= 0.05 ? `${c.fmt(r.mm, r.mm < 10 ? 1 : 0)} mm` : '', kind = inSentence(c.lang, kindWord(c, r.kind || 'rain'));
       const txt = r.kind && r.kind !== 'rain' && amount ? `${kind} · ${amount}` : amount || kind, tw = txt.length * 6;
       const x = clamp(r.i0 * cw + 1.5, 0, Math.max(0, w - tw));
       if (x < end) continue;
@@ -4617,7 +4663,7 @@ function quarterBlock(c, w) {
     }
   } else {
     s += runs.map((r) => {
-      const wd = r.n * cw - 2, txt = wd >= 34 ? (r.wet ? kindWord(c, r.kind).toLowerCase() : c.t('dry')) : '';
+      const wd = r.n * cw - 2, txt = wd >= 34 ? (r.wet ? inSentence(c.lang, kindWord(c, r.kind)) : c.t('dry')) : '';
       return `<div class="run" style="left:${r1(r.i0 * cw + 1)}px;width:${r1(wd)}px;${r.wet ? `background:${P.pluie};border-color:${P.pluie};color:${P.sur}` : `border-color:${P.filet};color:${P.t4}`}">${txt}</div>`;
     }).join('');
   }
@@ -4839,9 +4885,9 @@ function intlOf(c, iso, o) {
 // "Mercredi 23 décembre", "Mardi 1er décembre"; "Wednesday, December 23".
 function dayTitle(c, iso) {
   const wd = capital(intlOf(c, iso, { weekday: 'long' })), mo = intlOf(c, iso, { month: 'long' }), n = Number(iso.slice(8));
-  return c.lang === 'fr' ? `${wd} ${n === 1 ? '1er' : n} ${mo}` : `${wd}, ${mo} ${n}`;
+  return `${wd}${c.lang === 'fr' || c.lang === 'nl' || c.lang === 'it' ? '' : ','} ${dayMonth(c.lang, n, mo, ' ').replace(/<\/?sup>/g, '')}`;
 }
-const skyWord = (c, code, night) => (night && code === 0 ? (c.lang === 'fr' ? 'Nuit claire' : 'Clear night') : WMO[c.lang]?.[code] ?? '');
+const skyWord = (c, code, night) => (night && code === 0 ? CONDITION[c.lang]['clear-night'] : WMO[c.lang]?.[code] ?? '');
 const plain = (s) => String(s).replace(/&nbsp;/g, ' ');
 const degOf = (c, v) => `${c.deg(v)}°`;
 const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
@@ -5788,7 +5834,7 @@ function hoursFrom(c, pt) {
   return (Array.isArray(pt?.hourly) ? pt.hourly : []).filter((h) => h && num(h.time_utc) && h.time_utc >= from);
 }
 // "1 600 m" (French) or "1,600 m".
-const metres = (c, v) => `${String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, c.lang === 'fr' ? '&nbsp;' : ',')}&nbsp;m`;
+const metres = (c, v) => `${String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, THOUSANDS[c.lang])}&nbsp;m`;
 // An altitude bound of the bulletins: metres (a number or a string of digits) or the treeline.
 function boundText(c, b) {
   if (b === 'treeline') return c.t('aval_treeline');
@@ -5801,7 +5847,7 @@ function dayLong(c, ts) {
   if (d === 0) return c.t('today_word');
   if (d === 1) return c.t('tomorrow');
   const s = new Intl.DateTimeFormat(c.lang, { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${c.dayKey(ts)}T12:00:00Z`));
-  return c.lang === 'fr' ? s : cap(s);
+  return c.lang === 'en' ? cap(s) : s;
 }
 const dayTs = (c, iso) => Date.parse(`${iso}T12:00:00Z`) / 1000 - c.offset;
 
@@ -6457,7 +6503,7 @@ function mountainSection(c, rows, index, S, M) {
     const col = P[avalancheTone(x.level)], y1 = Y(x.hi), y2 = Y(x.lo);
     s += `<rect x="${r1(w - bandW)}" y="${r1(y1)}" width="${bandW}" height="${r1(Math.max(2, y2 - y1))}" fill="${col}" fill-opacity=".9"/>`;
     if (y2 - y1 >= 14) words += `<text x="${r1(w - bandW / 2)}" y="${r1((y1 + y2) / 2 + 4)}" font-size="12" font-weight="700" fill="${P.sur}" text-anchor="middle">${x.level}</text>`;
-    if (num(x.at)) words += word(String(Math.round(x.at)).replace(/\B(?=(\d{3})+(?!\d))/g, c.lang === 'fr' ? '&nbsp;' : ','), w - bandW - 3, Y(x.at) + 4, P.t2, 'end', 600, fs - 1);
+    if (num(x.at)) words += word(String(Math.round(x.at)).replace(/\B(?=(\d{3})+(?!\d))/g, THOUSANDS[c.lang]), w - bandW - 3, Y(x.at) + 4, P.t2, 'end', 600, fs - 1);
   });
   // the ground: the floor of the valley, then the mountain
   const pts = [];
@@ -6755,7 +6801,7 @@ function riverCurve(c, series, w, h) {
 }
 
 // A height to the centimetre, its zeros kept ("1,00 m").
-const fixed = (c, v, d) => (c.lang === 'fr' ? v.toFixed(d).replace('.', ',') : v.toFixed(d)).replace('-', '\u2212');
+const fixed = (c, v, d) => (c.lang === 'en' ? v.toFixed(d) : v.toFixed(d).replace('.', ',')).replace('-', '\u2212');
 
 // A station named as Hub'Eau names it, without the bridge in brackets nor the part after a dash ("L'Arve à Chamonix-Mont-Blanc
 // [Pont de l'Aiguille] - Station amont"): the river and the town, as on the sketch.
@@ -9265,7 +9311,7 @@ function pillHtml(c, name, r, kind = null, own = null, at = null, line = '') {
 }
 // What a screen reader says of a pill.
 function pillLabel(c, name, r, kind = null, own = false, said = '') {
-  const words = [own ? c.t('mp_saved_place') : null, !TOWN_PLACES[kind] ? null : c.t(own ? OWN_WORDS[kind] : TOWN_PLACES[kind].word)].filter(Boolean).join(', ').toLowerCase();
+  const words = inSentence(c.lang, [own ? c.t('mp_saved_place') : null, !TOWN_PLACES[kind] ? null : c.t(own ? OWN_WORDS[kind] : TOWN_PLACES[kind].word)].filter(Boolean).join(', '));
   const what = words ? ` (${words})` : '';
   if (!r) return `${name}${what}`;
   const parts = [`${c.deg(r.temp)}°${num(r.low) ? ` / ${c.deg(r.low)}°` : ''}`];
@@ -9413,7 +9459,7 @@ const savedIcon = (p) => SAVED_ICONS[p?.icon] || SAVED_ICONS.pin;
 const BEACH_BLUE = '#1d86c4', savedTone = (p, col) => (savedKind(p) === 'beach' ? BEACH_BLUE : col);
 function coordsText(c, lat, lon) {
   const one = (v, pos, neg) => `${c.fmt(Math.abs(v), 3)}°&nbsp;${v >= 0 ? pos : neg}`;
-  return `${one(lat, 'N', 'S')} · ${one(lon, 'E', c.lang === 'fr' ? 'O' : 'W')}`;
+  return `${one(lat, COMPASS[c.lang][0], COMPASS[c.lang][2])} · ${one(lon, COMPASS[c.lang][1], COMPASS[c.lang][3])}`;
 }
 // The temperature of a point now, from the weather read for its cell (none until it is read).
 function pointTemp(weather) {
@@ -10743,8 +10789,8 @@ const moonInLine = (e) => Math.abs(Math.cos(e * TIDE_RAD)); // 1 in line with th
 
 // ---- the words
 const plainText = (html) => String(html).replace(/&nbsp;/g, '\u00a0').replace(/<[^>]+>/g, ''); // for a canvas, a title or a label
-const tideMetres = (c, m) => `${c.lang === 'fr' ? m.toFixed(1).replace('.', ',') : m.toFixed(1)}&nbsp;m`; // to the tenth, so that a column of them lines up
-const atPort = (c, name) => (c.lang === 'en' ? `at ${name}` : name.startsWith('Le ') ? `au ${name.slice(3)}` : `à ${name}`);
+const tideMetres = (c, m) => `${c.lang === 'en' ? m.toFixed(1) : m.toFixed(1).replace('.', ',')}&nbsp;m`; // to the tenth, so that a column of them lines up
+const atPort = (c, name) => (c.lang !== 'fr' ? c.t('at_port', { name }) : name.startsWith('Le ') ? `au ${name.slice(3)}` : `à ${name}`);
 const tideLasting = (c, s) => { const m = Math.round(s / 60); return `${Math.floor(m / 60)}&nbsp;h&nbsp;${pad2(m % 60)}${c.lang === 'fr' ? '' : '&nbsp;min'}`; };
 // The offset from UTC (s) of a time zone at an instant, summer time included; null for a name the browser does not know.
 const zoneFormats = new Map();
@@ -10764,7 +10810,7 @@ function tideClock(c) {
   return { ...c, ...clockOf(c.lang, offsetAt), offsetAt };
 }
 // A date of the place's own clock, as the rest of the card.
-const tideDate = (c, t, options) => new Intl.DateTimeFormat(c.lang === 'fr' ? 'fr-FR' : 'en-GB', { ...options, timeZone: 'UTC' }).format(c.local(t));
+const tideDate = (c, t, options) => new Intl.DateTimeFormat(c.lang === 'en' ? 'en-GB' : c.lang, { ...options, timeZone: 'UTC' }).format(c.local(t));
 const wordsAnd = (c, list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} ${c.t('mp_tide_and')} ${list[list.length - 1]}` : list.join(''));
 // What is said in one sentence above the key of a view, of the ports in view; the words between two `*` are the ones to stress.
 function tideSentence(c, view, t, ports) {
@@ -10797,7 +10843,7 @@ function tideWhy(c, t, delayed) {
   const { elongation, moonKm } = moonSun(t), line = moonInLine(elongation), was = moonInLine(moonSun(t - 1.8 * 86400).elongation);
   const pull = delayed && was > 0.93 && line < 0.93 ? 'was_in_line' : delayed && was < 0.35 && line >= 0.35 ? 'was_across' : line > 0.9 ? 'in_line' : line < 0.45 ? 'across' : 'partly';
   const far = moonKm < 368000 ? 'close' : moonKm > 398000 ? 'far' : 'usual';
-  const km = String(Math.round(moonKm / 1000) * 1000).replace(/\B(?=(\d{3})+(?!\d))/g, c.lang === 'fr' ? '&nbsp;' : ',');
+  const km = String(Math.round(moonKm / 1000) * 1000).replace(/\B(?=(\d{3})+(?!\d))/g, THOUSANDS[c.lang]);
   return `${c.t(`mp_tide_why_${pull}`)} ${c.t(`mp_tide_moon_${far}`, { km })}`;
 }
 // What the label of a port says under its name; null when the instant is outside its list.
@@ -11158,7 +11204,7 @@ class VigieCard extends HTMLElement {
     const first = !this._hass, started = hass?.config?.state === 'RUNNING' && this._hass?.config?.state !== 'RUNNING';
     this._hass = hass;
     radarHass = hass;
-    const lang = String(hass?.locale?.language || hass?.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en';
+    const lang = langOf(hass, () => { this.hass = this._hass; });
     const dark = !!hass?.themes?.darkMode;
     const ent = this._config?.weather_entity ? hass?.states?.[this._config.weather_entity] : null;
     const changed = lang !== this._lang || dark !== this._dark || ent !== this._entity;
@@ -12088,12 +12134,12 @@ class VigieCard extends HTMLElement {
   // The names of the background in French where the tiles have them, as on the website (vigie-web `localizedTextField`).
   _mapLocalize() {
     const map = this._gl;
-    if (!map || this._lang !== 'fr') return;
+    if (!map || this._lang === 'en') return;
     for (const layer of map.getStyle()?.layers || []) {
       if (layer.type !== 'symbol') continue;
       const field = map.getLayoutProperty(layer.id, 'text-field');
       if (field == null || !JSON.stringify(field).includes('"name_en"')) continue;
-      map.setLayoutProperty(layer.id, 'text-field', ['coalesce', ['get', 'name:fr'], field]);
+      map.setLayoutProperty(layer.id, 'text-field', ['coalesce', ['get', `name:${this._lang}`], field]);
     }
   }
   _mapFeatures() {
@@ -14263,7 +14309,7 @@ class VigieCardEditor extends HTMLElement {
   }
   set hass(hass) {
     this._hass = hass;
-    this._lang = String(hass?.locale?.language || hass?.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en';
+    this._lang = langOf(hass, () => { this.hass = this._hass; this._render(); });
     if (this._form) this._form.hass = hass;
     if (!this._loading) { this._loading = true; this._load(); }
   }
@@ -14501,6 +14547,7 @@ class VigieCardEditor extends HTMLElement {
     this._renderOrders();
     this._renderStations();
     const root = this.shadowRoot;
+    for (const [id] of EDITOR_SECTIONS) root.querySelector(`#r-${id}>summary`).innerHTML = this._t(`r_${id}`); // each time: the file of a language may come later
     root.getElementById('look-help').innerHTML = `<div class="help">${this._t('look_colours')}</div>`;
     root.getElementById('alerts-help').innerHTML = `<div class="help">${this._t('alerts_help')}</div>`;
     if (!this._formReady) { root.getElementById('form').innerHTML = this._formReady === false ? `<div class="fallback">${this._t('no_form')}</div>` : ''; return; }
@@ -14529,7 +14576,7 @@ class VigieCardEditor extends HTMLElement {
     this._form.error = this._keptError ? { beaches: this._t('kept_error') } : undefined; // drawn by the form over the beaches
   }
   _spotLabel(s) {
-    return `${s.name || s.id}${s.place ? `, ${s.place}` : ''}${num(s.distance_km) ? ` (${String(s.distance_km).replace('.', this._lang === 'fr' ? ',' : '.')} km)` : ''}`;
+    return `${s.name || s.id}${s.place ? `, ${s.place}` : ''}${num(s.distance_km) ? ` (${String(s.distance_km).replace('.', this._lang === 'en' ? '.' : ',')} km)` : ''}`;
   }
   _beachChoices() { const spots = this._spots || []; return [...spots, ...(this._far || []).filter((f) => !spots.some((s) => s.id === f.id))]; }
   // The fields of each section, in the order of the sections of the app: places, home page, appearance, pages, advanced.
@@ -14728,7 +14775,7 @@ class VigieCardEditor extends HTMLElement {
     const fmt = new Intl.NumberFormat(this._lang || 'en'), heights = num(a.foot_m) && num(a.top_m) ? `${fmt.format(a.foot_m)}\u2013${fmt.format(a.top_m)}\u00a0m` : '';
     return [a.name, heights, far && num(a.distance_km) ? `${fmt.format(a.distance_km)}\u00a0km` : ''].filter(Boolean).join(' · ');
   }
-  _tf(key, vars) { return Object.entries(vars).reduce((t, [k, v]) => t.split(`{${k}}`).join(v), this._t(key)); }
+  _tf(key, vars) { return Object.entries(vars).reduce((t, [k, v]) => t.split(`{${k}}`).join(v), agreed(this._t(key), vars.n)); }
   _order() {
     const chosen = Array.isArray(this._config.pages) ? pagesOf(this._config.pages) : []; // `alerts` and `normal` of an old card are the Place page
     const order = Array.isArray(this._config._order) ? this._config._order : null;

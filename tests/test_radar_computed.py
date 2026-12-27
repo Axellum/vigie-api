@@ -54,20 +54,20 @@ def test_only_between_two_complete_images_that_follow_each_other() -> None:
     assert not parse_frames(payload(epochs=(FIRST, far))).has_computed(FIRST, far, MIDDLE)
 
 
-def test_the_list_says_how_to_ask_and_lists_measures_only(world: World, sim_clock: SimClock) -> None:
-    world.aggregator.meteofrance_radar = collector()[1]
+def test_the_list_says_how_to_ask_and_lists_measures_only(world: World, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", collector()[1])
     body = world.client.get("/v1/radar/france").json()
     assert [f["epoch"] for f in body["frames"]] == [FIRST, LAST]
     said = body["computed"]
     assert (said["step_seconds"], said["max_gap_seconds"]) == (60, 900) and said["note"].startswith("Computed, not measured")
     assert said["tile_url_template"] == "/v1/radar/france/computed/{start}/{end}/{epoch}/{z}/{x}/{y}.png"
-    world.aggregator.meteofrance_radar = collector(payload(None))[1]
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", collector(payload(None))[1])
     assert world.client.get("/v1/radar/france").json()["computed"] is None
 
 
-def test_the_tiles_are_relayed_and_marked(world: World, sim_clock: SimClock) -> None:
+def test_the_tiles_are_relayed_and_marked(world: World, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch) -> None:
     provider, radar = collector()
-    world.aggregator.meteofrance_radar = radar
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", radar)
     base = f"/v1/radar/france/computed/{FIRST}/{LAST}"
     r = world.client.get(f"{base}/{MIDDLE}/8/129/88.png")
     assert r.status_code == 200 and r.content == PNG and r.headers["X-Radar-Computed"] == "1" and "immutable" in r.headers["Cache-Control"]
@@ -81,9 +81,9 @@ def test_the_tiles_are_relayed_and_marked(world: World, sim_clock: SimClock) -> 
     assert provider.count == before
 
 
-def test_the_computed_tiles_never_use_up_the_budget_of_the_measured_ones(world: World, sim_clock: SimClock) -> None:
+def test_the_computed_tiles_never_use_up_the_budget_of_the_measured_ones(world: World, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch) -> None:
     provider, radar = collector()
-    world.aggregator.meteofrance_radar = radar
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", radar)
     get = world.client.get
     url = f"/v1/radar/france/computed/{FIRST}/{LAST}/{MIDDLE}/8/129/88.png"
     asked = 0
@@ -101,10 +101,10 @@ def test_the_computed_tiles_never_use_up_the_budget_of_the_measured_ones(world: 
     assert get(url).status_code == 200
 
 
-def test_a_missing_image_is_a_404_and_a_failing_gateway_a_503(world: World, sim_clock: SimClock) -> None:
+def test_a_missing_image_is_a_404_and_a_failing_gateway_a_503(world: World, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch) -> None:
     url = f"/v1/radar/france/computed/{FIRST}/{LAST}/{MIDDLE}/8/129/88.png"
     for status, expected in ((404, 404), (500, 503)):
-        world.aggregator.meteofrance_radar = collector(tile_status=status)[1]
+        monkeypatch.setattr(world.aggregator, "meteofrance_radar", collector(tile_status=status)[1])
         assert world.client.get(url).status_code == expected
-    world.aggregator.meteofrance_radar = None
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", None)
     assert world.client.get(url).status_code == 404

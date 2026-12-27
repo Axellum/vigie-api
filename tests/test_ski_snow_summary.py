@@ -138,6 +138,11 @@ def test_mid_mountain_snowline_scans_bottom_to_top() -> None:
     assert ratio == 0.5
 
 
+def test_the_snowline_is_the_first_centimetre_of_snow() -> None:
+    day = SnowModelDay(date="2026-11-28", depths={3: {900: 0, 1200: 1, 1500: 25, 1800: 60, 2100: 100}})
+    assert ski_snow_summary.compute_area_snow(massif=3, foot_m=900, top_m=2100, day=day) == ("available", 0, 100, 1200, 0.75)
+
+
 def test_snowline_at_top_clamps_ratio_to_minimum_0_05() -> None:
     day = SnowModelDay(date="2026-11-28", depths={3: {900: 0, 1200: 0, 1500: 0, 1800: 0, 2100: 30}})
     status, foot_cm, top_cm, snowline_m, ratio = ski_snow_summary.compute_area_snow(

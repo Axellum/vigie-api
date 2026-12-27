@@ -1,4 +1,5 @@
-"""The lightning seen by Meteosat, read in shadow: stored next to the database and served to nobody (ADR 0064).
+"""The lightning seen by Meteosat, read in shadow: stored next to the database (ADR 0064), and served to nobody unless
+``VIGIE_LIGHTNING`` is on too (``app/services/lightning_recent.py``, ADR 0137).
 
 On when ``VIGIE_LIGHTNING_SHADOW`` is ``1`` / ``true`` / ``yes`` / ``on`` (off by default: nothing is read).
 
@@ -18,13 +19,16 @@ import logging
 import os
 import time
 from collections.abc import Mapping
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 import numpy as np
 
 from app import clock
 from app.collectors.dwd_lightning import OVERLAP_S, READ_EVERY_S, DwdLightningCollector, LightningRead
 from app.services.shadow_files import ShadowFiles, beside_the_database
+
+if TYPE_CHECKING:
+    from app.services.lightning_recent import LightningRecent
 
 logger = logging.getLogger(__name__)
 
@@ -43,8 +47,9 @@ def enabled(env: Optional[Mapping[str, str]] = None) -> bool:
 class LightningShadowPilot:
     """Reads and stores the flashes while the application runs."""
 
-    def __init__(self, collector: DwdLightningCollector, files: Optional[ShadowFiles] = None) -> None:
+    def __init__(self, collector: DwdLightningCollector, files: Optional[ShadowFiles] = None, recent: Optional[LightningRecent] = None) -> None:
         self.collector = collector
+        self.recent = recent  # told of each read and each failure when the flashes are served (ADR 0137)
         self.files = ShadowFiles(beside_the_database("lightning-shadow")) if files is None else files
         self._read_to: Optional[int] = None  # the newest image stored, less the overlap when nothing is left to read
         self._next_at = 0.0
@@ -84,7 +89,14 @@ class LightningShadowPilot:
         self._next_at = now + RETRY_S
         since = int(now) - FIRST_READ_S if self._read_to is None else max(self._read_to, int(now) - REACH_S)
         started = time.perf_counter()
-        read = await self.collector.since(since)
+        try:
+            read = await self.collector.since(since)
+        except Exception:
+            if self.recent is not None:
+                self.recent.failed()
+            raise
+        if self.recent is not None:
+            self.recent.read(read)  # before the file: a full disk does not hide this read
         await clock.run_blocking(self._store, int(now), read, time.perf_counter() - started)
         self._read_to = read.layer_utc - (OVERLAP_S if read.complete else 0)
         self._known |= {(flash.flash_id, flash.time_utc) for flash in read.flashes}

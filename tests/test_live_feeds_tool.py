@@ -460,6 +460,19 @@ async def test_the_lightning_check_says_how_late_the_layer_is_and_fails_when_it_
     assert ok.outcome == "ok" and ok.detail == "newest image 3 min old, 12 flashes in the last hour"
     stopped = await outcome(lightning_layer(90))
     assert stopped.outcome == "FAIL" and "90 minutes old" in stopped.detail
+    boxes: list[str] = []
+
+    def turned(request: httpx.Request) -> httpx.Response:
+        """The day the server takes the longitude first: it finds nothing around the newest flash (38.7 N, 24.4 E), and says no error."""
+        where = request.url.params.get("cql_filter", "")
+        if where and "GROUP_END_TIME" not in where:
+            boxes.append(where)
+            return httpx.Response(200, json={"features": [], "numberMatched": 0})
+        return lightning_layer(3)(request)
+
+    other_way = await outcome(turned)
+    assert other_way.outcome == "FAIL" and "order of latitude and longitude" in other_way.detail
+    assert boxes == ["BBOX(GEOM,38.5667,24.2486,38.8288,24.5377)"]  # vie-privee-ok: a flash over the Aegean Sea
     refused = await outcome(lambda r: httpx.Response(400, content=(DWD_LIGHTNING_FIXTURES / "error.xml").read_bytes()))
     assert refused.outcome == "FAIL" and "400" in refused.detail
     assert (await outcome(lambda r: httpx.Response(200, text="<html>maintenance</html>"))).outcome == "FAIL"

@@ -567,16 +567,24 @@ rain_shadow_pilot = _make_rain_shadow_pilot()
 
 
 def _make_lightning_shadow_pilot() -> Optional[Any]:
-    """The lightning seen by Meteosat, read in shadow and served to nobody (ADR 0064), when ``VIGIE_LIGHTNING_SHADOW`` is on (read at start)."""
-    if os.environ.get("VIGIE_LIGHTNING_SHADOW") is None:  # nothing imported by an instance that never heard of it
-        return None
+    """The lightning seen by Meteosat, read in shadow (ADR 0064) when ``VIGIE_LIGHTNING_SHADOW`` is on, and kept for ``GET /v1/lightning/recent``
+    when ``VIGIE_LIGHTNING`` is on too (ADR 0137; both read at start). The second alone reads nothing."""
+    if os.environ.get("VIGIE_LIGHTNING_SHADOW") is None and os.environ.get("VIGIE_LIGHTNING") is None:
+        return None  # nothing imported by an instance that never heard of it
+    from app.services.lightning_recent import ENV_FLAG, LightningRecent, ServedDwdLightningCollector
     from app.services.lightning_shadow import DwdLightningCollector, LightningShadowPilot, enabled
+    from app.services.station_turns import flag_is_on
 
+    served = flag_is_on(ENV_FLAG)
     if not enabled():
+        if served:
+            log.warning("VIGIE_LIGHTNING does nothing without VIGIE_LIGHTNING_SHADOW, which reads the lightning")
         return None
-    pilot = LightningShadowPilot(DwdLightningCollector())
-    aggregator.attach(pilot.collector)  # its reads, failures and quota in the metrics only
-    log.info("lightning: read in shadow, served to nobody")
+    pilot = LightningShadowPilot(
+        ServedDwdLightningCollector() if served else DwdLightningCollector(), recent=LightningRecent() if served else None
+    )
+    aggregator.attach(pilot.collector)  # its reads, failures and quota: in the metrics only when nothing is served
+    log.info("lightning: read every five minutes, %s", "served to the map" if served else "in shadow, served to nobody")
     return pilot
 
 
@@ -4172,6 +4180,32 @@ async def post_simulate(request: SimulationRequest) -> SimulationResponse:
         }
     )
     return response
+
+
+def _add_lightning_route(to: FastAPI, recent: Any) -> None:
+    """``GET /v1/lightning/recent`` (ADR 0137). It is only added when the flashes are served: off, the address answers the 404 of an address that
+    does not exist, and the OpenAPI document does not name it."""
+    from app.models.lightning import RecentLightning
+
+    @to.get(
+        "/v1/lightning/recent",
+        response_model=RecentLightning,
+        tags=["Weather"],
+        description=(
+            "The lightning Meteosat saw in the last hour over France and around (40 to 53 N, 8 W to 12 E), for a map: the place, the age and the "
+            "size of each flash, the time of the newest image and how late it is. Lightning seen from space, between clouds as well as to the "
+            "ground: an area, not a strike at a point, and some flashes are missed, by day above all. **`flashes` is null when it is not known** "
+            "(`status` is then `unknown`, and `reason` says why): only an empty list says that the image was read and shows none. Read once every "
+            "five minutes for everyone, from the Deutscher Wetterdienst; a request asks nothing of it. **Not a warning, not for safety.**"
+        ),
+    )
+    async def get_recent_lightning() -> Response:
+        """The flashes of the last hour."""
+        return Response(content=await recent.answer(), media_type="application/json", headers={"Cache-Control": "public, max-age=30"})
+
+
+if lightning_shadow_pilot is not None and lightning_shadow_pilot.recent is not None:
+    _add_lightning_route(app, lightning_shadow_pilot.recent)
 
 
 async def _handle_follow(websocket: WebSocket, text: str) -> None:
