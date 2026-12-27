@@ -18,7 +18,7 @@ Assistant, on answers of the API recorded at three public places.
 
 | You want | Go to |
 | :--- | :--- |
-| Vigie in Home Assistant: warnings, weather and a card | **[Install Vigie in Home Assistant](install-home-assistant.md)**, five steps, no key |
+| Vigie in Home Assistant: warnings, weather and a card | **[Install Vigie in Home Assistant](install-home-assistant.md)**, step by step, no key |
 | A screen with no Home Assistant | [Meridien](https://github.com/Axellum/meridien), early days |
 | A map of the warnings in your browser | [vigie.auxfilsdesidees.fr](https://vigie.auxfilsdesidees.fr) |
 | The API itself | [Try it](#try-it), then [run your own](run.md#run) |
