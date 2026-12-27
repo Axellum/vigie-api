@@ -1,10 +1,10 @@
 """Pydantic models for avalanche bulletins (CAAML v6 from SLF Switzerland/Liechtenstein and EAWS Euregio; Météo-France BRA; NVE Norway)."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PrivateAttr
 
 from app.models.stale_answer import StaleAge
 
@@ -116,7 +116,7 @@ class AvalancheBulletin(BaseModel):
     valid_until: Optional[datetime] = Field(default=None, description="Bulletin validity end (UTC).")
     next_update: Optional[datetime] = Field(default=None, description="Scheduled next update timestamp (UTC), when published.")
     unscheduled: bool = Field(default=False, description="True when SLF/provider marks this as an unscheduled update.")
-    is_expired: bool = Field(default=False, description="True when `valid_until` is strictly before the current server UTC time.")
+    is_expired: bool = Field(default=False, description="True when `valid_until` is strictly before the current server UTC time; without a `valid_until`, 26 hours after `valid_from` (else `publication_time`).")
     max_danger_level: Optional[int] = Field(default=None, ge=1, le=5, description="Highest numeric danger rating in this bulletin (1..5).")
     max_danger_label: Optional[str] = Field(default=None, description="CAAML label for `max_danger_level`.")
     regions: list[AvalancheRegion] = Field(default_factory=list, description="Matched or listed EAWS micro-regions.")
@@ -138,6 +138,17 @@ class AvalancheBulletin(BaseModel):
     )
     bulletin_url: Optional[str] = Field(default=None, description="Official public bulletin page URL.")
     attribution: str = Field(..., description="Required attribution line and licence for this bulletin.")
+
+    # For a bulletin without any date: the latest end of its neighbours (UTC epoch seconds, a type that is kept for a restart). Not
+    # served: the source did not give it.
+    _held_until: Optional[int] = PrivateAttr(default=None)
+
+    @property
+    def held_until(self) -> Optional[datetime]:
+        return None if self._held_until is None else datetime.fromtimestamp(self._held_until, timezone.utc)
+
+    def hold_until(self, end: datetime) -> None:
+        self._held_until = int(end.timestamp())
 
 
 class AvalancheStatus(StaleAge):

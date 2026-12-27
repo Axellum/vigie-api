@@ -145,8 +145,9 @@ async def test_the_two_days_are_the_mean_and_tomorrow_is_not(switched_on: SimClo
     # Today, tomorrow, the later days and everything but the temperature stay.
     after = shown(point)
     assert [after["daily"][n] for n in (0, 1, 5, 6)] == [before["daily"][n] for n in (0, 1, 5, 6)]
+    warmth = dict.fromkeys(("tmin", "tmax", "night_low", "day_high"), 0)
     for n in (2, 3, 4):
-        assert {**after["daily"][n], "tmin": 0, "tmax": 0} == {**before["daily"][n], "tmin": 0, "tmax": 0}
+        assert {**after["daily"][n], **warmth} == {**before["daily"][n], **warmth}
     warm = {"temp_c": 0, "feels_like_c": 0, "dew_point_c": 0}
     for old, new in zip(before["hourly"], after["hourly"], strict=True):
         assert (new == old) if new["time_utc"] < rain.MIDNIGHT + 2 * 86400 else ({**new, **warm} == {**old, **warm})

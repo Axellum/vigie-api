@@ -74,7 +74,8 @@ GOOD_NWS = {
 GOOD_VOLCANO = [
     {"vName": "Great Sitkin", "vnum": "1", "lat": 52.0, "long": -176.1, "colorCode": "ORANGE", "sentUtc": "2026-10-19 20:01:42"}
 ]
-GOOD_KP = [{"time_tag": "2026-10-20T00:00:00", "Kp": 2.33}]
+# An interval that began 4 hours ago: a Kp of days ago is refused, as an old answer.
+GOOD_KP = [{"time_tag": datetime.fromtimestamp(time.time() - 4 * 3600, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S"), "Kp": 2.33}]
 GOOD_FLOOD = {"daily": {"river_discharge": [10.0], "river_discharge_mean": [9.0], "river_discharge_max": [12.0]}}
 GOOD_AIR = {"current": {"european_aqi": 31, "pm10": 14.0}}
 GOOD_RADAR = {"host": "https://tilecache.example", "radar": {"past": [{"time": 1792330000, "path": "/v2/radar/1792330000"}]}}

@@ -79,7 +79,8 @@ def _measure(reading: StationReading, spot: surf.SurfSpot, now_unix: float) -> S
 async def _compare_with_forecast(
     surf_collector: SurfForecastCollector, spot: surf.SurfSpot, measure: StationMeasure
 ) -> StationWindComparison:
-    """Compare ``measure`` with the spot's hourly wind forecast at the nearest hour within ``COMPARE_MAX_DIFF_S``."""
+    """Compare ``measure`` with the spot's hourly wind forecast at the nearest hour within ``COMPARE_MAX_DIFF_S``, and its gust with
+    that of the hour it falls in."""
     try:
         wind, wind_stale = await surf_collector.fetch_wind(spot.id, spot.lat, spot.lon)
     except Exception:  # noqa: BLE001 - a failing wind forecast never fails the station observation
@@ -90,7 +91,9 @@ async def _compare_with_forecast(
         return StationWindComparison(status="no_matching_hour", wind_model=WIND_MODEL, stale=wind_stale)
     _, index, forecast_time = min(matching, key=lambda item: item[0])
     model_speed = surf._round(surf._at(wind, "wind_speed_10m", index), 1)
-    model_gust = surf._round(surf._at(wind, "wind_gusts_10m", index), 1)
+    # The gust is that of the hour the measure falls in, not the one that ends at the nearest hour (a measure at 12:00 ends 11:00 to 12:00).
+    measured_hour = (measure.measured_utc - 1) // surf.HOUR * surf.HOUR
+    model_gust = surf._round(surf.gust_of_hour(wind, {t: i for i, t in enumerate(times)}, measured_hour), 1)
     model_dir = surf._direction(surf._at(wind, "wind_direction_10m", index))
     model_rel = surf.wind_relative(model_dir, spot.facing_deg)
 

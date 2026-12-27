@@ -29,7 +29,7 @@ import httpx
 from app.attribution import OPEN_METEO_WEATHER, credit_text, merge_credits
 from app.collectors.base import SELF_HOSTED_CONNECTION, BaseCollector
 from app.collectors.day_code import DAYTIME
-from app.collectors.day_winds import summarise_day
+from app.collectors.day_winds import MIN_HOURS, summarise_day
 from app.collectors.grid import DEFAULT_FORECAST_GRID_DEG, coord_str, snap_to_grid
 from app.models.schemas import CurrentWeather, DailyForecast, HourlyWeatherPoint
 
@@ -183,7 +183,8 @@ def current_weather(raw: OverseasRaw, now_s: float) -> Optional[CurrentWeather]:
 
 def daily_forecasts(raw: OverseasRaw) -> list[DailyForecast]:
     """The local days whose 24 hours are all in the series: minimum and maximum temperature, rain total, maximum wind, its dominant direction and its strongest gust
-    (``day_winds.py``) and the most severe weather code of the daytime (ADR 0127). The rain probability and the UV maximum are not the model's (``None``: the caller completes them)."""
+    (``day_winds.py``) and the most severe weather code of the daytime (ADR 0127). The rain probability and the UV maximum are not the model's (``None``: the caller completes them).
+    The total of rain needs the 24 hours (a part of the day is not its total), the maximum wind ``MIN_HOURS`` of them, as the gust."""
     # A step of the gateway is the hour that ENDS at its time (the rain and the gust are those of that hour; ``hourly_points`` relabels them
     # by the start of the hour): it belongs to the local day of its middle, so a day is the steps from 01:00 to 24:00 (00:00 of the next day).
     shift = timedelta(seconds=raw.utc_offset_s - 1800)
@@ -205,8 +206,8 @@ def daily_forecasts(raw: OverseasRaw) -> list[DailyForecast]:
                 code=max(codes) if codes else None,
                 tmin=_round(min(h.temp_c for h in hours)),
                 tmax=_round(max(h.temp_c for h in hours)),
-                rain_mm=_round(sum(rains), 1) if rains else None,
-                wind_max=_round(max(winds)) if winds else None,
+                rain_mm=_round(sum(rains), 1) if len(rains) == 24 else None,
+                wind_max=_round(max(winds)) if len(winds) >= MIN_HOURS else None,
                 wind_deg=wind_deg,
                 gust_max=gust_max,
             )
@@ -218,8 +219,8 @@ def merge_overseas_bundle(raw: OverseasRaw, public_daily: Optional[Mapping[str, 
     """The weather bundle of a point of the overseas territories: AROME-OM's current conditions and complete days, completed by Open-Meteo.
 
     - ``current``: the model's (``current_weather``); ``None`` as a whole when the series has no hour near now (the caller falls back).
-    - ``daily_10d``: for a day the model covers completely, its values; the rain probability and the UV maximum of that day, and every
-      other day, from ``public_daily`` (Open-Meteo's public API). Without ``public_daily`` only the model's days.
+    - ``daily_10d``: for a day the model covers completely, its values; the rain probability and the UV maximum of that day (its rain too, when
+      an hour of the model's is missing), and every other day, from ``public_daily`` (Open-Meteo's public API). Without ``public_daily`` only the model's days.
     - ``hourly_cloud_cover``: ``public_daily``'s. ``rain_next_60m``: ``None`` (the model's rain is hourly, no quarter-hour amounts).
     - credits: Météo-France's, plus Open-Meteo's only when ``public_daily`` contributed.
     """
@@ -232,7 +233,10 @@ def merge_overseas_bundle(raw: OverseasRaw, public_daily: Optional[Mapping[str, 
     days: dict[str, DailyForecast] = {}
     for day in daily_forecasts(raw):
         pub = public_days.get(day.date)
-        days[day.date] = day.model_copy(update={"rain_probability_pct": pub.rain_probability_pct if pub else None, "uv_max": pub.uv_max if pub else None})
+        completed: dict[str, Any] = {"rain_probability_pct": pub.rain_probability_pct if pub else None, "uv_max": pub.uv_max if pub else None}
+        if day.rain_mm is None and pub is not None:  # an hour of the model's rain is missing: the public total of the day
+            completed["rain_mm"] = pub.rain_mm
+        days[day.date] = day.model_copy(update=completed)
     # A public entry before today at the place, or before the first day of the model, is yesterday's (an expired cache). Today
     # itself is kept: in the afternoon the series no longer holds today's 24 hours, the model gives no today, and the public
     # day stands in for it (seen in Martinique on 2026-11-28, where the days started with tomorrow).
