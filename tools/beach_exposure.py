@@ -15,7 +15,7 @@ apart, never the name of the beach:
    that only reefs close is left without an answer, not called sheltered;
 8. anything else has **no answer**: between the two, two shores that disagree, no shore near, no water in front.
 
-Nothing is guessed: a client shows the waves and the tide of an ``open`` beach only (ADR 0131).
+Nothing is guessed: a client shows the waves of an ``open`` beach only (ADR 0131), and its tide there or where ADR 0139 says it holds.
 """
 
 from __future__ import annotations
