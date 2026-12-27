@@ -7,13 +7,15 @@ NWS answer shared with the hazards) are measured here, not assumed.
 
 from __future__ import annotations
 
+from collections import Counter
+
 import httpx
 import pytest
 
 from app.attribution import METEOALARM_DISCLAIMER, credit_text
 from app.collectors.disasters import NOAANWSCollector
 from app.collectors.meteoalarm import MeteoAlarmCapCollector, MeteoAlarmCollector
-from app.models.schemas import SeverityLevel
+from app.models.schemas import CircuitState, SeverityLevel
 from app.services.vigilance import (
     CAP_DOCUMENTS_PER_REQUEST,
     RECENT_COUNTRIES_MAX,
@@ -448,3 +450,98 @@ def test_an_unknown_level_is_below_every_known_one() -> None:
     unknown = warning("FR713", level=None, identifier="b")
     assert keep_the_strongest([unknown, green])[track_key(green)] is green
     assert keep_the_strongest([green, unknown])[track_key(green)] is green
+
+
+# ---------------------------------------------------------------- one country that fails does not close the others
+
+
+async def test_a_country_whose_feed_fails_does_not_keep_the_others_from_being_asked(
+    service: VigilanceService, upstream: Upstream, sim_clock: SimClock
+) -> None:
+    """A place near a border reads both countries: the feed of one, down, was enough to leave the other unread."""
+    upstream.feeds["spain"] = 503
+    for _ in range(5):
+        assert (await service.for_country("ES")).coverage[0].status == "unavailable"
+        sim_clock.advance(5)
+    answer = await service.for_point(*samples.VALENCE)
+    assert [w.area.description for w in answer.vigilances] == ["Drôme"]
+    assert answer.coverage[0].status == "ok"
+
+
+async def test_a_feed_that_keeps_failing_is_left_alone_for_a_minute_then_asked_again(
+    service: VigilanceService, upstream: Upstream, sim_clock: SimClock
+) -> None:
+    upstream.feeds["spain"] = 503
+    for _ in range(6):
+        note = (await service.for_country("ES")).coverage[0].note
+    assert upstream.feed_requests == ["spain"] * 3
+    assert "OPEN" in (note or "") and "503" in (note or "")
+    sim_clock.advance(61)
+    await service.for_country("ES")
+    await service.for_country("ES")
+    assert upstream.feed_requests == ["spain"] * 4  # one more try a minute later, which fails too
+    await service.for_point(*samples.VALENCE)  # France answers: the server works, and Spain still waits its minute
+    upstream.feeds["spain"] = atom_feed()
+    waiting = (await service.for_country("ES")).coverage[0]
+    assert waiting.status == "unavailable" and "503" in (waiting.note or "")  # its own error, though France answered since
+    sim_clock.advance(61)
+    assert (await service.for_country("ES")).coverage[0].status == "ok"
+    assert upstream.feed_requests == ["spain"] * 4 + ["france", "spain"]
+
+
+async def test_one_country_down_among_others_is_asked_once_a_minute_and_is_one_outage_at_most(
+    service: VigilanceService, upstream: Upstream, sim_clock: SimClock
+) -> None:
+    """Each answer of another country closes the circuit: the one that is down is not asked three more times for it, nor is one
+    failure counted as many."""
+    upstream.feeds["spain"] = 503
+    others = {"FR": "france", "PT": "portugal", "IT": "italy", "CH": "switzerland", "AT": "austria", "BE": "belgium"}
+    upstream.feeds.update({name: atom_feed() for name in others.values()})
+    for second in range(0, 1800, 5):
+        await service.for_country("ES")
+        if second % 20 == 0:
+            answer = await service.for_country(list(others)[second // 20 % len(others)])
+            assert answer.coverage[0].status == "ok"
+        sim_clock.advance(5)
+    assert upstream.feed_requests.count("spain") <= 3 + 30
+    assert service.meteoalarm.outages_total <= 1
+    assert service.meteoalarm.get_health().circuit_state == CircuitState.CLOSED
+
+
+async def test_a_server_that_is_down_is_asked_once_a_minute_for_each_feed(
+    service: VigilanceService, upstream: Upstream, sim_clock: SimClock
+) -> None:
+    """The circuit is open: a feed is tried once, whether or not it is the one that opened it, then left alone."""
+    for country in ("spain", "france", "italy"):
+        upstream.feeds[country] = 503
+    for _ in range(3):
+        await service.for_country("ES")
+    for _ in range(4):
+        await service.for_point(*samples.VALENCE)
+        await service.for_country("IT")
+        await service.for_country("ES")
+        sim_clock.advance(10)
+    assert Counter(upstream.feed_requests) == {"spain": 3, "france": 1, "italy": 1}
+    sim_clock.advance(21)
+    for _ in range(3):
+        await service.for_point(*samples.VALENCE)
+        await service.for_country("IT")
+        await service.for_country("ES")
+    assert Counter(upstream.feed_requests) == {"spain": 4, "france": 2, "italy": 2}
+
+
+async def test_the_health_of_meteoalarm_is_that_of_the_whole_server(
+    service: VigilanceService, upstream: Upstream, sim_clock: SimClock
+) -> None:
+    """One country down is not an outage of MeteoAlarm; every country asked down is one."""
+    upstream.feeds["spain"] = 503
+    for _ in range(4):
+        await service.for_country("ES")
+        await service.for_point(*samples.VALENCE)
+        sim_clock.advance(200)
+    assert service.meteoalarm.get_health().circuit_state == CircuitState.CLOSED
+    upstream.feeds["france"] = 503
+    for _ in range(3):
+        await service.for_point(*samples.VALENCE)
+        sim_clock.advance(200)
+    assert service.meteoalarm.get_health().circuit_state == CircuitState.OPEN

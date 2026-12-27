@@ -250,7 +250,7 @@ const VERDICT_COLOUR = { good: 'vert', possible: 'jaune', poor: 'rouge' };
 // translated from the English: its file is read only on a screen in that language, and a text it does not have is said in English.
 // `LANG_FILES`: the languages there are, with the digest of their file (scripts/card_languages.mjs writes them). `OPEN_LANGS`: those
 // a card may be shown in; the others stay hidden, in English.
-const LANG_FILES = { de: 'a7fa2efef142', es: 'cc692248611c', it: '993f11ddf3e4', nl: '4c7f41f64f52' };
+const LANG_FILES = { de: '5c6163480586', es: 'f7c961e5d674', it: '2674401a418c', nl: '7760098c2e42' };
 const OPEN_LANGS = [];
 const THOUSANDS = { fr: '&nbsp;', en: ',', de: '.', es: '&nbsp;', it: '.', nl: '.' };
 // North, east, south, west: the "O" of the French west is the east of a German or a Dutch compass.
@@ -310,7 +310,7 @@ const TEXT = {
     sf_rising: 'montante', sf_falling: 'descendante', sf_bottom_k: 'Fond', sf_b_sand: 'Sable', sf_b_rock: 'Roche', sf_b_gravel: 'Gravier', sf_b_mixed: 'Mixte', sf_b_mud: 'Vase',
     sf_survey_d: 'levé {y}', sf_survey_d_any: 'levé du fond', sf_cut_k: 'Coupe du fond', sf_calc: 'calculé', sf_cut_label: 'COUPE · LEVÉ {y}', sf_cut_label_any: 'COUPE DU FOND',
     sf_breaks_at: 'Déferle à \u2248\u00A0{m}\u00A0m', sf_breaks_line: 'La vague casse à environ {m}\u00A0m du spot, par {h}\u00A0m de fond (estimation).',
-    sf_breaks_none: 'La houle ne trouve pas assez de fond pour déferler sur ce profil.', sf_breaks_unknown: 'Hauteur de la houle inconnue : pas de déferlement estimé.',
+    sf_breaks_none: 'Aucun point de déferlement trouvé sur ce profil.', sf_breaks_unknown: 'Hauteur de la houle inconnue : pas de déferlement estimé.',
     sf_ind_k: 'Ce que dit le profil', sf_slope: 'Pente du haut de plage', sf_shore: 'Trait de côte (0 m IGN69)', sf_at_m: 'à {m}\u00A0m',
     sf_bar: 'Barre de sable', sf_bar_v: '{a}\u00A0m, crête à {d}\u00A0m', sf_bar_none: 'non repérée', sf_deep300: 'Profondeur à 300\u00A0m',
     sf_nofloor: 'Pas de levé du fond pour cette plage : la houle et le vent sont donnés, pas la coupe.',
@@ -635,7 +635,7 @@ const TEXT = {
     sf_rising: 'rising', sf_falling: 'falling', sf_bottom_k: 'Bottom', sf_b_sand: 'Sand', sf_b_rock: 'Rock', sf_b_gravel: 'Gravel', sf_b_mixed: 'Mixed', sf_b_mud: 'Mud',
     sf_survey_d: 'surveyed {y}', sf_survey_d_any: 'sea floor surveyed', sf_cut_k: 'Sea floor in section', sf_calc: 'worked out', sf_cut_label: 'SECTION · SURVEY {y}', sf_cut_label_any: 'SECTION OF THE SEA FLOOR',
     sf_breaks_at: 'Breaks at \u2248\u00A0{m}\u00A0m', sf_breaks_line: 'The wave breaks about {m}\u00A0m from the spot, in {h}\u00A0m of water (estimate).',
-    sf_breaks_none: 'The swell finds too little depth to break on this profile.', sf_breaks_unknown: 'Swell height unknown: no breaking point estimated.',
+    sf_breaks_none: 'No breaking point found on this profile.', sf_breaks_unknown: 'Swell height unknown: no breaking point estimated.',
     sf_ind_k: 'What the profile says', sf_slope: 'Slope of the upper beach', sf_shore: 'Shoreline (0 m IGN69)', sf_at_m: 'at {m}\u00A0m',
     sf_bar: 'Sand bar', sf_bar_v: '{a}\u00A0m, crest at {d}\u00A0m', sf_bar_none: 'none found', sf_deep300: 'Depth at 300\u00A0m',
     sf_nofloor: 'No survey of the sea floor for this beach: the swell and the wind are given, not the section.',
@@ -4386,17 +4386,26 @@ function kindAt(c, ts) {
   return wmoPrecip([h?.weather_code, c.point?.current?.weather_code].find(precipCode));
 }
 // The rain from now on, as one list of slots: the nowcast first, then AROME-PI by 15 minutes, then the hours; each source only
-// after the end of the one before. A slot: {from, to, wet, kind, r} (r in mm per hour, null when unknown).
+// after the end of the one before, the hours in a hole of the radar or of the quarter
+// hours. It stops at the first time nothing is known of: no one reading it says dry over an hour without data. A slot: {from, to, wet, kind, r} (r in mm per hour, null when unknown).
 function rainSlots(c) {
   const out = [];
   let end = c.now;
-  const push = (from, to, wet, kind, r) => { if (to <= end) return; out.push({ from: Math.max(from, end), to, wet, kind, r }); end = to; };
-  for (const b of nowcastBars(c)) push(b.at, b.at + b.minutes * 60, b.r > 0, null, b.noRate ? null : b.r);
+  // The API serves no hour begun before the round hour of UTC: where the time is off by half an hour (India), the hour in progress can be
+  // missing from the answer altogether, which is no hole.
+  const late = !currentHours(c).some((h) => h.time_utc <= c.now);
+  const push = (from, to, wet, kind, r) => { if (to <= end || (from > end && !(late && !out.length && from - end < 3600))) return; out.push({ from: Math.max(from, end), to, wet, kind, r }); end = to; };
+  const byHour = (until) => { for (const h of currentHours(c)) if (num(h.precipitation_mm) && h.time_utc < until) push(h.time_utc, Math.min(h.time_utc + 3600, until), h.precipitation_mm >= 0.1, wmoPrecip(h.weather_code), h.precipitation_mm); };
+  for (const b of nowcastBars(c)) {
+    if (b.at > end) byHour(b.at);
+    push(b.at, b.at + b.minutes * 60, b.r > 0, null, b.noRate ? null : b.r);
+  }
   const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
   for (const s of Array.isArray(st?.steps) ? st.steps : []) {
+    if (num(s.time_utc) && s.time_utc - m > end) byHour(s.time_utc - m);
     if (num(s.time_utc) && typeof s.precipitation === 'string') push(s.time_utc - m, s.time_utc, rainsAt(s), s.precipitation === 'none' ? null : s.precipitation, num(s.rain_mm) ? s.rain_mm * 3600 / m : null);
   }
-  for (const h of currentHours(c)) if (num(h.precipitation_mm)) push(h.time_utc, h.time_utc + 3600, h.precipitation_mm >= 0.1, wmoPrecip(h.weather_code), h.precipitation_mm);
+  byHour(Infinity);
   return out;
 }
 // The rain from now slice by slice at the finest step the answer gives, for the cases of the drawn sky ({from, to, r, kind,
@@ -4935,22 +4944,36 @@ const skyWord = (c, code, night) => (night && code === 0 ? CONDITION[c.lang]['cl
 const plain = (s) => String(s).replace(/&nbsp;/g, ' ');
 const degOf = (c, v) => `${c.deg(v)}°`;
 const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
-// The next 12 hours in one sentence: "Sec ces 12 prochaines heures.", "Sec jusqu'à 18 h, rafales fortes vers 21 h."; '' when the rain of
-// one of them is unknown (nothing is said dry without data). It reads what the tile of the home page that opens this page reads, in the
+// The next 12 hours in one sentence: "Sec ces 12 prochaines heures.", "Sec jusqu'à 18 h, rafales fortes vers 21 h."; '' when the rain is
+// unknown somewhere before the first one (nothing is said dry without data). Twelve hours from now, not from the round hour: at 10:30 it said
+// them dry up to 22:00 alone. The cases are those of the site and of the app (`tests_ha/rain-sentence.json`). It reads what the tile of the home page that opens this page reads, in the
 // same order: the storm, the radar, then the slots of `rainSlots` (the radar, AROME-PI's quarter hours, the hours), never the hours
 // alone, which would say dry under "Pluie dans environ 15 min", or rain at 16:00 where the radar sees none before 16:20.
 function nextHoursWords(c, rows) {
   const h = rows.slice(0, 12);
-  if (h.length < 12 || h.some((r) => !num(r.h?.mm))) return '';
-  const windy = h.map((r) => (r.h.gust || 0) >= 50), last = windy.lastIndexOf(true), end = h[11].t + 3600;
-  return `${comingRain(c, end)}${last < 0 ? '' : windy[0] ? c.t('day_gusts_to', { t: c.hm(h[last].t + 3600) }) : c.t('day_gusts_near', { t: c.hm(h[last].t) })}.`;
+  const windy = h.map((r) => (r.h?.gust || 0) >= 50), last = windy.lastIndexOf(true), said = comingRain(c, c.now + 12 * 3600);
+  return said && `${said}${last < 0 ? '' : windy[0] ? c.t('day_gusts_to', { t: c.hm(h[last].t + 3600) }) : c.t('day_gusts_near', { t: c.hm(h[last].t) })}.`;
 }
 function comingRain(c, end) {
   const first = nowcastFirst(c), sm = nextStorm(c), snowy = (ts) => SNOWY.includes(kindAt(c, ts));
   if (sm && sm.from < end && (sm.from <= c.now || first === null || first < 0)) return stormWords(c, sm);
   if (first > 0) return rainSaidWords(c, rainSaid(c));
   if (first === 0) return c.t(snowy(c.now) ? 'snow_now' : 'rain_now');
-  const wet = rainSlots(c).find((s) => s.wet && s.from < end);
+  let wet = null, known = c.now;
+  for (const s of rainSlots(c)) {
+    if (known >= end) break;
+    if (s.wet) { wet = s; break; }
+    known = s.to;
+  }
+  if (!wet && known < end) return '';
+  // Never dry under a sky of drizzle, rain or snow (WMO 51 and over): that sky is said. But a rain the hour has and the radar, where one is
+  // read, does not see is not, or the sentence would go against the tile; the radar can miss a drizzle or snow. An answer read over an hour ago says
+  // nothing of the weather of now: the code of the hour in progress does, and dry quarter hours, finer, go before the rain of that hour.
+  const read = c.point?.server_utc, hour = currentHours(c).find((h) => h.time_utc <= c.now && c.now < h.time_utc + 3600);
+  const old = num(read) && c.now - read > 3600, code = old ? hour?.weather_code : c.point?.current?.weather_code;
+  const missed = (first === null && !old) || !(hour?.precipitation_mm >= 0.1) || ['snow', 'drizzle'].includes(wmoPrecip(code)) || code === 56 || code === 57;
+  const falls = precipCode(code) && missed ? skyWord(c, code) : '';
+  if (falls && !(wet?.from <= c.now)) return falls;
   if (!wet) return c.t('day_dry12');
   if (wet.from > c.now) return c.t('day_dry_to', { t: c.hm(wet.from) });
   return c.t(snowy(c.now) ? 'snow_now' : num(wet.r) && wet.r < 1 ? 'day_drops' : 'rain_now'); // no radar here: the hour or the quarter hour alone
@@ -4984,7 +5007,7 @@ function dayWindWords(c, d, rows) {
   if (!num(d?.wind_max)) return '';
   const most = (...v) => { const known = v.filter(num); return known.length ? Math.max(...known) : null; };
   const wind = most(d.wind_max, ...rows.map((r) => r.h?.wind)), gust = most(d.gust_max, ...rows.map((r) => r.h?.gust));
-  return `${c.t('day_wind', { v: c.spd(wind) })}${gust !== null && Math.round(gust) > Math.round(wind) ? c.t('day_wind_gust', { v: c.spd(gust) }) : ''}.`;
+  return `${c.t('day_wind', { v: c.spd(wind) })}${gust !== null && gust > wind && c.spd(gust) !== c.spd(wind) ? c.t('day_wind_gust', { v: c.spd(gust) }) : ''}.`;
 }
 // The band of the days: its icon, its highest and its lowest; the one shown ringed in green.
 function dayBand(c, D) {
@@ -7657,12 +7680,10 @@ function marineRibbon(c, index) {
       if (high) { lastHigh = x; highEnd = left + 2 * half; } else { lastLow = x; lowEnd = left + 2 * half; }
       s += word(name(e), x, ly, fs, 700, P.texte, ` ${halo}`);
     });
-    const highs = ex.filter((e) => e.kind === 'high');
-    (Array.isArray(B?.activities?.tide?.coefficients_estimated) ? B.activities.tide.coefficients_estimated : []).forEach((k) => {
-      if (!k || !num(k.brest_high_water_utc) || !num(k.value)) return;
-      const near = highs.reduce((a, e) => (!a || Math.abs(e.time_utc - k.brest_high_water_utc) < Math.abs(a.time_utc - k.brest_high_water_utc) ? e : a), null);
-      if (!near || Math.abs(near.time_utc - k.brest_high_water_utc) > 5 * 3600) return;
-      s += word(`${c.t('coef_short')}${k.value}`, X(near.time_utc), Y(near.height_m) + 16, fs, 700, P.pluie, ` ${halo}`);
+    const coefs = Array.isArray(B?.activities?.tide?.coefficients_estimated) ? B.activities.tide.coefficients_estimated : [];
+    ex.filter((e) => e.kind === 'high').forEach((e) => {
+      const value = coefficientOf(coefs, e.time_utc);
+      if (value !== null) s += word(`${c.t('coef_short')}${value}`, X(e.time_utc), Y(e.height_m) + 16, fs, 700, P.pluie, ` ${halo}`);
     });
     if (key) s += `<text x="${w - 3}" y="${keyY}" text-anchor="end" font-size="${fs - 1}" font-weight="700" fill="${P.orange}" ${halo}>${key}</text>`;
     s += `<line x1="0" x2="${w}" y1="${sTop}" y2="${sTop}" stroke="${P.filet}"/>`;
@@ -10789,6 +10810,13 @@ function tideJourney(data, t) {
     if (high && (last || Math.abs(high.t - t) < 7 * 3600)) out.push({ id, name: TIDE_PORTS.find((p) => p.id === id).name, t: high.t });
   }
   return out;
+}
+// The coefficient of a high water at `t`: that of the high water of Brest it comes from, up to half a day before in the east of the
+// Channel, an hour and a half after at most in the south; the rule of the app (`TidePorts.coefficientOf`). The nearest one would
+// give Dunkerque, eight hours after Brest, the coefficient of the next tide (78 for 73). No beach of the Sea page is that far today.
+function coefficientOf(list, t) {
+  const from = list.filter((k) => k && num(k.brest_high_water_utc) && num(k.value) && k.brest_high_water_utc >= t - 43200 && k.brest_high_water_utc <= t + 5400);
+  return from.length ? from.reduce((a, k) => (k.brest_high_water_utc > a.brest_high_water_utc ? k : a)).value : null;
 }
 // The coefficient of the high water nearest an instant, within a day of it.
 function coefficientAt(list, t) {

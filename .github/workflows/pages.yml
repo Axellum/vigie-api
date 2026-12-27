@@ -19,6 +19,7 @@ on:
       - tools/card_in_home_assistant.py
       - .github/workflows/pages.yml
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - demo/**
       - custom_components/vigie/frontend/vigie-card.js
@@ -35,7 +36,7 @@ permissions:
 
 concurrency:
   group: pages-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # a publication is never cut short
 
 jobs:
   build:
@@ -58,6 +59,8 @@ jobs:
 
   fit:
     name: The home and Sea pages fit the card (demo, 300 to 720 px)
+    # Not on a draft: it starts when the pull request is marked ready.
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
