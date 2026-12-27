@@ -4342,14 +4342,18 @@ function kindAt(c, ts) {
   return wmoPrecip([h?.weather_code, c.point?.current?.weather_code].find(precipCode));
 }
 // The rain from now on, as one list of slots: the nowcast first, then AROME-PI by 15 minutes, then the hours; each source only
-// after the end of the one before, the hours in a hole of the quarter hours. A slot: {from, to, wet, kind, r} (r in mm per hour, null when unknown).
+// after the end of the one before, the hours in a hole of the radar or of the quarter
+// hours. It stops at the first time nothing is known of: no one reading it says dry over an hour without data. A slot: {from, to, wet, kind, r} (r in mm per hour, null when unknown).
 function rainSlots(c) {
   const out = [];
   let end = c.now;
-  const push = (from, to, wet, kind, r) => { if (to <= end) return; out.push({ from: Math.max(from, end), to, wet, kind, r }); end = to; };
-  for (const b of nowcastBars(c)) push(b.at, b.at + b.minutes * 60, b.r > 0, null, b.noRate ? null : b.r);
-  const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
+  const push = (from, to, wet, kind, r) => { if (to <= end || from > end) return; out.push({ from: Math.max(from, end), to, wet, kind, r }); end = to; };
   const byHour = (until) => { for (const h of currentHours(c)) if (num(h.precipitation_mm) && h.time_utc < until) push(h.time_utc, Math.min(h.time_utc + 3600, until), h.precipitation_mm >= 0.1, wmoPrecip(h.weather_code), h.precipitation_mm); };
+  for (const b of nowcastBars(c)) {
+    if (b.at > end) byHour(b.at);
+    push(b.at, b.at + b.minutes * 60, b.r > 0, null, b.noRate ? null : b.r);
+  }
+  const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
   for (const s of Array.isArray(st?.steps) ? st.steps : []) {
     if (num(s.time_utc) && s.time_utc - m > end) byHour(s.time_utc - m);
     if (num(s.time_utc) && typeof s.precipitation === 'string') push(s.time_utc - m, s.time_utc, rainsAt(s), s.precipitation === 'none' ? null : s.precipitation, num(s.rain_mm) ? s.rain_mm * 3600 / m : null);
@@ -4910,7 +4914,7 @@ function comingRain(c, end) {
   if (first === 0) return c.t(snowy(c.now) ? 'snow_now' : 'rain_now');
   let wet = null, known = c.now;
   for (const s of rainSlots(c)) {
-    if (s.from > known || known >= end) break;
+    if (known >= end) break;
     if (s.wet) { wet = s; break; }
     known = s.to;
   }

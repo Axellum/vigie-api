@@ -211,6 +211,15 @@ def test_the_sentence_of_today_agrees_with_the_tile_that_opens_it(
     assert sentence(out) == words and tile in text(out["home"])
 
 
+def test_nothing_on_the_page_says_dry_over_an_hour_not_known() -> None:
+    """The sentence was silent while the rain tile said dry until the next day over the same missing hour."""
+    point = answer(rain_nowcast=nowcast())
+    point["hourly"][4]["precipitation_mm"] = None  # 19 h
+    out = day(point)
+    assert not sentence(out).startswith("Sec")
+    assert "Sec jusqu’à 19 h" in text(out["home"])
+
+
 def test_the_kind_of_the_quarter_hours_wins_over_the_code_of_the_hour() -> None:
     for kind, code, words in (("snow", 61, "Il neige"), ("rain", 73, "Il pleut")):
         out = day(rain(answer(rain_nowcast=nowcast({0: 2.0}), short_term=quarters({0: 0.4}, kind)), 0, {15: 1.0}, code=code))
