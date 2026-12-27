@@ -316,3 +316,18 @@ def test_a_station_whose_altitudes_nobody_gives_says_how_to_give_them() -> None:
     assert "Le domaine skiable choisi n’est plus à moins de 30 km de cette position" in words
     # Before the answer: the station's name and "loading", no altitude.
     assert "Chargement" in text(render(None, stations=[{"name": "coterets", "latitude": 42.889, "longitude": -0.114}])["page"])
+
+
+def test_a_dry_day_at_the_top_ends_where_rain_is_likely() -> None:
+    """No amount in the 24 hours, and yet one chance in two or more in one of them (the rule of the sentence of the next twelve hours)."""
+
+    def said(chances: dict[int, int]) -> str:
+        data = station()
+        for spot in (data["top"], data["base"]):
+            for h in spot["hourly"]:
+                h["precipitation_mm"], h["precipitation_probability_pct"] = 0.0, chances.get(h["time_utc"] // 3600 - EVENING // 3600)
+        return text(render(data)["page"])
+
+    assert "Sec pour 24 h" in said({}) and "Sec pour 24 h" in said({3: 49})
+    assert "Sec jusqu’à 0 h" in said({3: 77}) and "Sec pour 24 h" not in said({3: 77})
+    assert "Chance de pluie 90 %" in said({0: 90})

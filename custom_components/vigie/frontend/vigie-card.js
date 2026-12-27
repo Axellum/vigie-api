@@ -250,7 +250,7 @@ const VERDICT_COLOUR = { good: 'vert', possible: 'jaune', poor: 'rouge' };
 // translated from the English: its file is read only on a screen in that language, and a text it does not have is said in English.
 // `LANG_FILES`: the languages there are, with the digest of their file (scripts/card_languages.mjs writes them). `OPEN_LANGS`: those
 // a card may be shown in; the others stay hidden, in English.
-const LANG_FILES = { de: '7ee54bb33a8a', es: 'ab126253ba45', it: 'd2f83665a281', nl: '1c70896bcd34' };
+const LANG_FILES = { de: '5b0227df13d7', es: 'c39d240ec74e', it: 'f30726d4f9c8', nl: '5f509c2418e7' };
 const OPEN_LANGS = [];
 const THOUSANDS = { fr: '&nbsp;', en: ',', de: '.', es: '&nbsp;', it: '.', nl: '.' };
 // North, east, south, west: the "O" of the French west is the east of a German or a Dutch compass.
@@ -292,6 +292,8 @@ function langOf(hass, again) {
 const TEXT = {
   fr: {
     at_port: 'à {name}',
+    day_dry_likely: 'Sec jusqu\u2019à {t}, puis pluie possible ({p})', day_likely_now: 'Pluie possible ({p})', day_likely_to: 'Pluie possible ({p}) jusqu\u2019à {t}',
+    day_likely12: 'Pluie possible ({p}) ces 12 prochaines heures', day_at_most: '{p} au plus', day_then_rain: ', pluie vers {t}', day_then_snow: ', neige vers {t}',
     day_dry12: 'Sec ces 12 prochaines heures', day_drops: 'Quelques gouttes', day_dry_to: 'Sec jusqu\u2019à {t}', day_gusts_to: ', rafales fortes jusqu\u2019à {t}', day_gusts_near: ', rafales fortes vers {t}',
     day_dry: 'Sec toute la journée', day_showers: 'Averses', day_all: 'toute la journée', day_on_off: 'par moments', day_from_to: 'de {a} à {b}', day_between: 'entre {a} et {b}', day_midnight: 'minuit',
     day_range: 'de {a} à {b}', day_gust_peak: ', rafales à {v}&nbsp;km/h vers {t}', day_wind: 'Vent du jour : {v}&nbsp;km/h', day_wind_gust: ', rafales {v}', day_too_far: 'Pas d\u2019heure par heure si loin.',
@@ -618,6 +620,8 @@ const TEXT = {
   },
   en: {
     at_port: 'at {name}',
+    day_dry_likely: 'Dry until {t}, then rain possible ({p})', day_likely_now: 'Rain possible ({p})', day_likely_to: 'Rain possible ({p}) until {t}',
+    day_likely12: 'Rain possible ({p}) for the next 12 hours', day_at_most: 'up to {p}', day_then_rain: ', rain around {t}', day_then_snow: ', snow around {t}',
     day_dry12: 'Dry for the next 12 hours', day_drops: 'A few drops', day_dry_to: 'Dry until {t}', day_gusts_to: ', strong gusts until {t}', day_gusts_near: ', strong gusts around {t}',
     day_dry: 'Dry all day', day_showers: 'Showers', day_all: 'all day', day_on_off: 'on and off', day_from_to: 'from {a} to {b}', day_between: 'between {a} and {b}', day_midnight: 'midnight',
     day_range: 'from {a} to {b}', day_gust_peak: ', gusts of {v}&nbsp;km/h around {t}', day_wind: 'Wind of the day: {v}&nbsp;km/h', day_wind_gust: ', gusts {v}', day_too_far: 'No hour by hour this far ahead.',
@@ -4999,19 +5003,45 @@ function comingRain(c, end) {
   const missed = (first === null && !old) || !(hour?.precipitation_mm >= 0.1) || ['snow', 'drizzle'].includes(wmoPrecip(code)) || code === 56 || code === 57;
   const falls = precipCode(code) && missed ? skyWord(c, code) : '';
   if (falls && !(wet?.from <= c.now)) return falls;
-  if (!wet) return c.t('day_dry12');
-  if (wet.from > c.now) return c.t('day_dry_to', { t: c.hm(wet.from) });
+  if (!wet || wet.from > c.now) return dryWords(c, wet, end);
   return c.t(snowy(c.now) ? 'snow_now' : num(wet.r) && wet.r < 1 ? 'day_drops' : 'rain_now'); // no radar here: the hour or the quarter hour alone
+}
+// The first hours in a row, of a time said dry from `from` to `to`, where rain is likelier than not: {from, to, pct}, their highest
+// chance; null for none. The amount and the chance come from different models (Chamonix, 2026-12-27: 0 mm and 77 % at 9:00). The
+// website and the app cut a dry spell there too.
+function likelyRain(hours, from, to) {
+  let run = null;
+  for (const h of hours) {
+    const a = Math.max(h.time_utc, from), b = Math.min(h.time_utc + 3600, to), p = h.precipitation_probability_pct;
+    if (b <= a) continue;
+    const likely = num(p) && p >= LIKELY_PCT;
+    if (run && (!likely || a > run.to)) break;
+    if (likely) run = { from: run ? run.from : a, to: b, pct: Math.max(run ? run.pct : 0, p) };
+  }
+  return run;
+}
+// The dry spell from now to `wet`, the first rain with an amount, or to `end`: "Sec jusqu'à 17 h, puis pluie possible (55 %), pluie vers
+// 18 h". The hour the radar sees dry is left to it.
+function dryWords(c, wet, end) {
+  const seen = nowcastBars(c).at(-1), until = wet ? wet.from : null;
+  const l = likelyRain(currentHours(c), Math.max(c.now, seen ? seen.at + seen.minutes * 60 : 0), until ?? end);
+  if (!l) return wet ? c.t('day_dry_to', { t: c.hm(until) }) : c.t('day_dry12');
+  const pct = `${c.fmt(l.pct)}&nbsp;%`, p = l.to - l.from > 3600 ? c.t('day_at_most', { p: pct }) : pct;
+  const head = l.from > c.now ? c.t('day_dry_likely', { t: c.hm(l.from), p }) : l.to === until ? c.t('day_likely_now', { p })
+    : l.to >= end ? c.t('day_likely12', { p }) : c.t('day_likely_to', { p, t: c.hm(l.to) });
+  return wet ? `${head}${c.t(SNOWY.includes(kindAt(c, until)) ? 'day_then_snow' : 'day_then_rain', { t: c.hm(until) })}` : head;
 }
 // A whole day in one sentence, from the hours its ribbon draws: "Sec toute la journée, de 7° à 12°.", "Pluie de 14 h à 18 h, 4 mm, de 7° à
 // 12°.", "Averses entre 9 h et 18 h..." when it stops and starts, then the strong gusts. '' when the rain or the temperature of one of
 // the hours is unknown: nothing is claimed of a day read in part. Without an amount, a day likelier wet than dry says its chance;
-// `d` given with rain or snow that wets none of its hours says its sky and amount, or its snow, never "dry" beside its drops.
+// `d` given with rain or snow that wets none of its hours says its sky and amount, or its snow, never "dry" beside its drops; given
+// with snow, freezing rain or a storm, it says so even without an amount: it is drawn with it.
 function wholeDayWords(c, rows, d) {
   if (rows.some((r) => !num(r.h?.mm) || !num(r.h?.temp))) return '';
   const wet = rows.flatMap((r, i) => (r.h.mm >= 0.1 ? [i] : [])), n = rows.length, chance = d?.rain_probability_pct;
   let sky = dayRain(0, chance) === 'dry' ? c.t('day_dry') : `${c.t('day_rain_chance')} ${c.fmt(chance)}&nbsp;%`;
-  if (!wet.length && dayFalls(d)) {
+  const kept = dayRain(0, chance) === 'dry' && (SNOW_CODES.has(d?.code) || [56, 57, 66, 67].includes(d?.code) || d?.code >= 95);
+  if (!wet.length && (kept || dayFalls(d))) {
     const snows = d.snowfall_cm > 0 && !(d.code >= 51); // a trace of snow never hides freezing rain, rain or a storm
     if (!snows && !num(d.code)) return '';
     sky = snows ? c.t('kind_snow') : `${capital(skyWord(c, d.code))}${wetDay(d.rain_mm) && !SNOW_CODES.has(d.code) ? `, ${c.fmt(d.rain_mm)}&nbsp;mm` : ''}`;
@@ -5962,7 +5992,10 @@ function mountainSentence(c, top, base) {
       const low = hoursFrom(c, base).find((h) => h.time_utc === wet.time_utc && num(h.temp_c));
       const key = snowAt(wet) ? (!low ? 'mtn_snow' : snowAt(low) ? 'mtn_snow_down' : 'mtn_snow_top') : low ? 'mtn_rain' : 'mtn_rain_only';
       parts.push(c.t(key, { w: when }));
-    } else parts.push(c.t('mtn_dry'));
+    } else {
+      const l = likelyRain(hours, c.now, hours.at(-1).time_utc + 3600);
+      parts.push(!l ? c.t('mtn_dry') : l.from > c.now ? c.t('day_dry_to', { t: c.hm(l.from) }) : `${c.t('day_rain_chance')} ${c.fmt(l.pct)}&nbsp;%`);
+    }
   }
   const today = c.dayKey(c.now);
   const days = (Array.isArray(top?.daily) ? top.daily : []).filter((d) => d && typeof d.date === 'string' && d.date >= today).slice(0, 7);
