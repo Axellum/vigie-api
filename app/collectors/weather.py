@@ -309,11 +309,14 @@ def sky_hourly_of(bundle: Optional[Mapping[str, Any]], reference_utc: int) -> Op
     instant), its radiation the mean over that hour. The parser already reads Open-Meteo's radiation one hour later, where it
     gives the mean of the hour before (``PRECEDING_HOUR_VARIABLES``; seen on 2026-12-01 in Biarritz: 6 W/m2 at 18:00 with the
     sun set at 17:30, 12 at 09:00 with the sun up at 08:20), so nothing is shifted here. ``None`` when no step from the hour in
-    progress has a value."""
+    progress has a value.
+
+    ``sky_light`` of the bundle (W/m2 by the start of the hour) takes the place of the radiation of an hour: the sky Meteosat sees (ADR 0134)."""
     if not bundle:
         return None
+    light: Mapping[int, float] = bundle.get("sky_light") or {}
     own: dict[int, tuple[Any, ...]] = {
-        p.time_utc: _sky_values(p)
+        p.time_utc: (*_sky_values(p)[:3], light.get(p.time_utc, p.shortwave_wm2))
         for p in bundle.get("hourly_all") or []
         if isinstance(p, HourlyWeatherPoint) and any(v is not None for v in _sky_values(p))
     }

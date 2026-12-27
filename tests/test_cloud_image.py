@@ -437,6 +437,84 @@ async def test_eumetsat_is_not_named_for_hours_the_answer_does_not_give(service:
     assert named(later, 2) and not named({**later, "hourly_all": [hour(0, None, 3), hour(1, None, 3), hour(2, 100, 3)]}, 2)
 
 
+# ------------------------------------------------------------------------------------------------ the light of the drawn sky
+
+
+def lit(ahead: int, cover: Optional[int], wm2: Optional[float], code: int = 3, mm: float = 0.0) -> HourlyWeatherPoint:
+    return hour(ahead, cover, code, mm).model_copy(update={"shortwave_wm2": wm2})
+
+
+def test_a_clear_sky_gives_the_light_of_the_sun_of_the_day() -> None:
+    noon = 1782043200  # 2026-06-21 12:00 UTC
+    assert ci.clear_sky_wm2(*PARIS, noon) == pytest.approx(925, abs=15)
+    assert ci.clear_sky_wm2(*PARIS, noon - 12 * HOUR) == 0.0
+    assert ci.clear_sky_wm2(*PARIS, noon + 183 * 24 * HOUR) == pytest.approx(255, abs=20)  # in December
+    assert ci.clear_sky_wm2(0.0, -120.0, noon) == 0.0  # by night there
+
+
+def test_clouds_that_are_added_take_the_light_away_and_fade_with_the_image() -> None:
+    clear = [ci.clear_sky_wm2(*PARIS, FIRST + HOUR * h) for h in range(6)]
+    light = ci.light_with(*PARIS, [lit(h, 0, clear[h]) for h in range(6)], 100.0, FIRST)
+    parts = [light.get(FIRST + HOUR * h, clear[h]) / clear[h] for h in range(3)]
+    assert parts == pytest.approx([1 - 0.6 * 0.9, 1 - 0.6 * 0.725, 1 - 0.6 * 0.5], abs=0.01)
+    assert all(time_utc < FIRST + 4 * HOUR for time_utc in light)
+
+
+def test_a_sky_that_is_cleared_gets_the_light_of_a_clear_one() -> None:
+    clear = ci.clear_sky_wm2(*PARIS, FIRST)
+    light = ci.light_with(*PARIS, [lit(0, 100, 0.2 * clear), lit(1, 100, 0.2 * clear)], 0.0, FIRST)
+    assert light[FIRST] / clear == pytest.approx(0.9 + 0.1 * 0.2, abs=0.01)
+
+
+def test_the_light_never_goes_up_where_the_image_has_the_clouds_of_the_forecast() -> None:
+    clear = ci.clear_sky_wm2(*PARIS, FIRST)
+    assert ci.light_with(*PARIS, [lit(0, 100, 0.1 * clear), lit(1, 100, 0.1 * clear)], 100.0, FIRST) == {}  # a thick cloud stays dark
+    assert ci.light_with(*PARIS, [lit(0, 100, clear), lit(1, 100, clear)], 100.0, FIRST)[FIRST] < 0.5 * clear
+
+
+def test_the_light_is_left_alone_where_the_clouds_are() -> None:
+    assert ci.light_with(*PARIS, [lit(0, 0, None), lit(1, 0, None)], 100.0, FIRST) == {}  # not known stays not known
+    assert set(ci.light_with(*PARIS, [lit(0, 0, 300.0), lit(1, 0, 300.0, 61, 1.0), lit(2, 0, 300.0)], 100.0, FIRST)) == {FIRST}  # the rain, and the hour after it
+    assert ci.light_with(*PARIS, [lit(0, 0, 0.0), lit(1, 0, 0.0)], 100.0, MIDNIGHT) == {}
+
+
+async def test_only_the_series_of_the_drawn_sky_has_the_light_of_the_image(service: AggregatorService, monkeypatch: pytest.MonkeyPatch) -> None:
+    real = service.fetch_weather_with_fallback
+
+    async def sunny(*args: Any, **more: Any) -> Any:
+        bundle, fallback = await real(*args, **more)
+        if bundle.get("hourly_all"):
+            update = {"weather_code": 0, "cloud_cover_pct": 0, "cloud_low_pct": 0, "shortwave_wm2": 300.0}
+            bundle = {**bundle, "hourly_all": [h.model_copy(update=update) for h in bundle["hourly_all"]]}
+        return {**bundle, "current": bundle["current"].model_copy(update={"weather_code": 0})}, fallback
+
+    monkeypatch.setattr(service, "fetch_weather_with_fallback", sunny)
+
+    async def read() -> tuple[Any, Any]:
+        full = await service.build_point_response(*PARIS, device_type=DeviceType.WEB, compact=False)
+        return full, await service.build_points_response([PARIS], elevations=[50])
+
+    before, before_places = await read()
+    service.cloud_image = Held(mask(1.0), seen(20000))
+    after, after_places = await read()
+    assert after.current.weather_code == 3 and after.sky_hourly.cloud_mid_pct[0] == 100
+    was, now = before.sky_hourly.shortwave_wm2, after.sky_hourly.shortwave_wm2
+    assert was[:6] == [300] * 6 and now[0] < 240 and all(v < 300 for v in now[:3]) and now[5:] == was[5:]
+    for name in ("shortwave_wm2", "uv_index"):
+        assert [getattr(h, name) for h in after.hourly] == [getattr(h, name) for h in before.hourly]
+    assert [h.shortwave_wm2 for h in after_places.places[0].hourly] == [h.shortwave_wm2 for h in before_places.places[0].hourly]
+    assert after.daily == before.daily
+
+
+async def test_eumetsat_is_named_for_the_light_alone(service: AggregatorService) -> None:
+    bundle: dict[str, Any] = {"hourly_all": [lit(h, 100, 900.0) for h in range(4)], "attribution": "a"}
+    sky = CurrentWeather(weather_code=3)
+    service.cloud_image = Held(mask(1.0), seen(20000))
+    out, now = service._with_cloud_image(*PARIS, NOW, bundle, sky, DRY_STEPS, DRY)
+    assert now is sky and out["hourly_all"] == bundle["hourly_all"] and FIRST in out["sky_light"] and "EUMETSAT" in out["attribution"]
+    assert "sky_light" not in bundle and service._with_cloud_image(*PARIS, NOW, bundle, sky, DRY_STEPS, DRY, 24)[0] is bundle  # `/v1/points` has no drawn sky
+
+
 # ------------------------------------------------------------------------------------------------ the shadow, and the switches
 
 

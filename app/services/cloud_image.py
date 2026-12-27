@@ -6,12 +6,15 @@ Off unless ``VIGIE_CLOUD_IMAGE`` is ``1`` / ``true`` / ``yes`` / ``on``. **One i
 What is served now stays, to the last digit, when the image is missing or older than ``MAX_AGE_S``, when the radar cannot be read, when it rains or
 rain is announced within the hour, where the nearest station sees less than 5 km (the image takes mist for a cloud, or misses it), where the image
 would clear, by night, a sky the forecast says overcast (``night_keeps_overcast``), and for each hour with rain, snow, thunderstorm or fog.
+
+The light follows the clouds in the series the drawn sky reads, ``sky_hourly`` (``light_with``), and nowhere else.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from datetime import datetime, timezone
 from typing import Optional
 
 import numpy as np
@@ -35,6 +38,7 @@ from app.services import measured_fog
 from app.services.aurora_method import sun_and_moon
 from app.services.rain_now import RainNow
 from app.services.read_ahead import ReadAhead
+from app.services.terrain_horizon import solar_position_utc
 
 ENV_FLAG = "VIGIE_CLOUD_IMAGE"
 HOUR_S = 3600
@@ -55,6 +59,8 @@ KM_PER_DEGREE = 111.2
 OVERCAST_PCT = 80
 #: The WMO codes of a sky without rain nor fog, from clear to overcast: the only ones the image can change.
 SKY_CODES = frozenset({0, 1, 2, 3})
+#: The part of a clear sky's light a covered one takes away, and how it grows with the cover: learned from the radiation measured on 20 days of 2026.
+LIGHT_LOST, LIGHT_POWER = 0.6, 2.0
 
 
 def sky_code(cover_pct: float) -> int:
@@ -115,27 +121,63 @@ def _levels(hour: HourlyWeatherPoint, cover: int) -> dict[str, Optional[int]]:
     return {name: min(level, cover) for name, level in levels.items()}
 
 
-def hours_with(hours: Sequence[HourlyWeatherPoint], share: float, now_s: float) -> list[HourlyWeatherPoint]:
-    """The hours with the image in those from the one in progress to four hours ahead.
-
-    The cover of an hour is the one at its start, its code the one of the sky at its end (``HourlyWeatherPoint``): the code follows the cover of the next
-    hour. A cover is left alone beside an hour of rain or fog. The image does not say at which level a cloud is: see ``_levels``."""
-    out = list(hours)
+def _taken(hours: Sequence[HourlyWeatherPoint], now_s: float) -> Iterator[tuple[int, Optional[int], float]]:
+    """The hours whose cover takes the image in, from the one in progress to four hours ahead: their index, the one of the hour before (``None`` for the
+    hour in progress) and the weight of the image at their start."""
     index = {hour.time_utc: i for i, hour in enumerate(hours)}
     first = int(now_s // HOUR_S) * HOUR_S
     for time_utc in range(first, first + 5 * HOUR_S, HOUR_S):
         i, weight = index.get(time_utc), weight_at(max(0.0, time_utc - now_s))
         if i is None or not weight:
             continue
-        hour, before = hours[i], index.get(time_utc - HOUR_S)
+        before = index.get(time_utc - HOUR_S)
         # What an hour already over held says nothing of the sky of now.
-        if hour.cloud_cover_pct is None or not _dry(hour) or (time_utc > first and (before is None or not _dry(hours[before]))):
+        if hours[i].cloud_cover_pct is None or not _dry(hours[i]) or (time_utc > first and (before is None or not _dry(hours[before]))):
             continue
-        cover = round(weight * share + (1 - weight) * hour.cloud_cover_pct)
+        yield i, before if time_utc > first else None, weight
+
+
+def hours_with(hours: Sequence[HourlyWeatherPoint], share: float, now_s: float) -> list[HourlyWeatherPoint]:
+    """The hours with the image in those from the one in progress to four hours ahead.
+
+    The cover of an hour is the one at its start, its code the one of the sky at its end (``HourlyWeatherPoint``): the code follows the cover of the next
+    hour. A cover is left alone beside an hour of rain or fog. The image does not say at which level a cloud is: see ``_levels``."""
+    out = list(hours)
+    for i, before, weight in _taken(hours, now_s):
+        hour = hours[i]
+        cover = round(weight * share + (1 - weight) * (hour.cloud_cover_pct or 0))
         if cover != hour.cloud_cover_pct:
             out[i] = out[i].model_copy(update={"cloud_cover_pct": cover, **_levels(hour, cover)})
-        if before is not None and time_utc > first:
+        if before is not None:
             out[before] = out[before].model_copy(update={"weather_code": sky_code(cover)})
+    return out
+
+
+def clear_sky_wm2(lat: float, lon: float, time_utc: int) -> float:
+    """The mean radiation of a clear sky on a horizontal surface over the hour that starts at ``time_utc`` (W/m2), by Haurwitz's formula."""
+    day = datetime.fromtimestamp(time_utc, tz=timezone.utc)
+    height, _ = solar_position_utc(lat, lon, day.timetuple().tm_yday, day.hour * 60 + np.arange(5.0, 60.0, 10.0))
+    up = np.maximum(np.sin(np.radians(height)), 0.0)
+    return float(np.mean(1098.0 * up * np.exp(-0.057 / np.maximum(up, 1e-3))))
+
+
+def light_with(lat: float, lon: float, hours: Sequence[HourlyWeatherPoint], share: float, now_s: float) -> dict[int, float]:
+    """The solar radiation (W/m2) of the drawn sky for the hours the image is in, by their start: the hours of ``hours_with``, the forecast's fading in with
+    the same weights. Where the image has at least the clouds of the forecast the light never goes up: the image does not say how thick a cloud is."""
+    out: dict[int, float] = {}
+    for i, _, start in _taken(hours, now_s):
+        hour = hours[i]
+        clear = clear_sky_wm2(lat, lon, hour.time_utc)
+        if hour.shortwave_wm2 is None or not clear:
+            continue
+        weight = (start + weight_at(max(0.0, hour.time_utc + HOUR_S - now_s))) / 2
+        light = weight * clear * (1 - LIGHT_LOST * (share / 100) ** LIGHT_POWER) + (1 - weight) * hour.shortwave_wm2
+        end = hours[i + 1].cloud_cover_pct if i + 1 < len(hours) else None
+        cover = hour.cloud_cover_pct or 0
+        if share >= (cover if end is None else (cover + end) / 2):
+            light = min(light, hour.shortwave_wm2)
+        if round(light) != round(hour.shortwave_wm2):
+            out[hour.time_utc] = round(light, 1)
     return out
 
 

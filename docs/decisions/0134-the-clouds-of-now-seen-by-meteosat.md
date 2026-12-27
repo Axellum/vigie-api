@@ -51,6 +51,18 @@ classes, those of the icons (under 20 %, 20 to 79 %, 80 % and more).
 
   The gain now is 1.4 points (95 % interval by days 0.5 to 2.4); at 1, 2 and 3 hours the error goes from 19.5 to 18.1, 21.0 to 19.7 and 22.3 to 21.6. The rule was written after seeing these very days: the shadow has to confirm it.
 
+- **The light under these clouds** (point 11; worked out on 2026-12-27, once the image was in service). The radiation is measured at 74 stations of Météo-France that this archive of AROME's forecast of the day before also has:
+  a formula learned on the hours of the 20 days, then compared on the 40 others, at 7, 10, 13 and 16 h UTC with the sun up, 7,603 pairs for the hour that starts now. "Part" is the light over that of a clear sky, from 0 to 1.
+
+| Light of the hour, forecast then corrected | Pairs | Error of the part | Error, W/m2 | Part told | Part measured |
+|---|---:|---:|---:|---:|---:|
+| All | 7,603 | 0.209 then 0.145 | 105 then 48 | | |
+| The image adds clouds: 80 % or more, under 50 % in the forecast | 347 | 0.483 then 0.233 | | 1.00 then 0.51 | 0.51 |
+| The image clears an overcast sky: under 20 % | 471 | 0.132 then 0.106 | | 0.87 then 0.99 | 0.89 |
+
+  The error of the part falls by 0.064 (95 % interval by days 0.048 to 0.082) now, 0.050 in 1 hour, 0.031 in 2 hours and 0.008 in 3 hours. The code itself, played again on the same pairs, gives 0.217 then 0.150 and 105 then 49 W/m2. Most of it comes from the forecast, which tells some 40 % more light than is measured, under a clear sky too. Scaling the forecast by the
+  change of cover was tried: it does less well now, and worse than nothing from 1 hour on. That the light never goes up where the image has at least the clouds of the forecast was added after a first look at the 40 days: without it, the darkest skies of the forecast were made too bright.
+
 - In mist (the nearest other station sees less than 5 km) the image does worse than the forecast: 18.4 points against 14.3, on 529 pairs.
 - AROME-PI was tried too: it does better than the forecast served, but not better than ICON with its limits set again, and stops at 5 hours.
 
@@ -82,6 +94,9 @@ The forecast compared is ARPEGE, read as it was published then. The stations are
 10. **By night the image does not clear an overcast sky**: with the sun under the horizon, where the hour in progress of the forecast has 80 % of clouds or more (or, without an hour, where the weather of now is overcast) and the image
    less than 80 %, the answer stays the forecast's, for the four hours. The image still adds the clouds the forecast lacks. The sky of such a place can change at once, at sunset, at sunrise, and
    at a round hour of the night when the forecast goes over or under 80 %. The shadow does not see that: it compares the hours of one answer.
+11. **The light of the drawn sky follows the clouds** (`shortwave_wm2` of `sky_hourly`, in the full answer): for the hours the image is in, that of a clear sky (Haurwitz's formula) less 60 % of the square of the cover the image sees, mixed with the
+   forecast's by the same weights, and never above the forecast's where the image has at least its clouds: an image does not say how thick a cloud is. **`shortwave_wm2` of `hourly` and of `/v1/points`, `uv_index` and `sunshine_h` stay the forecast's**, for what reads them:
+   the sun on ski runs and on hikes, and the chart of the radiation on the site. Nothing in this repository works from the radiation: neither the snow nor the learned temperatures.
 
 ## How it will be judged, written before the first file
 
@@ -100,8 +115,9 @@ Point 10 is judged on its own: `kept_overcast` says where it held the image back
 
 - Load, measured on a PC: 9 ms to read an image, in a thread; 150 KB held; about 0.25 ms for a place. The shadow asks the gateway 3 requests an hour (72 a day).
 - A place at the edge of a shower, or an hour before rain, keeps the clouds of the forecast.
-- The card was drawn on made up answers, by day, in two of its styles: the clouds drawn follow the icon, both when the image adds a cover and when it clears it. **The light
-  (`shortwave_wm2`, and `sunshine_h` of the day) stays that of the forecast**: the gold of an hour's head, the dotted curve of the light and, in the drawn sky, the blue or the grey behind the clouds can disagree with the icon for up to four hours.
+- The card was drawn on made up answers, by day, in two of its styles: the clouds drawn follow the icon, both when the image adds a cover and when it clears it.
+  Until point 11, the gold of an hour's head, the dotted curve of the light and the blue or the grey behind the clouds of the drawn sky could disagree with the icon.
+- **Two radiations in one answer**: for up to five hours, `sky_hourly` and `hourly` can differ. The clients that draw the sky (the card, the Android app, Méridien) read `sky_hourly` first.
 - **Mist is only seen where there is a station.** Some 157 stations give the visibility: over most of the country none is within 20 km, and the image is used there without this check. A station that is silent is not told from one that is not there. The shadow judges this check badly, few of its stations having a neighbour that near.
 - Between two readings of a place, the Home Assistant integration reads the radar alone: for some ten minutes it can keep the sky of the image beside a shower nearby.
 - When on, the visibility of the stations is read all the time (up to 240 requests a day), where it was read only for a visitor.

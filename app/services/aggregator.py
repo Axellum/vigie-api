@@ -307,6 +307,7 @@ from app.services.cloud_image import (
     dry_now,
     hours_with,
     is_sky,
+    light_with,
     night_keeps_overcast,
 )
 from app.services.earthquakes import build_earthquakes, ids_within, is_felt_only
@@ -3486,10 +3487,12 @@ class AggregatorService:
         end = math.inf if hours_served is None else (now_s // 3600 + hours_served) * 3600
         seen = [new if old.time_utc < end else old for old, new in zip(hours, hours_with(hours, share, now_s), strict=True)]
         sky = current_with(current, share) if current is not None else None
-        if seen == hours and sky is current:
+        # The light of the drawn sky (`sky_hourly`), which only the full answer has. That of `hourly` and of `/v1/points` stays the forecast's.
+        light = light_with(lat, lon, hours, share, now_s) if hours_served is None else {}
+        if seen == hours and sky is current and not light:
             return bundle, current
         credit = merge_credits(bundle.get("attribution"), credit_text("eumetsat_cloud_mask"))
-        return {**bundle, "hourly_all": seen, "attribution": credit}, sky
+        return {**bundle, "hourly_all": seen, "attribution": credit, **({"sky_light": light} if light else {})}, sky
 
     def _get_points_semaphore(self) -> asyncio.Semaphore:
         """Shared concurrency cap across concurrent ``/v1/points`` requests on the current event loop."""
