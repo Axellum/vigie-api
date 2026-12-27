@@ -94,3 +94,25 @@ The review of #428 (read against the REFMAR records of 14 to 21 December and aga
 
 - **FES2022b**: [AVISO License Agreement, Issue 20, August 2026](https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf). Section 2.1: reproduce and share the material "in whole or in part" and adapted material, for any purpose, commercial included. Section 3.1: credit, citation, link to the licence, mention of the changes. Section 3.2: the only restriction is on sharing the *original, unmodified* material "through any operational platform intended for onward mass distribution" without CNES; it does not restrict adapted material. Section 3.3 and annex A: the non-commercial note concerns the *currents* of FES, not its heights. `tides-fes2022b.npz` keeps ring cells, 34 constituents, rounded to the millimetre and delta-encoded: it is adapted material, and its credit says so ("rounded by Vigie"). Public in the repository: allowed under these conditions; the link to the licence is in `app/data/README.md` and `sources.d/fes2022b.md`.
 - **REFMAR**: the metadata records of the SHOM give the Licence Ouverte 2.0 (Etalab), citation "REFMAR" with the DOI of the network (`10.17183/REFMAR#RONIM`, `#PARTENAIRES`), for the RONIM gauges and the partner gauges alike. Of the 64 bundled stations, 22 carry a name of Vigicrues, HAROPA or a port: the record of the partners says the same licence and no other term; the licence of the partners themselves, beyond that record, is not verified.
+
+## Amendment of 2026-12-27: a gauge does not apply in another water
+
+The radius of a gauge is a distance in a straight line. It crossed Cap Sizun (Audierne told the tide of the bay of Douarnenez), the island of
+Oleron (La Cotiniere, on the ocean side, told the tide of the inner side) and the spit of La Tremblade (the gauge inside the Seudre told the
+tide of the ocean beaches).
+
+**Rule** (`OTHER_WATER_SHARE`, `harmonic_station_for`): a gauge applies at a place only if FES2022b's tide there is within 15 % of FES2022b's
+tide at the gauge (the norm of the difference of the constants over the norm of the gauge's cell). The next gauge that covers the place and
+passes is taken, else the model.
+
+**What the limit rests on**: each of the gauges of 2 km of radius or more was taken for the tide of every other one within 45 km, and the
+model with it. Of the 22 pairs past 15 %, the model is closer to the tide of the gauge itself in 20; the two others are Brest and Le Conquet, each for
+the other, where the model is not as good. The limit was chosen on these same pairs: it was not checked on others,
+and they are 19 to 42 km apart where a gauge applies within 15. The limit is a line: at Saint-Jean-de-Monts one beach keeps the gauge at 14.9 %
+and the next, 800 m away, takes the model at 15.1 %. There is no gauge in the
+bay of Douarnenez, so there it rests on the rule and not on a measure.
+
+**What it changes**: 45 beaches of the 1,004 a gauge covered. 41 take the model and four another gauge. At the worst moment of a month their
+tide moves by 0.6 m at the median and 1.0 m at most. Their high water typically moves by 12 minutes (the median of the beaches), and a single
+one by up to about 55 minutes. The least certain are the eight beaches of Fromentine, where the gap between the model and the gauge is only
+1.4 times the model's own error at the gauge.
