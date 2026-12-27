@@ -161,6 +161,17 @@ def test_the_beach_page_gives_the_sea_the_air_the_sand_and_what_comes() -> None:
     assert page.count("<svg") >= 4
 
 
+def test_the_beach_page_says_the_chance_where_it_is_likelier_wet_than_dry() -> None:
+    answer = beach()
+    for hour in answer["weather"]["hourly"]:
+        hour.update(precipitation_mm=0.0, precipitation_probability_pct=98)
+    for day in answer["weather"]["daily"]:
+        day.update(rain_mm=0.4, rain_probability_pct=97)
+    words = text(render(answer)["plage"]).replace("\u00a0", " ")
+    assert "Chance de pluie 98 % cette heure" in words and words.count("97 %") >= 4
+    assert not re.search(r"\b[Ss]ec\b", words)
+
+
 def test_in_english_and_wide() -> None:
     out = render(beach(), lang="en", width=1144)
     surf, plage = text(out["surf"]), text(out["plage"])
