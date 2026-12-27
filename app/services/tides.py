@@ -628,14 +628,46 @@ def harmonic_stations(path: Path = HARMONICS_FILE) -> tuple[HarmonicStation, ...
     return tuple(stations)
 
 
+# A gauge tells the tide of its own water. Where FES2022b's tide at a place is further than this from FES2022b's tide at the gauge (a share
+# of the latter), the gauge is across a cape, an island or in an inlet, and the model is closer than the gauge (measured between gauges,
+# ADR 0105, amendment of 2026-12-27).
+OTHER_WATER_SHARE = 0.15
+
+
+@lru_cache(maxsize=128)
+def _model_constants_near(lat: float, lon: float) -> Optional[np.ndarray]:
+    """The constants of FES2022b at a gauge; ``None`` where the model has no cell near."""
+    try:
+        return model().nearest_cells_idw(lat, lon).constants
+    except NoTideHere:
+        return None
+
+
+def _in_the_water_of(station: HarmonicStation, here: Optional[np.ndarray]) -> bool:
+    """Whether the model's tide at a place (its constants ``here``) is the one it has at the gauge, to ``OTHER_WATER_SHARE``. A place or a
+    gauge the model does not know stays with the distance alone."""
+    there = _model_constants_near(station.lat, station.lon)
+    if here is None or there is None:
+        return True
+    return float(np.linalg.norm(here - there)) <= OTHER_WATER_SHARE * float(np.linalg.norm(there))
+
+
 def harmonic_station_for(lat: float, lon: float, path: Path = HARMONICS_FILE) -> Optional[HarmonicStation]:
-    """The nearest validated REFMAR harmonic station whose adaptive radius covers ``(lat, lon)``."""
-    best: Optional[HarmonicStation] = None
-    for item in harmonic_stations(path):
-        distance = haversine_km(lat, lon, item.lat, item.lon)
-        if distance <= item.radius_km and (best is None or distance < best.distance_km):
-            best = HarmonicStation(**{**item.__dict__, "distance_km": distance})
-    return best
+    """The nearest validated REFMAR harmonic station whose adaptive radius covers ``(lat, lon)`` and whose water is the one there."""
+    near = sorted(
+        ((haversine_km(lat, lon, item.lat, item.lon), item) for item in harmonic_stations(path)), key=lambda pair: pair[0]
+    )
+    near = [(distance, item) for distance, item in near if distance <= item.radius_km]
+    if not near:
+        return None
+    try:
+        here: Optional[np.ndarray] = model().nearest_cells_idw(lat, lon).constants
+    except NoTideHere:
+        here = None
+    for distance, item in near:
+        if _in_the_water_of(item, here):
+            return HarmonicStation(**{**item.__dict__, "distance_km": distance})
+    return None
 
 
 def heights_at_point(
