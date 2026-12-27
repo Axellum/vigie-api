@@ -320,7 +320,9 @@ def test_every_field_the_public_api_gave_is_still_there() -> None:
         {**gateway_now(), "daily": {**gateway_daily()["daily"], "precipitation_probability_max": NULLS * 2, "uv_index_max": NULLS * 2}}
     )
 
-    assert set(bundle) >= set(reference) | {"daily_10d"}
+    # The altitude is not taken from the public API: the temperatures are the French models', and the aggregator says at which
+    # altitude they are read (``place_elevation_m``).
+    assert set(bundle) >= (set(reference) - {"node_elevation_m"}) | {"daily_10d"}
     current = bundle["current"]
     assert current.pressure_hpa == 995.6 and current.weather_code == 1 and current.temp_c == 13.3  # ARPEGE fills the pressure and the code
     assert current.uv_index is not None and 0.0 < current.uv_index <= 1.18  # the UV maximum of the day scaled by the Sun at 11:00 UTC
