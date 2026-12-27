@@ -2368,8 +2368,13 @@ function isDayAt(c, h, mid = 1800) {
 // "a little clearer, like Meridien"). A slot: the temperature at its start, its most significant weather (the highest WMO
 // code), its highest chance of rain, its rain, its mean wind and its highest gust.
 const HOUR_COL_PX = 52;
+// The hour in progress under a rain the radar sees and its forecast does not have: it is drawn by the weather of now, as on the page of a day.
+function seenHour(c, h) {
+  const code = c.point?.current?.weather_code, wet = precipCode(h.weather_code) || h.precipitation_mm >= WET_HOUR_MM;
+  return !wet && precipCode(code) && h.time_utc <= c.now && c.now < h.time_utc + 3600 && measuredNow(c) === true ? { ...h, weather_code: code } : h;
+}
 function hourSlots(c, w) {
-  const hours = currentHours(c).filter((h) => num(h.temp_c));
+  const hours = currentHours(c).filter((h) => num(h.temp_c)).map((h) => seenHour(c, h));
   const step = 1;
   const n = Math.floor(Math.min(hours.length, HOUR_COUNTS.includes(Number(c.config?.home_hours)) ? Number(c.config.home_hours) : Infinity) / step);
   if (n < 4) return null;
@@ -7983,7 +7988,7 @@ function seaPanorama(c, F, air, state, sub) {
   const deg = (t, digits = 0) => `<span style="color:${readableOn(tempColour(PALETTES.dark, t, digits), SCENE_GROUNDS)}">${c.deg(t, digits)}°</span>`;
   const headline = [label && esc(label), num(air.temp_c) ? deg(air.temp_c) : ''].filter(Boolean).join(' · ');
   const waves = F.H0?.waves || { height_m: F.O0?.waves_m }, wind = F.H0?.wind || { gust_kmh: F.O0?.gust_kmh };
-  const details = [num(air.feels_like_c) && c.t('feels', { t: deg(air.feels_like_c) }), num(air.precipitation_mm) && `${c.fmt(air.precipitation_mm, 1)} mm/h`].filter(Boolean);
+  const details = [num(air.feels_like_c) && c.t('feels', { t: deg(air.feels_like_c) }), num(air.precipitation_mm) && !(!c.future && precipCode(code) && air.precipitation_mm < 0.05) && `${c.fmt(air.precipitation_mm, 1)} mm/h`].filter(Boolean);
   const sea = [state && c.t('pl_sea', { w: c.t(`sea_${state}`) }), num(waves?.height_m) && `${c.fmt(waves.height_m, 1)} m`, num(waves?.period_s) && `${c.fmt(waves.period_s, 1)} s`].filter(Boolean);
   const gust = num(wind?.gust_kmh) ? c.t('mp_wind_gusts', { s: `${c.spd(wind.gust_kmh)} ${c.t('kmh')}` }) : '';
   const draw = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
