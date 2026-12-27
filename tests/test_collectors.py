@@ -625,6 +625,17 @@ def test_metno_parser_daily_values_come_from_each_day() -> None:
     assert first.rain_probability_pct is None and first.uv_max is None
 
 
+def test_metno_parser_adds_up_the_rain_of_a_day() -> None:
+    """The rain of a day is the sum of its steps: the next hour where it is told, else the next six."""
+    payload = samples.metno_payload()
+    steps = payload["properties"]["timeseries"]
+    steps[1]["data"]["next_1_hours"]["details"]["precipitation_amount"] = 0.7
+    steps[2]["data"]["next_1_hours"]["details"]["precipitation_amount"] = 2.0
+    steps[3]["data"]["next_6_hours"]["details"]["precipitation_amount"] = 3.1
+    days = MetNorwayCollector.parse_response(payload)["daily_10d"]
+    assert [d.rain_mm for d in days] == [4.3, 3.1]  # 1.6 + 0.7 + 2.0, and the 4.0 mm of the six hours from 14:00 are not added
+
+
 def test_metno_parser_groups_hours_into_local_days() -> None:
     days = MetNorwayCollector.parse_response(samples.metno_payload(), days=5, utc_offset_s=9 * 3600)["daily_10d"]
     # 14:00Z is 23:00 on Oct 20 in UTC+9; the other three steps fall on Oct 21.

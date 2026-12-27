@@ -209,8 +209,8 @@ def test_the_transparent_tile_is_a_png() -> None:
 # ------------------------------------------------------------------------------------------------ routes
 
 
-def test_the_list_route(world: World, sim_clock: SimClock) -> None:
-    world.aggregator.meteofrance_radar = collector(gateway())
+def test_the_list_route(world: World, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", collector(gateway()))
     r = world.client.get("/v1/radar/france")
     assert r.status_code == 200 and r.headers["Cache-Control"] == "public, max-age=60"
     body = r.json()
@@ -221,27 +221,27 @@ def test_the_list_route(world: World, sim_clock: SimClock) -> None:
     assert len(body["legend"]) == 9 and body["attribution"] == credit_text("meteofrance_radar")
     assert "Météo-France" in body["attribution"] and "Licence Ouverte 2.0" in body["licence"]
 
-    world.aggregator.meteofrance_radar = collector(gateway(frames_status=503))
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", collector(gateway(frames_status=503)))
     assert world.client.get("/v1/radar/france").json()["status"] == "unavailable"
-    world.aggregator.meteofrance_radar = None
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", None)
     assert world.client.get("/v1/radar/france").json()["status"] == "not_configured"
 
 
-def test_a_mosaic_whose_newest_image_is_old_is_not_given(world: World, sim_clock: SimClock) -> None:
+def test_a_mosaic_whose_newest_image_is_old_is_not_given(world: World, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch) -> None:
     """On 14/12/2026 the gateway stopped reading Meteo-France's files and the list went on saying `ok` with the image of that day."""
-    world.aggregator.meteofrance_radar = collector(gateway())
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", collector(gateway()))
     sim_clock.now = LAST - sim_clock.EPOCH + 29 * 60  # 29 minutes after the newest image: still given
     assert world.client.get("/v1/radar/france").json()["status"] == "ok"
     sim_clock.now = LAST - sim_clock.EPOCH + 31 * 60
-    world.aggregator.meteofrance_radar = collector(gateway())  # a new list (the cache of the first one is kept two minutes)
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", collector(gateway()))  # a new list (the cache of the first one is kept two minutes)
     body = world.client.get("/v1/radar/france").json()
     assert body["status"] == "unavailable" and body["frames"] == [] and body["latest_utc"] is None
     assert body["tile_url_template"] is None and body["legend"] == []
 
 
-def test_the_tile_route(world: World, sim_clock: SimClock) -> None:
+def test_the_tile_route(world: World, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch) -> None:
     provider = gateway()
-    world.aggregator.meteofrance_radar = collector(provider)
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", collector(provider))
     z, x, y = PARIS_TILE
     r = world.client.get(f"/v1/radar/france/tiles/{LAST}/{z}/{x}/{y}.png")
     assert r.status_code == 200 and r.content == FAKE_PNG and r.headers["content-type"] == "image/png"
@@ -272,15 +272,15 @@ def test_the_tile_route(world: World, sim_clock: SimClock) -> None:
     assert len(tile_requests()) == 1
 
 
-def test_the_tile_route_when_the_gateway_fails_or_is_absent(world: World, sim_clock: SimClock) -> None:
+def test_the_tile_route_when_the_gateway_fails_or_is_absent(world: World, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch) -> None:
     z, x, y = PARIS_TILE
-    world.aggregator.meteofrance_radar = None
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", None)
     assert world.client.get(f"/v1/radar/france/tiles/{LAST}/{z}/{x}/{y}.png").status_code == 404
-    world.aggregator.meteofrance_radar = collector(gateway(tile_status=502))
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", collector(gateway(tile_status=502)))
     assert world.client.get(f"/v1/radar/france/tiles/{LAST}/{z}/{x}/{y}.png").status_code == 503
-    world.aggregator.meteofrance_radar = collector(gateway(frames_status=503))
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", collector(gateway(frames_status=503)))
     assert world.client.get(f"/v1/radar/france/tiles/{LAST}/{z}/{x}/{y}.png").status_code == 503
-    world.aggregator.meteofrance_radar = collector(gateway(tile_status=404))
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", collector(gateway(tile_status=404)))
     assert world.client.get(f"/v1/radar/france/tiles/{LAST}/{z}/{x}/{y}.png").status_code == 404
 
 
@@ -421,9 +421,9 @@ async def test_each_area_asks_its_own_list_and_its_own_tiles(sim_clock: SimClock
 
 
 @pytest.mark.parametrize("area", list(OVERSEAS_POINTS))
-def test_the_overseas_list_and_tile_routes(world: World, sim_clock: SimClock, area: str) -> None:
+def test_the_overseas_list_and_tile_routes(world: World, sim_clock: SimClock, area: str, monkeypatch: pytest.MonkeyPatch) -> None:
     provider = area_gateway()
-    world.aggregator.meteofrance_radar = collector(provider)
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", collector(provider))
     body = world.client.get(f"/v1/radar/{area}").json()
     assert body["status"] == "ok" and body["area"] == area and body["latest_utc"] == LAST
     assert body["tile_url_template"] == f"/v1/radar/{area}/tiles/{{epoch}}/{{z}}/{{x}}/{{y}}.png"
@@ -445,11 +445,11 @@ def test_the_overseas_list_and_tile_routes(world: World, sim_clock: SimClock, ar
     assert world.client.get(f"/v1/radar/{area}/tiles/{LAST + 300}/{z}/{x}/{y}.png").status_code == 404
 
 
-def test_an_unknown_area_is_refused(world: World, sim_clock: SimClock) -> None:
-    world.aggregator.meteofrance_radar = collector(area_gateway())
+def test_an_unknown_area_is_refused(world: World, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", collector(area_gateway()))
     assert world.client.get("/v1/radar/atlantis").status_code == 422
     assert world.client.get(f"/v1/radar/atlantis/tiles/{LAST}/8/1/1.png").status_code == 422
-    world.aggregator.meteofrance_radar = None
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", None)
     assert world.client.get("/v1/radar/antilles").json()["status"] == "not_configured"
 
 
@@ -570,9 +570,9 @@ def test_a_step_of_the_gateway_that_is_not_minutes_is_refused() -> None:
 
 
 @pytest.mark.parametrize("area", list(WORLD_SOURCE_MODELS))
-def test_the_lists_and_tiles_of_the_radars_of_other_services(world: World, sim_clock: SimClock, area: str) -> None:
+def test_the_lists_and_tiles_of_the_radars_of_other_services(world: World, sim_clock: SimClock, area: str, monkeypatch: pytest.MonkeyPatch) -> None:
     provider = world_gateway()
-    world.aggregator.meteofrance_radar = collector(provider)
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", collector(provider))
     body = world.client.get(f"/v1/radar/{area}").json()
     assert body["status"] == "ok" and body["area"] == area and body["latest_utc"] == LAST
     assert body["interval_minutes"] == WORLD_INTERVALS[area]
@@ -589,7 +589,7 @@ def test_the_lists_and_tiles_of_the_radars_of_other_services(world: World, sim_c
     assert r.status_code == 200 and r.content == FAKE_PNG
     assert provider.requests[-1].url.path == f"/v1/radar/{area}/tiles/{LAST}/{z}/{x}/{y}.png"
     # without a gateway: not configured, with the source's own credit
-    world.aggregator.meteofrance_radar = None
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", None)
     off = world.client.get(f"/v1/radar/{area}").json()
     assert off["status"] == "not_configured" and off["attribution"] == credit_text(*WORLD_CREDIT_KEYS[area])
 
@@ -730,9 +730,9 @@ async def test_a_nowcast_tile_of_another_run_is_relayed_and_not_kept(sim_clock: 
     assert provider.count == 2
 
 
-def test_nowcast_routes_end_to_end(world: World, sim_clock: SimClock) -> None:
+def test_nowcast_routes_end_to_end(world: World, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch) -> None:
     provider = nowcast_gateway()
-    world.aggregator.meteofrance_radar = collector(provider)
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", collector(provider))
 
     resp = world.client.get("/v1/radar/france/nowcast")
     assert resp.status_code == 200 and resp.headers["Cache-Control"] == "public, max-age=60"
@@ -785,14 +785,14 @@ def test_nowcast_routes_end_to_end(world: World, sim_clock: SimClock) -> None:
     assert len(nowcast_tile_reqs()) == 1
 
     # Unavailable & not_configured states
-    world.aggregator.meteofrance_radar = collector(nowcast_gateway(frames_status=503))
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", collector(nowcast_gateway(frames_status=503)))
     assert world.client.get("/v1/radar/france/nowcast").json()["status"] == "unavailable"
     assert world.client.get(f"/v1/radar/france/nowcast/tiles/{NOWCAST_FIRST}/{z}/{x}/{y}.png").status_code == 503
 
-    world.aggregator.meteofrance_radar = collector(nowcast_gateway(tile_status=502))
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", collector(nowcast_gateway(tile_status=502)))
     assert world.client.get(f"/v1/radar/france/nowcast/tiles/{NOWCAST_FIRST}/{z}/{x}/{y}.png").status_code == 503
 
-    world.aggregator.meteofrance_radar = None
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", None)
     assert world.client.get("/v1/radar/france/nowcast").json()["status"] == "not_configured"
     assert world.client.get(f"/v1/radar/france/nowcast/tiles/{NOWCAST_FIRST}/{z}/{x}/{y}.png").status_code == 404
 
@@ -846,7 +846,7 @@ async def test_gateway_frames_ttl_is_45s_and_incomplete_tiles_are_not_cached() -
 
 
 def test_provisional_europe_tile_route_never_sets_bare_immutable_and_versions_stamp(
-    world: World, sim_clock: SimClock
+    world: World, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Codex test_review352 + stamp versioning:
     - frames expiry follows the 45 s TTL (cached at +44 s, refreshed at +46 s);
@@ -898,54 +898,50 @@ def test_provisional_europe_tile_route_never_sets_bare_immutable_and_versions_st
 
     provider = Provider(answer=answer)
     radar = collector(provider)
-    previous_radar = world.aggregator.meteofrance_radar
-    world.aggregator.meteofrance_radar = radar
-    try:
-        # Bare URL while incomplete (Codex test_response): 2 upstream tile reads, 0 memory entry, no immutable!
-        for _ in range(2):
-            r = world.client.get(f"/v1/radar/europe/tiles/{LAST}/8/129/88.png")
-            assert r.status_code == 200 and not radar._tiles
-            assert "immutable" not in r.headers["cache-control"]
-            assert r.headers.get("x-radar-complete") == "0"
-        assert provider.count == 3
+    monkeypatch.setattr(world.aggregator, "meteofrance_radar", radar)
+    # Bare URL while incomplete (Codex test_response): 2 upstream tile reads, 0 memory entry, no immutable!
+    for _ in range(2):
+        r = world.client.get(f"/v1/radar/europe/tiles/{LAST}/8/129/88.png")
+        assert r.status_code == 200 and not radar._tiles
+        assert "immutable" not in r.headers["cache-control"]
+        assert r.headers.get("x-radar-complete") == "0"
+    assert provider.count == 3
 
-        # List exposes completeness and versioned stamp per frame, and expires after 45 s.
-        list_r1 = world.client.get("/v1/radar/europe")
-        assert list_r1.status_code == 200
-        frames_json = list_r1.json()["frames"]
-        assert [(f["epoch"], f["complete"], f["stamp"]) for f in frames_json] == [
-            (FIRST, True, str(FIRST)),
-            (LAST, False, f"{LAST}-0"),
-        ]
-        assert provider.count == 3
-        sim_clock.advance(44)
-        world.client.get("/v1/radar/europe")
-        assert provider.count == 3  # still cached at 44 s
+    # List exposes completeness and versioned stamp per frame, and expires after 45 s.
+    list_r1 = world.client.get("/v1/radar/europe")
+    assert list_r1.status_code == 200
+    frames_json = list_r1.json()["frames"]
+    assert [(f["epoch"], f["complete"], f["stamp"]) for f in frames_json] == [
+        (FIRST, True, str(FIRST)),
+        (LAST, False, f"{LAST}-0"),
+    ]
+    assert provider.count == 3
+    sim_clock.advance(44)
+    world.client.get("/v1/radar/europe")
+    assert provider.count == 3  # still cached at 44 s
 
-        # Asking the complete-pinned URL while still provisional answers 404.
-        assert world.client.get(f"/v1/radar/europe/tiles/{LAST}-1/8/129/88.png").status_code == 404
-        assert world.client.get(f"/v1/radar/europe/tiles/{LAST}/8/129/88.png?complete=1").status_code == 404
+    # Asking the complete-pinned URL while still provisional answers 404.
+    assert world.client.get(f"/v1/radar/europe/tiles/{LAST}-1/8/129/88.png").status_code == 404
+    assert world.client.get(f"/v1/radar/europe/tiles/{LAST}/8/129/88.png?complete=1").status_code == 404
 
-        # Asking the provisional-pinned URL (`{epoch}-0`) is safely immutable under its own provisional address.
-        r_prov = world.client.get(f"/v1/radar/europe/tiles/{LAST}-0/8/129/88.png")
-        assert r_prov.status_code == 200 and r_prov.content == TRANSPARENT_PNG
-        assert r_prov.headers.get("x-radar-complete") == "0"
-        assert "immutable" in r_prov.headers["cache-control"]
+    # Asking the provisional-pinned URL (`{epoch}-0`) is safely immutable under its own provisional address.
+    r_prov = world.client.get(f"/v1/radar/europe/tiles/{LAST}-0/8/129/88.png")
+    assert r_prov.status_code == 200 and r_prov.content == TRANSPARENT_PNG
+    assert r_prov.headers.get("x-radar-complete") == "0"
+    assert "immutable" in r_prov.headers["cache-control"]
 
-        # At +46 s (> 45 s TTL), OPERA has arrived: list refreshes and complete URL serves FAKE_PNG immutable.
-        state["complete"] = True
-        sim_clock.advance(2)
-        list_r2 = world.client.get("/v1/radar/europe")
-        assert [(f["epoch"], f["complete"], f["stamp"]) for f in list_r2.json()["frames"]] == [
-            (FIRST, True, str(FIRST)),
-            (LAST, True, str(LAST)),
-        ]
-        r_done = world.client.get(f"/v1/radar/europe/tiles/{LAST}/8/129/88.png")
-        assert r_done.status_code == 200 and r_done.content == FAKE_PNG
-        assert r_done.headers.get("x-radar-complete") == "1"
-        assert "immutable" in r_done.headers["cache-control"]
-    finally:
-        world.aggregator.meteofrance_radar = previous_radar
+    # At +46 s (> 45 s TTL), OPERA has arrived: list refreshes and complete URL serves FAKE_PNG immutable.
+    state["complete"] = True
+    sim_clock.advance(2)
+    list_r2 = world.client.get("/v1/radar/europe")
+    assert [(f["epoch"], f["complete"], f["stamp"]) for f in list_r2.json()["frames"]] == [
+        (FIRST, True, str(FIRST)),
+        (LAST, True, str(LAST)),
+    ]
+    r_done = world.client.get(f"/v1/radar/europe/tiles/{LAST}/8/129/88.png")
+    assert r_done.status_code == 200 and r_done.content == FAKE_PNG
+    assert r_done.headers.get("x-radar-complete") == "1"
+    assert "immutable" in r_done.headers["cache-control"]
 
 
 async def test_point_outside_france_keeps_latest_complete_europe_frame_and_never_credits_opera_without_one(

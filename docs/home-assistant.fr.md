@@ -131,7 +131,7 @@ Attributs (le crédit des sources qui ont répondu est l'attribut standard `attr
 | `by_family` | Le niveau le plus haut de chaque famille de phénomènes de l'API (`GET /v1/families`) : `{"rain-flood": "red", "thunderstorm": "yellow", "wind": "yellow"}`. La pluie et les crues forment une seule famille, comme la neige, le verglas et les avalanches ; le brouillard a la sienne ; une vigilance dont le phénomène est inconnu est `other` ; un message de tsunami est `tsunami`. Une vigilance sans niveau n'y figure pas. |
 | `vigilances` | Les vigilances, du niveau le plus haut au plus bas, au plus 20 : `id`, `source`, `country`, `level`, `phenomenon`, `headline`, `event`, `area`, `onset`, `expires`, `issuer`, `web`, `distance_km` (un tronçon de rivière). Une valeur que la source n'a pas donnée est omise. |
 | `omitted` | Combien de vigilances la liste a laissées de côté. La liste est coupée par le nombre (20) et par la taille (12 000 octets d'attributs, bien en dessous des 16 Kio que garde l'enregistreur), si bien que les attributs ne peuvent jamais rendre l'état impossible à enregistrer. |
-| `sources` | Pour chaque source interrogée : `source`, `country`, `status` (`ok`, `stale` quand on sert la dernière réponse, `unavailable`). |
+| `sources` | Pour chaque source interrogée : `source`, `country`, `status` (`ok`, `stale` quand on sert la dernière réponse, `unavailable`). Une source qui ne répond pas a aussi `last_read`, l'heure de sa dernière lecture (absent quand personne ne la connaît). |
 | `not_matchable` | Les vigilances listées par les sources qui ne peuvent pas être rattachées à un point. |
 | `note`, `disclaimer` | L'avis propre à l'API quand aucune source ne couvre le lieu, et l'avis que les sources demandent de publier (MeteoAlarm). |
 | `server_time`, `unreadable` | L'horloge de l'instance au moment de la lecture, et combien d'éléments de la réponse n'ont pas pu être lus (absent quand c'est 0). |
@@ -167,6 +167,9 @@ l'API pour ses envois :
 - `upgraded` est un niveau plus haut, les deux connus ; un niveau plus bas n'est pas un événement (le capteur le montre) ;
 - une source qui ne répond pas ne termine rien : ce qu'elle disait avant reste valable jusqu'à sa prochaine réponse, et une
   source qui répond pour la première fois après la référence établit la sienne ;
+- une réponse qui n'a pas pu être lue en entier ne termine une vigilance qu'une fois passée la fin de celle-ci ;
+- tant que MeteoAlarm remplace le service national d'un pays, ses copies des vigilances sont montrées mais ne déclenchent rien : une
+  vigilance apparue entre-temps déclenche `new` au retour du service national, si elle est encore en vigueur ;
 - quand une lecture apporte plusieurs changements, chacun est livré comme un événement à part.
 
 Exemple, vérifié par les tests (`tests_ha/test_documentation.py` le joue) : une notification quand une vigilance d'au moins

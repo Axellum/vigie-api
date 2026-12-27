@@ -318,10 +318,10 @@ async def test_an_upstream_error_without_cache_is_a_503_error_and_stale_is_flagg
 # ----------------------------------------------------------------------------------------------------------------- HTTP route
 
 
-def test_http_route_and_point_summary(world: World, sim_clock: SimClock) -> None:
+def test_http_route_and_point_summary(world: World, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch) -> None:
     _set_now(sim_clock, NOW)
     seen: list[httpx.Request] = []
-    world.aggregator.nve_avalanche = NVEAvalancheCollector(http_client=_nve_client(seen))
+    monkeypatch.setattr(world.aggregator, "nve_avalanche", NVEAvalancheCollector(http_client=_nve_client(seen)))
 
     r = world.client.get(f"/v1/avalanches?lat={LYNGSEIDET[0]}&lon={LYNGSEIDET[1]}")
     assert r.status_code == 200

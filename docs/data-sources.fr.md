@@ -672,7 +672,7 @@ les 12 semaines au plus de la phase fantôme de l'ADR 0011 et le temps de la not
 Une image de plus de 50 minutes ne sert pas. Les stations du mode en ombre (`app/data/cloud-stations.json`) sont des stations publiques de Météo-France, demandées à la passerelle une fois par heure.
 
 
-## Éclairs vus par Meteosat (lus en ombre, coupés par défaut, montrés à personne)
+## Éclairs vus par Meteosat (coupés par défaut)
 
 `VIGIE_LIGHTNING_SHADOW=1` lit, toutes les cinq minutes, les éclairs de l'imageur de foudre de MTG-I1 entre 40 et 53 N, 8 O et 12 E
 ([ADR 0064](decisions/0064-lightning-seen-by-meteosat-read-in-shadow.md) (en anglais) ; `app/collectors/dwd_lightning.py`, `app/services/lightning_shadow.py`).
@@ -683,6 +683,10 @@ Une image de plus de 50 minutes ne sert pas. Les stations du mode en ombre (`app
 
 Les champs et la façon de retrouver l'heure d'un éclair sont dans la docstring du collecteur. Les éclairs sont rangés 30 jours dans `lightning-shadow/`, à côté
 de la base. « Aucun éclair » n'est écrit que d'une couche qui a été lue, avec l'heure de son image la plus récente ; une lecture ratée ne laisse pas de fichier.
+L'image la plus récente a environ 4 minutes, moins de 8 minutes 95 % du temps (mesuré du 23 au 26/12/2026, ADR 0064).
+
+`VIGIE_LIGHTNING=1` sert la dernière heure de ces lectures (`GET /v1/lightning/recent`, [ADR 0137](decisions/0137-the-lightning-of-the-last-hour-for-the-map.md) (en anglais),
+`app/services/lightning_recent.py`), sans une requête de plus. Chaque éclair est ramené de 8,9 km vers le sud et 3,1 km vers l'ouest, au-dessus de sa pluie.
 
 
 ## Pluie apprise en France (calculée en ombre, coupée par défaut, montrée à personne)
