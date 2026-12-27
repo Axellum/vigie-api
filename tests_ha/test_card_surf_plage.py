@@ -254,6 +254,24 @@ def test_a_survey_without_the_edge_of_the_water_is_not_said_unsurveyed() -> None
     assert out["breaks"] == ["dry"] and "À cette marée, l’eau est plus loin que le fond mesuré." in text(out["surf"])
 
 
+def test_the_edge_of_the_water_is_the_one_the_waves_reach() -> None:
+    """Coming from the sea: at Pontaillac "370 m from the edge" crossed a point of rock of 7 m, and at Socoa the survey starts in the
+    pool behind the jetty. A survey that ends on land (Nauzan) said "the water is past the sea floor surveyed" over its water."""
+    def raised(start_m: int, stop_m: int, height: int) -> dict[str, Any]:
+        survey = copy.deepcopy(SEABED)
+        for row in survey["profiles"]:
+            row[(start_m + 100) // 5 : (stop_m + 100) // 5 + 1] = [height] * ((stop_m - start_m) // 5 + 1)
+        return survey
+
+    rock = text(render(beach(seabed=raised(150, 200, 70)))["surf"])  # +7 m from 150 to 200 m: the edge is at its foot, 200 m
+    assert "Les vagues cassent à environ 5 m du bord" in rock
+    bar = text(render(beach(seabed=raised(150, 160, 20)))["surf"])  # 0.4 m out of the water: a bar, the edge stays at 70 m
+    assert "Les vagues cassent à environ 90 m du bord" in bar
+    ends = render(beach(seabed=raised(450, 500, 70)), floor_tests=[[1.6, 1.1]])
+    assert ends["breaks"] == ["land"] and "bord de l’eau" in text(ends["surf"])
+    assert "inconnu, ce profil finit hors de l’eau." in text(ends["surf"]) and "plus loin que" not in text(ends["surf"])
+
+
 def test_what_the_section_names_is_inside_it_when_the_water_is_far_out() -> None:
     """At low tide the edge of the water of Moliets was past the 260 m of the Beach tab, its name against the side with no mark; the
     waves of Montalivet broke past the 400 m of the Surf tab (review of 2026-12-27)."""

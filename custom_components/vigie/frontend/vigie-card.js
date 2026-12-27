@@ -311,7 +311,7 @@ const TEXT = {
     sf_survey_d: 'levé {y}', sf_survey_d_any: 'levé du fond', sf_calc: 'calculé',
     cut_k: 'La plage en coupe', cut_estimate: 'estimation', cut_dune: 'dune', cut_edge: 'bord de l\u2019eau', cut_waves: 'les vagues cassent',
     cut_here: 'Les vagues cassent à environ <b>{m}\u00A0m du bord</b>, dans {h}\u00A0m d\u2019eau.', cut_farther: 'Les vagues cassent plus au large que le fond mesuré.',
-    cut_nearer: 'Les vagues cassent plus près du bord que le fond mesuré.', cut_dry: 'À cette marée, l\u2019eau est plus loin que le fond mesuré.',
+    cut_nearer: 'Les vagues cassent plus près du bord que le fond mesuré.', cut_land: 'Où les vagues cassent\u00A0: inconnu, ce profil finit hors de l\u2019eau.', cut_dry: 'À cette marée, l\u2019eau est plus loin que le fond mesuré.',
     cut_here_only: 'Les vagues cassent dans {h}\u00A0m d\u2019eau. Le bord de l\u2019eau n\u2019est pas sur ce profil.', cut_unknown: 'Où les vagues cassent\u00A0: inconnu, le fond n\u2019est pas mesuré.', cut_flat: 'Presque pas de vagues.',
     cut_x5: 'Hauteurs grossies 5 fois.', cut_open: 'Voir le détail', cut_close: 'Fermer le détail', cut_detail: 'Le détail', cut_from: 'distance depuis le bord de l\u2019eau',
     cut_figures: 'Les chiffres\u00A0: la profondeur maintenant.', cut_hatched: 'Hachures\u00A0: fond non mesuré.', cut_same: 'Hauteurs grossies 5 fois, la même échelle pour toutes les plages.',
@@ -640,7 +640,7 @@ const TEXT = {
     sf_survey_d: 'surveyed {y}', sf_survey_d_any: 'sea floor surveyed', sf_calc: 'worked out',
     cut_k: 'The beach in section', cut_estimate: 'estimate', cut_dune: 'dune', cut_edge: 'water\u2019s edge', cut_waves: 'waves break',
     cut_here: 'The waves break about <b>{m}\u00A0m from the water\u2019s edge</b>, in {h}\u00A0m of water.', cut_farther: 'The waves break farther out than the sea floor surveyed.',
-    cut_nearer: 'The waves break closer to the shore than the sea floor surveyed.', cut_dry: 'At this tide the water is past the sea floor surveyed.',
+    cut_nearer: 'The waves break closer to the shore than the sea floor surveyed.', cut_land: 'Where the waves break: unknown, this profile ends out of the water.', cut_dry: 'At this tide the water is past the sea floor surveyed.',
     cut_here_only: 'The waves break in {h}\u00A0m of water. The water\u2019s edge is not on this profile.', cut_unknown: 'Where the waves break: unknown, the sea floor is not surveyed there.', cut_flat: 'Hardly any waves.',
     cut_x5: 'Heights drawn 5 times larger.', cut_open: 'See the detail', cut_close: 'Close the detail', cut_detail: 'The detail', cut_from: 'distance from the water\u2019s edge',
     cut_figures: 'The figures: the depth now.', cut_hatched: 'Hatched: sea floor not surveyed.', cut_same: 'Heights drawn 5 times larger, the same scale for every beach.',
@@ -7328,19 +7328,36 @@ function duneFoot(Z, from = -100) {
   for (let d = from; d <= 300; d += 1) { const z = Z(d); if (z !== null && z <= DUNE_FOOT_M) return d; }
   return null;
 }
-// The edge of the water at this tide, from the foot of the dune seaward: `null` where the survey does not tell.
+// The edge of the water at this tide, coming from the sea: where the ground stands clear of the water (`CLEAR_M`; a lower crest is a
+// bar the waves pass over), so that no distance crosses a point of rock nor starts in a pool behind a jetty. Past a wide gap, the first
+// water from the dune. `null` where the survey does not tell.
+const CLEAR_M = 1;
 function shoreOf(floor, tide) {
-  const from = duneFoot(floor.Z, floor.first) ?? floor.first, m = waterlineAt(floor.Z, tide, from);
-  return m === null || (m === floor.first && floor.Z(m) < tide) ? null : m;
+  const { Z, first, last } = floor;
+  let d = Math.min(500, last), edge = null;
+  while (d >= first && Z(d) > tide) d -= 1; // a survey that ends on land: the water before it
+  for (; d >= first; d -= 1) {
+    const z = Z(d);
+    if (z === null) { const m = waterlineAt(Z, tide, duneFoot(Z, first) ?? first); return m === first && Z(m) < tide ? null : m; }
+    if (z <= tide) edge = null;
+    else { edge ??= d + 1; if (z > tide + CLEAR_M) return edge; }
+  }
+  return edge;
+}
+// The foot of the dune behind that edge: the first ground over +4 m IGN69 going up from the water.
+function footOf(floor, shore) {
+  for (let d = shore ?? floor.first - 1; d >= floor.first; d -= 1) { const z = floor.Z(d); if (z !== null && z > DUNE_FOOT_M) return d + 1; }
+  return duneFoot(floor.Z, floor.first);
 }
 // Where a wave of this height breaks: seaward to landward, the first point where the water is about 1.3 times as deep as the wave is
 // high. `why`: 'here' (at `m`), 'farther' (it breaks already where the survey ends), 'nearer' (not yet where a survey that starts
-// under the water does), 'unknown' (a wide gap of the survey comes first), 'dry' (the water is past the survey), 'flat' (next to no
+// under the water does), 'unknown' (a wide gap of the survey comes first), 'dry' (the water is past the survey), 'land' (the survey ends on
+// land, past some water), 'flat' (next to no
 // wave). Until 2026-12-27 all but the first were one sentence, "too little depth to break".
 function breakAt(floor, tide, hs, shore = shoreOf(floor, tide)) {
   if (hs < PART_MIN_M) return { why: 'flat', m: null };
   const need = hs / BREAK_SHARE, far = Math.min(500, floor.last);
-  if (floor.Z(far) > tide) return { why: 'dry', m: null };
+  if (floor.Z(far) > tide) return { why: shore === null ? 'dry' : 'land', m: null };
   if (shore === far) return { why: 'farther', m: null };
   for (let d = far; d > (shore ?? floor.first - 1); d -= 1) {
     const z = floor.Z(d);
@@ -7454,6 +7471,8 @@ function scoreRing(c, pts, of, size) {
   return `<svg viewBox="0 0 50 50" width="${size}" height="${size}" aria-hidden="true"><circle cx="25" cy="25" r="${R}" fill="none" stroke="${P.filet}" stroke-width="5"/><circle cx="25" cy="25" r="${R}" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${r1(a)} 999" transform="rotate(-90 25 25)"/></svg>`;
 }
 // What the section between `d0` and `d1` leaves hatched: past the edges of the survey and over a gap too wide to be joined.
+// The left of the drawing: 90 m before the spot, or a little before an edge of the water that is there.
+const cutFrom = (shore) => (shore === null ? -90 : Math.min(-90, shore - 15));
 function cutHatched(floor, d0, d1) {
   return floor.first > d0 || floor.last < d1 || floor.gaps.some((g) => !g.joined && g.b[0] > d0 && g.a[0] < d1);
 }
@@ -7467,7 +7486,7 @@ function beachCut(c, w, floor, o) {
   const at = (x, y, t, col, more = '') => `<text x="${r1(x)}" y="${r1(y)}" font-size="${fs}" font-weight="700" fill="${col}"${more}>${t}</text>`;
   const halo = ' stroke="var(--vc-carte)" stroke-width="3" paint-order="stroke"', mid = ' text-anchor="middle"';
   const xb = o.brk?.why === 'here' ? o.brk.m : null, walk = num(o.high) || num(o.low) || num(o.foot);
-  const foot = duneFoot(Z, floor.first);
+  const foot = footOf(floor, shore);
   // the water, from its edge, or from where the survey stops telling
   const base = shore ?? floor.first;
   let wet = shore;
@@ -7502,7 +7521,8 @@ function beachCut(c, w, floor, o) {
   const hatch = (a, b, z) => (b > a ? `<rect x="${r1(X(a))}" y="${r1(num(z) && z > tide ? Y(z) : Y(tide) + 6)}" width="${r1(X(b) - X(a))}" height="${h}" fill="url(#h${id})"/>` : '');
   s += hatch(d0, Math.min(floor.first, d1), Z(floor.first)) + hatch(Math.max(floor.last, d0), d1, Z(floor.last));
   holes.filter((g) => !g.joined).forEach(({ a, b }) => { s += hatch(Math.max(a[0], d0), Math.min(b[0], d1), Math.max(a[1], b[1])); });
-  if (foot !== null && Z(d0 + 8) !== null && X(foot) > wide(c.t('cut_dune')) + 6) s += at(8, h - 9, c.t('cut_dune'), SAND.ink);
+  const left = walk && shore !== null && X(shore) > w - 130; // the levels of the tide are written there
+  if (!left && foot !== null && Z(d0 + 8) !== null && X(foot) > wide(c.t('cut_dune')) + 6) s += at(8, h - 9, c.t('cut_dune'), SAND.ink);
   // the depth now, each 100 m from the edge, on the sand; left out next to the breaking point and to a gap,
   // and on the Beach tab, which has the levels of the tide there
   let axis = '';
@@ -7516,7 +7536,8 @@ function beachCut(c, w, floor, o) {
       at(X(x), low ? h - 5 : Y(z) + 13, `${c.fmt(tide - z)}&nbsp;m`, low ? P.texte : SAND.ink, low ? mid + halo : mid);
   }
   if (walk) {
-    const lv = (m, t, above) => `<path d="M0 ${r1(Y(m))}H${w}" stroke="${P.t3}" stroke-opacity=".6" stroke-dasharray="6 6"/>${at(w - 10, Y(m) + (above ? -6 : fs + 3), t, P.texte, ` text-anchor="end"${halo}`)}`;
+    // at the right, over the water; at the left when the edge of the water is under there
+    const lv = (m, t, above) => `<path d="M0 ${r1(Y(m))}H${w}" stroke="${P.t3}" stroke-opacity=".6" stroke-dasharray="6 6"/>${at(left ? 10 : w - 10, Y(m) + (above ? -6 : fs + 3), t, P.texte, `${left ? '' : ' text-anchor="end"'}${halo}`)}`;
     if (num(o.high)) s += lv(o.high, c.t('pl_high_level', { v: c.fmt(o.high, 1) }), true);
     if (num(o.low)) s += lv(o.low, c.t('pl_low_level', { v: c.fmt(o.low, 1) }), false);
   }
@@ -7534,7 +7555,7 @@ function beachCut(c, w, floor, o) {
     if (o.detail) axis += under(X(shore), '0');
     if (walk) {
       const a = X(o.foot ?? shore), b = X(shore), y = Y(DUNE_FOOT_M + 0.3), sand = c.t('pl_sand_of', { m: Math.round(shore - (o.foot ?? shore)) });
-      const now = c.t(c.future ? 'marine_level' : 'pl_tide_now', { t: c.hm(c.now), v: c.fmt(tide, 1) }), tw = Math.max(wide(sand), wide(now)), tx = b + 12 + tw > w ? b - 8 - tw : b + 8;
+      const now = c.t(c.future ? 'marine_level' : 'pl_tide_now', { t: c.hm(c.now), v: c.fmt(tide, 1) }), tw = Math.max(wide(sand), wide(now)), tx = b + 12 + tw > w ? Math.max(4, b - 8 - tw) : b + 8;
       if (num(o.foot) && b - a > 8) s += `<path d="M${r1(a)} ${r1(y - 5)}v10M${r1(b)} ${r1(y - 5)}v10M${r1(a)} ${r1(y)}H${r1(b)}" stroke="${P.texte}" stroke-width="2" fill="none"/>${at(tx, 34, sand, P.texte, halo)}`;
       s += at(tx, 34 + fs + 3, now, P.t2, halo);
     }
@@ -7551,10 +7572,10 @@ function beachCut(c, w, floor, o) {
 }
 // The section of the Surf tab: the drawing and one sentence; the distances, the credit and the five profiles once the detail is asked for.
 function surfCut(c, w, floor, o) {
-  const open = !!c.seaCut, brk = o.brk, d1 = open || o.shore > 330 || brk?.m > 370 ? 500 : 400; // the whole survey when what it shows is far out
+  const open = !!c.seaCut, brk = o.brk, d0 = cutFrom(o.shore), d1 = open || o.shore > 330 || brk?.m > 370 ? 500 : 400; // the whole survey when what it shows is far out
   const words = !brk ? c.t('sf_breaks_unknown') : brk.why === 'here' ? c.t(o.shore === null ? 'cut_here_only' : 'cut_here', { m: Math.max(5, Math.round((brk.m - o.shore) / 5) * 5), h: c.fmt(o.hs / BREAK_SHARE, 1) })
-    : c.t({ farther: 'cut_farther', nearer: 'cut_nearer', dry: 'cut_dry', unknown: 'cut_unknown', flat: 'cut_flat' }[brk.why]);
-  const svg = beachCut(c, w, floor, { ...o, d0: -90, d1, top: open ? 12 : 11, bottom: open ? -14 : -10, detail: open }), hatched = cutHatched(floor, -90, d1) ? `${c.t('cut_hatched')} ` : '';
+    : c.t({ farther: 'cut_farther', nearer: 'cut_nearer', dry: 'cut_dry', land: 'cut_land', unknown: 'cut_unknown', flat: 'cut_flat' }[brk.why]);
+  const svg = beachCut(c, w, floor, { ...o, d0, d1, top: open ? 12 : 11, bottom: open ? -14 : -10, detail: open }), hatched = cutHatched(floor, d0, d1) ? `${c.t('cut_hatched')} ` : '';
   const button = `<button class="cutb" data-sea-cut aria-expanded="${open}">${c.t(open ? 'cut_close' : 'cut_open')}&nbsp;\u203A</button>`;
   const head = open ? section(c.t('cut_detail'), o.shore === null ? '' : c.t('cut_from')) : section(c.t('cut_k'), c.t('cut_estimate'));
   const credit = open ? seabedCredit(c, c.beach.seabed) : null;
@@ -8018,13 +8039,13 @@ function plageParts(c) {
   let sand = '', cut = '';
   const tn = tideAtTime(B, c.now);
   if (floor && num(tn)) {
-    const foot = duneFoot(floor.Z, floor.first), width = (lvl) => { const w = shoreOf(floor, lvl); return foot !== null && w !== null ? Math.max(0, w - foot) : null; };
+    const shore = shoreOf(floor, tn), foot = footOf(floor, shore), width = (lvl) => { const w = shoreOf(floor, lvl); return foot !== null && w !== null ? Math.max(0, w - foot) : null; };
     const ex = extremesOf(B).filter((e) => num(e.height_m)), nextHigh = ex.find((e) => e.kind === 'high' && e.time_utc > c.now - 3600), nextLow = ex.find((e) => e.kind === 'low' && e.time_utc > c.now - 3600);
     const stat = (v, t, at) => (v === null ? '' : `<div class="stat"><b>${Math.round(v)}&nbsp;m</b><span>${t}${at ? `<br>${at}` : ''}</span></div>`);
     sand = `<div class="stats">${stat(width(tn), c.t(c.future ? 'marine_sand' : 'pl_sand_now'), '')}${nextHigh ? stat(width(nextHigh.height_m), c.t('pl_sand_high'), c.hm(nextHigh.time_utc)) : ''}${nextLow ? stat(width(nextLow.height_m), c.t('pl_sand_low'), c.hm(nextLow.time_utc)) : ''}</div>`;
-    const shore = shoreOf(floor, tn), d1 = shore > 200 ? Math.min(500, shore + 60) : 260; // farther where the tide leaves a long beach
-    cut = `<div class="bloc">${section(c.t('cut_k'), surveyed(c, B.seabed, 'sf_survey_d'))}${beachCut(c, W, floor, { tide: tn, shore, d0: -90, d1, top: 11, bottom: -8, foot, high: nextHigh?.height_m, low: nextLow?.height_m })}` +
-      `<div class="note" style="margin-top:4px">${cutHatched(floor, -90, d1) ? `${c.t('cut_hatched')} ` : ''}${c.t('cut_x5')} ${surveyed(c, B.seabed, 'pl_cut_survey')} ${c.t('pl_cut_note')}</div></div>`;
+    const d0 = cutFrom(shore), d1 = shore > 200 ? Math.min(500, shore + 60) : 260; // farther where the tide leaves a long beach
+    cut = `<div class="bloc">${section(c.t('cut_k'), surveyed(c, B.seabed, 'sf_survey_d'))}${beachCut(c, W, floor, { tide: tn, shore, d0, d1, top: 11, bottom: -8, foot, high: nextHigh?.height_m, low: nextLow?.height_m })}` +
+      `<div class="note" style="margin-top:4px">${cutHatched(floor, d0, d1) ? `${c.t('cut_hatched')} ` : ''}${c.t('cut_x5')} ${surveyed(c, B.seabed, 'pl_cut_survey')} ${c.t('pl_cut_note')}</div></div>`;
   }
   // the tiles: the baines, the lifeguards, the water, the sun, the UV, the rain
   const tiles = [];
