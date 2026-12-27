@@ -848,7 +848,7 @@ python tools/fake_instance.py --port 8099
 ```
 
 Ajoutez ensuite une deuxième entrée de l'intégration (un autre nom, un lieu quelconque) avec l'adresse de la machine qui la
-fait tourner, par exemple `http://<PC address>:8099`, et changez les vigilances (PowerShell 5.1) :
+fait tourner (sous « Avancé »), par exemple `http://<PC address>:8099`, et changez les vigilances (PowerShell 5.1) :
 
 ```
 Invoke-RestMethod -Method Post "http://<PC address>:8099/fake/set?phenomenon=wind&level=YELLOW"

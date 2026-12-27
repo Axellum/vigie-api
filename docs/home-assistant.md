@@ -822,7 +822,7 @@ you choose, **all labelled `SIMULATION`**, and no contact with any provider:
 python tools/fake_instance.py --port 8099
 ```
 
-Then add a second entry of the integration (another name, any place) with the address of the machine that runs it, for
+Then add a second entry of the integration (another name, any place) with the address of the machine that runs it (under *Advanced*), for
 example `http://<PC address>:8099`, and change the warnings (PowerShell 5.1):
 
 ```

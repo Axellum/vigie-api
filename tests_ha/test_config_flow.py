@@ -119,6 +119,26 @@ async def test_an_address_that_is_not_http_is_refused_without_a_request(hass: Ho
     assert aioclient_mock.call_count == 0
 
 
+async def test_the_address_unfolds_when_the_public_instance_does_not_answer(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    aioclient_mock.get(f"{PUBLIC_INSTANCE_URL}/v1/health", exc=aiohttp.ClientConnectionError("refused"))
+    result = await start(hass)
+    assert address_section(result).options["collapsed"] is True
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_NAME: "Vigie", SECTION_ADVANCED: {CONF_URL: PUBLIC_INSTANCE_URL}, CONF_LOCATION: {CONF_LATITUDE: 45.0, CONF_LONGITUDE: 5.0}},
+    )
+    assert result["errors"] == {"base": "cannot_connect"}
+    assert address_section(result).options["collapsed"] is False  # folded, nobody would know which address did not answer
+
+
+async def test_reconfigure_keeps_the_public_address_folded(hass: HomeAssistant) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, title="Vigie", data={CONF_URL: PUBLIC_INSTANCE_URL, CONF_LATITUDE: 45.0, CONF_LONGITUDE: 5.0})
+    entry.add_to_hass(hass)
+    result = await entry.start_reconfigure_flow(hass)
+    assert suggested(result, CONF_URL) == PUBLIC_INSTANCE_URL
+    assert address_section(result).options["collapsed"] is True
+
+
 async def test_the_same_place_on_the_same_instance_is_not_added_twice(
     hass: HomeAssistant, mock_instance: Callable[..., None], mock_entry: MockConfigEntry
 ) -> None:
