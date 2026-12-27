@@ -188,6 +188,7 @@ CALM_ON_THE_PHOTOGRAPH = {
     "ign:PAIOROGR0000000222419672",  # Pors ar Gored
     "ign:PAIOROGR0000000222419675",  # Plage de Roc'h Kroum
     "ign:PAIOROGR0000000222686449",  # Plage du Nomeur
+    "ign:PAIOROGR0000000222686452",  # Porzh Kaig
     "ign:PAIOROGR0000000222905043",  # Plage Sud
     "ign:PAIOROGR0000000222934126",  # Plage du Grand Roucas
     "ign:PAIOROGR0000000222934128",  # Plage de l'Huveaune
@@ -211,6 +212,7 @@ CALM_ON_THE_PHOTOGRAPH = {
     "ign:PAIOROGR0000000314351129",  # Plage Boramar
     "ign:PAIOROGR0000000314351130",  # Plage de Port d'Avall
     "ign:PAIOROGR0000000314351132",  # Plage de la Balette
+    "ign:PAIOROGR0000000320729741",  # Plage de Cavaou
     "ign:PAIOROGR0000000322413329",  # Plage de Sainte-Évette
     "ign:PAIOROGR0000000324223920",  # Plage du Pussou
     "ign:PAIOROGR0000000324386235",  # Plage de Piantarella
@@ -231,6 +233,7 @@ CALM_ON_THE_PHOTOGRAPH = {
     "ign:PAIOROGR0000000336503644",  # Plage de Beg Mélard
     "ign:PAIOROGR0000000336593833",  # Plage de Richelot
     "ign:PAIOROGR0000000339185476",  # Plage Borély
+    "ign:PAIOROGR0000000339422281",  # Beg ar C'hale
     "ign:PAIOROGR0000000343150758",  # Plage du Petit Sperono
     "ign:PAIOROGR0000000356673554",  # Plage du Grau d'Agde
     "ign:PAIOROGR0000000356673555",  # Plage de Saint-Vincent
@@ -278,6 +281,7 @@ CALM_ON_THE_PHOTOGRAPH = {
     "ign:PAIOROGR0000002209422157",  # Grève de Fonteneau
     "ign:PAIOROGR0000002209532571",  # Plage de Bas du Fort
     "ign:PAIOROGR0000002215506302",  # Plage du Port de Pen Lan
+    "ign:PAIOROGR0000002215506468",  # Plage des Amoureux
     "ign:PAIOROGR0000002215509390",  # Plage du Rohu
     "ign:PAIOROGR0000002215509694",  # Plage de Porh Puns
     "ign:PAIOROGR0000002215577797",  # Plage de Kerhostin
@@ -335,6 +339,7 @@ CALM_ON_THE_PHOTOGRAPH = {
     "osm:node/289544491",  # Aod ar Ouis
     "osm:node/4868381780",  # Pointe de Pen Maryse
     "osm:node/7040982028",  # Crique de Poulgueguen
+    "osm:node/7779497962",  # Plage de la Gavinette
     "osm:node/7999992252",  # Plage naturiste
     "osm:node/9981230298",  # Toutou Beach
     "osm:relation/14614364",  # Plage de l'Anse Rivière
