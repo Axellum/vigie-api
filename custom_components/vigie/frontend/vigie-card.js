@@ -4937,10 +4937,13 @@ function dayRead(c) {
   const now = (h) => (h && precipCode(code) && !precipCode(h.code) ? { ...h, code } : h);
   const rows = Array.from({ length: DAY_HOURS }, (_, i) => { const t = start + i * 3600, h = by.get(t) || null, rains = falls && !i; return { t, h: rains ? now(h) : h, rains, night: !lightAt(t, i, h) }; });
   const i = num(c.dayTime) ? Math.floor((c.dayTime - start) / 3600) : -1;
-  // The lowest and the highest of a day whose 24 hours are all served are those of its curve, so that the band never says other figures.
+  // The band is a list of days: it says the low of the night and the high of the daylight, as the days of the home page do (`nightAndDay`).
+  // An answer without them: the lowest and the highest of the 24 hours when all are served, those of its curve.
   const ends = (iso) => {
     const a = dayStartOf(c, iso), temps = iso === today ? [] : Array.from({ length: DAY_HOURS }, (_, k) => by.get(a + k * 3600)?.temp), d = daily.get(iso);
-    return temps.length && temps.every(num) ? { lo: Math.min(...temps), hi: Math.max(...temps) } : { lo: d?.tmin, hi: d?.tmax };
+    const own = temps.length && temps.every(num) ? { tmin: Math.min(...temps), tmax: Math.max(...temps) } : { tmin: d?.tmin, tmax: d?.tmax };
+    const { tmin: lo, tmax: hi } = nightAndDay({ night_low: d?.night_low, day_high: d?.day_high, ...own });
+    return { lo, hi };
   };
   return { today, days, day, start, rows, daily, ends, index: i >= 0 && i < DAY_HOURS ? i : day === today ? 0 : 12 };
 }
@@ -8072,7 +8075,7 @@ function plageParts(c) {
 }
 // The days to come: the sky, the temperatures, the rain, the wind; for the three first the sea (the swell at its highest, from the outlook).
 function plageDays(c, X, hours, w) {
-  const P = c.P, today = c.dayKey(c.now), days = (Array.isArray(X.daily) ? X.daily : []).filter((d) => d && typeof d.date === 'string' && d.date >= today).slice(0, w < 340 ? 4 : 5);
+  const P = c.P, today = c.dayKey(c.now), days = (Array.isArray(X.daily) ? X.daily : []).filter((d) => d && typeof d.date === 'string' && d.date >= today).slice(0, w < 340 ? 4 : 5).map(nightAndDay);
   if (days.length < 2) return '';
   const sea = new Map();
   hours.forEach((x) => { const k = c.dayKey(x.time_utc), m = sea.get(k) || 0; if (num(x.waves_m) && x.waves_m > m) sea.set(k, x.waves_m); });
@@ -9260,7 +9263,7 @@ function townRain(w, from, next3) {
 function townReadAt(w, m, nowS, town = w) {
   const off = num(w?.utc_offset_s) ? w.utc_offset_s : 0, hours = Array.isArray(w?.hourly) ? w.hourly.filter((h) => h && num(h.time_utc)) : [];
   if (m.kind === 'day') {
-    const date = townDay(nowS + m.days * 86400, off), d = (Array.isArray(w?.daily) ? w.daily : []).find((x) => x && x.date === date);
+    const date = townDay(nowS + m.days * 86400, off), given = (Array.isArray(w?.daily) ? w.daily : []).find((x) => x && x.date === date), d = given && nightAndDay(given);
     if (!d || !num(d.tmax)) return null;
     return { kind: wmoKind(d.code), temp: d.tmax, low: num(d.tmin) ? d.tmin : null, rain: num(d.rain_mm) ? d.rain_mm : null, whole: true,
       wind: num(d.wind_max) && d.wind_max >= WIND_SHOWN_KMH ? d.wind_max : null, deg: null };
@@ -9524,7 +9527,7 @@ function pointWeather(c, lat, lon, weather) {
       `<b style="color:${tempColour(P, h.temp_c)}">${c.deg(h.temp_c)}°</b><i style="color:${P.pluie}">${mm}</i>` +
       `<i>${num(h.wind_deg) ? arrow(9, h.wind_deg, P.t3) : ''}${c.spd(h.wind_kmh)}</i></div>`;
   }).join('');
-  const today = (point.daily || []).find((d) => d && d.date === tc.dayKey(tc.now));
+  const today = (point.daily || []).filter((d) => d && d.date === tc.dayKey(tc.now)).map(nightAndDay)[0];
   const day = today && num(today.tmax) ? `<div class="tday"><span>${c.t('mp_today')}</span><b style="color:${tempColour(P, today.tmax)}">${c.deg(today.tmax)}°</b>` +
     `<span style="color:${tempColour(P, today.tmin)}">${c.deg(today.tmin)}°</span><span class="mm">${wetDay(today.rain_mm) ? `${c.fmt(today.rain_mm, 1)} mm` : dayRainText(c, today)}</span></div>` : '';
   return { html: `${now}${rain}${hours ? `<div class="thrs">${hours}</div>` : ''}${day}`, tc };
