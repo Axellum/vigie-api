@@ -464,6 +464,30 @@ def test_a_place_kept_and_the_place_it_was_kept_at_are_one_pill() -> None:
     assert town["band"] is None and town["line"] is None and "Biarritz" not in town["others"]
 
 
+def test_the_sheet_of_a_place_just_kept_is_read_as_soon_as_what_it_stands_for_is_known() -> None:
+    """With a pin, only the answer of the list says that the place is a ski area: its sheet stayed on "Reading...", nothing asked."""
+    out = drawn(STANDS + """
+      card._saved = []; card._placeMarks = card._ownMarkAsks = null; asked.length = 0;
+      card._mapSel = { kind: 'mine', id: i.saved[0].id }; card._saved = i.saved; card._placeSheetAgain(); const before = asked.length;
+      await card._fetchMine(); await settle(); await settle();
+      return { before, kind: card._sheetPlace()?.kind ?? null, asked: asked.map((m) => m.type) };
+    """, [kept("Iraty", 43.03, -1.37, "pin")], listed=LISTED)  # fmt: skip
+    assert out["before"] == 0 and out["kind"] == "ski_area"
+    assert "vigie/card/ski_areas" in out["asked"]
+
+
+def test_the_other_pill_stays_while_the_place_kept_has_only_its_mark() -> None:
+    """At the edge or under another one, a place kept is a round mark, without a name nor the snow: the ski area keeps its pill. The
+    name of the town beside it is not written a second time in the background, but only while the place has its own pill."""
+    out = drawn(STANDS + """
+      map.getBounds = () => null; const state = () => ({ own: 'dx' in card._mineShown[0], names: card._mineRoom.filter((r) => r[3] === 'center').length });
+      const seen = [look(43.03, -1.37), state()], edge = [look(43.03, -1.37 + 0.0214), state()], back = [look(43.03, -1.37), state()];
+      return { seen, edge, back };
+    """, [kept("Iraty", 43.03, -1.37, "pin")], listed=LISTED)  # fmt: skip
+    assert out["seen"] == out["back"] == [[], {"own": True, "names": 1}]
+    assert out["edge"][1] == {"own": False, "names": 0} and "ski-x" in out["edge"][0]
+
+
 def test_the_other_pill_is_back_when_the_place_kept_is_out_of_view_or_removed() -> None:
     out = drawn(STANDS + """
       map.getBounds = () => null; const first = look(43.03, -1.37), away = look(43.02, -1.346);

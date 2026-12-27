@@ -11772,7 +11772,7 @@ class VigieCard extends HTMLElement {
       if (!answer || !Array.isArray(answer.places) || num(answer.retry_s)) continue; // asked again a minute later
       marks.set(key, { list: townPlacesOf(answer), credit: typeof answer.attribution === 'string' ? answer.attribution : null });
       asks.set(key, Date.now() + 1000 * (num(answer.refresh_s) ? clamp(answer.refresh_s, 60, 86400) : 86400));
-      if (this._page === 'map') { this._mapMineLayout(); this._renderSoon(); } // its credit, and its sheet when it is open
+      if (this._page === 'map') { this._mapMineLayout(); this._placeSheetAgain(); this._renderSoon(); } // its credit; its sheet, when it is open, knows now what to read
     }
   }
   // What a place kept stands for on the map, by the rule of the site (vigie-web `keptPlaces.ts`): the beach or the ski area of its
@@ -11781,14 +11781,16 @@ class VigieCard extends HTMLElement {
   // the tide or the snow of the nearest within 5 km (`mark`), but the depth: it is the ski area's, not told elsewhere; none so
   // near, or abroad, its flag or its peaks alone.
   _ownPlace(p) {
-    if (!p || p.home) return { kind: null, hides: [], mark: null };
+    if (!p || p.home) return { kind: null, hides: [], mark: null, namesake: null };
     const said = savedKind(p), read = this._placeMarks?.get(`${ownMarkKey(p)}|${said || ''}`), name = nameKey(p.name), same = (x) => nameKey(x.name) === name;
-    const near = read?.list || [], towns = [...(this._townPool?.values() || [])].flat().filter((t) => !t.kind);
+    const near = read?.list || [], towns = [], deg = PLACE_SPOT_KM / 111, wide = deg / Math.max(0.05, Math.cos((p.lat * Math.PI) / 180));
+    // Only the towns around it, before any distance or name: up to 2,000 are known, and this is asked at each drawing, for each place.
+    for (const list of this._townPool?.values() || []) for (const t of list) if (!t.kind && Math.abs(t.lat - p.lat) <= deg && Math.abs(t.lon - p.lon) <= wide) towns.push(t);
     const named = nearestWithin(near.filter(same), p, PLACE_SPOT_KM), at = named || nearestWithin(near, p, SAME_SPOT_KM);
     const town = named ? null : nearestWithin(towns, p, at ? at.km : SAME_SPOT_KM); // on the town rather than on the beach beside it
     const of = town && !said ? null : at, kind = said || of?.kind || null, from = of || (said ? nearestWithin(near, p, PLACE_SPOT_KM) : null);
     const namesake = nearestWithin(towns.filter(same), p, of?.kind === 'ski_area' && same(of) ? PLACE_SPOT_KM : SAME_TOWN_KM);
-    return { kind, hides: [of, town, namesake].filter(Boolean).map((x) => x.id), mark: read && kind ? { tide: from?.tide || null,
+    return { kind, namesake, hides: [of, town, namesake].filter(Boolean).map((x) => x.id), mark: read && kind ? { tide: from?.tide || null,
       sea: from?.sea || (from?.sea === false && from.km <= OWN_LAKE_KM ? false : null),
       snow: from?.snow ? (of ? from.snow : { ...from.snow, top: null }) : null, credit: from ? read.credit : null } : null };
   }
@@ -11871,7 +11873,7 @@ class VigieCard extends HTMLElement {
     for (const it of W && H ? items : []) {
       const p = map.project([it.lon, it.lat]), on = sel?.kind === 'mine' && sel.id === it.id;
       if (p.x < -20 || p.y < -20 || p.x > W + 20 || p.y > H + 20) continue;
-      const { kind, mark: sees } = this._ownPlace(it), own = savedKind(it) ? 'repere' : savedIcon(it); // its own icon, but for one the band shows
+      const { kind, mark: sees, namesake } = this._ownPlace(it), own = savedKind(it) ? 'repere' : savedIcon(it); // its own icon, but for one the band shows
       const r = it.home ? townReadAt(this._data?.point, m, nowS, it) : townAt(townsKept.get(`${key}|${cellKey(townCell(it.lat, it.lon))}`), null, m, nowS, Date.now(), it);
       const mark = kind && r ? placeAt(sees, { ...it, kind }, m, nowS) : null, line = mark ? placeLine(c, it, mark) : '';
       const h = line ? PILL_TWO_H : PILL_H, w = pillWidth(r, it.name, bandWidth(kind, mark?.tide), own, line), far = w / 2 - 12, inside = clamp(clamp(p.x, 2 + w / 2, W - 2 - w / 2) - p.x, -far, far);
@@ -11885,7 +11887,9 @@ class VigieCard extends HTMLElement {
         if (it.home && (ports.some((o) => Math.hypot(o.x - p.x, o.y - p.y) < 28) || kept.some((o) => boxesTouch(o, at([-13, -13, 13, 13]))))) continue;
         room.push([it, 26, 26, 'left', [-13, 0]]); shown.push({ it, own: savedIcon(it), kind, rel: [-13, -13, 13, 13] });
       } else {
-        room.push([it, Math.ceil(w), h, 'bottom', [Math.round(dx), PILL_POINT]]); shown.push({ it, own, kind, r, on, mark, line, dx: Math.round(dx), rel: relAt(dx) });
+        room.push([it, Math.ceil(w), h, 'bottom', [Math.round(dx), PILL_POINT]]);
+        if (namesake) room.push([namesake, 32, 14, 'center', [0, 0]]); // its name in the background, a kilometre or two away, would be a second one
+        shown.push({ it, own, kind, r, on, mark, line, dx: Math.round(dx), rel: relAt(dx) });
       }
       kept.push(at(shown[shown.length - 1].rel)); taken.push(kept[kept.length - 1]);
     }
@@ -12799,8 +12803,9 @@ class VigieCard extends HTMLElement {
   _mapTownsLayout() {
     if (!this._gl || !this._mapC || !this._mapBox?.querySelector('.carte-towns')) return;
     this._townsRank();
-    // The pills the places of the user's own on the map stand for; a town just read can tell what one of them is (`_ownPlace`).
-    const hides = new Set((this._mineShown || []).flatMap(({ it, pick }) => (pick ? [] : this._ownPlace(it).hides)));
+    // The pills the places of the user's own stand for, where they have theirs: one drawn by its mark alone says neither the name nor
+    // the snow. A town just read can tell what one of them is (`_ownPlace`).
+    const hides = new Set((this._mineShown || []).flatMap(({ it, dx }) => (dx === undefined ? [] : this._ownPlace(it).hides)));
     if (String([...hides]) !== String([...(this._mineHides || [])])) { this._mineHides = hides; this._mapMineLayout(); }
     this._townsDraw(!this._gl.isMoving?.());
   }
