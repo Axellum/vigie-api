@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DEMO = ROOT / "demo"
 CARD = ROOT / "custom_components" / "vigie" / "frontend" / "vigie-card.js"
 MAPLIBRE = ROOT / "custom_components" / "vigie" / "frontend" / "maplibre"
+LANGUAGES = ROOT / "custom_components" / "vigie" / "frontend" / "lang"
 ICON = ROOT / "custom_components" / "vigie" / "brand" / "icon.png"
 PAGE_FILES = ("index.html", "demo.js", "demo.css")
 FONTS = DEMO / "fonts"
@@ -44,6 +45,9 @@ def build(out: Path) -> list[Path]:
         target.parent.mkdir(parents=True, exist_ok=True)
         written.append(Path(shutil.copy2(path, target)))
     written.append(Path(shutil.copy2(CARD, out / "vigie-card.js")))
+    (out / LANGUAGES.name).mkdir()
+    for path in sorted(LANGUAGES.glob("*.js")):
+        written.append(Path(shutil.copy2(path, out / LANGUAGES.name / path.name)))
     (out / MAPLIBRE.name).mkdir()
     for path in sorted(p for p in MAPLIBRE.iterdir() if p.is_file() and p.suffix != ".gz"):
         written.append(Path(shutil.copy2(path, out / MAPLIBRE.name / path.name)))

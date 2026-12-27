@@ -244,3 +244,7 @@ def test_the_screen_at_rest_follows_its_delay_and_its_pages() -> None:
     assert got[7] == [[20, "map"]]  # one page chosen: it goes there and stays
 
 
+def test_the_titles_of_the_sections_follow_a_language_that_comes_later() -> None:
+    said = editor("""const e = await make({ entry_id: 'e' }), title = () => e.shadowRoot.querySelector('#r-home>summary').innerHTML, first = title();
+      e._lang = 'en'; e._render(); return [first, title()];""")
+    assert said[0] and said[1] and said[0] != said[1]
