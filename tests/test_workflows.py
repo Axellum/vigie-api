@@ -242,13 +242,13 @@ def test_the_install_is_tried_in_a_fresh_home_assistant_from_the_commits_files()
         assert "tools/install_in_fresh_home_assistant.py" in workflow[True][trigger]["paths"]
 
 
-def test_hassfest_and_hacs_are_run_with_the_category_and_ignores_stated() -> None:
+def test_hassfest_and_hacs_are_run_with_the_category_stated_and_nothing_ignored() -> None:
     workflow = load("home-assistant.yml")
     assert any("home-assistant/actions/hassfest@" in str(step.get("uses", "")) for step in workflow["jobs"]["hassfest"]["steps"])
     hacs = next(step for step in workflow["jobs"]["hacs"]["steps"] if "hacs/action@" in str(step.get("uses", "")))
     assert hacs["with"]["category"] == "integration"
-    # not in home-assistant/brands (the integration carries its own images in `brand/`); the topics are checked
-    assert set(hacs["with"]["ignore"].split()) == {"brands"}
+    # Every check runs: the catalogue of Home Assistant asks for a validation without `ignore`.
+    assert "ignore" not in hacs["with"]
     assert str(hacs["with"]["comment"]).lower() == "false"  # read-only job
     # The action refuses a private repository: the job runs only once the repository is public.
     assert "github.event.repository.private" in workflow["jobs"]["hacs"]["if"]

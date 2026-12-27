@@ -866,9 +866,8 @@ python -m venv .venv-ha                # the integration's tests: their own envi
 release (now 0.13.373 for 2026.10.2, which needs Python 3.14.2 or newer; this is why the CI has its own job). The
 workflow `.github/workflows/home-assistant.yml` runs the tests, **hassfest** and the **HACS validation**. The HACS action
 refuses a private repository ("can only validate public repositories"), so that job is skipped while the repository is
-private; it runs since the repository is public. `brands` is ignored (no image in Home Assistant's brands repository; the
-integration carries its own, `custom_components/vigie/brand/`, which Home Assistant 2026.10 and later shows); the topics are
-checked.
+private; it runs since the repository is public. None of its checks is ignored: it finds the brand
+images the integration carries, `custom_components/vigie/brand/`, which Home Assistant 2026.10 and later shows.
 
 The workflow's **`card` job** tries the dashboard card in a real Home Assistant: its official container (the version is pinned
 in the workflow), the integration mounted, the fake instance replaying the recorded answers, and Playwright going through every

@@ -896,9 +896,8 @@ python -m venv .venv-ha                # les tests de l'intégration : leur prop
 Assistant (aujourd'hui 0.13.373 pour la 2026.10.2, qui demande Python 3.14.2 ou plus récent ; c'est pourquoi la CI a son propre
 job). Le workflow `.github/workflows/home-assistant.yml` lance les tests, **hassfest** et la **validation HACS**. L'action HACS
 refuse un dépôt privé (« can only validate public repositories »), si bien que ce job est sauté tant que le dépôt est privé ;
-il tourne depuis que le dépôt est public. `brands` est ignoré (aucune image dans le dépôt des marques de Home Assistant ;
-l'intégration porte les siennes, `custom_components/vigie/brand/`, que Home Assistant 2026.10 et plus récent affiche) ; les
-sujets (topics) sont vérifiés.
+il tourne depuis que le dépôt est public. Aucune de ses vérifications n'est ignorée : elle trouve les
+images que porte l'intégration, `custom_components/vigie/brand/`, que Home Assistant 2026.10 et plus récent affiche.
 
 Le **job `card`** du workflow essaie la carte du tableau de bord dans un vrai Home Assistant : son conteneur officiel (la
 version est épinglée dans le workflow), l'intégration montée, la fausse instance qui rejoue les réponses enregistrées, et
