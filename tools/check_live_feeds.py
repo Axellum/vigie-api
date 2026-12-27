@@ -1332,18 +1332,26 @@ async def check_ecmwf_opendata(client: httpx.AsyncClient) -> Result:
 
 
 async def check_dwd_lightning(client: httpx.AsyncClient) -> Result:
-    """The DWD's lightning layer (ADR 0064): its newest image is recent, and the flashes of the last hour over France and around can be read."""
+    """The DWD's lightning layer (ADR 0064): its newest image is recent, the flashes of the last hour over France and around can be read,
+    and a box in the order this API uses finds the newest flash (the other way round, the server says "nothing" and no error)."""
     from app.collectors import dwd_lightning
 
     now = int(clock.wall())
     usual, client.timeout = client.timeout, dwd_lightning.TIMEOUT  # 4 to 35 seconds an answer, against the 20 this tool allows
     try:
-        read = await dwd_lightning.DwdLightningCollector(http_client=client)._collect(client, since_utc=now - 3600)
+        collector = dwd_lightning.DwdLightningCollector(http_client=client)
+        read = await collector._collect(client, since_utc=now - 3600)
+        newest, _ = dwd_lightning.rows_of(await collector._ask(client, count="1", sortBy="GROUP_END_TIME D", propertyName="GROUP_END_TIME"))
+        south, west, north, east = newest[0]["bbox"]
+        box = f"BBOX(GEOM,{south - 0.1:.4f},{west - 0.1:.4f},{north + 0.1:.4f},{east + 0.1:.4f})"
+        around, _ = dwd_lightning.rows_of(await collector._ask(client, count="1", propertyName="GROUP_END_TIME", cql_filter=box))
     finally:
         client.timeout = usual
     late = now - read.layer_utc
     if late > 3600:  # the longest gap measured is five minutes and a half
         return Result("dwd_lightning", "FAIL", f"the newest image of the layer is {late // 60} minutes old")
+    if not around:
+        return Result("dwd_lightning", "FAIL", "a box around the newest flash finds none: has the order of latitude and longitude changed?")
     return Result("dwd_lightning", "ok", f"newest image {late // 60} min old, {len(read.flashes)} flashes in the last hour")
 
 
