@@ -3,30 +3,50 @@
     "step": {
       "user": {
         "title": "Surveiller un lieu",
-        "description": "L'adresse d'une instance de l'API Vigie et le lieu dont vous voulez les vigilances météo officielles, et les séismes proches. L'instance publique et votre zone Maison sont proposées. Ce n'est pas un service d'alerte officiel : suivez les vigilances de vos autorités nationales.",
+        "description": "Le lieu dont vous voulez les vigilances météo officielles, les séismes et la météo. Votre zone Maison est déjà remplie : il n'y a rien d'autre à régler. Ce n'est pas un service d'alerte officiel : suivez les vigilances de vos autorités nationales.",
         "data": {
           "name": "Nom",
-          "url": "Adresse de l'instance",
           "location": "Lieu"
         },
         "data_description": {
           "name": "Nomme l'appareil et ses entités.",
-          "url": "L'instance publique, {public}, est proposée ; ou l'adresse de votre propre instance, par exemple {example} (la machine qui fait tourner l'API Vigie, et son port).",
           "location": "Le point dont les vigilances sont lues : une vigilance compte quand sa zone le contient."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Avancé",
+            "description": "L'adresse, pour ceux qui font tourner leur propre instance de Vigie.",
+            "data": {
+              "url": "Adresse de l'instance"
+            },
+            "data_description": {
+              "url": "L'instance publique, {public}, est proposée ; ou l'adresse de votre propre instance, par exemple {example} (la machine qui fait tourner l'API Vigie, et son port)."
+            }
+          }
         }
       },
       "reconfigure": {
-        "title": "Changer l'instance ou le lieu",
-        "description": "Les entités gardent leur identité ; l'entrée est rechargée.",
+        "title": "Changer le lieu ou l'instance",
+        "description": "Le nom et le lieu, ou l'instance sous « Avancé ». Les entités gardent leur identité ; l'entrée est rechargée.",
         "data": {
           "name": "Nom",
-          "url": "Adresse de l'instance",
           "location": "Lieu"
         },
         "data_description": {
           "name": "Nomme l'appareil et ses entités.",
-          "url": "Par exemple {public} ou {example}",
           "location": "Le point dont les vigilances sont lues."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Avancé",
+            "description": "L'adresse, pour ceux qui font tourner leur propre instance de Vigie.",
+            "data": {
+              "url": "Adresse de l'instance"
+            },
+            "data_description": {
+              "url": "Par exemple {public} ou {example}"
+            }
+          }
         }
       }
     },

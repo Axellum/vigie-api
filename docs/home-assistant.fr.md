@@ -71,8 +71,8 @@ Ensuite : Paramètres, Appareils et services, Ajouter une intégration, « Vig
 | Champ | Sens |
 | --- | --- |
 | Nom | Nomme l'appareil et ses entités. Prérempli avec « Vigie » et le nom de votre maison. |
-| Adresse de l'instance | Préremplie avec l'instance publique, `https://vigie.auxfilsdesidees.fr` ; ou la vôtre, par exemple `http://vigie.local:8080`. Elle est vérifiée par une lecture de `/v1/health` (elle doit répondre comme une API Vigie) ; un `http://` manquant est ajouté. |
 | Lieu | Le point dont les vigilances sont lues : une vigilance compte quand sa zone le contient. Prérempli avec les coordonnées de `zone.home` ; choisissez un autre point sur la carte pour une maison de vacances ou un bateau. |
+| Avancé : adresse de l'instance | Préremplie avec l'instance publique, `https://vigie.auxfilsdesidees.fr` ; ou la vôtre, par exemple `http://vigie.local:8080`. Elle est vérifiée par une lecture de `/v1/health` (elle doit répondre comme une API Vigie) ; un `http://` manquant est ajouté. |
 
 **Une entrée par lieu.** La même instance peut être ajoutée de nouveau pour un autre lieu, et chaque entrée est un appareil
 à part. La même adresse et le même lieu (à environ 11 m près) sont refusés comme déjà configurés.

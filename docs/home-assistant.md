@@ -69,8 +69,8 @@ Then: Settings, Devices & services, Add integration, "Vigie".
 | Field | Meaning |
 | --- | --- |
 | Name | Names the device and its entities. Prefilled with "Vigie" and the name of your home. |
-| Address of the instance | Prefilled with the public instance, `https://vigie.auxfilsdesidees.fr`; or your own, for example `http://vigie.local:8080`. It is checked by a read of `/v1/health` (it must answer like a Vigie API); a missing `http://` is added. |
 | Place | The point whose warnings are read: a warning counts when its area contains it. Prefilled with the `zone.home` coordinates; pick another point on the map for a holiday home or a boat. |
+| Advanced: address of the instance | Prefilled with the public instance, `https://vigie.auxfilsdesidees.fr`; or your own, for example `http://vigie.local:8080`. It is checked by a read of `/v1/health` (it must answer like a Vigie API); a missing `http://` is added. |
 
 **One entry per place.** The same instance can be added again for another place, and each entry is a device of its
 own. The same address and the same place (to about 11 m) is refused as already configured.

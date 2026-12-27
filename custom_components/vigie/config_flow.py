@@ -1,4 +1,4 @@
-"""Config flow: the address of an instance (the public one is suggested) and the place to watch; options: the poll, the river
+"""Config flow: the place to watch and, folded under "Advanced", the address of the instance (the public one is filled in); options: the poll, the river
 radius, the radius and minimum magnitude of the earthquakes, and the weather of the place with the dashboard card (on by default)."""
 
 from __future__ import annotations
@@ -9,6 +9,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlowWithReload
 from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE, CONF_NAME, CONF_URL
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
@@ -52,6 +53,8 @@ from .const import (
 
 # Shown in the help of the address field (through placeholders: a translated string may not hold a URL).
 EXAMPLE_URL = "http://vigie.local:8080"
+# The part of the form most people never open: the address, which only those who run their own instance change.
+SECTION_ADVANCED = "advanced"
 
 
 def unique_id_for(url: str, latitude: float, longitude: float) -> str:
@@ -71,7 +74,7 @@ class VigieConfigFlow(ConfigFlow, domain=DOMAIN):
         return VigieOptionsFlow()
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """First setup: name, address of the instance, place (the home zone by default)."""
+        """First setup: name, place (the home zone by default), and the address of the instance, folded."""
         return await self._async_form("user", user_input, None)
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -82,9 +85,9 @@ class VigieConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             try:
-                url = normalize_url(user_input[CONF_URL])
+                url = normalize_url(user_input[SECTION_ADVANCED][CONF_URL])
             except ValueError:
-                errors[CONF_URL] = "invalid_url"
+                errors["base"] = "invalid_url"  # said above the form: Home Assistant shows no error beside a field of a section
             else:
                 if error := await self._async_check(url):
                     errors["base"] = error
@@ -105,8 +108,12 @@ class VigieConfigFlow(ConfigFlow, domain=DOMAIN):
         schema = vol.Schema(
             {
                 vol.Required(CONF_NAME): str,
-                vol.Required(CONF_URL): TextSelector(TextSelectorConfig(type=TextSelectorType.URL)),
                 vol.Required(CONF_LOCATION): LocationSelector(LocationSelectorConfig(radius=False)),
+                # folded while it holds the public instance and nothing went wrong: an address to correct is in sight
+                vol.Required(SECTION_ADVANCED): section(
+                    vol.Schema({vol.Required(CONF_URL): TextSelector(TextSelectorConfig(type=TextSelectorType.URL))}),
+                    {"collapsed": not errors and defaults[SECTION_ADVANCED][CONF_URL] == PUBLIC_INSTANCE_URL},
+                ),
             }
         )
         return self.async_show_form(
@@ -123,7 +130,7 @@ class VigieConfigFlow(ConfigFlow, domain=DOMAIN):
         if entry is not None:
             return {
                 CONF_NAME: entry.title,
-                CONF_URL: entry.data[CONF_URL],
+                SECTION_ADVANCED: {CONF_URL: entry.data[CONF_URL]},
                 CONF_LOCATION: {CONF_LATITUDE: entry.data[CONF_LATITUDE], CONF_LONGITUDE: entry.data[CONF_LONGITUDE]},
             }
         home = self.hass.states.get("zone.home")
@@ -131,7 +138,7 @@ class VigieConfigFlow(ConfigFlow, domain=DOMAIN):
         longitude = home.attributes.get(CONF_LONGITUDE) if home else None
         return {
             CONF_NAME: f"{NAME} {self.hass.config.location_name}",
-            CONF_URL: PUBLIC_INSTANCE_URL,
+            SECTION_ADVANCED: {CONF_URL: PUBLIC_INSTANCE_URL},
             CONF_LOCATION: {
                 CONF_LATITUDE: latitude if latitude is not None else self.hass.config.latitude,
                 CONF_LONGITUDE: longitude if longitude is not None else self.hass.config.longitude,

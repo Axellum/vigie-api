@@ -3,30 +3,50 @@
     "step": {
       "user": {
         "title": "Watch a place",
-        "description": "The address of a Vigie API instance and the place whose official weather warnings you want, and the earthquakes near it. The public instance and your home zone are suggested. This is not an official warning service: follow the warnings of your national authorities.",
+        "description": "The place whose official weather warnings, earthquakes and weather you want. Your home zone is filled in: there is nothing else to set. This is not an official warning service: follow the warnings of your national authorities.",
         "data": {
           "name": "Name",
-          "url": "Address of the instance",
           "location": "Place"
         },
         "data_description": {
           "name": "Names the device and its entities.",
-          "url": "The public instance, {public}, is suggested; or the address of your own instance, for example {example} (the machine that runs the Vigie API, and its port).",
           "location": "The point whose warnings are read: a warning counts when its area contains it."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced",
+            "description": "The address, for those who run their own instance of Vigie.",
+            "data": {
+              "url": "Address of the instance"
+            },
+            "data_description": {
+              "url": "The public instance, {public}, is suggested; or the address of your own instance, for example {example} (the machine that runs the Vigie API, and its port)."
+            }
+          }
         }
       },
       "reconfigure": {
-        "title": "Change the instance or the place",
-        "description": "The entities keep their identity; the entry is reloaded.",
+        "title": "Change the place or the instance",
+        "description": "The name and the place, or the instance under Advanced. The entities keep their identity; the entry is reloaded.",
         "data": {
           "name": "Name",
-          "url": "Address of the instance",
           "location": "Place"
         },
         "data_description": {
           "name": "Names the device and its entities.",
-          "url": "For example {public} or {example}",
           "location": "The point whose warnings are read."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced",
+            "description": "The address, for those who run their own instance of Vigie.",
+            "data": {
+              "url": "Address of the instance"
+            },
+            "data_description": {
+              "url": "For example {public} or {example}"
+            }
+          }
         }
       }
     },

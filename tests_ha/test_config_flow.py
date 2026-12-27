@@ -11,10 +11,11 @@ import pytest
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE, CONF_NAME, CONF_URL
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, section
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
+from custom_components.vigie.config_flow import SECTION_ADVANCED
 from custom_components.vigie.const import (
     CONF_EXPERIMENTAL_PREALERT,
     CONF_LOCATION,
@@ -31,8 +32,17 @@ from .conftest import HOME, setup_entry
 from .payloads import URL, response, vigilance
 
 
+def address_section(result: dict[str, Any]) -> section:
+    """The folded part of the form, which holds the address of the instance alone."""
+    found = result["data_schema"].schema[SECTION_ADVANCED]
+    assert isinstance(found, section) and list(found.schema.schema) == [CONF_URL]
+    return found
+
+
 def suggested(result: dict[str, Any], field: str) -> Any:
     """The value the form suggests for a field."""
+    if field == CONF_URL:
+        return next((key.description or {}).get("suggested_value") for key in address_section(result).schema.schema)
     for key in result["data_schema"].schema:
         if key == field:
             return (key.description or {}).get("suggested_value")
@@ -50,6 +60,8 @@ async def test_the_form_suggests_the_public_instance_the_home_zone_and_a_name(ha
     assert suggested(result, CONF_LOCATION) == {CONF_LATITUDE: 43.1234, CONF_LONGITUDE: 5.4321}
     assert suggested(result, CONF_NAME).startswith("Vigie ")
     assert suggested(result, CONF_URL) == PUBLIC_INSTANCE_URL == "https://vigie.auxfilsdesidees.fr"  # another house needs no instance of its own
+    assert address_section(result).options["collapsed"] is True
+    assert list(result["data_schema"].schema) == [CONF_NAME, CONF_LOCATION, SECTION_ADVANCED]
     assert result["description_placeholders"] == {"example": "http://vigie.local:8080", "public": PUBLIC_INSTANCE_URL}  # the help of the address field
 
 
@@ -64,7 +76,7 @@ async def test_a_valid_instance_creates_the_entry(hass: HomeAssistant, mock_inst
     result = await start(hass)
     with patch("custom_components.vigie.async_setup_entry", return_value=True):
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {CONF_NAME: "Vigie Home", CONF_URL: "vigie.test:8080/", CONF_LOCATION: {CONF_LATITUDE: 45.0, CONF_LONGITUDE: 5.0}}
+            result["flow_id"], {CONF_NAME: "Vigie Home", SECTION_ADVANCED: {CONF_URL: "vigie.test:8080/"}, CONF_LOCATION: {CONF_LATITUDE: 45.0, CONF_LONGITUDE: 5.0}}
         )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Vigie Home"
@@ -91,7 +103,7 @@ async def test_an_address_that_is_not_a_vigie_instance_is_refused(
     aioclient_mock.get(f"{URL}/v1/health", **reply)
     result = await start(hass)
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_NAME: "Vigie", CONF_URL: URL, CONF_LOCATION: {CONF_LATITUDE: 45.0, CONF_LONGITUDE: 5.0}}
+        result["flow_id"], {CONF_NAME: "Vigie", SECTION_ADVANCED: {CONF_URL: URL}, CONF_LOCATION: {CONF_LATITUDE: 45.0, CONF_LONGITUDE: 5.0}}
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": error}
@@ -100,9 +112,10 @@ async def test_an_address_that_is_not_a_vigie_instance_is_refused(
 async def test_an_address_that_is_not_http_is_refused_without_a_request(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     result = await start(hass)
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_NAME: "Vigie", CONF_URL: "ftp://vigie.test", CONF_LOCATION: {CONF_LATITUDE: 45.0, CONF_LONGITUDE: 5.0}}
+        result["flow_id"], {CONF_NAME: "Vigie", SECTION_ADVANCED: {CONF_URL: "ftp://vigie.test"}, CONF_LOCATION: {CONF_LATITUDE: 45.0, CONF_LONGITUDE: 5.0}}
     )
-    assert result["errors"] == {CONF_URL: "invalid_url"}
+    assert result["errors"] == {"base": "invalid_url"}
+    assert address_section(result).options["collapsed"] is False  # the address to correct is in sight
     assert aioclient_mock.call_count == 0
 
 
@@ -113,7 +126,7 @@ async def test_the_same_place_on_the_same_instance_is_not_added_twice(
     mock_entry.add_to_hass(hass)
     result = await start(hass)
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_NAME: "Again", CONF_URL: URL, CONF_LOCATION: {CONF_LATITUDE: 45.0, CONF_LONGITUDE: 5.0}}
+        result["flow_id"], {CONF_NAME: "Again", SECTION_ADVANCED: {CONF_URL: URL}, CONF_LOCATION: {CONF_LATITUDE: 45.0, CONF_LONGITUDE: 5.0}}
     )
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "already_configured"
 
@@ -126,7 +139,7 @@ async def test_another_place_on_the_same_instance_is_a_second_entry(
     result = await start(hass)
     with patch("custom_components.vigie.async_setup_entry", return_value=True):
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {CONF_NAME: "Holiday", CONF_URL: URL, CONF_LOCATION: {CONF_LATITUDE: 42.7, CONF_LONGITUDE: 9.45}}
+            result["flow_id"], {CONF_NAME: "Holiday", SECTION_ADVANCED: {CONF_URL: URL}, CONF_LOCATION: {CONF_LATITUDE: 42.7, CONF_LONGITUDE: 9.45}}
         )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert len(hass.config_entries.async_entries(DOMAIN)) == 2
@@ -209,8 +222,9 @@ async def test_reconfigure_changes_the_place_and_the_address_and_keeps_the_entit
     result = await mock_entry.start_reconfigure_flow(hass)
     assert result["type"] is FlowResultType.FORM and result["step_id"] == "reconfigure"
     assert suggested(result, CONF_URL) == URL and suggested(result, CONF_NAME) == "Vigie Test"
+    assert address_section(result).options["collapsed"] is False  # an instance of its own is in sight
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_NAME: "Vigie Boat", CONF_URL: URL, CONF_LOCATION: {CONF_LATITUDE: 42.7, CONF_LONGITUDE: 9.45}}
+        result["flow_id"], {CONF_NAME: "Vigie Boat", SECTION_ADVANCED: {CONF_URL: URL}, CONF_LOCATION: {CONF_LATITUDE: 42.7, CONF_LONGITUDE: 9.45}}
     )
     await hass.async_block_till_done()
 
@@ -231,7 +245,7 @@ async def test_reconfigure_cannot_take_the_place_of_another_entry(
     mock_entry.add_to_hass(hass)
     result = await mock_entry.start_reconfigure_flow(hass)
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_NAME: "Vigie Test", CONF_URL: URL, CONF_LOCATION: {CONF_LATITUDE: 42.7, CONF_LONGITUDE: 9.45}}
+        result["flow_id"], {CONF_NAME: "Vigie Test", SECTION_ADVANCED: {CONF_URL: URL}, CONF_LOCATION: {CONF_LATITUDE: 42.7, CONF_LONGITUDE: 9.45}}
     )
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "already_configured"
     assert mock_entry.unique_id == f"{URL}|45.0000|5.0000"
@@ -243,6 +257,6 @@ async def test_reconfigure_with_nothing_changed_is_fine(hass: HomeAssistant, moc
     result = await mock_entry.start_reconfigure_flow(hass)
     with patch("custom_components.vigie.async_setup_entry", return_value=True):
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {CONF_NAME: "Vigie Test", CONF_URL: URL, CONF_LOCATION: dict(HOME)}
+            result["flow_id"], {CONF_NAME: "Vigie Test", SECTION_ADVANCED: {CONF_URL: URL}, CONF_LOCATION: dict(HOME)}
         )
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "reconfigure_successful"

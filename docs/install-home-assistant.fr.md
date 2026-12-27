@@ -34,9 +34,9 @@ Choisissez comment l'installer :
 
    <img src="images/ha-install-search.png" width="440" alt="La boîte de choix de marque de Home Assistant, avec la recherche Vigie : un résultat, Vigie, avec son icône en forme d'œil">
 
-4. **Vérifiez le lieu, puis validez.** Tout arrive rempli : le nom (« Vigie » et le nom de votre maison), l'instance
-   publique `https://vigie.auxfilsdesidees.fr`, et votre zone Maison sur la carte. Déplacez l'épingle pour un autre lieu
-   (une maison de vacances, un bateau) ; puis validez, et terminez dans la boîte suivante.
+4. **Vérifiez le lieu, puis Valider.** Le nom (« Vigie » et le nom de votre maison) et votre zone Maison sur la carte sont déjà
+   remplis. Déplacez l'épingle pour un autre lieu (une maison de vacances, un bateau) ; puis *Valider*, et *Passer et terminer*
+   dans la fenêtre suivante. *Avancé* ne sert qu'à ceux qui font tourner leur propre instance de Vigie.
 
    <img src="images/ha-install-form.png" width="440" alt="Le formulaire Surveiller un lieu (ici en anglais, Watch a place) : une courte description, puis le champ Nom rempli avec Vigie Biarritz">
 
