@@ -52,6 +52,10 @@ MAPLIBRE_FOLDER = CARD_FILE.parent / "maplibre"
 MAPLIBRE_URL = "/vigie/maplibre"
 MAPLIBRE_NAMES = ("maplibre-gl.mjs", "maplibre-gl-worker.mjs", "maplibre-gl.css")
 MAPLIBRE_PLAIN = ("LICENSE.txt",)
+# The words of the card in other languages than French and English (docs/card-languages.md), one file a language, read by the card
+# at the address of its content: kept by the browsers until it changes.
+LANG_FOLDER = CARD_FILE.parent / "lang"
+LANG_URL = "/vigie/lang"
 # Set when the last entry took the resource away, so an entry added again in the same run puts it back.
 CARD_REMOVED = f"{DOMAIN}_card_removed"
 
@@ -71,6 +75,7 @@ async def async_register_card(hass: HomeAssistant) -> bool:
             StaticPathConfig(CARD_URL, str(CARD_FILE), cache_headers=False),
             # Its address carries the version of MapLibre: kept by the browsers until it changes.
             StaticPathConfig(MAPLIBRE_URL, str(MAPLIBRE_FOLDER), cache_headers=True),
+            StaticPathConfig(LANG_URL, str(LANG_FOLDER), cache_headers=True),
         ]
     )
     if not await async_list_as_resource(hass):
@@ -116,6 +121,16 @@ def _copy_maplibre(folder: Path) -> None:
             _write(packed, gzip.compress(data, compresslevel=9, mtime=0))
 
 
+def _copy_languages(folder: Path) -> None:
+    """The words of the other languages beside the card, each with its compressed copy, written where they differ."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for source in sorted(LANG_FOLDER.glob("*.js")):
+        data = source.read_bytes()
+        for path, content in ((folder / source.name, data), (folder / f"{source.name}.gz", gzip.compress(data, compresslevel=9, mtime=0))):
+            if not path.is_file() or path.read_bytes() != content:
+                _write(path, content)
+
+
 def _without_comments(source: bytes) -> bytes:
     """The card without its lines of comments, but for those at its top: each is left empty, so an error keeps its line number.
 
@@ -128,7 +143,7 @@ def _without_comments(source: bytes) -> bytes:
 
 
 def _copy(folder: Path) -> str:
-    """Write the card and its compressed copy, and MapLibre beside them, into the folder where they differ; the digest of
+    """Write the card and its compressed copy, MapLibre and the other languages beside them, into the folder where they differ; the digest of
     the card."""
     data = _without_comments(CARD_FILE.read_bytes())
     folder.mkdir(parents=True, exist_ok=True)
@@ -138,6 +153,7 @@ def _copy(folder: Path) -> str:
             continue
         _write(path, content)
     _copy_maplibre(folder / "maplibre")
+    _copy_languages(folder / "lang")
     return hashlib.sha256(data).hexdigest()[:12]
 
 
@@ -178,9 +194,13 @@ def _remove_copy(folder: Path) -> None:
     for name in (*MAPLIBRE_NAMES, *MAPLIBRE_PLAIN):
         (maplibre / name).unlink(missing_ok=True)
         (maplibre / f"{name}.gz").unlink(missing_ok=True)
+    languages = folder / "lang"
+    for source in LANG_FOLDER.glob("*.js"):
+        (languages / source.name).unlink(missing_ok=True)
+        (languages / f"{source.name}.gz").unlink(missing_ok=True)
     for name in LOCAL_NAMES:
         (folder / name).unlink(missing_ok=True)
-    for empty in (maplibre, folder):
+    for empty in (maplibre, languages, folder):
         try:
             empty.rmdir()
         except OSError:
