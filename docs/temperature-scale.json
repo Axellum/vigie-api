@@ -1,0 +1,11 @@
+{
+  "about": "The colours of a temperature, the reference of the card, the website, the Android app and Meridien (the owner, 2026-12-27). Marks of [degrees C, colour]; between two marks the colour is mixed in sRGB; before the first mark and after the last, theirs. `frost` serves a temperature written 0 or below, `above` one written 1 or more. Each product then lightens or darkens a degree until it reads on its own ground.",
+  "dark": {
+    "frost": [[-30, "#FF6FB8"], [-20, "#D86BF2"], [-10, "#A57CFF"], [-5, "#B39BFF"], [0, "#D4C6FF"]],
+    "above": [[1, "#2F6BFF"], [5, "#5A7BFF"], [14, "#FFFFFF"], [18, "#1FE05A"], [20, "#1FE05A"], [22, "#FFE600"], [24, "#FFE600"], [35, "#FF0000"]]
+  },
+  "light": {
+    "frost": [[-30, "#B5176F"], [-20, "#9D1AA6"], [-10, "#7024B8"], [-5, "#6232C8"], [0, "#6D4FD1"]],
+    "above": [[1, "#0074C8"], [14, "#6A6259"], [18, "#0B7A2E"], [20, "#0B7A2E"], [22, "#7A6500"], [24, "#7A6500"], [35, "#BE1E2D"]]
+  }
+}

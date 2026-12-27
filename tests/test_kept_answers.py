@@ -53,7 +53,7 @@ from tests.helpers import SimClock, make_service, unavailable_client
 from tests.test_nhc import Server as NHCServer
 from tests.test_nhc import collector_for as nhc_for
 from tests.test_storm_dedup import gdacs_storm
-from tests.vigilance_upstream import Upstream
+from tests.vigilance_upstream import Upstream, atom_entry, atom_feed, renewed
 from tests.vigilance_upstream import make_service as vigilance_service
 
 HOUR = 3600
@@ -153,6 +153,19 @@ async def test_a_copy_served_stops_being_served_once_past_the_maximum_age(
     sim_clock.advance(5 * HOUR + 1)
     later = await service.for_country("DE")
     assert statuses(later) == [("dwd", "unavailable"), ("meteoalarm", "unavailable")] and later.vigilances == []
+
+
+@pytest.mark.asyncio
+async def test_a_copy_stays_when_the_warnings_of_meteoalarm_have_no_shape_here(
+    germany_read: tuple[Path, Any], upstream: Upstream, sim_clock: SimClock
+) -> None:
+    """A restart during a failure does not take a warning in force away from its place (ADR 0140)."""
+    db, before = germany_read
+    upstream.feeds["germany"] = atom_feed(atom_entry("c", code="DE999", name="Nirgendwo"))
+    sim_clock.advance(600)
+    place = before.vigilances[0].shape.representative_point()
+    after = await started(upstream, db).for_point(place.y, place.x)
+    assert before.vigilances[0].id in [v.id for v in after.vigilances] and statuses(after) == [("dwd", "stale")]
 
 
 @pytest.mark.asyncio
@@ -503,14 +516,14 @@ async def test_a_copy_gives_way_to_meteoalarm_served_stale_when_its_answer_is_mo
     db, _ = germany_read
     sim_clock.advance(5 * HOUR)
     service = started(upstream, db)
-    del upstream.feeds["germany"]  # MeteoAlarm answers
+    upstream.feeds["germany"] = renewed("germany", clock.wall())  # MeteoAlarm answers
     first = await service.for_country("DE")
     assert statuses(first) == [("dwd", "unavailable"), ("meteoalarm", "ok")]
 
     upstream.feeds["germany"] = 503  # and fails once its answer (3 minutes) has expired: it serves that answer stale
     sim_clock.advance(360)
     after = await service.for_country("DE")
-    assert [(c.source, c.status, c.fetched_age_s) for c in after.coverage] == [("dwd", "unavailable", None), ("meteoalarm", "stale", 360)]
+    assert [(c.source, c.status, c.fetched_age_s) for c in after.coverage] == [("dwd", "unavailable", 5 * HOUR + 360), ("meteoalarm", "stale", 360)]
     assert [v.id for v in after.vigilances] == [v.id for v in first.vigilances]
 
 

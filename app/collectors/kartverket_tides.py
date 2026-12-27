@@ -27,6 +27,7 @@ import httpx
 from app import clock
 from app.collectors.base import BaseCollector, Collected, optional_float
 from app.collectors.official_tides import DAY_S, NotCovered, OfficialTide, until_tomorrow, window
+from app.collectors.sea_level_networks import metres
 
 URL = "https://vannstand.kartverket.no/tideapi.php"
 SOURCE = "kartverket_tides"
@@ -87,18 +88,18 @@ def parse_prediction(pre: bytes, tab: bytes, lat: float, lon: float) -> Official
     heights: dict[int, float] = {}
     for value in data.iter("waterlevel"):
         when = _utc(value.get("time"))
-        cm = optional_float(value.get("value"))
-        if value.get("flag") == "pre" and when is not None and cm is not None:
-            heights[when] = round(cm / 100.0, 3)
+        height = metres(optional_float(value.get("value")), 0.01)
+        if value.get("flag") == "pre" and when is not None and height is not None:
+            heights[when] = height
     if len(heights) < 2:
         raise ValueError("Kartverket answer holds fewer than two predicted heights")
     extremes: dict[int, tuple[int, str, float]] = {}
     for value in _prediction_data(_root(tab)).iter("waterlevel"):
         when = _utc(value.get("time"))
-        cm = optional_float(value.get("value"))
+        height = metres(optional_float(value.get("value")), 0.01)
         kind = value.get("flag")
-        if kind in ("high", "low") and when is not None and cm is not None:
-            extremes[when] = (when, kind, round(cm / 100.0, 3))
+        if kind in ("high", "low") and when is not None and height is not None:
+            extremes[when] = (when, kind, height)
     location = pre_root.find("locationdata/location")
     station_id = station_name = note = None
     if location is not None:

@@ -437,6 +437,11 @@ def point_status_of(fetched: Fetched[VigiEauZonesResult]) -> DroughtStatus:
     return status.model_copy(update={"stale": True, "fetched_age_s": fetched.age_s}) if fetched.stale else status
 
 
+def unread_point_status() -> DroughtStatus:
+    """The block embedded in ``/v1/point`` when VigiEau could not be read (an outage, a spent budget): not known, never "none"."""
+    return DroughtStatus(status="unavailable", attribution=credit_text(*DROUGHT))
+
+
 def to_point_status(result: VigiEauZonesResult) -> DroughtStatus:
     """Compress a full ``VigiEauZonesResult`` into the lightweight block embedded in ``/v1/point``."""
     zones = list(result.zones)

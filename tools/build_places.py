@@ -32,7 +32,7 @@ What is **not** in the file, because no open source gives it: the depth of a por
 site, the water of today. A place has **no forecast** of its own here; ``near`` is the nearest named locality of OpenStreetMap
 (within ``LOCALITY_KM``) and is what an unnamed place is called after.
 
-The code stays MIT; the file is a database made from OpenStreetMap, **ODbL 1.0**, which is why it carries its own notice.
+The code keeps its own licence; the file is a database made from OpenStreetMap, **ODbL 1.0**, which is why it carries its own notice.
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 # Notice: `sea-places.json.gz`, `bathing-exposures.json` and `tide-without-waves.json`
 
-This file is a **database made from OpenStreetMap, completed with two French open datasets**. It is **not** under the MIT licence of
+This file is a **database made from OpenStreetMap, completed with two French open datasets**. It is **not** under the licence of
 the code of this repository: the part made from OpenStreetMap is under the licence of the database it comes from, and any copy or
 adaptation of it must be too. The other two sources are under the Licence Ouverte and need only their credit.
 
@@ -23,7 +23,7 @@ adaptation of it must be too. The other two sources are under the Licence Ouvert
 - **This file** (and every database made from it) is ODbL 1.0 for what comes from OpenStreetMap; the Sandre and bathing-site rows keep
   their Licence Ouverte, which asks for the source and the date and, as the project reads it, lets them travel in the same file. Whoever
   receives the file receives this notice.
-- **The code** of the API that reads it is a separate work under the MIT licence; the answers of `GET /v1/sea/places` carry the credits
+- **The code** of the API that reads it is a separate work under its own licence; the answers of `GET /v1/sea/places` carry the credits
   of the sources of the places they hold. That reading of the licences is the project's, **not a lawyer's advice**.
 
 ## What is not in the file

@@ -26,6 +26,14 @@ from app import clock
 from app.collectors.base import BaseCollector, listed_features, optional_float
 from app.models.schemas import HazardAlert, HazardCategory, SeverityLevel
 
+MAGNITUDE_BOUNDS = (-5.0, 10.0)  # ours: the greatest earthquake recorded is 9.5 (Chile, 1960); the smallest ones are a little under 0
+
+
+def _magnitude(value: Any) -> Optional[float]:
+    """A magnitude, one decimal, or ``None`` when it is missing or cannot be true: a filler such as 999 would be a red alert."""
+    number = optional_float(value)
+    return round(number, 1) if number is not None and MAGNITUDE_BOUNDS[0] <= number <= MAGNITUDE_BOUNDS[1] else None
+
 
 def _severity_from_magnitude_and_pager(
     mag: float, pager_alert: Optional[str], tsunami_flag: bool
@@ -82,10 +90,9 @@ class USGSCollector(BaseCollector[list[HazardAlert]]):
                 depth = optional_float(coords[2]) if len(coords) >= 3 else None
                 depth_km = None if depth is None else round(depth, 1)
 
-                mag_raw = props.get("mag")
-                if mag_raw is None:
+                mag = _magnitude(props.get("mag"))
+                if mag is None:
                     continue
-                mag = round(float(mag_raw), 1)
 
                 ts_ms = optional_float(props.get("time"))
                 if ts_ms is None or ts_ms <= 0:
@@ -166,10 +173,9 @@ class EMSCCollector(BaseCollector[list[HazardAlert]]):
                     raw_depth = optional_float(props.get("depth"))
                 depth_km = None if raw_depth is None else round(abs(raw_depth), 1)
 
-                mag_raw = props.get("mag")
-                if mag_raw is None:
+                mag = _magnitude(props.get("mag"))
+                if mag is None:
                     continue
-                mag = round(float(mag_raw), 1)
 
                 time_val = props.get("time")
                 if isinstance(time_val, (int, float)) and not isinstance(time_val, bool):

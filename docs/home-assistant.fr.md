@@ -174,6 +174,8 @@ l'API pour ses envois :
 
 Exemple, vérifié par les tests (`tests_ha/test_documentation.py` le joue) : une notification quand une vigilance d'au moins
 orange apparaît ou monte. L'identifiant d'entité est celui d'une entrée nommée « Vigie Home ».
+La première ligne de la condition compte : après un redémarrage ou une coupure de l'instance, l'événement revient tel qu'il était, ce
+qui n'est pas une nouvelle vigilance.
 
 <!-- example:automation -->
 ```yaml
@@ -184,7 +186,8 @@ triggers:
 conditions:
   - condition: template
     value_template: >-
-      {{ trigger.to_state.attributes.event_type in ['new', 'upgraded']
+      {{ now() - as_datetime(trigger.to_state.state, now() - timedelta(days=1)) < timedelta(minutes=1)
+         and trigger.to_state.attributes.event_type in ['new', 'upgraded']
          and trigger.to_state.attributes.level in ['orange', 'red'] }}
 actions:
   - action: notify.notify
@@ -228,7 +231,8 @@ triggers:
 conditions:
   - condition: template
     value_template: >-
-      {{ trigger.to_state.attributes.event_type == 'new_earthquake'
+      {{ now() - as_datetime(trigger.to_state.state, now() - timedelta(days=1)) < timedelta(minutes=1)
+         and trigger.to_state.attributes.event_type == 'new_earthquake'
          and trigger.to_state.attributes.magnitude | float(0) >= 5.5 }}
 actions:
   - action: notify.notify
@@ -256,7 +260,7 @@ passage n'a donné aucun niveau pour aujourd'hui, et **indisponible** quand l'in
 que le lieu n'est pas en Turquie (422). Il lit l'instance toutes les 30 minutes (deux passages par jour) et ne change
 jamais les entités de vigilance. Son identifiant d'entité se termine par `_pre_alert_experimental_unofficial`.
 
-### Météo du lieu (entité météo et trois capteurs, seulement si son option est cochée)
+### Météo du lieu (entité météo et quatre capteurs, seulement si son option est cochée)
 
 Les valeurs sont celles de `GET /v1/point`, telles que l'instance les donne : en France les modèles de Météo-France (AROME,
 ARPEGE, AROME Outre-mer), ailleurs Open-Meteo, ce que dit l'attribut standard `attribution`. Une valeur que la réponse ne
@@ -555,6 +559,20 @@ Ces mots restent en français quelle que soit la langue de Home Assistant, comme
 cartes les comparent. Pour les automatisations, préférez le niveau maximal et la pluie de l'heure suivante, qui gardent les
 valeurs de l'API.
 
+## Automatisations toutes faites
+
+Quatre automatisations à importer d'un bouton, puis à remplir sans YAML : *Paramètres → Automatisations → Blueprints*. Vous choisissez ce
+qu'elles font (une notification, un volet, une vanne). Elles sont livrées avec les fichiers de l'intégration, mais ne s'ajoutent pas seules.
+
+| Automatisation | Ce qu'elle fait | |
+| --- | --- | --- |
+| **Linge avant la pluie** | Agit quand la pluie est attendue dans les minutes choisies, au plus une fois toutes les deux heures. | [![Importer : Linge avant la pluie](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FAxellum%2Fvigie-api%2Fblob%2Fmain%2Fcustom_components%2Fvigie%2Fblueprints%2Fautomation%2Flaundry_before_rain.yaml) |
+| **Store avant les rafales** | Agit quand la plus forte rafale prévue dans les 6 prochaines heures atteint votre limite. Une prévision, pas une mesure : gardez le capteur de vent du store. | [![Importer : Store avant les rafales](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FAxellum%2Fvigie-api%2Fblob%2Fmain%2Fcustom_components%2Fvigie%2Fblueprints%2Fautomation%2Fawning_before_gusts.yaml) |
+| **Vigilance orange ou rouge** | Agit quand une vigilance officielle apparaît sur le lieu ou s'aggrave, aux niveaux choisis. | [![Importer : Vigilance orange ou rouge](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FAxellum%2Fvigie-api%2Fblob%2Fmain%2Fcustom_components%2Fvigie%2Fblueprints%2Fautomation%2Forange_or_red_warning.yaml) |
+| **Arrosage sauf pluie** | À l'heure choisie, n'arrose que si trop peu de pluie est prévue dans les prochaines heures. Il ne connaît pas la pluie déjà tombée. | [![Importer : Arrosage sauf pluie](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FAxellum%2Fvigie-api%2Fblob%2Fmain%2Fcustom_components%2Fvigie%2Fblueprints%2Fautomation%2Fwatering_unless_rain.yaml) |
+
+Aucune n'est un dispositif de sécurité : une prévision peut se tromper, et quand l'instance est en panne rien n'est dit (le jardin, lui, est arrosé).
+
 ## La carte du tableau de bord
 
 La météo, les vigilances, la mer et les normales du lieu, sur des pages qu'on fait glisser ou qu'on choisit dans une barre,
@@ -665,7 +683,10 @@ colonne ou de sa case, et suit le nom de chaque jour orageux, de la couleur de s
 qu'il prévoit (en France, environ deux jours), et au-delà ou hors de France un code du temps d'orage (95 à 99), compté comme
 probable ; pas d'éclair quand aucun des deux n'en donne. Les températures prennent leur couleur d'une seule échelle pour toute
 la carte : sous 0 °C, des couleurs à elles, de la lavande au violet, puis au magenta à mesure qu'il fait plus froid ; un chiffre
-écrit « 0° » ou moins les prend, un chiffre écrit « 1° » la rampe des jours plus doux. Les courbes des nuages et du ciel dessiné marquent 0 °C d'un trait pointillé quand elles le traversent, qui s'interrompt sous
+écrit « 0° » ou moins les prend. Dès 1 °C : bleu, blanc à 14 °C, vert de 18 à 20, jaune jusqu'à 24, puis rouge à 35, en plus foncé
+sur un thème clair (`docs/temperature-scale.json`, la référence de tous les affichages de Vigie). La courbe des jours écrit une basse
+par nuit et une haute par jour, à leur heure.
+Les courbes des nuages et du ciel dessiné marquent 0 °C d'un trait pointillé quand elles le traversent, qui s'interrompt sous
 les chiffres écrits en travers. Le ressenti et l'eau de mer sont colorés comme l'air. Chaque chiffre se lit à 4,5:1 au moins là où
 il est écrit : sur la carte et les tuiles, sur les colonnes du style Nuages (à travers leur teinte à la hauteur du chiffre, sous
 tout le chiffre : à cheval sur le bord d'une nuit ou de deux jours, sur les deux) et sur la scène de la plage, sombre dans les
@@ -746,7 +767,7 @@ source et sa page officielle :
 | Ligne | Montrée quand | Couleur |
 | --- | --- | --- |
 | Avalanches | un bulletin d'avalanches est en vigueur pour la zone (BRA de Météo-France, SLF, Avalanche.report), quel que soit son niveau | celle de l'échelle : 1 vert, 2 jaune, 3 orange, 4 et 5 rouge |
-| Sécheresse | des restrictions d'eau sont en vigueur (VigiEau : alerte, alerte renforcée, crise) ; une veille sans restriction n'est pas montrée | alertes orange, crise rouge |
+| Sécheresse | des restrictions d'eau sont en vigueur (VigiEau : alerte, alerte renforcée, crise) ; une veille sans restriction n'est pas montrée. Quand VigiEau n'a pas pu être lu, ou n'a pas tout publié, la page Lieu dit « Sécheresse : inconnue », avec la raison et un lien ; l'accueil ne dit rien | alertes orange, crise rouge |
 | Pollens, en France métropolitaine et en Corse | l'indice de la commune (Atmo France, niveaux 1 à 6) est « faible » (2) ou plus aujourd'hui ou les jours suivants ; la ligne donne chaque jour et les taxons | 2 vert, 3 jaune, 4 orange, 5 et 6 rouge |
 | Pollens, ailleurs en Europe | une espèce atteint 1 grain/m³ dans les jours à venir (modèle CAMS) | neutre : le modèle ne donne aucun seuil sanitaire |
 | Sols | l'humidité du sol sur 10 jours n'est pas « autour de la normale » pour la saison (Météo-France, 1991-2020) ; la ligne dit tous les combien un sol pareil revient | sec : jaune, orange, rouge ; humide : neutre (l'échelle en bleu) |

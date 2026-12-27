@@ -42,7 +42,7 @@ class PollenSpeciesCounts(BaseModel):
 class PollenDailyForecast(BaseModel):
     """Daily peak pollen forecast for one day (maximum of CAMS hourly values in grains/m3)."""
 
-    date: str = Field(..., description="Calendar day from the provider, ISO 8601 (YYYY-MM-DD)")
+    date: str = Field(..., description="Calendar day at the place, ISO 8601 (YYYY-MM-DD)")
     alder_max_grains_m3: Optional[float] = Field(default=None, ge=0.0, description="Daily peak alder pollen (grains/m3)")
     birch_max_grains_m3: Optional[float] = Field(default=None, ge=0.0, description="Daily peak birch pollen (grains/m3)")
     grass_max_grains_m3: Optional[float] = Field(default=None, ge=0.0, description="Daily peak grass pollen (grains/m3)")
@@ -60,7 +60,7 @@ class PollenStatus(BaseModel):
     """
 
     observed_time: Optional[str] = Field(
-        default=None, description="Provider timestamp of the current pollen step (ISO 8601, GMT unless specified)"
+        default=None, description="Provider timestamp of the current pollen step (ISO 8601, UTC)"
     )
     current: Optional[PollenSpeciesCounts] = Field(
         default=None, description="Current hourly pollen concentrations (grains/m3); null when unknown"

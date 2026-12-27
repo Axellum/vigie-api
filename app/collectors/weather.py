@@ -72,6 +72,7 @@ from app.collectors.named_models import (
 from app.collectors.open_meteo_hosts import get_for_a_shadow, get_open_meteo, public_fallback_withheld
 from app.collectors.rain_chance import RainChanceReader, with_rain_chance_of_days, with_rain_chance_of_hours
 from app.collectors.weights import open_meteo_weight
+from app.collectors.yesterday import ASKED_PAST_HOURS, with_day_temps
 from app.models.schemas import (
     CodeHourly,
     CurrentWeather,
@@ -336,9 +337,9 @@ def sky_hourly_of(bundle: Optional[Mapping[str, Any]], reference_utc: int) -> Op
     def step(t: int) -> tuple[Optional[int], Optional[int], Optional[int], Optional[int]]:
         low, mid, high, sw = values.get(t, empty)[:4]
         return (
-            _clamped_int(low, 0, 100),
-            _clamped_int(mid, 0, 100),
-            _clamped_int(high, 0, 100),
+            _percent(low),
+            _percent(mid),
+            _percent(high),
             None if sw is None else max(0, int(round(float(sw)))),
         )
 
@@ -457,34 +458,107 @@ def code_hourly_of(bundle: Optional[Mapping[str, Any]], reference_utc: int) -> O
     return CodeHourly(start_utc=start, code=steps)
 
 
-def _clamped_int(value: Any, low: int, high: int) -> Optional[int]:
-    """Round a provider number to an int within ``[low, high]``, or ``None`` if it is missing."""
-    number = optional_float(value)
-    if number is None:
-        return None
-    return min(high, max(low, int(round(number))))
+# What no weather can be: a filler value (-9999) or a change of unit is not clamped to 0, which reads as "calm, dry, clear sky", nor
+# served as it came. Bounds of ours, wider than the records measured on Earth (-89.2 and 56.7 °C, 870 and 1085 hPa, a gust of 408 km/h).
+TEMPERATURE_BOUNDS_C = (-95.0, 65.0)
+FELT_TEMPERATURE_BOUNDS_C = (-150.0, 100.0)
+PRESSURE_BOUNDS_HPA = (850.0, 1100.0)
+MAX_WIND_KMH = 500.0
+MAX_HOURLY_RAIN_MM = 500.0
+MAX_DAILY_RAIN_MM = 2500.0
+MAX_DAILY_SNOW_CM = 400.0
+MAX_UV_INDEX = 50.0
+MAX_RADIATION_WM2 = 2000.0
+FREEZING_LEVEL_BOUNDS_M = (-500.0, 8000.0)
+ROUNDING = 0.5  # a model's rounding goes this little below 0, or over 100 %: such a value is clamped
+
+# The units the parsers read the values in. An answer that names another one is refused.
+OPEN_METEO_UNITS = {
+    "temperature_2m": "°C",
+    "temperature_2m_min": "°C",
+    "temperature_2m_max": "°C",
+    "apparent_temperature": "°C",
+    "dew_point_2m": "°C",
+    "wind_speed_10m": "km/h",
+    "wind_gusts_10m": "km/h",
+    "wind_speed_10m_max": "km/h",
+    "precipitation": "mm",
+    "precipitation_sum": "mm",
+    "snowfall_sum": "cm",
+    "pressure_msl": "hPa",
+    "sunshine_duration": "s",
+    "freezing_level_height": "m",
+}
+MET_NORWAY_UNITS = {
+    "air_temperature": "celsius",
+    "wind_speed": "m/s",
+    "precipitation_amount": "mm",
+    "air_pressure_at_sea_level": "hPa",
+}
 
 
-def _non_negative(value: Any, digits: int = 1) -> Optional[float]:
-    """Round a provider number to ``digits`` decimals (never below zero), or ``None``."""
+def _check_units(units: Any, expected: dict[str, str]) -> None:
+    """Raise ``ValueError`` when ``units`` names another unit than the one a value is read in. A unit not given is not judged, nor is
+    ``undefined``, Open-Meteo's word for a variable the model asked does not have."""
+    for name, unit in (units if isinstance(units, dict) else {}).items():
+        if name in expected and unit not in (expected[name], "undefined"):
+            raise ValueError(f"{name} is in {unit!r}, not in {expected[name]!r}")
+
+
+def _within(value: Any, low: float, high: float) -> Optional[float]:
+    """A provider number inside ``[low, high]``; ``None`` when it is missing or cannot be true."""
     number = optional_float(value)
-    if number is None:
-        return None
-    return round(max(0.0, number), digits)
+    return number if number is not None and low <= number <= high else None
+
+
+def _percent(value: Any) -> Optional[int]:
+    """A provider percentage as a whole number of 0 to 100, or ``None`` when it is missing or cannot be true."""
+    number = _within(value, -ROUNDING, 110.0)  # an air above saturation is a little over 100 %
+    return None if number is None else min(100, max(0, int(round(number))))
+
+
+def _wmo_code(value: Any) -> Optional[int]:
+    """A WMO weather code of 0 to 99, or ``None``: another number is no code, above all not 0, a clear sky."""
+    number = _within(value, 0, 99)
+    return None if number is None else int(round(number))
+
+
+def _direction(value: Any) -> Optional[int]:
+    """A wind direction in whole degrees of 0 to 359, or ``None`` when it is missing or cannot be true."""
+    number = _within(value, -ROUNDING, 360.0 + ROUNDING)
+    return None if number is None else int(round(number)) % 360
+
+
+def _amount(value: Any, high: float, digits: int = 1, low: float = -ROUNDING) -> Optional[float]:
+    """An amount (rain, wind, UV index...) of 0 to ``high``, or ``None`` when it is missing or cannot be true."""
+    number = _within(value, low, high)
+    return None if number is None else round(max(0.0, number), digits)
+
+
+def _temperature(value: Any, bounds: tuple[float, float] = TEMPERATURE_BOUNDS_C) -> Optional[float]:
+    """A temperature in degrees C, one decimal, or ``None`` when it is missing or cannot be true."""
+    number = _within(value, *bounds)
+    return None if number is None else round(number, 1)
+
+
+def _pressure(value: Any) -> Optional[float]:
+    """A pressure at sea level in hPa, one decimal, or ``None`` when it is missing or cannot be true."""
+    number = _within(value, *PRESSURE_BOUNDS_HPA)
+    return None if number is None else round(number, 1)
+
+
+def _metno_wind_kmh(value: Any) -> Optional[float]:
+    """A wind of MET Norway (m/s) in km/h, one decimal, or ``None`` when it is missing or cannot be true."""
+    number = _within(value, -ROUNDING, MAX_WIND_KMH / 3.6)
+    return None if number is None else round(max(0.0, number) * 3.6, 1)
 
 
 def _sunshine_hours(seconds: Any) -> Optional[float]:
     """Open-Meteo's sunshine duration of a day (seconds) in hours, one decimal, at most 24; ``None`` when not given."""
-    number = optional_float(seconds)
+    number = _within(seconds, -ROUNDING, 25 * 3600)
     if number is None:
         return None
     return round(min(24.0, max(0.0, number) / 3600), 1)
-
-
-def _rounded(value: Any, digits: int = 1) -> Optional[float]:
-    """Round a provider number that may legitimately be negative (temperatures), or ``None``."""
-    number = optional_float(value)
-    return None if number is None else round(number, digits)
 
 
 def rainviewer_enabled_from_env() -> bool:
@@ -885,7 +959,12 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             named_value = _fresh(named)
             if named_value is not None:
                 # The hours of the model asked by its name replace those of ``best_match``; GFS's freezing levels are set on them below.
-                hourly = {**hourly, "hourly_all": named_hours(hourly.get("hourly_all") or [], named_value.get("hourly_all") or [])}
+                # The two days compared are that model's alone, never one day of each (ADR 0141).
+                hourly = {
+                    **hourly,
+                    "hourly_all": named_hours(hourly.get("hourly_all") or [], named_value.get("hourly_all") or []),
+                    "day_temps": named_value.get("day_temps") or [],
+                }
         # After the series, never with it: a series that cannot be had costs no request of GFS.
         return with_freezing_levels(hourly, await self.fetch_freezing_levels(lat, lon))
 
@@ -1036,7 +1115,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             params["hourly"] = OpenMeteoCollector.HOURLY_DETAIL_VARIABLES
             params["forecast_days"] = str(OpenMeteoCollector.HOURLY_RAIN_DAYS)
             params["forecast_hours"] = str(OpenMeteoCollector.HOURLY_RAIN_DAYS * 24)
-            params["past_hours"] = str(OpenMeteoCollector.HOURLY_PAST_HOURS)
+            params["past_hours"] = str(ASKED_PAST_HOURS)
         elif part == "freezing":
             # One model, whatever ``model`` is, and asked by its callers without an altitude (ADR 0103).
             params["models"] = OpenMeteoCollector.FREEZING_MODEL
@@ -1084,7 +1163,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             return self.parse_daily(payload)
         if part == "hourly":
             # Without the freezing levels: ``fetch_hourly`` sets them from their own entry (ADR 0103).
-            series = self.parse_hourly(payload)
+            series = with_day_temps(self.parse_hourly(payload), clock.wall(), self.HOURLY_PAST_HOURS)
             # A model asked by its name may have no value here (its hours are there, all null); ``best_match`` has some everywhere.
             if not series["hourly_all"] and (model is None or not _has_hours(payload)):
                 raise ValueError("Open-Meteo response has no hour of forecast")
@@ -1139,30 +1218,31 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         Raises ``ValueError`` when there is no current temperature at all.
         """
         curr = payload.get("current")
-        if not isinstance(curr, dict) or optional_float(curr.get("temperature_2m")) is None:
+        if not isinstance(curr, dict) or _temperature(curr.get("temperature_2m")) is None:
             raise ValueError("Open-Meteo response has no current temperature")
+        _check_units(payload.get("current_units"), OPEN_METEO_UNITS)
+        _check_units(payload.get("minutely_15_units"), OPEN_METEO_UNITS)
         min15 = payload.get("minutely_15") or {}
 
-        wind_deg = optional_float(curr.get("wind_direction_10m"))
         current_weather = CurrentWeather(
-            temp_c=_rounded(curr.get("temperature_2m")),
-            feels_like_c=_rounded(curr.get("apparent_temperature")),
-            humidity_pct=_clamped_int(curr.get("relative_humidity_2m"), 0, 100),
-            pressure_hpa=_non_negative(curr.get("pressure_msl")),
-            wind_kmh=_non_negative(curr.get("wind_speed_10m")),
-            gust_kmh=_non_negative(curr.get("wind_gusts_10m")),
-            wind_deg=None if wind_deg is None else int(round(wind_deg)) % 360,
-            rain_1h_mm=_non_negative(curr.get("precipitation"), 2),
-            weather_code=_clamped_int(curr.get("weather_code"), 0, 99),
-            uv_index=_non_negative(curr.get("uv_index")),
+            temp_c=_temperature(curr.get("temperature_2m")),
+            feels_like_c=_temperature(curr.get("apparent_temperature"), FELT_TEMPERATURE_BOUNDS_C),
+            humidity_pct=_percent(curr.get("relative_humidity_2m")),
+            pressure_hpa=_pressure(curr.get("pressure_msl")),
+            wind_kmh=_amount(curr.get("wind_speed_10m"), MAX_WIND_KMH),
+            gust_kmh=_amount(curr.get("wind_gusts_10m"), MAX_WIND_KMH),
+            wind_deg=_direction(curr.get("wind_direction_10m")),
+            rain_1h_mm=_amount(curr.get("precipitation"), MAX_HOURLY_RAIN_MM, 2),
+            weather_code=_wmo_code(curr.get("weather_code")),
+            uv_index=_amount(curr.get("uv_index"), MAX_UV_INDEX),
             aqi_eu=None,
         )
 
         # The nowcast is all-or-nothing: four numeric 15-minute steps, else unknown.
-        raw_steps = [optional_float(x) for x in (min15.get("precipitation") or [])[:4]]
+        steps = [_amount(x, MAX_HOURLY_RAIN_MM, 2) for x in (min15.get("precipitation") or [])[:4]]
         rain_next_60m: Optional[list[float]] = None
-        if len(raw_steps) == 4 and all(step is not None for step in raw_steps):
-            rain_next_60m = [round(max(0.0, step), 2) for step in raw_steps if step is not None]
+        if len(steps) == 4 and None not in steps:
+            rain_next_60m = [step for step in steps if step is not None]
 
         utc_offset = optional_float(payload.get("utc_offset_seconds"))
         # Each value is the sum of the 15 minutes before its time ("Preceding 15 minutes sum" in Open-Meteo's docs): the
@@ -1185,6 +1265,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
 
         Raises ``ValueError`` when there is no day at all: such an answer must not replace the days held.
         """
+        _check_units(payload.get("daily_units"), OPEN_METEO_UNITS)
         daily = payload.get("daily") or {}
         times = daily.get("time") or []
         codes = daily.get("weather_code") or []
@@ -1212,15 +1293,15 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
                 DailyForecast(
                     date=day_iso,
                     # The most severe of the 24 hours, when the source gives it, stands in for a day whose daytime is not all known.
-                    code=daytime.get(day_iso, _clamped_int(at(codes, idx), 0, 99)),
-                    tmin=_rounded(at(tmins, idx)),
-                    tmax=_rounded(at(tmaxs, idx)),
-                    rain_mm=_non_negative(at(rains, idx)),
-                    rain_probability_pct=_clamped_int(at(probs, idx), 0, 100),
-                    wind_max=_non_negative(at(winds, idx)),
-                    uv_max=_non_negative(at(uvs, idx)),
+                    code=daytime.get(day_iso, _wmo_code(at(codes, idx))),
+                    tmin=_temperature(at(tmins, idx)),
+                    tmax=_temperature(at(tmaxs, idx)),
+                    rain_mm=_amount(at(rains, idx), MAX_DAILY_RAIN_MM),
+                    rain_probability_pct=_percent(at(probs, idx)),
+                    wind_max=_amount(at(winds, idx), MAX_WIND_KMH),
+                    uv_max=_amount(at(uvs, idx), MAX_UV_INDEX),
                     sunshine_h=_sunshine_hours(at(suns, idx)),
-                    snowfall_cm=_non_negative(at(snows, idx)),
+                    snowfall_cm=_amount(at(snows, idx), MAX_DAILY_SNOW_CM),
                 )
             )
         if not daily_forecasts:
@@ -1256,7 +1337,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             epoch = int(local.replace(tzinfo=timezone.utc).timestamp() - offset)
             if epoch + 3600 <= now or epoch >= now + OpenMeteoCollector.HOURLY_FORECAST_HOURS * 3600:
                 continue
-            cover = optional_float(value)
+            cover = _within(value, -ROUNDING, 100.0 + ROUNDING)
             hours.append((epoch, None if cover is None else max(0.0, min(100.0, cover))))
         return hours[: OpenMeteoCollector.HOURLY_FORECAST_HOURS]
 
@@ -1315,13 +1396,14 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         offset = optional_float(payload.get("utc_offset_seconds"))
         if not isinstance(hourly, dict) or not isinstance(hourly.get("time"), list):
             return {"levels": []}
+        _check_units(payload.get("hourly_units"), OPEN_METEO_UNITS)
         values = hourly.get(OpenMeteoCollector.FREEZING_VARIABLES)
         if not isinstance(values, list):
             return {"levels": []}
         levels: list[list[int]] = []
         for stamp, value in zip(hourly["time"], values, strict=False):  # a shorter list of levels leaves its last hours out
             epoch = _parse_local_or_utc_epoch(stamp, offset)
-            level = optional_float(value)
+            level = _within(value, *FREEZING_LEVEL_BOUNDS_M)
             if epoch is not None and level is not None:
                 levels.append([epoch, int(round(level))])
         return {"levels": levels}
@@ -1348,6 +1430,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         if not isinstance(times, list):
             return {"utc_offset_s": None if offset is None else int(offset), "hourly_all": []}
 
+        _check_units(payload.get("hourly_units"), OPEN_METEO_UNITS)
         epochs = [_parse_local_or_utc_epoch(stamp, offset) for stamp in times]
         row_at = {epoch: idx for idx, epoch in enumerate(epochs) if epoch is not None}
         last_epoch = max(row_at, default=None)
@@ -1367,27 +1450,26 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             if epoch is None or (extra_hour and epoch == last_epoch):
                 continue
             nxt = row_at.get(epoch + 3600)
-            wd = optional_float(read("wind_direction_10m", idx, nxt))
-            freezing = optional_float(read("freezing_level_height", idx, nxt))
+            freezing = _within(read("freezing_level_height", idx, nxt), *FREEZING_LEVEL_BOUNDS_M)
             point = HourlyWeatherPoint(
                 time_utc=epoch,
-                temp_c=_rounded(read("temperature_2m", idx, nxt)),
-                feels_like_c=_rounded(read("apparent_temperature", idx, nxt)),
-                dew_point_c=_rounded(read("dew_point_2m", idx, nxt)),
-                precipitation_mm=_non_negative(read("precipitation", idx, nxt), 2),
-                precipitation_probability_pct=_clamped_int(read("precipitation_probability", idx, nxt), 0, 100),
+                temp_c=_temperature(read("temperature_2m", idx, nxt)),
+                feels_like_c=_temperature(read("apparent_temperature", idx, nxt), FELT_TEMPERATURE_BOUNDS_C),
+                dew_point_c=_temperature(read("dew_point_2m", idx, nxt)),
+                precipitation_mm=_amount(read("precipitation", idx, nxt), MAX_HOURLY_RAIN_MM, 2),
+                precipitation_probability_pct=_percent(read("precipitation_probability", idx, nxt)),
                 precipitation_probability_3h_pct=None,
-                wind_kmh=_non_negative(read("wind_speed_10m", idx, nxt)),
-                wind_gust_kmh=_non_negative(read("wind_gusts_10m", idx, nxt)),
-                wind_deg=None if wd is None else int(round(wd)) % 360,
-                cloud_cover_pct=_clamped_int(read("cloud_cover", idx, nxt), 0, 100),
-                cloud_low_pct=_clamped_int(read("cloud_cover_low", idx, nxt), 0, 100),
-                cloud_mid_pct=_clamped_int(read("cloud_cover_mid", idx, nxt), 0, 100),
-                cloud_high_pct=_clamped_int(read("cloud_cover_high", idx, nxt), 0, 100),
-                pressure_hpa=_non_negative(read("pressure_msl", idx, nxt)),
-                uv_index=_non_negative(read("uv_index", idx, nxt)),
-                shortwave_wm2=_non_negative(read("shortwave_radiation", idx, nxt)),
-                weather_code=_clamped_int(read("weather_code", idx, nxt), 0, 99),
+                wind_kmh=_amount(read("wind_speed_10m", idx, nxt), MAX_WIND_KMH),
+                wind_gust_kmh=_amount(read("wind_gusts_10m", idx, nxt), MAX_WIND_KMH),
+                wind_deg=_direction(read("wind_direction_10m", idx, nxt)),
+                cloud_cover_pct=_percent(read("cloud_cover", idx, nxt)),
+                cloud_low_pct=_percent(read("cloud_cover_low", idx, nxt)),
+                cloud_mid_pct=_percent(read("cloud_cover_mid", idx, nxt)),
+                cloud_high_pct=_percent(read("cloud_cover_high", idx, nxt)),
+                pressure_hpa=_pressure(read("pressure_msl", idx, nxt)),
+                uv_index=_amount(read("uv_index", idx, nxt), MAX_UV_INDEX),
+                shortwave_wm2=_amount(read("shortwave_radiation", idx, nxt), MAX_RADIATION_WM2, low=-10.0),
+                weather_code=_wmo_code(read("weather_code", idx, nxt)),
                 is_day=_optional_bool(read("is_day", idx, nxt)),
                 freezing_level_m=None if freezing is None else int(round(freezing)),
             )
@@ -1535,27 +1617,26 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
 
         first = timeseries[0].get("data") or {}
         instant = (first.get("instant") or {}).get("details") or {}
-        temp_c = optional_float(instant.get("air_temperature"))
+        temp_c = _temperature(instant.get("air_temperature"))
         if temp_c is None:
             raise ValueError("MET Norway response has no current temperature")
+        _check_units((props.get("meta") or {}).get("units"), MET_NORWAY_UNITS)
 
         next_1h = first.get("next_1_hours") or {}
         next_6h = first.get("next_6_hours") or {}
         symbol = (next_1h.get("summary") or {}).get("symbol_code") or (next_6h.get("summary") or {}).get(
             "symbol_code"
         )
-        wind_ms = optional_float(instant.get("wind_speed"))
-        wind_deg = optional_float(instant.get("wind_from_direction"))
 
         current_weather = CurrentWeather(
-            temp_c=round(temp_c, 1),
+            temp_c=temp_c,
             feels_like_c=None,
-            humidity_pct=_clamped_int(instant.get("relative_humidity"), 0, 100),
-            pressure_hpa=_non_negative(instant.get("air_pressure_at_sea_level")),
-            wind_kmh=None if wind_ms is None else round(max(0.0, wind_ms) * 3.6, 1),
+            humidity_pct=_percent(instant.get("relative_humidity")),
+            pressure_hpa=_pressure(instant.get("air_pressure_at_sea_level")),
+            wind_kmh=_metno_wind_kmh(instant.get("wind_speed")),
             gust_kmh=None,
-            wind_deg=None if wind_deg is None else int(round(wind_deg)) % 360,
-            rain_1h_mm=_non_negative((next_1h.get("details") or {}).get("precipitation_amount"), 2),
+            wind_deg=_direction(instant.get("wind_from_direction")),
+            rain_1h_mm=_amount((next_1h.get("details") or {}).get("precipitation_amount"), MAX_HOURLY_RAIN_MM, 2),
             weather_code=_wmo_from_metno_symbol(symbol),
             uv_index=None,
             aqi_eu=None,
@@ -1581,44 +1662,50 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
                 if first_epoch is None:
                     first_epoch = epoch
                 if len(clouds) < OpenMeteoCollector.HOURLY_FORECAST_HOURS:
-                    cover = optional_float(inst.get("cloud_area_fraction"))
+                    cover = _within(inst.get("cloud_area_fraction"), -ROUNDING, 100.0 + ROUNDING)
                     clouds.append((epoch, None if cover is None else max(0.0, min(100.0, cover))))
                 if (
                     len(hourly_points) < OpenMeteoCollector.HOURLY_DETAIL_HOURS
                     and epoch - first_epoch < OpenMeteoCollector.HOURLY_DETAIL_HOURS * 3600
                 ):
-                    h_wind_ms = optional_float(inst.get("wind_speed"))
-                    h_wind_deg = optional_float(inst.get("wind_from_direction"))
                     h_sym = (n1.get("summary") or {}).get("symbol_code")
                     # MET Norway compact provides only these instant + next_1_hours fields; every other field stays None.
                     hourly_points.append(
                         HourlyWeatherPoint(
                             time_utc=epoch,
-                            temp_c=_rounded(inst.get("air_temperature")),
-                            precipitation_mm=_non_negative((n1.get("details") or {}).get("precipitation_amount"), 2),
-                            wind_kmh=None if h_wind_ms is None else round(max(0.0, h_wind_ms) * 3.6, 1),
-                            wind_deg=None if h_wind_deg is None else int(round(h_wind_deg)) % 360,
-                            cloud_cover_pct=_clamped_int(inst.get("cloud_area_fraction"), 0, 100),
-                            pressure_hpa=_non_negative(inst.get("air_pressure_at_sea_level")),
+                            temp_c=_temperature(inst.get("air_temperature")),
+                            precipitation_mm=_amount((n1.get("details") or {}).get("precipitation_amount"), MAX_HOURLY_RAIN_MM, 2),
+                            wind_kmh=_metno_wind_kmh(inst.get("wind_speed")),
+                            wind_deg=_direction(inst.get("wind_from_direction")),
+                            cloud_cover_pct=_percent(inst.get("cloud_area_fraction")),
+                            pressure_hpa=_pressure(inst.get("air_pressure_at_sea_level")),
                             weather_code=_wmo_from_metno_symbol(h_sym),
                             is_day=_metno_is_day(h_sym),
                         )
                     )
 
             entry = by_day.setdefault(
-                day_key, {"temps": [], "winds": [], "rain": None, "codes": [], "day_codes": []}
+                day_key, {"temps": [], "winds": [], "rain": None, "impossible": set(), "codes": [], "day_codes": []}
             )
-            t_val = optional_float(inst.get("air_temperature"))
+            t_val = _temperature(inst.get("air_temperature"))
+            if t_val is None and optional_float(inst.get("air_temperature")) is not None:
+                entry["impossible"].add("temps")  # the extremes of the other hours would pass for those of the day
             if t_val is not None:
                 entry["temps"].append(t_val)
-            w_val = optional_float(inst.get("wind_speed"))
+            w_val = _metno_wind_kmh(inst.get("wind_speed"))
+            if w_val is None and optional_float(inst.get("wind_speed")) is not None:
+                entry["impossible"].add("winds")
             if w_val is not None:
-                entry["winds"].append(w_val * 3.6)
-            rain_val = optional_float((n1.get("details") or {}).get("precipitation_amount"))
-            if rain_val is None:
-                rain_val = optional_float((n6.get("details") or {}).get("precipitation_amount"))
-            if rain_val is not None:
-                entry["rain"] = (entry["rain"] or 0.0) + rain_val
+                entry["winds"].append(w_val)
+            rain_raw, most = optional_float((n1.get("details") or {}).get("precipitation_amount")), MAX_HOURLY_RAIN_MM
+            if rain_raw is None:
+                rain_raw, most = optional_float((n6.get("details") or {}).get("precipitation_amount")), MAX_DAILY_RAIN_MM
+            if rain_raw is not None:
+                rain_val = _within(rain_raw, -ROUNDING, most)
+                if rain_val is None:  # the sum of the other steps would pass for the rain of the day
+                    entry["impossible"].add("rain")
+                else:
+                    entry["rain"] = (entry["rain"] or 0.0) + max(0.0, rain_val)
             code = _wmo_from_metno_symbol(
                 (n6.get("summary") or {}).get("symbol_code") or (n1.get("summary") or {}).get("symbol_code")
             )
@@ -1638,11 +1725,11 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
                     date=day_key,
                     # The most severe symbol of the daytime (ADR 0127; WMO codes grow with severity), else of what is left of the day.
                     code=max(vals["day_codes"] or vals["codes"], default=None),
-                    tmin=round(min(vals["temps"]), 1) if vals["temps"] else None,
-                    tmax=round(max(vals["temps"]), 1) if vals["temps"] else None,
-                    rain_mm=None if vals["rain"] is None else round(vals["rain"], 1),
+                    tmin=round(min(vals["temps"]), 1) if vals["temps"] and "temps" not in vals["impossible"] else None,
+                    tmax=round(max(vals["temps"]), 1) if vals["temps"] and "temps" not in vals["impossible"] else None,
+                    rain_mm=None if vals["rain"] is None or "rain" in vals["impossible"] else round(vals["rain"], 1),
                     rain_probability_pct=None,
-                    wind_max=round(max(vals["winds"]), 1) if vals["winds"] else None,
+                    wind_max=round(max(vals["winds"]), 1) if vals["winds"] and "winds" not in vals["impossible"] else None,
                     uv_max=None,
                 )
             )

@@ -20,7 +20,7 @@ chart datum is not this number. ``null`` is a point without data: it is never fi
 worked out by Vigie from the profiles (``derived``); they say what the survey of 2020-2022 shows, not the sea of today.
 
 Credit: ``Shom - IGN, 2025. https://doi.org/10.17183/LITTO3D_NAQ_2020_2022`` (Licence Ouverte 2.0, not for navigation).
-Notice: ``app/data/surf-seabed-profiles.NOTICE.md``. The code stays MIT.
+Notice: ``app/data/surf-seabed-profiles.NOTICE.md``. The code keeps its own licence.
 """
 
 from __future__ import annotations

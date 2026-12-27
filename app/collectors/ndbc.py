@@ -32,7 +32,7 @@ import httpx
 
 from app import clock
 from app.collectors.base import BaseCollector, CacheEntry, Collected, optional_float
-from app.collectors.candhis import BuoyReading
+from app.collectors.candhis import MAX_PERIOD_S, MAX_WAVE_M, BuoyReading
 
 log = logging.getLogger(__name__)
 
@@ -210,16 +210,16 @@ def parse_latest_obs(
             or wvht is None
             or not (-90.0 <= lat <= 90.0)
             or not (-180.0 <= lon <= 180.0)
-            or wvht < 0.0
+            or not 0.0 <= wvht <= MAX_WAVE_M
         ):
             skipped_rows += 1
             continue
 
         dpd = _ndbc_float(get_field(parts, "DPD"))
-        peak_period_s = dpd if (dpd is not None and dpd > 0.0) else None
+        peak_period_s = dpd if (dpd is not None and 0.0 < dpd <= MAX_PERIOD_S) else None
 
         apd = _ndbc_float(get_field(parts, "APD"))
-        period_s = apd if (apd is not None and apd > 0.0) else None
+        period_s = apd if (apd is not None and 0.0 < apd <= MAX_PERIOD_S) else None
         period_kind = "APD" if period_s is not None else None
 
         mwd = _ndbc_float(get_field(parts, "MWD"))
