@@ -454,7 +454,7 @@ class SkyHourly(BaseModel):
     cloud_mid_pct: list[Optional[int]] = Field(description="Mid-level cloud cover (%) of each step; what the image of Meteosat adds is put here, its height not being known (ADR 0134)")
     cloud_high_pct: list[Optional[int]] = Field(description="High-level cloud cover (%) of each step")
     shortwave_wm2: list[Optional[int]] = Field(
-        description="Mean shortwave solar radiation on a horizontal surface over each step (W/m2), 0 at night",
+        description="Mean shortwave solar radiation on a horizontal surface over each step (W/m2), 0 at night. Where the clouds of now follow the image of Meteosat (ADR 0134), it follows them too; that of `hourly` stays the forecast's",
     )
 
 
