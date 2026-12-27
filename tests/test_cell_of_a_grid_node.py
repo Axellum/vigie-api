@@ -386,7 +386,7 @@ async def test_a_small_cell_that_cannot_be_read_is_not_known(tmp_path: Path) -> 
 
         service = make_service(tmp_path / f"small-{name}.db", vigieau=VigiEauCollector(http_client=Provider(answer=answer).client()))
         point = await service.build_point_response(lat=node[0], lon=node[1], cell=APP_CELL)
-        assert point.drought is None
+        assert point.drought is not None and point.drought.status == "unavailable"
 
 
 @pytest.mark.asyncio
@@ -491,7 +491,8 @@ async def test_a_part_of_the_cell_that_cannot_be_read_is_never_no_restriction(tm
 
         service = make_service(tmp_path / f"{name}.db", vigieau=VigiEauCollector(http_client=Provider(answer=answer).client()))
         point = await service.build_point_response(lat=node[0], lon=node[1], cell=CELL)
-        assert point.drought is None
+        assert point.drought is not None and point.drought.status == "unavailable"
+        assert point.drought.restrictions_in_force is None and point.drought.zones == []
 
 
 @pytest.mark.parametrize("node", [(46.15, 6.05), (46.2, 6.2), (47.6, 7.6), (49.95, 4.4)])
