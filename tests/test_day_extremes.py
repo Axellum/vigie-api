@@ -76,6 +76,13 @@ def test_without_a_sunrise_the_day_goes_from_8_to_20(lat: float) -> None:
     assert sunrise_and_sunset(lat, 15.0, MIDNIGHT) == (MIDNIGHT + 8 * H, MIDNIGHT + 20 * H)
 
 
+# Tromso, 28 November 2026 and 18 January 2027: 15 minutes then 1 h 40 of daylight. The high was missing, then that of noon alone.
+@pytest.mark.parametrize("day", [datetime(2026, 11, 28), datetime(2027, 1, 18)])
+def test_a_day_of_less_than_four_hours_goes_from_8_to_20(day: datetime) -> None:
+    midnight = int(day.replace(tzinfo=timezone.utc).timestamp()) - OFFSET
+    assert sunrise_and_sunset(69.65, 18.96, midnight) == (midnight + 8 * H, midnight + 20 * H)
+
+
 # Checked against astronomy-engine, to 3 minutes.
 @pytest.mark.parametrize("place", [DAX, (48.86, 2.35), (-21.1, 55.5), (-17.5, -149.5)])
 def test_the_sun_is_on_the_horizon_at_both(place: tuple[float, float]) -> None:
