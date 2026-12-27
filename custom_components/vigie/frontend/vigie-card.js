@@ -250,7 +250,7 @@ const VERDICT_COLOUR = { good: 'vert', possible: 'jaune', poor: 'rouge' };
 // translated from the English: its file is read only on a screen in that language, and a text it does not have is said in English.
 // `LANG_FILES`: the languages there are, with the digest of their file (scripts/card_languages.mjs writes them). `OPEN_LANGS`: those
 // a card may be shown in; the others stay hidden, in English.
-const LANG_FILES = { de: '88b7d54d5098', es: '2f8749b883ca', it: '0af2e596797a', nl: '164cd732f616' };
+const LANG_FILES = { de: 'a3db87992c55', es: '93921f1f9798', it: '90660ea535ef', nl: '9e7f71c65309' };
 const OPEN_LANGS = [];
 const THOUSANDS = { fr: '&nbsp;', en: ',', de: '.', es: '&nbsp;', it: '.', nl: '.' };
 // North, east, south, west: the "O" of the French west is the east of a German or a Dutch compass.
@@ -325,14 +325,14 @@ const TEXT = {
     sf_bar: 'Barre de sable', sf_bar_none: 'non repérée', sf_deep300: 'Profondeur à 300\u00A0m du bord',
     sf_nofloor: 'Pas de levé du fond pour cette plage : la houle et le vent sont donnés, pas la coupe.',
     sf_out_k: 'Les prochaines heures', sf_out_d: 'houle, note de Vigie, marée', sf_best: 'Meilleur : {t}', sf_days_k: 'Jour par jour', sf_best_h: 'meilleur {t} · {p}/{n}',
-    sf_note_floor: 'Le fond est celui d\u2019un levé de {y} : une barre de sable bouge en quelques jours après une tempête.', sf_note_floor_any: 'Le fond est celui d\u2019un levé : une barre de sable bouge en quelques jours après une tempête.', sf_note: 'Le déferlement est une estimation, la note est calculée par Vigie : ni l\u2019un ni l\u2019autre ne remplacent les consignes de sécurité.', sf_note_rating: 'La note est calculée par Vigie : elle ne remplace pas les consignes de sécurité.', sf_not_nav: 'pas pour la navigation',
+    sf_note_floor: 'Le fond est celui d\u2019un levé de {y} : une barre de sable bouge en quelques jours après une tempête.', sf_note_floor_any: 'Le fond est celui d\u2019un levé : une barre de sable bouge en quelques jours après une tempête.', sf_note: 'Le déferlement est une estimation.', sf_not_nav: 'pas pour la navigation',
     pl_sea: 'Mer {w}', pl_wind_sub: 'vent {w} de {v}\u00A0km/h', pl_wind_sub0: 'vent de {v}\u00A0km/h',
     pl_sand_now: 'de sable maintenant', pl_sand_high: 'à pleine mer', pl_sand_low: 'à basse mer',
     pl_sand_of: '\u2248\u00A0{m}\u00A0m de sable', pl_high_level: 'pleine mer {v}\u00A0m', pl_low_level: 'basse mer {v}\u00A0m', pl_tide_now: '{v}\u00A0m maintenant',
     pl_cut_survey: 'Le sable est celui du profil levé en {y}.', pl_cut_survey_any: 'Le sable est celui du profil levé.', pl_cut_note: 'La marée de Vigie est posée sur l\u2019IGN69 comme si c\u2019était le niveau moyen : l\u2019écart n\u2019est pas calculé. Pied de dune : repère à +4\u00A0m IGN69.',
     pl_rain_k: 'Pluie', pl_dry: 'Sec', pl_this_hour: 'cette heure', pl_fish_d: 'marée basse', pl_baines_key: 'baïnes en orange',
     pl_hours_k: 'Les heures qui viennent', pl_hours_d: 'ciel, pluie, vent km/h', pl_days_k: 'Les jours qui viennent', pl_days_d: 'ciel, pluie, vent, mer',
-    pl_note: 'Marée calculée par Vigie, pas pour la navigation. Les courants de baïne suivent la règle du site (de 3 h avant à 3 h après la basse mer) : ils ne sont pas observés. Vigie ne remplace ni les consignes des sauveteurs ni la vigilance officielle.',
+    pl_note: 'Les courants de baïne suivent la règle du site (de 3 h avant à 3 h après la basse mer) : ils ne sont pas observés.',
     page_place: 'Lieu', pl_water: 'Eau &amp; Sols', pl_risks: 'Risques', pl_sargassum: 'Sargasses', pl_eclipse: 'Éclipse', pl_swipe: 'glisser', pl_groundwater: 'Nappe', pl_natural: 'Naturels', pl_technological: 'Technologiques',
     pl_summary: 'Synthèse', pl_climate: 'Climat', pl_rising_48: 'hausse 48&nbsp;h', pl_falling_48: 'baisse 48&nbsp;h', pl_steady_48: 'stable 48&nbsp;h',
     lieu_official: 'Vigilances officielles', lieu_official_short: 'Vigilances', lieu_floods: 'Crues&nbsp;: {level}', lieu_floods_none: 'Crues&nbsp;: RAS',
@@ -407,7 +407,7 @@ const TEXT = {
     mp_tide_grid_missing: 'La marée de cette zone n\u2019est pas disponible.',
     mp_tide_grid_failed: 'La marée de cette zone n\u2019a pas pu être chargée.',
     mp_tide_ports_failed: 'Les heures des ports n\u2019ont pas pu être chargées.',
-    mp_tide_note: 'Marée calculée{m}, par rapport au niveau moyen de la mer. Pas pour la navigation.',
+    mp_tide_note: 'Marée calculée{m}, par rapport au niveau moyen de la mer.',
     mp_tide_held: 'Les spots, le vent et la pluie sont en retrait pendant les marées.',
     mp_tide_shown: 'Les spots, le vent et la pluie sont affichés avec les marées.', mp_tide_restore: 'Les remettre', mp_tide_hold: 'Les mettre en retrait',
     mp_tide_menu_held: 'en retrait pendant les marées', mp_tide_crest_now: 'pleine mer maintenant', mp_tide_crest_at: 'pleine mer à {t}',
@@ -415,7 +415,7 @@ const TEXT = {
     mp_tide_slack_high: 'haute, étale', mp_tide_slack_low: 'basse, étale', mp_tide_pin_hardly: 'presque pas de marée',
     mp_tide_pin_open: 'Voir sa courbe', mp_tide_rising: 'marée montante', mp_tide_falling: 'marée descendante',
     mp_tide_curve: 'Courbe de la marée sur un jour', mp_tide_e_high: 'Pleine mer', mp_tide_e_low: 'Basse mer',
-    mp_tide_port_note: 'Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines. Pas pour la navigation.', mp_tide_and: 'et',
+    mp_tide_port_note: 'Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.', mp_tide_and: 'et',
     mp_tide_up: 'monte', mp_tide_down: 'descend', mp_tide_say_both: 'La mer est *haute* {high}, et au même moment *basse* {low}.',
     mp_tide_say_high: 'La mer est *haute* {high}.', mp_tide_say_low: 'La mer est *basse* {low}.',
     mp_tide_say_two: 'La mer *{way}* {at} et *{way2}* {other}.', mp_tide_say_one: 'La mer *{way}* {at}.',
@@ -545,8 +545,8 @@ const TEXT = {
     spot_chosen: 'spot choisi', spot_nearest: 'spot le plus proche, à {km}&nbsp;km',
     act_surf: 'Surf', act_kite: 'Kite / wing', act_boat: 'Bateau', act_shore_fishing: 'Pêche à pied',
     verdict_good: 'Bon', verdict_possible: 'Possible', verdict_poor: 'Déconseillé', no_verdict: 'Pas de verdict', cannot_judge: 'Ne peut pas être jugé ici',
-    rules_note: 'Règles de Vigie, pas pour la sécurité ni la navigation',
-    tide_note: 'Marée du large calculée par Vigie, pas pour la navigation ; dans une baie, la marée réelle peut arriver plus d\u2019une heure après.',
+    rules_note: 'Règles de Vigie',
+    tide_note: 'Marée du large calculée par Vigie ; dans une baie, la marée réelle peut arriver plus d\u2019une heure après.',
     milder: 'Plus doux que la normale', cooler: 'Plus frais que la normale', near_normal: 'Proche des normales',
     gust_near_record: 'Rafales proches du record de {month}', gust_record: 'Rafales au niveau du record de {month}',
     today_vs: 'Aujourd\u2019hui, comparé à {month}', station_at: 'station à {km}&nbsp;km',
@@ -618,7 +618,7 @@ const TEXT = {
     quality_excellent: 'Excellente', quality_good: 'Bonne', quality_sufficient: 'Suffisante', quality_poor: 'Insuffisante', quality_unclassified: 'Non classée',
     quality_d: 'classe sur 4 ans', quality_d_short: 'sur 4 ans', guard_k: 'Plage surveillée', guard_k_short: 'Surveillance', guard_v: 'En saison', guard_d: 'pas tous les jours', guard_d_short: 'selon les jours', sunset_k: 'Coucher du soleil',
     sunrise_k: 'Lever du soleil', sunrise_d: 'lever {t}', sunset_d: 'coucher {t}', activities: 'Activités', next_24h: 'dans les 24&nbsp;h',
-    best_from: 'au mieux {a}\u2013{b}', best_until: 'au mieux jusqu\u2019à {b}', tide_24: 'Marée · 24&nbsp;h', tide_nav: 'pas pour la navigation',
+    best_from: 'au mieux {a}\u2013{b}', best_until: 'au mieux jusqu\u2019à {b}', tide_24: 'Marée · 24&nbsp;h',
     next_hours: 'Les prochaines heures', every_3h: 'toutes les 3&nbsp;h', row_waves: 'Vagues <small>m</small>', row_period: 'Période <small>s</small>',
     row_wind: 'Vent <small>km/h</small>', waves_k: 'D\u2019où viennent les vagues', waves_at: 'à {t}', part_swell: 'Houle', part_far: 'Houle longue', part_other: 'Autre houle',
     part_wind: 'Vagues du vent', part_every_first: 'une vague toutes les {n}\u00A0s', part_every: 'toutes les {n}\u00A0s', part_away: 'venue de loin', part_here: 'levées par le vent d\u2019ici', part_here_short: 'vent d\u2019ici', part_from: 'de {d}', part_dirs: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'],
@@ -660,14 +660,14 @@ const TEXT = {
     sf_bar: 'Sand bar', sf_bar_none: 'none found', sf_deep300: 'Depth 300\u00A0m out',
     sf_nofloor: 'No survey of the sea floor for this beach: the swell and the wind are given, not the section.',
     sf_out_k: 'The coming hours', sf_out_d: 'swell, Vigie\u2019s rating, tide', sf_best: 'Best: {t}', sf_days_k: 'Day by day', sf_best_h: 'best {t} \u00B7 {p}/{n}',
-    sf_note_floor: 'The sea floor is that of a survey of {y}: a sand bar moves within days of a storm.', sf_note_floor_any: 'The sea floor is that of a survey: a sand bar moves within days of a storm.', sf_note: 'The breaking point is an estimate and the rating is worked out by Vigie: neither replaces safety advice.', sf_note_rating: 'The rating is worked out by Vigie: it does not replace safety advice.', sf_not_nav: 'not for navigation',
+    sf_note_floor: 'The sea floor is that of a survey of {y}: a sand bar moves within days of a storm.', sf_note_floor_any: 'The sea floor is that of a survey: a sand bar moves within days of a storm.', sf_note: 'The breaking point is an estimate.', sf_not_nav: 'not for navigation',
     pl_sea: '{w} sea', pl_wind_sub: '{w} wind of {v}\u00A0km/h', pl_wind_sub0: 'wind of {v}\u00A0km/h',
     pl_sand_now: 'of sand now', pl_sand_high: 'at high water', pl_sand_low: 'at low water',
     pl_sand_of: '\u2248\u00A0{m}\u00A0m of sand', pl_high_level: 'high water {v}\u00A0m', pl_low_level: 'low water {v}\u00A0m', pl_tide_now: '{v}\u00A0m now',
     pl_cut_survey: 'The sand is that of the profile surveyed in {y}.', pl_cut_survey_any: 'The sand is that of the profile surveyed.', pl_cut_note: 'Vigie\u2019s tide is laid on IGN69 as if it were the mean level: the gap is not worked out. Dune foot: the mark at +4\u00A0m IGN69.',
     pl_rain_k: 'Rain', pl_dry: 'Dry', pl_this_hour: 'this hour', pl_fish_d: 'low tide', pl_baines_key: 'rip currents in orange',
     pl_hours_k: 'The hours to come', pl_hours_d: 'sky, rain, wind km/h', pl_days_k: 'The days to come', pl_days_d: 'sky, rain, wind, sea',
-    pl_note: 'Tide worked out by Vigie, not for navigation. The baine currents follow the site\u2019s rule (3 hours before to 3 hours after low water): they are not observed. Vigie replaces neither the lifeguards\u2019 advice nor the official warnings.',
+    pl_note: 'The baine currents follow the site\u2019s rule (3 hours before to 3 hours after low water): they are not observed.',
     page_place: 'Place', pl_water: 'Water &amp; Soil', pl_risks: 'Risks', pl_sargassum: 'Sargassum', pl_eclipse: 'Eclipse', pl_swipe: 'swipe', pl_groundwater: 'Groundwater', pl_natural: 'Natural', pl_technological: 'Technological',
     pl_summary: 'Summary', pl_climate: 'Climate', pl_rising_48: 'rising 48&nbsp;h', pl_falling_48: 'falling 48&nbsp;h', pl_steady_48: 'steady 48&nbsp;h',
     lieu_official: 'Official warnings', lieu_official_short: 'Warnings', lieu_floods: 'Floods: {level}', lieu_floods_none: 'Floods: none',
@@ -740,14 +740,14 @@ const TEXT = {
     mp_tide_slider: 'Time of the tide', mp_tide_loading: 'Loading the tide\u2026', mp_tide_failed: 'The tide could not be loaded.',
     mp_tide_off: 'The tide map is not available on this instance.', mp_tide_grid_missing: 'The tide of this area is not available.',
     mp_tide_grid_failed: 'The tide of this area could not be loaded.', mp_tide_ports_failed: 'The hours of the ports could not be loaded.',
-    mp_tide_note: 'Computed tide{m}, relative to mean sea level. Not for navigation.',
+    mp_tide_note: 'Computed tide{m}, relative to mean sea level.',
     mp_tide_held: 'The spots, the wind and the rain are held back while the tides are on.', mp_tide_shown: 'The spots, the wind and the rain are shown with the tides.',
     mp_tide_restore: 'Bring them back', mp_tide_hold: 'Hold them back', mp_tide_menu_held: 'held back for the tides',
     mp_tide_crest_now: 'high water now', mp_tide_crest_at: 'high water at {t}', mp_tide_pivot: 'the tide turns here, without rising',
     mp_tide_pin_high: 'high at {t}', mp_tide_pin_low: 'low at {t}', mp_tide_slack_high: 'high, slack water', mp_tide_slack_low: 'low, slack water',
     mp_tide_pin_hardly: 'hardly any tide', mp_tide_pin_open: 'Open its curve', mp_tide_rising: 'rising tide', mp_tide_falling: 'falling tide',
     mp_tide_curve: 'Tide curve over a day', mp_tide_e_high: 'High water', mp_tide_e_low: 'Low water',
-    mp_tide_port_note: 'Heights relative to mean sea level, not to the chart datum. Not for navigation.', mp_tide_and: 'and', mp_tide_up: 'rising',
+    mp_tide_port_note: 'Heights relative to mean sea level, not to the chart datum.', mp_tide_and: 'and', mp_tide_up: 'rising',
     mp_tide_down: 'falling', mp_tide_say_both: 'The sea is *high* {high} and, at the same moment, *low* {low}.',
     mp_tide_say_high: 'The sea is *high* {high}.', mp_tide_say_low: 'The sea is *low* {low}.',
     mp_tide_say_two: 'The sea is *{way}* {at} and *{way2}* {other}.', mp_tide_say_one: 'The sea is *{way}* {at}.',
@@ -876,8 +876,8 @@ const TEXT = {
     spot_chosen: 'chosen spot', spot_nearest: 'nearest spot, {km}&nbsp;km away',
     act_surf: 'Surf', act_kite: 'Kite / wing', act_boat: 'Boat', act_shore_fishing: 'Shore fishing',
     verdict_good: 'Good', verdict_possible: 'Possible', verdict_poor: 'Not advised', no_verdict: 'No verdict', cannot_judge: 'Cannot be judged here',
-    rules_note: 'Rules of Vigie, not for safety nor navigation',
-    tide_note: 'Open-sea tide computed by Vigie, not for navigation; inside a bay the real tide can come an hour or more later.',
+    rules_note: 'Rules of Vigie',
+    tide_note: 'Open-sea tide computed by Vigie; inside a bay the real tide can come an hour or more later.',
     milder: 'Milder than normal', cooler: 'Cooler than normal', near_normal: 'Close to normal',
     gust_near_record: 'Gusts close to the {month} record', gust_record: 'Gusts at the {month} record',
     today_vs: 'Today, compared with {month}', station_at: 'station {km}&nbsp;km away',
@@ -949,7 +949,7 @@ const TEXT = {
     quality_excellent: 'Excellent', quality_good: 'Good', quality_sufficient: 'Sufficient', quality_poor: 'Poor', quality_unclassified: 'Unclassified',
     quality_d: 'class over 4 years', quality_d_short: 'over 4 years', guard_k: 'Lifeguarded beach', guard_k_short: 'Lifeguards', guard_v: 'In season', guard_d: 'not every day', guard_d_short: 'some days', sunset_k: 'Sunset',
     sunrise_k: 'Sunrise', sunrise_d: 'sunrise {t}', sunset_d: 'sunset {t}', activities: 'Activities', next_24h: 'next 24&nbsp;h',
-    best_from: 'best {a}\u2013{b}', best_until: 'best until {b}', tide_24: 'Tide · 24&nbsp;h', tide_nav: 'not for navigation',
+    best_from: 'best {a}\u2013{b}', best_until: 'best until {b}', tide_24: 'Tide · 24&nbsp;h',
     next_hours: 'The next hours', every_3h: 'every 3&nbsp;h', row_waves: 'Waves <small>m</small>', row_period: 'Period <small>s</small>',
     row_wind: 'Wind <small>km/h</small>', waves_k: 'Where the waves come from', waves_at: 'at {t}', part_swell: 'Swell', part_far: 'Long swell', part_other: 'Other swell',
     part_wind: 'Wind waves', part_every_first: 'a wave every {n}\u00A0s', part_every: 'every {n}\u00A0s', part_away: 'from far away', part_here: 'raised by the wind here', part_here_short: 'local wind', part_from: 'from {d}', part_dirs: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'],
@@ -1023,6 +1023,7 @@ const REASON = {
 };
 const EDITOR_TEXT = {
   fr: { r_places: 'Mes lieux', r_home: 'Accueil', r_look: 'Apparence', r_pages: 'Pages', r_alerts: 'Alertes', r_advanced: 'Avancé',
+    look_terms: 'Conditions d\u2019utilisation de Vigie',
     look_colours: 'Couleurs\u00a0: celles de Home Assistant, en clair comme en sombre. Les couleurs des vigilances officielles ne se règlent pas.',
     alerts_help: 'Les notifications se règlent dans Home Assistant, par une automatisation sur les entités de Vigie (Paramètres, Automatisations).',
     places_order: 'Ordre des lieux gardés', places_help: 'Les lieux se gardent et se renomment depuis la page Carte. Leur ordre, ici, vaut pour tous les écrans et s\u2019enregistre tout de suite.',
@@ -1066,6 +1067,7 @@ const EDITOR_TEXT = {
     station_name: 'Nom de la station', location: 'Position', base_m: 'Altitude du bas (m)', top_m: 'Altitude du haut (m)', add_station: 'Ajouter une station', remove: 'Retirer',
     up: 'Monter', down: 'Descendre', no_form: 'L\u2019éditeur visuel ne s\u2019est pas chargé : la carte se règle aussi en YAML (voir la documentation).' },
   en: { r_places: 'My places', r_home: 'Home page', r_look: 'Appearance', r_pages: 'Pages', r_alerts: 'Alerts', r_advanced: 'Advanced',
+    look_terms: 'Terms of use of Vigie',
     look_colours: 'Colours: those of Home Assistant, light or dark. The colours of the official warnings cannot be changed.',
     alerts_help: 'Notifications are set in Home Assistant, with an automation on the entities of Vigie (Settings, Automations).',
     places_order: 'Order of the places kept', places_help: 'Places are kept and renamed from the Map page. Their order, here, is the same on every screen and is saved at once.',
@@ -5530,7 +5532,7 @@ function beachActivities(c, B, w, rowH) {
 function beachTide(c, B, w, h) {
   const heights = beachHours(c, B).filter((x) => num(x.tide?.height_m)).map((x) => ({ time_utc: x.time_utc, height_m: x.tide.height_m }));
   const curve = tideCurve(c, { heights, extremes: extremesOf(B) }, w, h);
-  return curve ? `<div class="bloc">${section(c.t('tide_24'), c.t('tide_nav'))}${curve}</div>` : '';
+  return curve ? `<div class="bloc">${section(c.t('tide_24'))}${curve}</div>` : '';
 }
 
 // The next hours by 3 hours: the waves, their period and the wind, coloured by their strength.
@@ -8159,7 +8161,8 @@ function pageSurf(c) {
   // Of the survey only with a survey drawn; the rest of the note, the breaking point with it.
   // The breaking point only with the section drawn (a floor and the tide) and a height of the sea to break: without either there is
   // none, and no word of it.
-  const note = `<div class="note">${floor ? `${surveyed(c, B.seabed, 'sf_note_floor')} ` : ''}${c.t(floor && num(tn) && hsBreak !== null ? 'sf_note' : 'sf_note_rating')}</div>`;
+  const said = [floor ? surveyed(c, B.seabed, 'sf_note_floor') : '', floor && num(tn) && hsBreak !== null ? c.t('sf_note') : ''].filter(Boolean).join(' ');
+  const note = said ? `<div class="note">${said}</div>` : '';
   const parts = beachParts(c, B, H0, W);
   if (wide) return `<div class="pile" style="gap:12px">${head}<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px"><div class="pile" style="gap:12px">${round}${chips}${tilesHtml}${parts}${days}</div><div class="pile" style="gap:12px">${cut}${ind}${frieze}</div></div>${note}</div>${credit}`;
   return `<div class="pile" style="gap:10px">${head}${round}${chips}${tilesHtml}${cut}${parts}${ind}${frieze}${days}${note}</div>${credit}`;
@@ -14612,6 +14615,8 @@ const STATIONS_WRITE_MS = 600; // a name typed in the editor is written once, no
 
 // The sections of the editor, the same as the app's settings, in the same order (the owner's choice of 2026-12-22, board 4), and what each
 // holds; the last one is closed. Each has its own form of Home Assistant, whose changes say its own fields only.
+// The one place that says what the forecasts of Vigie are not for: the box at the head of the About page of the public site.
+const TERMS_URL = 'https://vigie.auxfilsdesidees.fr/about#conditions';
 const EDITOR_SECTIONS = [['places', ['form', 'beach-order', 'place-order', 'stations']], ['home', ['blocks', 'form-home']], ['look', ['form-look', 'look-help']],
   ['pages', ['pages', 'form-pages']], ['alerts', ['alerts-help']], ['advanced', ['form-advanced']]];
 const EDITOR_FORMS = { places: 'form', home: 'form-home', look: 'form-look', pages: 'form-pages', advanced: 'form-advanced' };
@@ -14868,7 +14873,7 @@ class VigieCardEditor extends HTMLElement {
     this._renderStations();
     const root = this.shadowRoot;
     for (const [id] of EDITOR_SECTIONS) root.querySelector(`#r-${id}>summary`).innerHTML = this._t(`r_${id}`); // each time: the file of a language may come later
-    root.getElementById('look-help').innerHTML = `<div class="help">${this._t('look_colours')}</div>`;
+    root.getElementById('look-help').innerHTML = `<div class="help">${this._t('look_colours')}</div><p class="help"><a href="${TERMS_URL}" target="_blank" rel="noopener noreferrer">${this._t('look_terms')}</a></p>`;
     root.getElementById('alerts-help').innerHTML = `<div class="help">${this._t('alerts_help')}</div>`;
     if (!this._formReady) { root.getElementById('form').innerHTML = this._formReady === false ? `<div class="fallback">${this._t('no_form')}</div>` : ''; return; }
     if (!this._forms) {

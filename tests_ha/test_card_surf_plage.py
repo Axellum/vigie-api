@@ -155,7 +155,7 @@ def test_the_surf_page_gives_the_round_the_section_the_profile_and_what_comes() 
     assert "Les prochaines heures houle, note de Vigie, marée" in words and "Meilleur : Sam 9 h" in words
     assert "Jour par jour" in words and "Auj." in words and "2,4 m · 12 s" in words and "meilleur 9 h · 8/8" in words
     # What the page does not claim, and the credit of the survey.
-    assert "levé de 2020-2022" in words and "ne remplacent les consignes de sécurité" in words
+    assert "levé de 2020-2022" in words and "Le déferlement est une estimation." in words
     assert "Données :" in words and 'role="img"' in page
 
 
@@ -177,7 +177,7 @@ def test_the_beach_page_gives_the_sea_the_air_the_sand_and_what_comes() -> None:
     assert "Marée · 24 h" not in words and "Marée · 24 h" not in text(out["main"])
     assert "class=\"mc-hours\"" in page and "Les jours qui viennent ciel, pluie, vent, mer" in words
     assert "Auj." in words and "1,6 m" in words and "2,4 m" in words and "2,1 m" in words
-    assert "Météo-France" in words.split("Données :")[1] and "ne remplace ni les consignes des sauveteurs" in words
+    assert "Météo-France" in words.split("Données :")[1] and "suivent la règle du site" in words and "sauveteurs" not in words
     assert page.count("<svg") >= 4
 
 
@@ -535,11 +535,10 @@ def test_the_years_of_the_survey_are_the_api_s() -> None:
 
 def test_without_a_survey_the_note_says_nothing_of_one() -> None:
     """No survey of the floor for a beach: the note of the Surf tab spoke of « un levé de 2020-2022 » and of the breaking point,
-    neither of which the page has. It keeps what it has: the rating of Vigie is no safety advice."""
+    neither of which the page has."""
     surf = text(render(beach(seabed=None))["surf"])
     assert "levé" not in surf.split("Pas de levé du fond pour cette plage")[1] and "déferlement" not in surf.lower()
-    assert "La note est calculée par Vigie : elle ne remplace pas les consignes de sécurité." in surf
-    assert "Shom" not in surf
+    assert "note est calculée" not in surf and "Shom" not in surf
 
 
 def test_a_survey_without_what_vigie_works_out_says_nothing_of_a_bar() -> None:
@@ -574,15 +573,14 @@ def test_the_years_of_the_survey_are_whole_years_of_four_digits() -> None:
 
 def test_with_a_floor_but_no_tide_the_note_says_nothing_of_the_breaking_point() -> None:
     """The floor surveyed but the tide unknown: no section and no breaking point drawn, and the note said « Le déferlement est une
-    estimation » all the same. It keeps the survey and the rating of Vigie."""
+    estimation » all the same. It keeps the survey."""
     data = beach()
     data["activities"]["tide"]["extremes"] = []
     for hour in data["outlook"]:
         hour["tide_m"] = None
     surf = text(render(data)["surf"])
     assert "Coupe du fond" not in surf and "déferl" not in surf.lower()
-    assert ("Le fond est celui d’un levé de 2020-2022 : une barre de sable bouge en quelques jours après une tempête. "
-            "La note est calculée par Vigie : elle ne remplace pas les consignes de sécurité.") in surf
+    assert "Le fond est celui d’un levé de 2020-2022 : une barre de sable bouge en quelques jours après une tempête." in surf
 
 
 def test_the_survey_is_not_for_navigation_unless_the_api_says_otherwise() -> None:
@@ -622,7 +620,7 @@ def test_past_the_detail_of_the_hour_the_surf_tab_reads_the_swell_and_the_wind_o
     words = text(render(data)["midSurf"])
     assert "Houle 2,1 m · 11 s NO · 22 kW/m" in words and "Vent 4 km/h rafales 10 · le long de la côte" in words
     assert "Les vagues cassent à environ" in words and "Hauteur de la houle inconnue" not in words
-    assert "Le déferlement est une estimation, la note est calculée par Vigie" in words
+    assert "Le déferlement est une estimation." in words
 
 
 def test_with_no_height_of_the_sea_at_all_the_note_says_nothing_of_the_breaking_point() -> None:
@@ -634,8 +632,7 @@ def test_with_no_height_of_the_sea_at_all_the_note_says_nothing_of_the_breaking_
     words = text(render(data)["midSurf"])
     assert "La plage en coupe" in words and "Hauteur de la houle inconnue : pas de déferlement estimé." in words
     assert "déferlement est une estimation" not in words
-    assert ("Le fond est celui d’un levé de 2020-2022 : une barre de sable bouge en quelques jours après une tempête. "
-            "La note est calculée par Vigie : elle ne remplace pas les consignes de sécurité.") in words
+    assert "Le fond est celui d’un levé de 2020-2022 : une barre de sable bouge en quelques jours après une tempête." in words
 
 
 DEMO = json.loads((CARD_FILE.parents[3] / "tests_ha" / "fixtures" / "card-demo" / "biarritz.json").read_text(encoding="utf-8"))

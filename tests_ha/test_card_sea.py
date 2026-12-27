@@ -114,9 +114,9 @@ def test_the_page_of_a_beach_as_the_sketch_draws_it() -> None:
     assert "Surf Bon au mieux 9 h–18 h" in words and "Kite / wing Déconseillé Vent : trop faible" in words
     assert "Bateau Possible Vagues : modérées" in words and "Pêche à pied" not in words
     assert page.count("<i style=\"background:") == 3 * 24
-    assert "Règles de Vigie, pas pour la sécurité ni la navigation" in words
+    assert "Règles de Vigie" in words and "pas pour la" not in words
     # The tide of 24 hours with its high and low waters, the next hours by 3 hours, the credits.
-    assert "Marée · 24 h pas pour la navigation" in words and "PM 18 h 25" in words and "BM 0 h 27" in words
+    assert "Marée · 24 h" in words and "PM 18 h 25" in words and "BM 0 h 27" in words
     assert "Les prochaines heures toutes les 3 h" in words and "Vagues m" in words and "Période s" in words and "Vent km/h" in words
     for name in ("Open-Meteo", "Copernicus", "EOT20", "OpenStreetMap", "GIP Littoral", "Shom", "ministère de la Santé (data.gouv.fr)"):
         assert name in words.split("Données :")[1]
@@ -149,7 +149,7 @@ def test_in_english_and_wide() -> None:
     assert "Waves · slight 1.2 m" in words and "Wind offshore 3 km/h gusts 6" in words and "Rip currents from 21:27 until 03:27" in words
     assert "Water quality Excellent class over 4 years" in words and "Lifeguarded beach In season not every day" in words
     assert "Surf Good best 09:00–18:00" in words and "Kite / wing Not advised Wind: too light" in words
-    assert "Tide · 24 h not for navigation" in words and "The next hours every 3 h" in words and "French Ministry of Health" in words
+    assert "Tide · 24 h" in words and "The next hours every 3 h" in words and "French Ministry of Health" in words
 
 
 def ticks(page: str) -> list[str]:
