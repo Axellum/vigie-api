@@ -2421,8 +2421,8 @@ class AggregatorService:
         A cell read without a zone is not read again while the answer of its node is the one it was read with: the nodes without a zone
         say "unavailable", which the collector keeps five minutes only. It is remembered only when the node was asked in the same
         minute and says "no restriction": an older answer says nothing of the health of VigiEau now, and an empty answer of a bad
-        moment would hide a zone for an hour. When the part of the cell cannot be read, a node on the ground keeps its answer; for a
-        node in the water the failure is raised, never "no restriction".
+        moment would hide a zone for an hour. When the part of the cell cannot be read, the failure is raised, never "no
+        restriction": the simplified borders put on the ground some nodes that are in the water (Cancale, Perros-Guirec).
 
         A cell finer than VigiEau's grid (0.01°, the Android app) holds no other node of that grid than the one already asked: it is read
         at the nodes one step around that one. The cells that share a node share what was found around it, so that neighbours do not
@@ -2440,12 +2440,7 @@ class AggregatorService:
             return None, fetched
         if not fetched.stale and self._cells_in_no_zone.get(key) is fetched.value:
             return None, fetched
-        try:
-            found = await self._drought_of_cell_part(*key, old_none_is_a_failure=True, asked=node if small else None)
-        except CollectorUnavailableError:
-            if self._in_the_water(*node):
-                raise
-            return None, fetched
+        found = await self._drought_of_cell_part(*key, old_none_is_a_failure=True, asked=node if small else None)
         if found is not None:
             return found
         just_asked = not fetched.stale and self.vigieau.point_stored_since(lat, lon, asked_at - NODE_JUST_ASKED_S)

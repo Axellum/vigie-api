@@ -77,11 +77,8 @@ TTL_SECONDS = 3600
 # How long an answer that says ``unavailable`` is kept: the source can be unwell for a few minutes, and an hour would keep that for every visitor.
 UNAVAILABLE_TTL_SECONDS = 300
 DEFAULT_GRID_STEP_DEG = 0.02
-# "No restriction" confirmed for a department is VigiEau's word for each of its points in no zone: one confirmation serves those asked
-# within this time. Not longer: a point in no zone and a bad moment of VigiEau answer alike, and only a confirmation tells them apart.
-DEPARTMENT_CONFIRMED_FOR_S = 60.0
-# The requests that make an answer better, not possible (the ground around a node in the water), are sent only while less than this
-# part of the budget is used: the rest is for the places nobody has asked yet.
+# The extra requests of a cell of the coast (the ground around its node) are sent only while less than this part of the
+# budget is used: the rest is for the places nobody has asked yet.
 SPARE_BUDGET_PART = 0.5
 
 # ISO 3166-1 alpha-2 codes covered by VigiEau (metropolitan France + 5 overseas departments).
@@ -503,8 +500,6 @@ class VigiEauCollector(BaseCollector[Any]):
         )
         self.base_url = base_url.rstrip("/")
         self.grid_step_deg = grid_step_deg
-        # Per department, its last "no restriction" and the monotonic time it was given (``_ask_again_with_commune``).
-        self._confirmed_none: dict[str, tuple[float, VigiEauZonesResult]] = {}
 
     async def fetch_point(self, lat: float, lon: float, *, with_commune: bool = True, spare: bool = False) -> Fetched[VigiEauZonesResult]:
         """Fetch drought restriction zones for ``(lat, lon)`` snapped to the grid cache cell.
@@ -585,17 +580,10 @@ class VigiEauCollector(BaseCollector[Any]):
         The first answer is a valid HTTP 200: whatever goes wrong here (no commune found offline, a late or refused request, an answer that
         is not the one expected, the budget) it is kept, as it is, and the failure is not counted against the provider. The second answer
         replaces it only when it says more: a zone, or a status other than ``unavailable``, or a date.
-
-        VigiEau reads only the department from the commune: a "no restriction" it gave in the last minute for a point in no zone of the
-        same department is the answer of this one too, and nothing is asked.
         """
         commune = commune_of_point(slat, slon)
         if commune is None:
             return first
-        department = _department_of_node(slat, slon)
-        held = self._confirmed_none.get(department) if department is not None else None
-        if held is not None and clock.monotonic() - held[0] <= DEPARTMENT_CONFIRMED_FOR_S:
-            return replace(held[1], snapped_lat=slat, snapped_lon=slon)
         try:
             resp = await self._get(client, f"{self.base_url}/api/zones/v2", params={**point_params, "commune": commune}, headers=headers)
             if resp.status_code != 200:
@@ -605,8 +593,6 @@ class VigiEauCollector(BaseCollector[Any]):
         except (httpx.HTTPError, BudgetExhaustedError, ValueError) as exc:
             log.info("VigiEau: the request with a commune failed (%s), the answer for the point alone is kept", type(exc).__name__)
             return first
-        if department is not None and again.status == "confirmed_none":
-            self._confirmed_none[department] = (clock.monotonic(), again)
         if again.zones or again.status != "unavailable" or latest_as_of(again.availability) is not None:
             return again
         return first

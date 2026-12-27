@@ -17,8 +17,8 @@ difference between this count and the provider's.
 
 Each caller may use at most a share of the budget of a provider asked place by place (the weather, the air, the sea, the drought, the
 tides of a position), so that the others keep theirs (``CallerShares``): ``VIGIE_CALLER_SHARE`` (default 0.2), and 65 % of a limit
-counted over less than an hour (``Quota.short_window_share``: 40 % for the drought). Past its share a caller gets what the cache holds, as when the budget is used up; the others are read
-for as before. See ``app/callers.py`` for who a caller is.
+counted over less than an hour (``Quota.short_window_share``: 40 % for the drought). Past its share a caller gets what the cache
+holds, as when the budget is used up; the others are read for as before. See ``app/callers.py`` for who a caller is.
 """
 
 from __future__ import annotations
