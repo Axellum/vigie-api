@@ -12,7 +12,7 @@ the equilibrium argument plus the nodal angle; ``f`` and ``phase`` vary slowly a
 pyTMD's prediction with the FES nodal corrections.
 
 A point gets either its nearest validated REFMAR harmonic station (within that station's adaptive radius: 15 km on the open
-coast, 3 to 4 km in a confined bay, lagoon or estuary) or the IDW-interpolated FES2022b ocean cells within ``MAX_DISTANCE_KM``:
+coast, 3 to 4 km in a confined bay, lagoon or estuary, and never in another water: ``OTHER_WATER_SHARE``) or the IDW-interpolated FES2022b ocean cells within ``MAX_DISTANCE_KM``:
 neither near, no tide (``NoTideHere``). Heights are relative to mean sea level, not to the chart datum of a port. Not for navigation.
 """
 

@@ -115,9 +115,12 @@ passes is taken, else the model.
 
 **What the limit rests on**: each of the gauges of 2 km of radius or more was taken for the tide of every other one within 45 km, and the
 model with it. Of the 22 pairs past 15 %, the model is closer to the tide of the gauge itself in 20; the two others are Brest and Le Conquet, each for
-the other, where the model is not as good. The limit was chosen on these same pairs: it was not checked on others. There is no gauge in the
+the other, where the model is not as good. The limit was chosen on these same pairs: it was not checked on others,
+and they are 19 to 42 km apart where a gauge applies within 15. The limit is a line: at Saint-Jean-de-Monts one beach keeps the gauge at 14.9 %
+and the next, 800 m away, takes the model at 15.1 %. There is no gauge in the
 bay of Douarnenez, so there it rests on the rule and not on a measure.
 
 **What it changes**: 45 beaches of the 1,004 a gauge covered. 41 take the model and four another gauge. At the worst moment of a month their
-tide moves by 0.6 m at the median and 1.0 m at most, and their high water by 12 minutes at the median, 15 at most. The ten beaches north of
-Le Conquet are the least certain: this gauge is one of the two exceptions above.
+tide moves by 0.6 m at the median and 1.0 m at most. Their high water typically moves by 12 minutes (the median of the beaches), and a single
+one by up to about 55 minutes. The least certain are the eight beaches of Fromentine, where the gap between the model and the gauge is only
+1.4 times the model's own error at the gauge.
