@@ -128,7 +128,7 @@ Attributes (the credit of the sources that answered is the standard `attribution
 | `by_family` | The highest level of each family of phenomena of the API (`GET /v1/families`): `{"rain-flood": "red", "thunderstorm": "yellow", "wind": "yellow"}`. Rain and floods are one family, as are snow, ice and avalanches; fog is its own; a warning whose phenomenon is unknown is `other`; a tsunami message is `tsunami`. A warning without a level is not in it. |
 | `vigilances` | The warnings, highest level first, at most 20: `id`, `source`, `country`, `level`, `phenomenon`, `headline`, `event`, `area`, `onset`, `expires`, `issuer`, `web`, `distance_km` (a river section). A value the source did not give is left out. |
 | `omitted` | How many warnings the list left out. The list is cut by count (20) and by size (12,000 bytes of attributes, well under the 16 KiB the recorder keeps), so the attributes can never make the state unrecordable. |
-| `sources` | For each source asked: `source`, `country`, `status` (`ok`, `stale` when the last answer is served, `unavailable`). |
+| `sources` | For each source asked: `source`, `country`, `status` (`ok`, `stale` when the last answer is served, `unavailable`). A source that does not answer also has `last_read`, when it last did (absent when nobody knows). |
 | `not_matchable` | Warnings listed by the sources that cannot be matched to a point. |
 | `note`, `disclaimer` | The API's own notice when no source covers the place, and the notice the sources ask to publish (MeteoAlarm). |
 | `server_time`, `unreadable` | The instance's clock at the read, and how many items of the answer could not be read (absent when 0). |
@@ -161,6 +161,9 @@ The events come from comparing each read of the instance with the one before. Th
 - `upgraded` is a higher level, both known; a lower level is not an event (the sensor shows it);
 - a source that does not answer ends nothing: what it said before stands until it answers again, and a source that
   answers for the first time after the baseline sets its own baseline;
+- an answer that could not be read whole ends a warning only once its own end is past;
+- while MeteoAlarm stands in for the national service of a country, its copies of the warnings are shown but fire nothing: a
+  warning that appears meanwhile fires `new` when the national service is back, if it is still in force;
 - when one read brings several changes, each one is delivered as its own event.
 
 Example, verified by the tests (`tests_ha/test_documentation.py` plays it): a notification when a warning of at least

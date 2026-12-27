@@ -40,7 +40,7 @@ class NearBeach(BaseModel):
     water: Literal["sea", "inland"] = Field(description="its `water` in `GET /v1/beaches`")
     exposure: Optional[Literal["open", "sheltered"]] = Field(
         None,
-        description="its `exposure` in `GET /v1/beaches`: the waves and the tide of the open sea are those of an `open` beach only",
+        description="its `exposure` in `GET /v1/beaches`: the waves of the open sea are those of an `open` beach only; its tide also holds at those of `tide_without_waves` of `GET /v1/beaches/tides`",
     )
     distance_km: float
 

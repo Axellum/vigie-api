@@ -8,6 +8,7 @@ the network.
 
 from __future__ import annotations
 
+import math
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
@@ -246,6 +247,26 @@ def test_the_uv_index_of_the_hour_follows_the_sun_and_never_exceeds_the_maximum(
 def test_at_solar_noon_the_index_is_the_maximum_of_the_day() -> None:
     noon = datetime(2026, 6, 21, 12, 10, tzinfo=timezone.utc)  # solar noon at 2.76 W is about 12:11 UTC
     assert uv_now(8.0, *VANNES, noon) == pytest.approx(8.0, abs=0.1)
+
+
+@pytest.mark.parametrize(
+    ("moment", "declination", "equation_of_time_min"),
+    [(datetime(2026, 6, 21, 16, 0, tzinfo=timezone.utc), 23.44, -1.8), (datetime(2026, 12, 21, 10, 0, tzinfo=timezone.utc), -23.44, 2.0)],
+)
+def test_the_uv_index_of_an_hour_is_the_maximum_scaled_by_the_height_of_the_sun(
+    moment: datetime, declination: float, equation_of_time_min: float
+) -> None:
+    """Against the textbook height of the Sun at the two solstices: sin h = sin(lat) sin(dec) + cos(lat) cos(dec) cos(hour angle)."""
+    lat, lon = VANNES
+    hour_angle = (moment.hour - 12) * 15.0 + lon + equation_of_time_min / 4.0
+
+    def sine_of_height(angle: float) -> float:
+        phi, delta = math.radians(lat), math.radians(declination)
+        return math.sin(phi) * math.sin(delta) + math.cos(phi) * math.cos(delta) * math.cos(math.radians(angle))
+
+    expected = 10.0 * (sine_of_height(hour_angle) / sine_of_height(0.0)) ** 1.2  # the exponent the documentation gives
+    assert 4.0 < expected < 9.0
+    assert uv_now(10.0, lat, lon, moment) == pytest.approx(expected, abs=0.1)
 
 
 class UvServer:

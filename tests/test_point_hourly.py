@@ -368,6 +368,25 @@ def test_rain_hourly_of_puts_the_hours_of_hourly_first_then_the_later_ones() -> 
     assert rain.mm_per_step == [1.0, 1.0, 1.0, 5.0, 5.0, 5.0, None, None, 2.0]
 
 
+def test_rain_hourly_of_starts_at_the_next_hour_when_one_has_just_ended() -> None:
+    own = [HourlyWeatherPoint(time_utc=BASE_UTC, temp_c=10.0, precipitation_mm=9.0)]
+    later = [(BASE_UTC, 9.0), (BASE_UTC + 3600, 0.5)]
+    for bundle in ({"hourly_all": own, "rain_hours": later}, {"hourly_all": [], "rain_hours": later}):
+        last_second = rain_hourly_of(bundle, BASE_UTC + 3599)
+        assert last_second is not None and (last_second.start_utc, last_second.mm_per_step) == (BASE_UTC, [9.0, 0.5])
+        # On the hour, the 9 mm are the past: they are not the rain to come.
+        ended = rain_hourly_of(bundle, BASE_UTC + 3600)
+        assert ended is not None and (ended.start_utc, ended.mm_per_step) == (BASE_UTC + 3600, [0.5])
+
+
+def test_rain_hourly_of_does_not_fill_a_hole_of_hourly_with_another_source() -> None:
+    own = [
+        HourlyWeatherPoint(time_utc=BASE_UTC + h * 3600, temp_c=10.0, precipitation_mm=mm) for h, mm in enumerate([1.0, None, 1.0])
+    ]
+    rain = rain_hourly_of({"hourly_all": own, "rain_hours": [(BASE_UTC + h * 3600, 5.0) for h in range(4)]}, BASE_UTC)
+    assert rain is not None and rain.mm_per_step == [1.0, None, 1.0, 5.0]
+
+
 def test_rain_hourly_of_stops_at_the_days_of_the_forecast_and_needs_a_value() -> None:
     rain = rain_hourly_of({"hourly_all": [], "rain_hours": [(BASE_UTC + h * 3600, 0.2) for h in range(400)]}, BASE_UTC)
     assert rain is not None and len(rain.mm_per_step) == 14 * 24

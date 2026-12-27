@@ -183,3 +183,12 @@ def test_a_request_that_gives_up_or_fails_leaves_the_others_their_answer(monkeyp
 def test_a_time_outside_the_table_is_a_503(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(clock, "_wall", lambda: 2_500_000_000.0)
     assert client.get("/v1/beaches/tides").status_code == 503
+
+
+def test_the_places_whose_waves_alone_are_unknown_are_named_and_have_no_curve(answer: dict) -> None:
+    """A client takes a curve for the open sea and shows its waves: these places have none (ADR 0139)."""
+    alone = set(answer["tide_without_waves"])
+    without = {key for key, *_, number in answer["beaches"] if number is None}
+    named = alone & {key for key, *_ in answer["beaches"]}
+    assert len(named) > 300 and named <= without
+    assert any(key.startswith("bathing-") for key in alone)

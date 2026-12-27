@@ -7,6 +7,7 @@ import pytest
 
 from app.collectors.marine import DEFAULT_OPEN_METEO_MARINE_URL, OpenMeteoMarineCollector
 from app.collectors.meteofrance import (
+    COASTAL_DEPARTMENTS,
     DEPARTMENTS,
     MAP_URL,
     TEXTS_URL,
@@ -122,6 +123,18 @@ def _sample_map_payload(*, drome_flood_color: int = 1) -> dict:
     }
 
 
+def whole_map(payload: dict) -> dict:
+    """``payload`` with every department and coast it leaves out, in green: the real map always tells them all."""
+    for period in payload["product"]["periods"]:
+        domains = period["timelaps"]["domain_ids"]
+        told = {domain["domain_id"] for domain in domains}
+        for domain in (*DEPARTMENTS, *(f"{department}10" for department in COASTAL_DEPARTMENTS)):
+            if domain not in told:
+                green = {"phenomenon_id": "1", "phenomenon_max_color_id": 1, "timelaps_items": []}
+                domains.append({"domain_id": domain, "max_color_id": 1, "phenomenon_items": [green]})
+    return payload
+
+
 def _sample_texts_payload() -> dict:
     return {
         "product": {
@@ -217,7 +230,7 @@ async def test_vigilance_service_uses_meteofrance_for_france_and_deduplicates_cr
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.headers.get("apikey") == SAMPLE_KEY
         if str(request.url) == MAP_URL:
-            return httpx.Response(200, json=_sample_map_payload(drome_flood_color=2))
+            return httpx.Response(200, json=whole_map(_sample_map_payload(drome_flood_color=2)))
         if str(request.url) == TEXTS_URL:
             return httpx.Response(200, json=_sample_texts_payload())
         return httpx.Response(404)

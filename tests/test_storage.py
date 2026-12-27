@@ -172,7 +172,14 @@ def test_thread_local_connection_reuse_and_multithread_close(tmp_path: Path) -> 
     store.close()
 
 
-def test_zero_resource_warnings_on_gc(tmp_path: Path) -> None:
+@pytest.fixture
+def garbage_of_the_tests_before() -> None:
+    """What the tests before left in cycles is collected now: a connection or a loop of theirs, found during the test, would be read
+    as left open by the storage."""
+    gc.collect()
+
+
+def test_zero_resource_warnings_on_gc(tmp_path: Path, garbage_of_the_tests_before: None) -> None:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always", ResourceWarning)
         store = SQLiteWALStorage(db_path=tmp_path / "gc.db")
@@ -195,7 +202,9 @@ def test_perf_indexes_and_casefold_function_exist(tmp_path: Path) -> None:
         assert total == 0 and rows == []
 
 
-def test_concurrent_close_while_workers_active_has_no_errors_or_resource_warnings(tmp_path: Path) -> None:
+def test_concurrent_close_while_workers_active_has_no_errors_or_resource_warnings(
+    tmp_path: Path, garbage_of_the_tests_before: None
+) -> None:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always", ResourceWarning)
         store = SQLiteWALStorage(db_path=tmp_path / "race.db")

@@ -21,7 +21,7 @@ from app.models.schemas import SeverityLevel
 from app.models.vigilance import VigilanceCountry, VigilancePhenomenon
 from app.services.vigilance import VigilanceService
 from tests.helpers import SimClock
-from tests.vigilance_upstream import Upstream, make_service
+from tests.vigilance_upstream import Upstream, make_service, renewed
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "smhi"
 RECORDED = 1_796_037_420  # 2026-11-30T11:17:00Z, when the document was downloaded
@@ -181,6 +181,7 @@ async def test_meteoalarm_stands_in_when_smhi_gives_no_answer(upstream: Upstream
     sim_clock.advance(RECORDED - SimClock.EPOCH)
     server = Server()
     server.status = 503
+    upstream.feeds["sweden"] = renewed("sweden", RECORDED)
     answer = await smhi_service(upstream, server).for_country("SE")
     assert [(c.source, c.status) for c in answer.coverage] == [("smhi", "unavailable"), ("meteoalarm", "ok")]
     assert "Used because the national service gave no answer" in (answer.coverage[1].note or "")

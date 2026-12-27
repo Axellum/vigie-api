@@ -43,7 +43,7 @@ class Place(BaseModel):
     exposure: Optional[Literal["open", "sheltered"]] = Field(
         None,
         description="a bathing site: `open` when it faces the open sea, `sheltered` when it does not (a marine lake, a lagoon, a ria, a "
-        "closed bay), `null` when neither is sure. The waves and the tide of the open sea are those of an `open` site only. That of the "
+        "closed bay), `null` when neither is sure. The waves of the open sea are those of an `open` site only; its tide also holds at the sites of `tide_without_waves` of `GET /v1/beaches/tides`. That of the "
         "beach of `GET /v1/beaches` beside it, else worked out in the same way at the site itself",
     )
     source: Literal["sandre", "osm", "qsb"] = Field(

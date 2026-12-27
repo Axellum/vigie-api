@@ -382,10 +382,10 @@ async def test_an_upstream_error_without_cache_is_a_503_error_and_stale_is_flagg
 # ----------------------------------------------------------------------------------------------------------------- HTTP route
 
 
-def test_http_route_and_point_summary(world: World, sim_clock: SimClock) -> None:
+def test_http_route_and_point_summary(world: World, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch) -> None:
     _set_now(sim_clock, NOW)
     seen: list[httpx.Request] = []
-    world.aggregator.meteofrance_bra = MeteoFranceBRACollector(SAMPLE_KEY, http_client=_bra_client(seen))
+    monkeypatch.setattr(world.aggregator, "meteofrance_bra", MeteoFranceBRACollector(SAMPLE_KEY, http_client=_bra_client(seen)))
 
     r = world.client.get(f"/v1/avalanches?lat={CHAMONIX[0]}&lon={CHAMONIX[1]}")
     assert r.status_code == 200
@@ -412,9 +412,9 @@ def test_http_route_and_point_summary(world: World, sim_clock: SimClock) -> None
     assert "meteofrance_bra" not in {s["provider_id"] for s in health["disabled_sources"]}
 
 
-def test_http_route_without_a_key_answers_unavailable_with_200(world: World, sim_clock: SimClock) -> None:
+def test_http_route_without_a_key_answers_unavailable_with_200(world: World, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch) -> None:
     _set_now(sim_clock, NOW)
-    world.aggregator.meteofrance_bra = None
+    monkeypatch.setattr(world.aggregator, "meteofrance_bra", None)
     r = world.client.get(f"/v1/avalanches?lat={CHAMONIX[0]}&lon={CHAMONIX[1]}")
     assert r.status_code == 200 and r.json()["status"] == "unavailable" and r.json()["covered_by"] == "meteofrance_bra"
     assert world.client.get(f"/v1/point?lat={CHAMONIX[0]}&lon={CHAMONIX[1]}").json()["avalanche"] is None
