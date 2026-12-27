@@ -192,8 +192,8 @@ class SWPCOvationCollector(_SWPCFileCollector):
             if not isinstance(row, list) or len(row) < 3:
                 continue
             lon, lat, value = optional_float(row[0]), optional_float(row[1]), optional_float(row[2])
-            if lon is None or lat is None or value is None or not (-90 <= lat <= 90) or not 0 <= value <= 100:
-                continue  # the value is a chance in percent
+            if lon is None or lat is None or value is None or not (-90 <= lat <= 90) or not 0 <= value <= 255:
+                continue  # an intensity: SWPC states no highest value, 255 is what a cell holds here
             lon_index = int(round(lon)) % OVATION_LONGITUDES
             lat_index = int(round(lat)) + 90
             cell = lon_index * OVATION_LATITUDES + lat_index

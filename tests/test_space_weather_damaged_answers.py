@@ -68,8 +68,8 @@ def test_a_grid_that_repeats_its_south_is_not_whole() -> None:
         SWPCOvationCollector.parse({**OVATION, "coordinates": south * 2})
 
 
-@pytest.mark.parametrize("value", [255, 1e6, -9999])
-def test_a_chance_over_100_percent_is_refused(value: float) -> None:
+@pytest.mark.parametrize("value", [256, 1e6, -9999])
+def test_an_intensity_no_cell_can_hold_is_refused(value: float) -> None:
     with pytest.raises(ValueError, match="readable cells"):
         SWPCOvationCollector.parse({**OVATION, "coordinates": [[lon, lat, value] for lon, lat, _ in OVATION["coordinates"]]})
 
