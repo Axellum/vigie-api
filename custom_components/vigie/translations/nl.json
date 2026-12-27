@@ -1,0 +1,119 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Een plaats volgen",
+        "data": {
+          "name": "Naam",
+          "url": "Adres van de instantie",
+          "location": "Plaats"
+        },
+        "data_description": {
+          "name": "Geeft het apparaat en zijn entiteiten een naam.",
+          "url": "De openbare instantie, {public}, wordt voorgesteld; of het adres van je eigen instantie, bijvoorbeeld {example} (de computer waarop de Vigie-API draait, en de poort).",
+          "location": "Het punt waarvan de waarschuwingen worden gelezen: een waarschuwing telt als het punt in het waarschuwingsgebied ligt."
+        }
+      },
+      "reconfigure": {
+        "title": "De instantie of de plaats wijzigen",
+        "description": "De entiteiten behouden hun identiteit; de vermelding wordt opnieuw geladen.",
+        "data": {
+          "name": "Naam",
+          "url": "Adres van de instantie",
+          "location": "Plaats"
+        },
+        "data_description": {
+          "name": "Geeft het apparaat en zijn entiteiten een naam.",
+          "url": "Bijvoorbeeld {public} of {example}",
+          "location": "Het punt waarvan de waarschuwingen worden gelezen."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "De instantie heeft niet geantwoord. Controleer het adres, de poort en of de Vigie-API draait.",
+      "invalid_response": "Het adres antwoordt, maar niet als een Vigie-API (/v1/health).",
+      "invalid_url": "Dit is geen http- of https-adres."
+    },
+    "abort": {
+      "already_configured": "Deze plaats wordt al gevolgd op deze instantie.",
+      "reconfigure_successful": "De vermelding is bijgewerkt."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opties van Vigie",
+        "data": {
+          "scan_interval": "Uitleesinterval",
+          "river_radius_km": "Straal voor rivieren",
+          "quake_radius_km": "Straal voor aardbevingen",
+          "quake_min_magnitude": "Minimale magnitude van aardbevingen",
+          "weather_and_card": "Weer van de plaats en dashboardkaart"
+        },
+        "data_description": {
+          "scan_interval": "Minuten tussen twee keer lezen van de instantie (1 tot 60). Als de instantie zelf een seintje geeft, wordt er eerder gelezen.",
+          "river_radius_km": "Tot op welke afstand van de plaats een riviervak nog telt, in kilometers (Frankrijk, Vigicrues; 1 tot 50).",
+          "quake_min_magnitude": "De kleinste magnitude die wordt getoond en gemeld (4,5 tot 9). De bronnen die de API leest, vermelden niets onder 4,5.",
+          "weather_and_card": "Standaard aan. Leest elke 10 minuten het weer van de plaats uit de instantie (en veel minder vaak het getij, de normalen van de maand en de wind die in de buurt is gemeten), voegt een weerentiteit en drie sensoren toe en levert de gegevens voor de Vigie-kaart. In Frankrijk komt het weer van Météo-France, elders van Open-Meteo, dat Home Assistant ook zelf kan lezen: zet de optie daar uit om alleen de waarschuwingen te houden."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "strongest_earthquake": {
+        "name": "Sterkste aardbeving"
+      },
+      "rain_next_hour": {
+        "name": "Regen in het komende uur"
+      },
+      "next_rain": {
+        "name": "Volgende regen"
+      },
+      "strongest_gust_next_hours": {
+        "name": "Sterkste windstoot, komende uren"
+      },
+      "next_high_tide": {
+        "name": "Volgend hoogwater"
+      },
+      "normal_gap": {
+        "name": "Afwijking van normaal",
+        "state_attributes": {
+          "verdict": {
+            "name": "Oordeel",
+            "state": {
+              "heat_record": "Warmterecord van de maand verbroken",
+              "cold_record": "Kouderecord van de maand verbroken",
+              "above_normal": "Boven normaal",
+              "below_normal": "Onder normaal",
+              "near_normal": "Rond normaal"
+            }
+          }
+        }
+      }
+    },
+    "event": {
+      "vigilance": {
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "new": "Nieuw",
+              "upgraded": "Verhoogd",
+              "ended": "Afgelopen"
+            }
+          }
+        }
+      },
+      "earthquake": {
+        "name": "Aardbeving",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "new_earthquake": "Nieuwe aardbeving"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Einen Ort beobachten",
+        "data": {
+          "name": "Name",
+          "url": "Adresse der Instanz",
+          "location": "Ort"
+        },
+        "data_description": {
+          "name": "Benennt das Gerät und seine Entitäten.",
+          "url": "Vorgeschlagen wird die öffentliche Instanz {public}; oder die Adresse Ihrer eigenen Instanz, zum Beispiel {example} (der Rechner, auf dem die Vigie-API läuft, und sein Port).",
+          "location": "Der Punkt, dessen Warnungen gelesen werden: Eine Warnung zählt, wenn ihr Gebiet ihn enthält."
+        }
+      },
+      "reconfigure": {
+        "title": "Instanz oder Ort ändern",
+        "description": "Die Entitäten behalten ihre Identität; der Eintrag wird neu geladen.",
+        "data": {
+          "name": "Name",
+          "url": "Adresse der Instanz",
+          "location": "Ort"
+        },
+        "data_description": {
+          "name": "Benennt das Gerät und seine Entitäten.",
+          "url": "Zum Beispiel {public} oder {example}",
+          "location": "Der Punkt, dessen Warnungen gelesen werden."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Die Instanz hat nicht geantwortet. Prüfen Sie die Adresse, den Port und ob die Vigie-API läuft.",
+      "invalid_response": "Die Adresse antwortet, aber nicht wie eine Vigie-API (/v1/health).",
+      "invalid_url": "Das ist keine http- oder https-Adresse."
+    },
+    "abort": {
+      "already_configured": "Dieser Ort wird auf dieser Instanz bereits beobachtet.",
+      "reconfigure_successful": "Der Eintrag wurde aktualisiert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Vigie-Optionen",
+        "data": {
+          "scan_interval": "Abfrageintervall",
+          "river_radius_km": "Umkreis für Flüsse",
+          "quake_radius_km": "Umkreis für Erdbeben",
+          "quake_min_magnitude": "Mindestmagnitude der Erdbeben",
+          "weather_and_card": "Wetter des Ortes und Dashboard-Karte"
+        },
+        "data_description": {
+          "scan_interval": "Minuten zwischen zwei Abfragen der Instanz (1 bis 60). Meldet sich die Instanz selbst, sofern sie das anbietet, wird früher gelesen.",
+          "river_radius_km": "Bis zu welcher Entfernung vom Ort ein Flussabschnitt noch zählt, in Kilometern (Frankreich, Vigicrues; 1 bis 50).",
+          "quake_min_magnitude": "Die kleinste Magnitude, die angezeigt und gemeldet wird (4,5 bis 9). Die Quellen der API führen nichts unter 4,5.",
+          "weather_and_card": "Standardmäßig aktiviert. Liest alle 10 Minuten das Wetter des Ortes von der Instanz (und viel seltener die Gezeiten, die Normalwerte des Monats und den in der Nähe gemessenen Wind), fügt eine Wetter-Entität und drei Sensoren hinzu und liefert der Vigie-Karte ihre Daten. In Frankreich kommt das Wetter von Météo-France, anderswo von Open-Meteo, das Home Assistant auch selbst lesen kann: Deaktivieren Sie die Option dort, um nur die Warnungen zu behalten."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "strongest_earthquake": {
+        "name": "Stärkstes Erdbeben"
+      },
+      "rain_next_hour": {
+        "name": "Regen in der nächsten Stunde"
+      },
+      "next_rain": {
+        "name": "Nächster Regen"
+      },
+      "strongest_gust_next_hours": {
+        "name": "Stärkste Böe, nächste Stunden"
+      },
+      "next_high_tide": {
+        "name": "Nächstes Hochwasser (Gezeiten)"
+      },
+      "normal_gap": {
+        "name": "Abweichung vom Normalwert",
+        "state_attributes": {
+          "verdict": {
+            "name": "Ergebnis",
+            "state": {
+              "heat_record": "Wärmerekord des Monats gebrochen",
+              "cold_record": "Kälterekord des Monats gebrochen",
+              "above_normal": "Über dem Normalwert",
+              "below_normal": "Unter dem Normalwert",
+              "near_normal": "Nahe am Normalwert"
+            }
+          }
+        }
+      }
+    },
+    "event": {
+      "vigilance": {
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "new": "Neu",
+              "upgraded": "Heraufgestuft",
+              "ended": "Beendet"
+            }
+          }
+        }
+      },
+      "earthquake": {
+        "name": "Erdbeben",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "new_earthquake": "Neues Erdbeben"
+            }
+          }
+        }
+      }
+    }
+  }
+}

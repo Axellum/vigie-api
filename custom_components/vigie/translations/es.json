@@ -1,0 +1,119 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Vigilar un lugar",
+        "data": {
+          "name": "Nombre",
+          "url": "Dirección de la instancia",
+          "location": "Lugar"
+        },
+        "data_description": {
+          "name": "Da nombre al dispositivo y a sus entidades.",
+          "url": "Se propone la instancia pública, {public}; o la dirección de su propia instancia, por ejemplo {example} (el equipo que ejecuta la API de Vigie y su puerto).",
+          "location": "El punto cuyos avisos se leen: un aviso cuenta cuando su zona lo contiene."
+        }
+      },
+      "reconfigure": {
+        "title": "Cambiar la instancia o el lugar",
+        "description": "Las entidades conservan su identidad; la entrada se vuelve a cargar.",
+        "data": {
+          "name": "Nombre",
+          "url": "Dirección de la instancia",
+          "location": "Lugar"
+        },
+        "data_description": {
+          "name": "Da nombre al dispositivo y a sus entidades.",
+          "url": "Por ejemplo, {public} o {example}",
+          "location": "El punto cuyos avisos se leen."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "La instancia no ha respondido. Compruebe la dirección, el puerto y que la API de Vigie esté en marcha.",
+      "invalid_response": "La dirección responde, pero no como una API de Vigie (/v1/health).",
+      "invalid_url": "No es una dirección http ni https."
+    },
+    "abort": {
+      "already_configured": "Este lugar ya se vigila en esta instancia.",
+      "reconfigure_successful": "La entrada se ha actualizado."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opciones de Vigie",
+        "data": {
+          "scan_interval": "Intervalo de consulta",
+          "river_radius_km": "Radio de los ríos",
+          "quake_radius_km": "Radio de los terremotos",
+          "quake_min_magnitude": "Magnitud mínima de los terremotos",
+          "weather_and_card": "Tiempo del lugar y tarjeta del panel de control"
+        },
+        "data_description": {
+          "scan_interval": "Minutos entre dos consultas a la instancia (de 1 a 60). Si la instancia ofrece notificaciones y envía una, se consulta antes.",
+          "river_radius_km": "Hasta qué distancia del lugar cuenta un tramo de río, en kilómetros (Francia, Vigicrues; de 1 a 50).",
+          "quake_min_magnitude": "La magnitud más pequeña que se muestra y se anuncia (de 4,5 a 9). Las fuentes que lee la API no incluyen nada por debajo de 4,5.",
+          "weather_and_card": "Activado por defecto. Lee el tiempo del lugar en la instancia cada 10 minutos (y, con mucha menos frecuencia, su marea, los valores normales del mes y el viento medido cerca), añade una entidad meteorológica y tres sensores, y da sus datos a la tarjeta de Vigie. En Francia el tiempo viene de Météo-France; en los demás países, de Open-Meteo, que Home Assistant puede leer por sí mismo: desactive allí esta opción para conservar solo los avisos."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "strongest_earthquake": {
+        "name": "Terremoto más fuerte"
+      },
+      "rain_next_hour": {
+        "name": "Lluvia en la próxima hora"
+      },
+      "next_rain": {
+        "name": "Próxima lluvia"
+      },
+      "strongest_gust_next_hours": {
+        "name": "Racha más fuerte, próximas horas"
+      },
+      "next_high_tide": {
+        "name": "Próxima pleamar"
+      },
+      "normal_gap": {
+        "name": "Diferencia con lo normal",
+        "state_attributes": {
+          "verdict": {
+            "name": "Resultado",
+            "state": {
+              "heat_record": "Récord de calor del mes batido",
+              "cold_record": "Récord de frío del mes batido",
+              "above_normal": "Por encima de lo normal",
+              "below_normal": "Por debajo de lo normal",
+              "near_normal": "Cerca de lo normal"
+            }
+          }
+        }
+      }
+    },
+    "event": {
+      "vigilance": {
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "new": "Nuevo",
+              "upgraded": "Elevado",
+              "ended": "Finalizado"
+            }
+          }
+        }
+      },
+      "earthquake": {
+        "name": "Terremoto",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "new_earthquake": "Nuevo terremoto"
+            }
+          }
+        }
+      }
+    }
+  }
+}
