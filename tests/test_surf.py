@@ -233,7 +233,7 @@ def test_without_the_wind_the_forecast_says_it_does_not_know(spot_file: dict[str
 @pytest.mark.parametrize(("name", "index"), [("hossegor", 0), ("three-spots", 0), ("three-spots", 1), ("three-spots", 2)])
 def test_an_hour_has_the_wind_and_the_gust_the_point_gives_it(spot_file: dict[str, Any], name: str, index: int) -> None:
     """The same answer of Open-Meteo read by the surf and by the hours of ``/v1/point`` (ADR 0080): the same hour has the same wind and
-    the same gust. The surf used to show the gust of the hour before, up to 9.4 km/h away on these answers."""
+    the same gust. The surf used to show the gust of the hour before, up to 11.5 km/h away on these answers."""
     answers = [json.loads((FIXTURES / f"{kind}-{name}.json").read_text(encoding="utf-8")) for kind in ("mfwam", "wind")]
     swell, wind = (answer[index] if isinstance(answer, list) else answer for answer in answers)
     times = [datetime.fromtimestamp(t, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M") for t in wind["hourly"]["time"]]
