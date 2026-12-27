@@ -1,15 +1,18 @@
 """The same fact told twice is the same number: the answers of the API compared with each other, on the recorded answers of the sources.
 
-- The weather of a place: ``/v1/point`` complete, compact, and ``/v1/points``; its days against its hours. Three recorded places (Paris through the gateway of Météo-France, Brest and Amsterdam through Open-Meteo), plus Fort-de-France
-  for the answers compared with each other (its AROME-OM hours are built, not recorded, so its days are not compared with them).
-- The surf of a spot: ``/v1/surf/overview`` against the page of the spot, whatever the days asked; its tide against ``/v1/tides``.
+- The weather of a place: ``/v1/point`` complete, compact, and ``/v1/points``; its days against its hours. Three
+  recorded places (Paris through the gateway of Météo-France, Brest and Amsterdam through Open-Meteo), plus Fort-de-France for the answers compared with each other (its AROME-OM hours are built, not recorded, so its days are not compared with them).
+- The surf of a spot: ``/v1/surf/overview`` against the page of the spot; its tide against ``/v1/tides``.
 
 Known, and written here so that a change is seen:
 
-- with Open-Meteo the rain of a day runs from 23:00 to 23:00 (ADR 0125): it is compared with the hours in France only;
-- the minimum and maximum may be a few tenths away from hours eased from one model into another (``TEMPERATURE_SEAM_C``);
+- with Open-Meteo the rain of a day runs from 23:00 to 23:00 (ADR 0125): it is compared with the hours at Paris only;
+- Open-Meteo's own minimum and maximum of a day are up to 0.3 away from its own hours in these recordings, before any code of Vigie; why is
+  not established (``OPEN_METEO_DAY_C``);
 - the compact ``/v1/point`` reads no hour, so in France the day after tomorrow keeps the minimum and maximum of the French models where the
-  complete answer has those of the hours it serves (ADR 0028, ``KNOWN_COMPACT_GAPS``: 6.0 against 8.1 at Paris).
+  complete answer has those of the hours it serves (ADR 0028, ``KNOWN_COMPACT_GAPS``: 6.0 against 8.1 at Paris);
+- the best slot looks at the hours up to 72 after now, the 72nd included, which the overview and a page of 3 days do not hold: a page of 4
+  days or more could tell another one (never on these recordings). A page of 1 or 2 days looks at its own days only.
 
 No network.
 """
@@ -34,7 +37,7 @@ from tests.helpers import Provider, SimClock, make_service
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 HOUR = 3600
-TEMPERATURE_SEAM_C = 0.35
+OPEN_METEO_DAY_C = 0.35
 
 
 def _epoch(*when: int) -> float:
@@ -116,8 +119,11 @@ async def test_the_answers_about_a_place_never_contradict_each_other(place: str,
     several = (await service.build_points_response([(lat, lon)], hours=72, days=14, medium_range=True)).model_dump()["places"][0]
     assert full["hourly"] and len(full["daily"]) == 14 and len(compact["daily"]) == 5
     assert len(several["hourly"]) == len(full["hourly"]) and len(several["daily"]) == 14
+    for answer in (full, compact, several):  # what is compared is there
+        assert None not in [answer["current"][name] for name in ("temp_c", "wind_kmh", "weather_code")]
+        assert all(None not in [day[name] for name in ("code", "tmin", "tmax", "rain_mm")] for day in answer["daily"][:5])
     in_compact = [line for name in WEATHER for line in _told_otherwise(full[name], compact.get(name), name)]
-    assert in_compact == KNOWN_COMPACT_GAPS.get(place, [])
+    assert sorted(in_compact) == KNOWN_COMPACT_GAPS.get(place, [])
     for name in WEATHER:
         assert _told_otherwise(full[name], several[name], name) == []
 
@@ -150,9 +156,9 @@ async def test_a_day_is_the_day_of_its_hours(place: str, sim_clock: SimClock, tm
             "uv_max": max(of("uv_index")),
             "rain_probability_pct": max(of("precipitation_probability_pct")),
         }, day["date"]
-        seam = 0.0 if place == "paris" else TEMPERATURE_SEAM_C
-        assert day["tmin"] == pytest.approx(min(of("temp_c")), abs=seam + 1e-6), day["date"]
-        assert day["tmax"] == pytest.approx(max(of("temp_c")), abs=seam + 1e-6), day["date"]
+        apart = 0.0 if place == "paris" else OPEN_METEO_DAY_C
+        assert day["tmin"] == pytest.approx(min(of("temp_c")), abs=apart + 1e-6), day["date"]
+        assert day["tmax"] == pytest.approx(max(of("temp_c")), abs=apart + 1e-6), day["date"]
         if place == "paris":
             assert day["rain_mm"] == pytest.approx(sum(of("precipitation_mm")), abs=0.051), day["date"]
 
