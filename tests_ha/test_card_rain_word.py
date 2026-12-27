@@ -68,6 +68,29 @@ def test_the_hour_in_progress_says_it_rains_when_the_radar_sees_it() -> None:
     assert "1,2 mm" in reading(more) and "il pleut" not in reading(more)
 
 
+SLOTS = RUNNER.split("process.stdout")[0] + r"""
+process.stdout.write(vm.runInContext(`JSON.stringify(hourSlots({ now: __c.now, offset: 0, point: __c.point, config: {} }, 400).slots.slice(0, 2).map((s) => s.kind))`, context));
+"""
+
+
+def drawn(mm: float = 0.0, code: int = 61, age: int = 300, wet: bool = True, forecast: int = 3) -> list[str]:
+    """The drawings of the hour in progress and of the next one on the home page, both forecast overcast."""
+    first = NOW - NOW % 3600
+    hourly = [{"time_utc": first + i * 3600, "temp_c": 9.0, "weather_code": 3 if i else forecast, "is_day": True, "precipitation_mm": 0.0 if i else mm} for i in range(6)]
+    point = {"current": {"temp_c": 9.0, "weather_code": code}, "rain_nowcast": radar(wet, age), "hourly": hourly}
+    run = subprocess.run(["node", "-e", SLOTS, str(CARD_FILE)], capture_output=True, text=True, encoding="utf-8", check=False, input=json.dumps({"now": NOW, "point": point}))
+    assert run.returncode == 0, run.stderr
+    return json.loads(run.stdout)
+
+
+def test_the_hour_in_progress_of_the_home_page_is_drawn_with_the_rain_the_radar_sees() -> None:
+    assert drawn() == ["pluie", "couvert"]
+    assert drawn(code=73) == ["neige", "couvert"]
+    assert drawn(forecast=95) == ["orage", "couvert"]  # a storm forecast in the hour is kept
+    for dry in (drawn(mm=0.4), drawn(code=3), drawn(age=1500), drawn(wet=False)):
+        assert dry == ["couvert", "couvert"]
+
+
 def test_a_likely_hour_and_a_likely_day_are_not_said_dry() -> None:
     point = answer()
     point["hourly"][2]["precipitation_probability_pct"] = 60
