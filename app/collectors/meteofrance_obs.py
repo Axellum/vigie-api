@@ -62,6 +62,7 @@ MAX_AHEAD_S = 5 * 60
 MAX_WIND_KMH = 450.0
 MIN_AIR_C, MAX_AIR_C = -95.0, 65.0
 MAX_PRESSURE_HPA = 1100.0
+MAX_RAIN_6M_MM = 200.0  # the most rain measured in one minute is 38 mm
 
 log = logging.getLogger(__name__)
 _KEY_SHAPE = re.compile(r"^[A-Za-z0-9._\-+/=]{16,}$")
@@ -233,7 +234,7 @@ def parse_latest(payload: Any) -> Readings:
         pressure_hpa = round(pmer_pa / 100.0, 1) if pmer_pa is not None and 80000.0 < pmer_pa <= MAX_PRESSURE_HPA * 100 else None
 
         rr_mm = optional_float(row.get("rr_per"))
-        precip_6m_mm = round(rr_mm, 1) if rr_mm is not None and rr_mm >= 0.0 else None
+        precip_6m_mm = round(rr_mm, 1) if rr_mm is not None and 0.0 <= rr_mm <= MAX_RAIN_6M_MM else None
 
         prev = readings.get(station_id)
         if prev is not None and prev.measured_utc >= measured_utc:

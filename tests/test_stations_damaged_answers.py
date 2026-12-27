@@ -15,7 +15,7 @@ from app.collectors.station_networks import kmh
 FIXTURES = Path(__file__).parent / "fixtures"
 FRANCE = {
     "geo_id_insee": "64024001", "lat": 43.468, "lon": -1.531, "validity_time": "2026-11-21T22:24:00Z",
-    "ff": 8.0, "raf10": 12.0, "dd": 280.0, "t": 285.15, "u": 80.0, "pmer": 101320.0,
+    "ff": 8.0, "raf10": 12.0, "dd": 280.0, "t": 285.15, "u": 80.0, "pmer": 101320.0, "rr_per": 0.4,
 }  # fmt: skip
 
 
@@ -30,6 +30,7 @@ def one(**changed: Any) -> Any:
         ("dd", "wind_from_deg", [-9999.0, 1e6]),
         ("t", "air_temp_c", [1e6, 9999.0, 160.0]),
         ("pmer", "pressure_hpa", [1e7]),
+        ("rr_per", "precip_6m_mm", [9999.0, -1.0]),
     ],
 )
 def test_an_impossible_value_of_a_french_station_is_unknown_and_the_wind_stays(field: str, name: str, values: list[float]) -> None:
