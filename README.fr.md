@@ -1113,7 +1113,20 @@ Licence, conditions, crédit, quota et clauses de chaque source, et ce qui n'est
 
 ## Licence, données et crédits
 
-Le code est sous [licence MIT](LICENSE). **Les données n'en font pas partie** : elles appartiennent à
+Le code est un logiciel libre sous [licence GNU Affero GPL, version 3 ou suivante](LICENSE) (texte en anglais), **sauf
+l'intégration Home Assistant et sa carte** ([`custom_components/vigie/`](custom_components/vigie)), qui restent sous
+[licence MIT](custom_components/vigie/LICENSE) (MapLibre, que la carte embarque, garde la sienne, BSD). En bref (c'est le texte de la licence qui compte) :
+
+- utilisez-le, modifiez-le et faites-le tourner pour vous comme vous voulez ;
+- si vous le transmettez, ou si vous ouvrez à d'autres, par le réseau, une version que vous avez modifiée, proposez-leur son
+  code source sous la même licence ;
+- ce qui a été publié sous licence MIT avant ce changement le reste ;
+- la licence ne donne pas le droit de prendre le nom Vigie ou son logo comme marque : merci de donner un autre nom à une
+  version modifiée.
+
+Copyright © 2026 Axel Duviella. <!-- vie-privee-ok -->
+
+**Les données n'en font pas partie** : elles appartiennent à
 chaque fournisseur et restent soumises à ses propres conditions. [`SOURCES.md`](SOURCES.md) (en anglais)
 donne, pour chaque source, la licence, les conditions, le crédit demandé, le quota, et ce qui n'a pas pu
 être vérifié.
@@ -1139,7 +1152,7 @@ donne, pour chaque source, la licence, les conditions, le crédit demandé, le q
   sur une instance qui en sert (`VIGIE_ENABLE_METSERVICE=0` ; activée par défaut, l'image Docker la garde activée)
   ([`SOURCES.md`](SOURCES.md)).
 - Le fichier des failles actives nommées (`app/data/gem-active-faults.geojson.gz`, utilisé pour `near_places`) est sous **CC BY-SA 4.0**
-  (GEM Global Active Faults Database, Styron et Pagani 2020), pas MIT : partage dans les mêmes conditions, avec sa notice à côté
+  (GEM Global Active Faults Database, Styron et Pagani 2020), pas celle du code : partage dans les mêmes conditions, avec sa notice à côté
   ([`app/data/README.md`](app/data/README.md), [`SOURCES.md`](SOURCES.md)).
 - Les services nationaux du registre de l'OMM (`VIGIE_WMO_SOURCES`) : ce sont les conditions de chaque émetteur qui comptent,
   et la plupart n'ont pas été trouvées ou limitent la copie. Le réglage par défaut ne lit que les 7 dont les conditions

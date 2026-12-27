@@ -171,7 +171,7 @@ Une valeur qui n'est pas un nombre, ou qui sort de sa plage, donne le défaut. L
 | | |
 | --- | --- |
 | Source | GEM Global Active Faults Database, `geojson/gem_active_faults_harmonized.geojson`, commit `56816508` du 24/06/2021 (le dernier du dépôt : la base n'a pas changé depuis) |
-| Licence | **CC BY-SA 4.0** (partage dans les mêmes conditions) : le fichier reste sous cette licence, le code reste MIT. Notice et déclaration des modifications : `app/data/gem-active-faults.NOTICE.md` |
+| Licence | **CC BY-SA 4.0** (partage dans les mêmes conditions) : le fichier reste sous cette licence, le code garde la sienne. Notice et déclaration des modifications : `app/data/gem-active-faults.NOTICE.md` |
 | Citation | Styron, Richard, and Marco Pagani. "The GEM Global Active Faults Database." *Earthquake Spectra*, vol. 36, no. 1_suppl, Oct. 2020, pp. 160-180, doi:10.1177/8755293020944182 |
 | Construit par | `python tools/build_faults.py` : télécharge le commit épinglé, refuse tout autre contenu (identifiant de blob git), garde les tracés qui ont un nom |
 | Gardé | 6 090 tracés sur 13 696 (26 360 sommets sur 154 994) ; 189 KiB compressé en gzip, 1 083 KiB brut |

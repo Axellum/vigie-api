@@ -25,8 +25,8 @@ What Vigie works out (``derived`` in the answers):
   a nominal speed by lift kind otherwise (``duration_source``).
 
 What is **not** in the files: whether a piste or lift is open, groomed or safe today
-(``open_status`` is always ``null``), nor any avalanche risk (see Météo-France BRA). The code stays
-MIT; the bundled database is ODbL 1.0 + IGN Licence Ouverte 2.0 (see ``app/data/ski-pistes/NOTICE.md``).
+(``open_status`` is always ``null``), nor any avalanche risk (see Météo-France BRA). The code keeps
+its own licence; the bundled database is ODbL 1.0 + IGN Licence Ouverte 2.0 (see ``app/data/ski-pistes/NOTICE.md``).
 """
 
 from __future__ import annotations

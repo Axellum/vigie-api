@@ -172,7 +172,7 @@ A value that is not a number, or is outside its range, means the default. The ra
 | | |
 | --- | --- |
 | Source | GEM Global Active Faults Database, `geojson/gem_active_faults_harmonized.geojson`, commit `56816508` of 2021-06-24 (the last of the repository: the database has not changed since) |
-| Licence | **CC BY-SA 4.0** (share-alike): the file stays under it, the code stays MIT. Notice and statement of the changes: `app/data/gem-active-faults.NOTICE.md` |
+| Licence | **CC BY-SA 4.0** (share-alike): the file stays under it, the code keeps its own licence. Notice and statement of the changes: `app/data/gem-active-faults.NOTICE.md` |
 | Citation | Styron, Richard, and Marco Pagani. "The GEM Global Active Faults Database." *Earthquake Spectra*, vol. 36, no. 1_suppl, Oct. 2020, pp. 160-180, doi:10.1177/8755293020944182 |
 | Built by | `python tools/build_faults.py`: downloads the pinned commit, refuses any other content (git blob id), keeps the traces that have a name |
 | Kept | 6,090 traces of 13,696 (26,360 vertices of 154,994); 189 KiB gzipped, 1,083 KiB raw |
