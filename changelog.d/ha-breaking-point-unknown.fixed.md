@@ -1,0 +1,1 @@
+- Home Assistant card, Surf tab: "The swell finds too little depth to break" was said where the sea floor is not surveyed, and where the waves break farther out than the survey. Each case has its own sentence.

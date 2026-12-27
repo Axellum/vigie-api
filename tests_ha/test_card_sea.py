@@ -291,18 +291,19 @@ def test_hours_off_the_hour_find_their_slot(seconds: int) -> None:
 def test_what_the_sea_is_made_of_stands_in_for_the_activities_on_a_phone() -> None:
     """Sketch B "La mer décomposée" (2026-11-29), at the height of the activities so that the page does not scroll (owner's choice of
     the same day): the waves and the swell tiles open it, its head goes back. The primary and secondary swell and the wind sea of the
-    hour, a rose where each is a line as long as it is high, and the likely highest wave (1.86 times the waves)."""
+    hour, a round where each is an arrow from where it comes, as thick as it is high, and the likely highest wave (1.86 times the waves)."""
     page = render(beach())["page"]
-    assert page.count("data-sea-parts") == 2 and "La mer à" not in text(page) and "Activités dans les 24 h" in text(page)
+    assert page.count("data-sea-parts") == 2 and "D’où viennent" not in text(page) and "Activités dans les 24 h" in text(page)
     out = render(beach(), extra={"seaParts": True})
     page, words = out["page"], text(out["page"])
-    assert "Activités dans les 24 h" not in words and "La mer à 18 h Activités ›" in words
-    assert "Houle principale période moyenne 1,1 m 9 s · de NO" in words
-    assert "Houle secondaire longue, du large 0,5 m 17 s · de NO" in words
-    assert "Mer du vent presque rien Mer du vent :" in words and "–" not in words  # its words say it, no dash
-    assert "Mer du vent : sens du vent · vague max probable 2,3 m" in words
-    rose = re.search(r'<div class="bloc bmer">.*?</svg>', page)
-    assert rose and rose.group(0).count("<line ") == 2  # the two swells; the wind sea is next to nothing
+    assert "Activités dans les 24 h" not in words and "D’où viennent les vagues Activités ›" in words
+    assert "Houle 1,1 m de NO, toutes les 9 s" in words and "Houle longue 0,5 m de NO, toutes les 17 s" in words
+    assert "Vagues du vent presque rien Trait blanc :" in words and "–" not in words  # its words say it, no dash
+    assert "Trait blanc : la plage · une vague isolée peut atteindre 2,3 m" in words
+    # The two swells, each turned to where it comes from as in the round of the Surf tab; the wind sea is next to nothing.
+    hour = next(h for h in beach()["forecast"]["hours"] if h["time_utc"] >= NOW - NOW % 3600)
+    arrows = re.findall(r'<g class="onde" transform="rotate\(([\d.]+) 60 60\)"', page)
+    assert [float(a) for a in arrows] == [hour["swell"]["from_deg"], hour["secondary_swell"]["from_deg"]]
     # The rows of the three activities (34 px each) are the height it fills; squeezed, it follows them.
     assert 'class="bparts" style="height:102px"' in page
     assert 'class="bparts" style="height:90px"' in render(beach(), squeeze=60, extra={"seaParts": True})["page"]
@@ -310,9 +311,10 @@ def test_what_the_sea_is_made_of_stands_in_for_the_activities_on_a_phone() -> No
 
 def test_what_the_sea_is_made_of_on_a_wide_card() -> None:
     wide = text(render(beach(), lang="en", width=1144)["page"])
-    assert "Primary swell medium period 1.1 m 9 s · from NW" in wide and "The sea at 18:00 Météo-France" in wide
-    assert "Likely highest wave: 2.3 m (about one wave in a thousand)." in wide
-    assert wide.index("Activities") < wide.index("The sea at") < wide.index("Tide · 24 h") < wide.index("The next hours")
+    assert "Where the waves come from at 18:00" in wide and "Swell 1.1 m from the north-west, a wave every 9 s" in wide
+    assert "Long swell 0.5 m from the north-west, every 17 s, from far away" in wide
+    assert "White line: the beach. Thick arrow: high waves. A single wave can reach 2.3 m." in wide
+    assert wide.index("Activities") < wide.index("Where the waves") < wide.index("Tide · 24 h") < wide.index("The next hours")
     assert "data-sea-parts" not in render(beach(), width=1144)["page"]
 
 
@@ -320,10 +322,11 @@ def test_the_parts_of_the_sea_with_a_wind_sea_and_without_the_secondary_swell() 
     answer = beach()
     hour = next(h for h in answer["forecast"]["hours"] if h["time_utc"] >= NOW - NOW % 3600)
     hour["wind_wave_height_m"], hour["wind"]["from_deg"] = 0.6, 315
-    words = text(render(answer, extra={"seaParts": True})["page"])
-    assert "Mer du vent clapot local 0,6 m vent de NO" in words
+    page = render(answer, extra={"seaParts": True})["page"]
+    assert "Vagues du vent 0,6 m de NO, vent d’ici" in text(page)
+    assert page.count('class="onde"') == 3 and page.count('stroke-dasharray="4 4"/>') == 1  # the wind sea dashed
     for h in answer["forecast"]["hours"]:
         h.pop("secondary_swell", None)
     page = render(answer, extra={"seaParts": True})["page"]
     # An older integration: no block, no tile that opens it, the activities stay.
-    assert "La mer à" not in text(page) and "data-sea-parts" not in page and "Activités dans les 24 h" in text(page)
+    assert "D’où viennent" not in text(page) and "data-sea-parts" not in page and "Activités dans les 24 h" in text(page)
