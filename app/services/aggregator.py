@@ -206,6 +206,7 @@ from app.collectors.vigieau import (
     departments_now,
     point_status_of,
     result_now,
+    unread_point_status,
 )
 from app.collectors.vigieau import (
     filter_zones as filter_vigieau_zones,
@@ -2371,19 +2372,23 @@ class AggregatorService:
     async def get_drought_safe(self, lat: float, lon: float, cell: Optional[float] = None) -> Optional[DroughtStatus]:
         """The compact drought block of ``/v1/point``: VigiEau's at the position inside its territories; with ``cell``, for a node outside
         them whose cell reaches into one, or for the node of a cell of the coast in no zone, VigiEau's in that part of the cell
-        (``cell_part``, ADR 0092); else none."""
+        (``cell_part``, ADR 0092); else none. What cannot be read is said (``unavailable``), never left out as outside France."""
         if not self.is_in_vigieau_coverage(lat, lon):
             if cell is None:
                 return None
-            found = await _or_none(self._drought_of_cell_part(lat, lon, cell))
+            parts = self.drought_cell_nodes(lat, lon, cell)
+            try:
+                found = await self._drought_of_cell_part(lat, lon, cell)
+            except Exception:
+                return unread_point_status().model_copy(update={"cell_part": parts[0]}) if parts else None
             if found is None:
                 return None
             part, fetched = found
             return point_status_of(fetched).model_copy(update={"cell_part": part})
-        read = await _or_none(self._drought_at_node(lat, lon, cell))
-        if read is None:
-            return None
-        coast_part, fetched = read
+        try:
+            coast_part, fetched = await self._drought_at_node(lat, lon, cell)
+        except Exception:
+            return unread_point_status()
         status = point_status_of(fetched)
         return status if coast_part is None else status.model_copy(update={"cell_part": coast_part})
 

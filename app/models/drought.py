@@ -139,11 +139,11 @@ CELL_PART_DESCRIPTION = (
 
 
 class DroughtStatus(StaleAnswer):
-    """Compact French drought restriction summary embedded in ``GET /v1/point`` (null outside French coverage)."""
+    """Compact French drought restriction summary embedded in ``GET /v1/point`` (null outside French coverage, never for an outage)."""
 
     status: Literal["available", "confirmed_none", "unavailable"] = Field(
         ...,
-        description="Aggregate status across water types (`confirmed_none` = checked for the three water types and no zone active; `unavailable` = incomplete/outage)",
+        description="Aggregate status across water types (`confirmed_none` = checked for the three water types and no zone active; `unavailable` = VigiEau could not be read, or its answer is incomplete: not known, never none)",
     )
     max_level: Optional[DroughtLevel] = Field(
         default=None,
