@@ -59,6 +59,7 @@ card's demand, and kept for 30 minutes.
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -666,10 +667,13 @@ async def ws_subscribe_stations(hass: HomeAssistant, connection: websocket_api.A
     connection.send_message(websocket_api.event_message(msg["id"], {"entry_id": entry_id, "stations": current}))
 
 
-def _warnings(data: VigieData | None, language: str) -> dict[str, Any] | None:
-    """The warnings as the card draws them; ``None`` when none were read."""
+def _warnings(data: VigieData | None, read_utc: float | None, language: str) -> dict[str, Any] | None:
+    """The warnings as the card draws them; ``None`` when none were read. A read that fails keeps the last answer, read at
+    ``read_utc``: it is given with the age it has now, or its empty list would tell for days that nothing is in force."""
     if data is None:
         return None
+    if read_utc is not None:
+        data = data.aged(max(0, int(time.time() - read_utc)))
     return {
         "max_level": data.max_level,
         "server_utc": data.server_utc,
@@ -720,7 +724,7 @@ async def ws_data_at(hass: HomeAssistant, connection: websocket_api.ActiveConnec
             "climate_recent": None,
             "sargassum_gases": None,
             "eclipse": None,
-            "warnings": _warnings(warnings, language),
+            "warnings": _warnings(warnings, read["warnings_read_utc"], language),
             "earthquakes": None,
             "spot": None,
             "activities": None,
@@ -798,7 +802,7 @@ async def ws_card_data(hass: HomeAssistant, connection: websocket_api.ActiveConn
             "climate_recent": data.climate_recent if data is not None else None,
             "sargassum_gases": data.sargassum_gases if data is not None else None,
             "eclipse": data.eclipse if data is not None else None,
-            "warnings": _warnings(warnings, language),
+            "warnings": _warnings(warnings, runtime.coordinator.read_utc, language),
             "earthquakes": _quakes(entry),
             "spot": spot,
             "activities": activities,

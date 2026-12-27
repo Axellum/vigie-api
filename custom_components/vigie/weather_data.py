@@ -1729,6 +1729,7 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
             "tides": tides if isinstance(tides, dict) else None,
             "normals": normals if isinstance(normals, dict) else None,
             "warnings": warnings,
+            "warnings_read_utc": point.warnings.read_utc,
         }
 
 
