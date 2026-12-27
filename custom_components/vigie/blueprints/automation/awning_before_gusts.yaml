@@ -36,9 +36,10 @@ blueprint:
           max: 150
           step: 5
     only_if:
-      name: "Only if · Seulement si"
-      description: "Best filled in: the awning is out. · À remplir de préférence : le store est déployé."
-      default: []
+      name: "When the awning is out · Quand le store est sorti"
+      description: >-
+        The condition that says so, for example the state of its cover. Without one that ends, it would act again after each wait. · La
+        condition qui le dit, par exemple l'état du volet. Sans une condition qui prend fin, l'action recommencerait après chaque délai.
       selector:
         condition: {}
     wait:
@@ -47,7 +48,7 @@ blueprint:
       selector:
         number:
           min: 10
-          max: 720
+          max: 120
           step: 10
           unit_of_measurement: min
     actions:

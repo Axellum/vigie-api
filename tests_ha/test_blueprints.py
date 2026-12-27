@@ -78,6 +78,7 @@ def test_the_four_files_are_there_and_the_documentation_imports_each() -> None:
         source = f"https://github.com/Axellum/vigie-api/blob/main/custom_components/vigie/blueprints/automation/{name}.yaml"
         blueprint = yaml_util.load_yaml_dict(FOLDER / f"{name}.yaml")["blueprint"]
         assert blueprint["source_url"] == source
+        assert ("default" in blueprint["input"].get("only_if", {"default": []})) is (name != "awning_before_gusts")  # it acts again and again without
         assert blueprint["homeassistant"]["min_version"] == "2026.10.0"
         for page in ("home-assistant.md", "home-assistant.fr.md"):
             assert f"blueprint_import/?blueprint_url={quote(source, safe='')}" in (ROOT / "docs" / page).read_text(encoding="utf-8"), (name, page)
@@ -115,7 +116,9 @@ async def test_the_laundry_waits_for_its_condition(hass: HomeAssistant) -> None:
 
 async def test_the_awning_goes_in_when_the_gust_reaches_the_limit(hass: HomeAssistant) -> None:
     await show(hass, "sensor.gust", "unavailable")
-    calls = await set_up(hass, "awning_before_gusts", gust="sensor.gust", limit=50, actions=note("{{ gust_speed }}"))
+    await show(hass, "cover.awning", "open")
+    out = [{"condition": "state", "entity_id": "cover.awning", "state": "open"}]
+    calls = await set_up(hass, "awning_before_gusts", gust="sensor.gust", limit=50, only_if=out, actions=note("{{ gust_speed }}"))
     for state in ("49.9", "unknown", "unavailable"):
         await show(hass, "sensor.gust", state)
     assert calls == []
