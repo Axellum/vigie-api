@@ -13,6 +13,7 @@ Zero network calls: every provider is simulated with ``httpx.MockTransport``.
 from __future__ import annotations
 
 import copy
+import re
 from pathlib import Path
 from typing import Any
 
@@ -321,13 +322,15 @@ def test_without_an_altitude_the_answer_is_the_same_byte_for_byte(
     name: str, router: Any, ask: str, world: World, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
 ) -> None:
     """The answers recorded on ``main`` before altitudes were taken (``edd94d6``), with the same simulated providers and clock;
-    ``medium`` has the 3-hourly hours of ``medium_hourly``."""
+    ``medium`` has the 3-hourly hours of ``medium_hourly``. Since then the days also tell ``night_low`` and ``day_high`` (ADR 0142):
+    taken out, every byte is the one of before."""
     _with_provider(world, monkeypatch, router())
     response = world.client.get(ask)
     assert response.status_code == 200
     if name == "medium":
         assert all(place["medium_hourly"] for place in response.json()["places"])
-    assert response.content == (FIXTURES / f"{name}.json").read_bytes()
+    before = re.sub(rb',"(?:night_low|day_high)":\{[^{}]*\}', b"", response.content)
+    assert before == (FIXTURES / f"{name}.json").read_bytes()
 
 
 def test_the_route_says_how_to_ask_an_altitude(world: World) -> None:

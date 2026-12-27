@@ -1095,7 +1095,8 @@ _WX_HOUR_KEEP = (
     "time_utc", "temp_c", "precipitation_mm", "precipitation_probability_pct", "weather_code", "is_day", "wind_kmh", "wind_deg",
     "wind_gust_kmh", "uv_index",
 )
-_WX_DAY_KEEP = ("date", "code", "tmin", "tmax", "rain_mm", "rain_probability_pct", "wind_max", "wind_deg", "gust_max", "uv_max", "sunshine_h")
+_WX_DAY_KEEP = ("date", "code", "tmin", "tmax", "rain_mm", "rain_probability_pct", "wind_max", "wind_deg", "gust_max", "uv_max", "sunshine_h",
+                "night_low", "day_high")
 
 
 def beach_weather(answer: Any, now_utc: int) -> dict[str, Any] | None:
