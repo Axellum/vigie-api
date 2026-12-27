@@ -73,6 +73,7 @@ from app.collectors.base import BaseCollector, CollectorUnavailableError, Fetche
 from app.collectors.budget import share_budgets
 from app.collectors.candhis import CandhisCollector, candhis_key_from_env
 from app.collectors.coops_tides import CoopsTidesCollector
+from app.collectors.day_extremes import with_day_extremes
 from app.collectors.day_winds import with_day_winds
 from app.collectors.disasters import GDACSCollector, NOAANWSCollector
 from app.collectors.dwd import DWDCollector
@@ -3383,6 +3384,7 @@ class AggregatorService:
             code_hourly = code_hourly_of(weather_bundle, now_wall)
             if weather_bundle:
                 daily = with_night_rain(daily, weather_bundle.get("utc_offset_s"), now_wall, rain_hourly, code_hourly)
+                daily = with_day_extremes(daily, lat, lon, weather_bundle.get("utc_offset_s"), temp_hourly)
             if aqi_status is not None:
                 air_hourly = aqi_status.hourly_series
 
