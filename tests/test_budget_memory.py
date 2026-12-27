@@ -5,6 +5,7 @@ Every provider is simulated here: no request is sent.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from app.collectors.base import CollectorUnavailableError
 from app.collectors.budget import QUOTAS, CallBudget
 from app.collectors.vigieau import VigiEauCollector
 from app.main import aggregator, app
+from app.services import budget_memory
 from app.services.aggregator import AggregatorService
 from tests.helpers import Provider, SimClock, make_service
 
@@ -100,6 +102,21 @@ async def test_the_counts_are_written_as_they_go_and_only_when_they_change(tmp_p
     assert again.vigieau.budget.used_part(sim_clock.now) == pytest.approx(50 / 270)
 
 
+async def test_what_is_spent_is_written_without_waiting_for_the_stop(
+    tmp_path: Path, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(budget_memory, "WRITE_S", 0.01)
+    service = _start(tmp_path / "h.db", VigiEau(sim_clock))
+    service.budget_memory.start()
+    try:
+        await _ask(service, 3)
+        async with asyncio.timeout(10):
+            while not service.storage.read_provider_budgets():
+                await asyncio.sleep(0.01)
+    finally:
+        await service.budget_memory.stop()
+
+
 async def test_the_shared_budget_keeps_its_weights_and_the_age_of_each(tmp_path: Path, sim_clock: SimClock) -> None:
     before = _start(tmp_path / "c.db", VigiEau(sim_clock))
     assert before.flood.budget is before.air_quality.budget
@@ -115,7 +132,22 @@ async def test_the_shared_budget_keeps_its_weights_and_the_age_of_each(tmp_path:
     assert {limit.window_s: limit.used for limit in status.limits} == {86_400: 900.75, 3600: 400.25, 60: 0.0}
 
 
-@pytest.mark.parametrize("row", ["not json", "[[1]]", '[["a", 1]]', "[[1, -5]]", "[[1, NaN]]", "3", "null"])
+HUGE = "1" + "0" * 400  # an integer JSON reads and no float holds
+UNREADABLE = {
+    "not-json": "not json",
+    "no-weight": "[[1]]",
+    "minute-is-text": '[["a", 1]]',
+    "negative-weight": "[[1, -5]]",
+    "not-a-number": "[[1, NaN]]",
+    "a-number": "3",
+    "null": "null",
+    "huge-minute": f"[[-{HUGE}, 1]]",
+    "huge-weight": f"[[1, {HUGE}]]",
+    "nested-too-deep": "[" * 200_000,
+}
+
+
+@pytest.mark.parametrize("row", UNREADABLE.values(), ids=UNREADABLE.keys())
 async def test_a_row_that_cannot_be_read_leaves_the_budget_whole(tmp_path: Path, sim_clock: SimClock, row: str) -> None:
     service = _start(tmp_path / "d.db", VigiEau(sim_clock))
     service.storage.write_provider_budgets([("vigieau", row), ("a-group-of-an-older-version", "[]")])

@@ -18,7 +18,8 @@ Every deployment is a restart.
   longest window (a day at most).
 - It is written every minute when it changed, and when the application stops (`app/services/budget_memory.py`). A process that dies without
   stopping loses at most the last minute.
-- It is read once, at the start, before the first request. A minute counts at its end, so a window ends up to a minute late rather than early.
+- It is read once, at the start, before the first request. A minute counts at its end, so a window ends up to a minute late rather than early. For the
+  first minute or two after a restart a limit of one minute may therefore refuse calls the provider would have taken.
 - A row that cannot be read, or a minute still to come (a clock set back), is left out: the API starts all the same, as it did before.
 
 A row holds the name of the quota, minutes and weights. It holds **no place, no caller and no request**, so the rule of ADR 0099 (no position
@@ -30,3 +31,4 @@ is written) stands.
   of the budget; past it, the answer says that the source is not known now, as it does when a budget is used up.
 - The share of each caller (`VIGIE_CALLER_SHARE`) starts again from zero: a caller is known by a key drawn at the start of the process.
 - The state of the circuit breakers is not kept.
+- The ceiling of the radar images computed by our own gateway is not kept: it is no limit of a provider.

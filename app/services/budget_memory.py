@@ -79,7 +79,7 @@ class BudgetMemory:
                 continue
             try:
                 budget.restore(spent_from(row, mono, wall), mono)
-            except (TypeError, ValueError):
+            except Exception:  # noqa: BLE001 - whatever the row holds (a number no float holds, lists without end), the API starts
                 log.warning("what the call budget of %s spent before the restart could not be read", group)
 
     async def write(self) -> None:

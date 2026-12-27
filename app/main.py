@@ -787,7 +787,6 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         await stop_event_loop_lag_monitor()
         await scheduler.stop()
         await aggregator.provider_history.stop()  # writes what was counted since the last write
-        await aggregator.budget_memory.stop()
         if prealert_pilot is not None:
             await prealert_pilot.stop()
         if rain_shadow_pilot is not None:
@@ -810,6 +809,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             await cloud_image_reader.stop()
         if client_count_pilot is not None:
             await client_count_pilot.stop()  # writes what was counted since the last write
+        await aggregator.budget_memory.stop()  # after all that sends requests
         await aggregator.aclose()
 
 
