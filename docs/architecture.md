@@ -224,7 +224,7 @@ The number of calls to the providers must not grow with the number of clients. W
 
 - **Point grids.** The position sent upstream, and the cache key, are snapped to a grid coarser than
   the weather models: 0.05 degree (about 5 km) for the forecast and MET Norway, 0.1 degree for air
-  quality, river discharge and marine conditions (`app/collectors/grid.py`, settings in the README).
+  quality, river discharge and marine conditions (`app/collectors/grid.py`, settings in [`run.md`](run.md#configuration)).
   Clients in the same cell share one call and one cache entry. The client keeps its exact position:
   the response reports it and the distances to the hazards use it. Open-Meteo applies its own
   elevation correction to the requested point, so the temperature near a hill is the one of the cell

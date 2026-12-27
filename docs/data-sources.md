@@ -12,13 +12,12 @@ any change of use (sharing the data, commercial use, a public service).
 How a source is used: each collector caches its answer for a TTL, wraps the calls in a circuit
 breaker (3 failures open it for 60 s) and falls back to its last cached value when allowed.
 Simultaneous requests for the same key share one upstream request. Requests carry the
-`User-Agent` `vigie-api (<VIGIE_CONTACT>)`; set `VIGIE_CONTACT` to an e-mail address or a URL (see the
-README).
+`User-Agent` `vigie-api (<VIGIE_CONTACT>)`; set `VIGIE_CONTACT` to an e-mail address or a URL (see [`run.md`](run.md#configuration)).
 
 **How a TTL is chosen.** It follows the rhythm at which the source really changes, read in its own
 documentation (or, where it has none, in the cache headers it sends, read on 2026-10-20). Where
 the rhythm could not be verified the earlier TTL is kept and the row says **not verified**. A source
-polled for a position is also asked for a grid cell, not for the exact point (see the README,
+polled for a position is also asked for a grid cell, not for the exact point (see [`run.md`](run.md#configuration),
 `VIGIE_GRID_*_DEG`).
 
 ## Hazards
@@ -1274,7 +1273,7 @@ calls (1 hour), 24 marine calls (1 hour) and 4 river discharge calls (6 hours). 
 those calls (marine and river discharge when requested); two positions in the same cell share them.
 The hazard feeds add one call per feed per TTL (at most 1,440 a day for USGS and EMSC, which have the
 shortest TTL; the scheduler alone refreshes them every 90 s, 960 a day; the felt earthquakes of EMSC, 300 s, at most 288 a day and about 0.8 MB, 2.8 kB each as recorded on 2026-12-01). `GET /v1/earthquakes` (the earthquakes near a position, read by the Home Assistant integration at each poll) reads the same feeds behind the same cache and the history in SQLite: it adds no call, whatever the number of clients, and asks no weather provider. The storm and tsunami sources add one conditional call per cache lifetime: tsunami.gov 960 a day from the scheduler (1,393 with 1,000 clients; all but the first a `304` of 239 bytes) the NHC 240 (286) and the JTWC 138, plus a document per new bulletin, a bundle per new advisory and a text per new JTWC warning (see "Storms and tsunamis"). The official warnings add one call per MeteoAlarm feed per 180 s, only for the countries that are needed
-(320 a day per feed when the scheduler keeps it fresh; none for the NWS, whose answer is the hazards' own), and the national services one call per cache lifetime of their own for the countries that are needed (DWD 480 a day, mostly `304`; ECCC and MetService 240; Vigicrues 88 looks at an image and 4 reads of the flow on a calm day, 240 and 4 in a flood; see above). The README gives the calls
+(320 a day per feed when the scheduler keeps it fresh; none for the NWS, whose answer is the hazards' own), and the national services one call per cache lifetime of their own for the countries that are needed (DWD 480 a day, mostly `304`; ECCC and MetService 240; Vigicrues 88 looks at an image and 4 reads of the flow on a calm day, 240 and 4 in a flood; see above). [`run.md`](run.md#calls-to-the-providers) gives the calls
 a day measured by a simulation of 1,000 clients on 50 points, before and after the TTLs, grids and
 budget.
 

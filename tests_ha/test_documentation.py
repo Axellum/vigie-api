@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
 
+import pytest
 import yaml
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE, CONF_URL
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
+from homeassistant.util import slugify
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
 from custom_components.vigie.const import DOMAIN
@@ -95,3 +99,47 @@ async def test_the_documented_earthquake_automation_notifies_from_magnitude_5_5(
     assert calls[0].data["message"] == "M 6.1 - 40 km S of Testville, France (120.5 km)"
     await read(small, big)  # read again: no second notification
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("expected_lingering_timers", [True])  # the rain is looked at every minute
+@pytest.mark.parametrize(("page", "language", "home"), [("README.md", "en", "vigie_home"), ("README.fr.md", "fr", "vigie_maison")])
+async def test_the_three_automations_of_the_home_page_act(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, page: str, language: str, home: str
+) -> None:
+    root = DOC.parents[1]
+    match = re.search(r"<!-- example:three-automations -->\s*```yaml\n(.*?)```", (root / page).read_text(encoding="utf-8"), re.S)
+    assert match
+    automations = yaml.safe_load(match.group(1))
+    names = json.loads((root / "custom_components" / "vigie" / "translations" / f"{language}.json").read_text(encoding="utf-8"))["entity"]
+    rain = f"sensor.{home}_{slugify(names['sensor']['next_rain']['name'])}"
+    gust = f"sensor.{home}_{slugify(names['sensor']['strongest_gust_next_hours']['name'])}"
+    warning = f"event.{home}_{slugify(names['event']['vigilance']['name'])}"
+    for entity in (rain, gust, warning):  # the entity ids of the example are those the integration gives
+        assert entity in match.group(1)
+
+    told, closed = async_mock_service(hass, "notify", "notify"), async_mock_service(hass, "cover", "close_cover")
+    hass.states.async_set(rain, "unknown")
+    hass.states.async_set(gust, "30")
+    hass.states.async_set(warning, "unknown")
+    assert await async_setup_component(hass, "automation", {"automation": automations})
+    await hass.async_block_till_done()
+
+    hass.states.async_set(rain, (dt_util.utcnow() + timedelta(minutes=50)).isoformat())
+    hass.states.async_set(gust, "49")
+    await hass.async_block_till_done()
+    assert told == [] and closed == []
+    hass.states.async_set(rain, (dt_util.utcnow() + timedelta(minutes=20)).isoformat())
+    hass.states.async_set(gust, "62")
+    await hass.async_block_till_done()
+    assert len(told) == 1 and len(closed) == 1
+
+    def said(level: str, headline: str) -> dict[str, str]:
+        return {"event_type": "new", "level": level, "headline": headline}
+
+    hass.states.async_set(warning, dt_util.utcnow().isoformat(), said("yellow", "Wind"))
+    await hass.async_block_till_done()
+    assert len(told) == 1  # yellow: nothing
+    freezer.tick(timedelta(minutes=5))
+    hass.states.async_set(warning, dt_util.utcnow().isoformat(), said("orange", "Orange wind warning"))
+    await hass.async_block_till_done()
+    assert [call.data["message"] for call in told[1:]] == ["Orange wind warning"]

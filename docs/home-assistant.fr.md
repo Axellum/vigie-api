@@ -11,7 +11,7 @@ incomplètes ou fausses. Suivez les vigilances de vos autorités nationales, et 
 chose sur laquelle repose une décision.
 
 L'intégration (`custom_components/vigie`) lit les vigilances météo officielles d'un lieu sur une instance de cette API
-(`GET /v1/vigilances`, voir [le README](../README.fr.md#vigilances-météo-officielles)) et donne à Home Assistant :
+(`GET /v1/vigilances`, voir [l'API](api.fr.md#vigilances-météo-officielles)) et donne à Home Assistant :
 
 - un capteur de **niveau maximal** (`none`, `yellow`, `orange`, `red`), avec la liste des vigilances dans ses attributs ;
 - un capteur binaire **vigilance active** (jaune ou plus) ;
@@ -29,7 +29,7 @@ L'intégration (`custom_components/vigie`) lit les vigilances météo officielle
   [ADR 0042](decisions/0042-home-assistant-weather-of-the-place-and-card.md) (en anglais)).
 
 Elle n'a besoin ni d'écran, ni de clé, ni d'un paquet de plus que ce que Home Assistant fournit. Elle n'émet rien : elle
-lit l'instance publique, ou celle que vous faites tourner vous-même ([README, « Lancer »](../README.fr.md#lancer)).
+lit l'instance publique, ou celle que vous faites tourner vous-même ([« Lancer »](run.fr.md#lancer)).
 
 Si vous préférez l'intégration météo que vous utilisez déjà dans Home Assistant (Météo-France, Open-Meteo, Met.no),
 décochez l'option : l'entrée ne garde alors que les vigilances et les séismes.
@@ -817,7 +817,7 @@ n'est pas dessinée.
 L'intégration est déclarée `cloud_polling` : par défaut elle lit l'instance publique par Internet, et la relève. Un envoi
 ne vient en plus que d'une instance qui fait tourner son planificateur. Le `WS /v1/stream` de l'API dit à un client qui suit un
 lieu quand une vigilance pour lui est apparue, est montée ou s'est terminée, **mais seulement quand l'instance fait tourner son
-planificateur** (`VIGIE_SCHEDULER=1`, voir le README). Donc :
+planificateur** (`VIGIE_SCHEDULER=1`, voir [« Configuration »](run.fr.md#configuration)). Donc :
 
 - L'intégration interroge `/v1/health` ; si `scheduler.running` est vrai, elle ouvre le flux, suit le lieu, et chaque
   `vigilance_push` pour ce lieu lui fait **relire `/v1/vigilances` aussitôt** (avec votre rayon de rivière). L'envoi est un
@@ -829,7 +829,7 @@ planificateur** (`VIGIE_SCHEDULER=1`, voir le README). Donc :
   l'ouvrir ferait construire à l'instance tout son instantané pour rien).
 
 Le coût pour l'instance est une lecture en cache par entrée et par intervalle ; les sources sont interrogées aussi rarement que
-leur propre rythme le permet (voir « Appels aux sources » dans le README).
+leur propre rythme le permet (voir [« Appels aux sources »](run.fr.md#appels-aux-sources)).
 
 La météo du lieu n'a pas d'envoi : elle est lue toutes les 10 minutes. Avec son option cochée, un lieu coûte à l'instance
 environ 144 lectures de `/v1/point` par jour, 144 de `/v1/stations/wind` en France, 24 de `/v1/forest-fire`, de `/v1/pollen-index` et de `/v1/sargassum/gases` et 8 de `/v1/soil-moisture` et de `/v1/climate/recent` en France, 8 de `/v1/sky/eclipses` et de `/v1/sky/eclipses/{date}`, 4 de

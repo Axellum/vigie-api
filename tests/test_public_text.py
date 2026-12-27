@@ -96,18 +96,18 @@ def test_the_french_readme_is_written_with_its_accents() -> None:
         assert word in french, word
 
 
-def test_both_readmes_document_every_setting_the_code_reads() -> None:
+def test_the_run_page_documents_every_setting_the_code_reads_in_both_languages() -> None:
     settings = set()
     for path in (ROOT / "app").rglob("*.py"):
         settings |= set(re.findall(r"\bVIGIE_[A-Z_]+\b", read(path)))
     assert {"VIGIE_ENABLE_SIMULATION", "VIGIE_ENABLE_RAINVIEWER", "VIGIE_CONTACT", "VIGIE_DB_PATH"} <= settings
     for name in sorted(settings):
-        assert f"`{name}`" in read(ROOT / "README.md"), f"README.md does not document {name}"
-        assert f"`{name}`" in read(ROOT / "README.fr.md"), f"README.fr.md does not document {name}"
+        for page in ("run.md", "run.fr.md"):
+            assert f"`{name}`" in read(ROOT / "docs" / page), f"docs/{page} does not document {name}"
 
 
-def test_both_readmes_name_every_route() -> None:
-    """27 routes were in the code and in no README on 2026-12-22. The tiles of the radar are named by their beginning."""
+def test_the_api_pages_name_every_route_in_both_languages() -> None:
+    """27 routes were in the code and in no document on 2026-12-22. The tiles of the radar are named by their beginning."""
     from app.main import app
 
     def bare(text: str) -> str:
@@ -115,15 +115,42 @@ def test_both_readmes_name_every_route() -> None:
 
     paths = [path for path in app.openapi()["paths"] if not path.endswith(".png")]
     assert len(paths) > 80
-    for name in ("README.md", "README.fr.md"):
-        text = bare(read(ROOT / name))
+    for name, settings in (("api.md", "run.md"), ("api.fr.md", "run.fr.md")):  # the pre-alert route is told with its setting
+        text = bare(read(ROOT / "docs" / name) + read(ROOT / "docs" / settings))
         # the whole route: `/v1/drought/departments` does not name `/v1/drought`
         missing = [path for path in paths if not re.search(re.escape(bare(path)) + r"(?![\w/{-])", text)]
         assert missing == [], name
 
 
-def test_both_readmes_keep_the_windows_run_instructions_generic() -> None:
-    for name in ("README.md", "README.fr.md"):
-        text = read(ROOT / name)
+def test_the_run_page_keeps_the_windows_instructions_generic_in_both_languages() -> None:
+    for name in ("run.md", "run.fr.md"):
+        text = read(ROOT / "docs" / name)
         assert "scripts\\run.ps1" in text and "New-NetFirewallRule" in text and "-LogFile" in text
         assert "<PC address>" in text or "<adresse du PC>" in text
+
+
+def anchors(page: Path) -> set[str]:
+    """The anchors GitHub gives to the headings of a page."""
+    text = re.sub(r"^```.*?^```", "", read(page), flags=re.DOTALL | re.MULTILINE)
+    titles = (re.sub(r"\[([^\]]*)\]\([^)]*\)|[`*]", r"\1", title) for title in re.findall(r"^#{1,6} (.+)$", text, re.MULTILINE))
+    return {re.sub(r"[^\w\- ]", "", title.strip().lower()).replace(" ", "-") for title in titles}
+
+
+def test_the_home_page_stays_short_and_every_link_of_the_guides_leads_somewhere() -> None:
+    """The long sections of the README went to docs/ on 2026-12-27: a link, an image or an anchor must not be lost on the way."""
+    pages = [ROOT / name for name in ("README.md", "README.fr.md")]
+    for page in pages:
+        assert len(read(page).splitlines()) <= 200, page.name
+    pages += [ROOT / "docs" / f"{name}{lang}.md" for name in ("api", "run", "home-assistant", "install-home-assistant") for lang in ("", ".fr")]
+    for page in pages:
+        text = re.sub(r"^```.*?^```", "", read(page), flags=re.DOTALL | re.MULTILINE)
+        links = re.findall(r"\]\(([^)\s]+)\)", text) + re.findall(r'src="([^"]+)"', text)
+        assert links
+        for link in links:
+            if link.startswith(("http://", "https://")):
+                continue
+            path, _, anchor = link.partition("#")
+            target = (page.parent / path).resolve() if path else page
+            assert target.exists(), f"{page.name}: {link}"
+            if anchor and target.suffix == ".md":
+                assert anchor in anchors(target), f"{page.name}: {link}"
