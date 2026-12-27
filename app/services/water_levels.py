@@ -95,10 +95,11 @@ def hourly(readings: StationReadings) -> list[RiverPoint]:
     ]
 
 
-async def _rivers(hydro: HubEauHydrometryCollector, lat: float, lon: float, now: float) -> tuple[list[RiverReading], Optional[MainRiver], bool]:
+async def _rivers(hydro: HubEauHydrometryCollector, lat: float, lon: float, now: float) -> tuple[list[RiverReading], Optional[MainRiver], bool, list[str]]:
+    """The stations and the main one, whether their readings are old ones, and what of the main one could not be read."""
     stations = await hydro.stations(lat, lon)
     if not stations:
-        return [], None, False
+        return [], None, False, []
     by_code = {s.code: s for s in stations}
     fetched = await hydro.fetch_ex("latest:" + ",".join(sorted(by_code)), kind="latest", codes=sorted(by_code))
     readings = [
@@ -109,9 +110,14 @@ async def _rivers(hydro: HubEauHydrometryCollector, lat: float, lon: float, now:
     readings.sort(key=lambda r: r.distance_km)
     main_reading = next((r for r in readings if r.flow_m3s is not None), None)
     main: Optional[MainRiver] = None
+    unread: list[str] = []
     if main_reading is not None:
         month = datetime.fromtimestamp(now, tz=UTC).month
         series, monthly = await asyncio.gather(hydro.series(main_reading.code), hydro.monthly_flows(main_reading.code), return_exceptions=True)
+        if isinstance(series, BaseException):
+            unread.append("The last 48 hours of the main station could not be read now.")
+        if isinstance(monthly, BaseException):
+            unread.append("The mean flow of the month could not be read now.")
         values = monthly.get(month, []) if isinstance(monthly, dict) else []
         main = MainRiver(
             code=main_reading.code,
@@ -121,23 +127,28 @@ async def _rivers(hydro: HubEauHydrometryCollector, lat: float, lon: float, now:
             month_years=len(values) if len(values) >= MONTH_MIN_YEARS else 0,
         )
         readings = [main_reading] + [r for r in readings if r is not main_reading]
-    return readings[:MAX_RIVERS], main, fetched.stale
+    return readings[:MAX_RIVERS], main, fetched.stale, unread
 
 
 async def _groundwater(piezo: HubEauPiezometryCollector, lat: float, lon: float, now: float) -> Optional[Groundwater]:
+    """The nearest well that gives a level; ``None`` when none near has one. Raises ``CollectorUnavailableError`` when the levels of
+    one could not be read and no other gives a level: not read is not the same as none."""
     wells = await piezo.wells(lat, lon)
     near: list[tuple[float, Well]] = sorted(
         ((haversine_km(lat, lon, w.lat, w.lon), w) for w in wells), key=lambda pair: pair[0]
     )
     near = [(d, w) for d, w in near if d <= WELL_MAX_KM]
+    failed: Optional[CollectorUnavailableError] = None
     for distance, well in near[:3]:  # a well whose levels cannot be read gives way to the next one
         try:
             history = await piezo.history(well.code_bss)
-        except CollectorUnavailableError:
+        except CollectorUnavailableError as exc:
+            failed = exc
             continue
         try:
             recent = await piezo.recent(well.code_bss)
-        except CollectorUnavailableError:
+        except CollectorUnavailableError as exc:
+            failed = exc
             recent = []
         daily_t = int(datetime.fromisoformat(history[-1][0]).replace(tzinfo=UTC).timestamp()) if history else None
         if recent and (daily_t is None or recent[-1].t >= daily_t):
@@ -171,6 +182,8 @@ async def _groundwater(piezo: HubEauPiezometryCollector, lat: float, lon: float,
             out.season_min_m, out.season_max_m = round(values[0], 2), round(values[-1], 2)
             out.season_years, out.first_year, out.last_year = years, first, last
         return out
+    if failed is not None:
+        raise failed
     return None
 
 
@@ -193,7 +206,8 @@ async def query_water_levels(hydro: HubEauHydrometryCollector, piezo: HubEauPiez
     if isinstance(rivers_part, BaseException):
         notes.append("The rivers could not be read now.")
     else:
-        rivers, main, stale = rivers_part
+        rivers, main, stale, unread = rivers_part
+        notes.extend(unread)
     groundwater = None if isinstance(wells_part, BaseException) else wells_part
     if isinstance(wells_part, BaseException):
         notes.append("The groundwater could not be read now.")
