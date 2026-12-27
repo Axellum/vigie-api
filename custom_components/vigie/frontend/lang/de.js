@@ -974,6 +974,7 @@ export default {
   'sea floor surveyed': 'Grund vermessen',
   'sea_CALM ¦ calm': 'ruhig',
   'sea_MODERATE ¦ moderate': 'mäßig bewegt',
+  'seen by the radar': 'vom Radar erfasst',
   'short': 'kurz',
   'short period': 'kurze Periode',
   'significant': 'erheblich',

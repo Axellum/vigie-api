@@ -981,6 +981,7 @@ export default {
   'sea_HIGH ¦ high': 'arbolada',
   'sea_MODERATE ¦ moderate': 'fuerte marejada',
   'sea_VERY_HIGH ¦ very high': 'montañosa',
+  'seen by the radar': 'visto por el radar',
   'short': 'corto',
   'short period': 'periodo corto',
   'significant': 'significativo',
