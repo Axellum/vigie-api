@@ -160,9 +160,9 @@ def test_the_moon_is_the_ephemeris_s_to_one_percent() -> None:
     [
         ("wind", "wind_kmh", 19, "#CBD5DF", None), ("wind", "wind_kmh", 20, "#A6C8C4", None), ("wind", "wind_kmh", 45, "#F4A64A", None),
         ("wind", "wind_kmh", 65, "#f16081", None), ("wind", "wind_kmh", 80, "#d667c3", None),
-        ("pressure", "pressure_hpa", 985, "#FF6B5E", "tempête"), ("pressure", "pressure_hpa", 1000, "#58B4FF", "pluie"),
-        ("pressure", "pressure_hpa", 1015, "#CBD5DF", "variable"), ("pressure", "pressure_hpa", 1030, "#FFD25C", "beau temps"),
-        ("pressure", "pressure_hpa", 1040, "#FFA24D", "très sec"),
+        ("pressure", "pressure_hpa", 985, "#FF6B5E", "en hausse"), ("pressure", "pressure_hpa", 1000, "#58B4FF", "en hausse"),
+        ("pressure", "pressure_hpa", 1015, "#CBD5DF", "en hausse"), ("pressure", "pressure_hpa", 1030, "#FFD25C", "en hausse"),
+        ("pressure", "pressure_hpa", 1040, "#FFA24D", "en hausse"),
         ("humidity", "humidity_pct", 25, "#FFA24D", "sec"), ("humidity", "humidity_pct", 45, "#6FE3B0", "confort"),
         ("humidity", "humidity_pct", 70, "#7FD1FF", "humide"), ("humidity", "humidity_pct", 85, "#58B4FF", "très humide"),
         ("air", "aqi_eu", 22, "#6FE3B0", "Assez bon"), ("air", "aqi_eu", 50, "#FFD25C", "Moyen"), ("air", "aqi_eu", 90, "#FF6B5E", "Mauvais"),
@@ -181,6 +181,24 @@ def test_the_uv_of_the_band_is_in_the_colours_of_the_who(uv: float, colour: str,
     home = render(with_current(uv_index=uv))["home"]
     assert f'<rect x="{412 - 32 - 88 - 22}" y="1" width="20" height="16" rx="5" fill="{colour}"/>' in home
     assert f'UV <tspan font-weight="700" fill="{colour}">{word}</tspan> · max 1</text>' in home  # 1.2, the UV said whole
+
+
+def test_the_pressure_says_its_trend_and_never_a_weather() -> None:
+    """"Fair" stood beside "overcast" and rain at 1033 hPa (three reviews of 2026-12-27): the word is the trend's, over 3 hours."""
+    point = with_current(pressure_hpa=1033)
+    end = point["pressure_history"][-1]["time_utc"]
+    for was, fr, en in ((1036, "en baisse", "falling"), (1033.4, "stable", "steady"), (1030, "en hausse", "rising")):
+        point["pressure_history"] = [{"time_utc": end - 10800, "pressure_hpa": was}, {"time_utc": end, "pressure_hpa": 1033}]
+        assert gauge(render(point)["home"], "pressure")[1].endswith(fr) and gauge(render(point, lang="en")["home"], "pressure")[1].endswith(en)
+    point["pressure_history"] = []
+    assert gauge(render(point)["home"], "pressure")[1] == "1033 hPa"
+
+
+def test_the_band_on_one_line_names_the_moon_where_it_has_the_room() -> None:
+    """"88 %" alone at the end of the line was read as a humidity or a chance of rain (2026-12-27)."""
+    assert re.search(r'class="ml2" title="lune [^"]+">.*?lune \d+&nbsp;%</span>', render(squeeze=57, width=374)["home"])
+    narrow = render(squeeze=57, width=268)["home"]
+    assert 'class="ml2" title="lune ' in narrow and not re.search(r"lune \d+&nbsp;%</span>", narrow)
 
 
 def test_the_light_theme_has_its_own_violet() -> None:

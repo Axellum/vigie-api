@@ -32,9 +32,9 @@ Pick how to install it:
 
    <img src="images/ha-install-search.png" width="440" alt="The Select brand box of Home Assistant, searched for Vigie: one result, Vigie, with its eye icon">
 
-4. **Check the place, then Submit.** Everything comes filled in: the name (« Vigie » and the name of your home), the
-   public instance `https://vigie.auxfilsdesidees.fr`, and your home zone on the map. Move the pin for another place (a
-   holiday home, a boat); then *Submit*, and *Skip and finish* on the next box.
+4. **Check the place, then Submit.** The name (« Vigie » and the name of your home) and your home zone on the map are filled
+   in. Move the pin for another place (a holiday home, a boat); then *Submit*, and *Skip and finish* on the next box.
+   *Advanced* is only for those who run their own instance of Vigie.
 
    <img src="images/ha-install-form.png" width="440" alt="The Watch a place form: a short description, then the Name field filled in with Vigie Biarritz">
 
