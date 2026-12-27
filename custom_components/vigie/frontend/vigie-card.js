@@ -4347,7 +4347,10 @@ function kindAt(c, ts) {
 function rainSlots(c) {
   const out = [];
   let end = c.now;
-  const push = (from, to, wet, kind, r) => { if (to <= end || from > end) return; out.push({ from: Math.max(from, end), to, wet, kind, r }); end = to; };
+  // The API serves no hour begun before the round hour of UTC: where the time is off by half an hour (India), the hour in progress can be
+  // missing from the answer altogether, which is no hole.
+  const late = !currentHours(c).some((h) => h.time_utc <= c.now);
+  const push = (from, to, wet, kind, r) => { if (to <= end || (from > end && !(late && !out.length))) return; out.push({ from: Math.max(from, end), to, wet, kind, r }); end = to; };
   const byHour = (until) => { for (const h of currentHours(c)) if (num(h.precipitation_mm) && h.time_utc < until) push(h.time_utc, Math.min(h.time_utc + 3600, until), h.precipitation_mm >= 0.1, wmoPrecip(h.weather_code), h.precipitation_mm); };
   for (const b of nowcastBars(c)) {
     if (b.at > end) byHour(b.at);
@@ -4919,12 +4922,12 @@ function comingRain(c, end) {
     known = s.to;
   }
   if (!wet && known < end) return '';
-  // Never dry under a sky of drizzle, rain or snow (WMO 51 and over): that sky is said. But a rain the hour has and the radar does not see
-  // is not, or the sentence would go against the tile; the radar can miss a drizzle or snow. An answer read over an hour ago says
+  // Never dry under a sky of drizzle, rain or snow (WMO 51 and over): that sky is said. But a rain the hour has and the radar, where one is
+  // read, does not see is not, or the sentence would go against the tile; the radar can miss a drizzle or snow. An answer read over an hour ago says
   // nothing of the weather of now: the code of the hour in progress does.
   const read = c.point?.server_utc, hour = currentHours(c).find((h) => h.time_utc <= c.now && c.now < h.time_utc + 3600);
   const code = num(read) && c.now - read > 3600 ? hour?.weather_code : c.point?.current?.weather_code;
-  const missed = !(hour?.precipitation_mm >= 0.1) || ['snow', 'drizzle'].includes(wmoPrecip(code)) || code === 56 || code === 57;
+  const missed = first === null || !(hour?.precipitation_mm >= 0.1) || ['snow', 'drizzle'].includes(wmoPrecip(code)) || code === 56 || code === 57;
   const falls = precipCode(code) && missed ? skyWord(c, code) : '';
   if (falls && !(wet?.from <= c.now)) return falls;
   if (!wet) return c.t('day_dry12');

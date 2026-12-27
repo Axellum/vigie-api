@@ -211,6 +211,20 @@ def test_the_sentence_of_today_agrees_with_the_tile_that_opens_it(
     assert sentence(out) == words and tile in text(out["home"])
 
 
+def test_without_a_radar_the_rain_of_the_hour_is_never_called_dry() -> None:
+    """Quarter hours written dry, a rain in the hour and in the weather of now, no nowcast to say otherwise."""
+    quarters = {"interval_minutes": 15, "steps": [{"time_utc": NOW // 900 * 900 + 900 * i, "precipitation": "none", "rain_mm": 0.0} for i in range(1, 49)]}
+    point = rain(answer(short_term=quarters, current={"temp_c": 9.0, "weather_code": 61}), 0, {15: 0.4})
+    assert sentence(day(point)) == "Pluie faible."
+
+
+def test_an_hour_in_progress_the_api_does_not_serve_is_no_hole() -> None:
+    """India, half of the time: the periods of the rain went away with the sentence."""
+    point = answer()
+    del point["hourly"][0]
+    assert sentence(day(rain(point, 0, {18: 2.0}))) == "Sec jusqu’à 18 h."
+
+
 def test_nothing_on_the_page_says_dry_over_an_hour_not_known() -> None:
     """The sentence was silent while the rain tile said dry until the next day over the same missing hour."""
     point = answer(rain_nowcast=nowcast())
