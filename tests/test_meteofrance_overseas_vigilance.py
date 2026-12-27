@@ -13,6 +13,7 @@ import json
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Optional
 
 import httpx
 import pytest
@@ -21,10 +22,12 @@ from app import clock
 from app.collectors.meteofrance_overseas_vigilance import (
     COUNTRY_FEEDS,
     FEED_URLS,
+    TERRITORIES,
     MeteoFranceOverseasVigilanceCollector,
     overseas_vigilance_enabled_from_env,
     parse_feed,
     parse_zip,
+    territory_vigilances,
 )
 from app.models.schemas import SeverityLevel
 from app.models.vigilance import VigilancePhenomenon
@@ -121,6 +124,66 @@ def test_orange_red_and_cyclone_colours_of_a_map() -> None:
     assert levels[3] == [SeverityLevel.ORANGE]
     assert levels[4] == [SeverityLevel.RED]
     assert levels[5] == [None] and levels[6] == [None]  # the cyclone phases are listed without a Vigie level (ADR 0036, not verified)
+
+
+def _reunion(
+    phenomenon: str, slots: list[tuple[str, str, int]], strongest: Optional[int] = None
+) -> list[tuple[Optional[SeverityLevel], str, Optional[str], str]]:
+    """What the API makes of the real map of La Réunion with these hours for one phenomenon: ``(level, start, end, id)``."""
+    payload = json.loads((FIXTURES / "CDPV95_FMEE_.txt").read_text(encoding="utf-8"))
+    own = next(d for d in payload["timelaps"]["domain_ids"] if d["domain_id"] == "VIGI974")
+    item = next(i for i in own["phenomenon_items"] if str(i["phenomenon_id"]) == phenomenon)
+    item["phenomenon_max_color_id"] = strongest or max(colour for _, _, colour in slots)
+    item["timelaps_items"] = [{"begin_time": b, "end_time": e, "color_id": colour} for b, e, colour in slots]
+    territory = next(t for t in TERRITORIES if t.code == "974")
+    _, found = territory_vigilances(territory, payload)
+
+    def hour(stamp: Optional[int]) -> Optional[str]:
+        return None if stamp is None else datetime.fromtimestamp(stamp, timezone.utc).strftime("%d %H:%M")
+
+    assert all(v.texts[0].event == v.event for v in found)
+    return [(v.level, str(hour(v.onset_utc)), hour(v.expires_utc), v.id.partition("Z")[2]) for v in found]
+
+
+def test_a_red_of_tomorrow_is_not_in_force_today() -> None:
+    assert _reunion(
+        "12",
+        [
+            ("2026-11-21T12:00:00Z", "2026-11-21T18:00:00Z", 2),
+            ("2026-11-21T18:00:00Z", "2026-11-22T06:00:00Z", 1),
+            ("2026-11-22T06:00:00Z", "2026-11-22T12:00:00Z", 4),
+        ],
+    ) == [
+        (SeverityLevel.RED, "22 06:00", "22 12:00", ""),
+        (SeverityLevel.YELLOW, "21 12:00", "21 18:00", ":yellow"),
+    ]
+
+
+def test_the_phase_of_a_cyclone_leaves_the_red_before_and_after_it() -> None:
+    """A colour that is no level may be the calm after the red: it neither hides a red in force, nor joins two of them."""
+    assert _reunion(
+        "10",
+        [
+            ("2026-11-21T12:00:00Z", "2026-11-21T18:00:00Z", 4),
+            ("2026-11-21T18:00:00Z", "2026-11-22T06:00:00Z", 6),
+            ("2026-11-22T06:00:00Z", "2026-11-22T12:00:00Z", 4),
+        ],
+    ) == [
+        (None, "21 18:00", "22 06:00", ""),
+        (SeverityLevel.RED, "21 12:00", "21 18:00", ":red"),
+        (SeverityLevel.RED, "22 06:00", "22 12:00", ":red-2"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("strongest", "colours", "level"),
+    [(4, [6], SeverityLevel.RED), (4, [2, 6], SeverityLevel.RED), (3, [5], SeverityLevel.ORANGE)],
+)
+def test_a_red_the_slots_do_not_date_is_kept_beside_the_phase_of_a_cyclone(
+    strongest: int, colours: list[int], level: SeverityLevel
+) -> None:
+    hours = [(f"2026-11-21T{12 + i}:00:00Z", f"2026-11-21T{13 + i}:00:00Z", colour) for i, colour in enumerate(colours)]
+    assert level in [found[0] for found in _reunion("10", hours, strongest)]
 
 
 def test_a_bad_archive_is_refused_and_an_unreadable_file_leaves_its_territory_out() -> None:

@@ -337,7 +337,8 @@ class _Stretch(NamedTuple):
 
 def _stretches(slots: list[_Slot]) -> list[_Stretch]:
     """The hours of each colour of a phenomenon: an orange of tomorrow does not start with the yellow of today, and a green night between
-    two yellow days is not yellow. A yellow that an orange interrupts is one stretch: the stronger one is in force meanwhile."""
+    two yellow days is not yellow. A yellow that an orange interrupts is one stretch: the stronger one is in force meanwhile. A colour
+    that is no level (the phase of a cyclone, overseas) is not known to be the stronger one: it interrupts."""
     found: list[_Stretch] = []
     ordered = sorted(slots, key=lambda slot: (slot.begin_utc or 0, slot.end_utc or 0))
     strongest = max((slot.colour for slot in slots), default=0)
@@ -346,7 +347,7 @@ def _stretches(slots: list[_Slot]) -> list[_Stretch]:
         runs: list[list[_Slot]] = []
         until = 0.0
         for slot in ordered:
-            if slot.colour < colour:
+            if slot.colour < colour or (slot.colour > colour and slot.colour not in COLORS):
                 continue
             if not runs or (slot.begin_utc or 0) > until:
                 runs.append([])
@@ -356,7 +357,8 @@ def _stretches(slots: list[_Slot]) -> list[_Stretch]:
         for rank, run in enumerate((run for run in own if run), start=1):
             begins = [slot.begin_utc for slot in run if slot.begin_utc is not None]
             ends = [slot.end_utc for slot in run if slot.end_utc is not None]
-            name = COLORS[colour][1].value.lower() + (f"-{rank}" if rank > 1 else "")
+            name = COLORS[colour][1].value.lower() if colour in COLORS else f"colour-{colour}"
+            name += f"-{rank}" if rank > 1 else ""
             found.append(
                 _Stretch(
                     colour,
