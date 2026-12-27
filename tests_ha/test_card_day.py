@@ -156,7 +156,8 @@ def test_the_sentence_of_the_next_twelve_hours_is_the_one_of_the_website(case: d
     hourly = []
     for i in range(SHARED["hours"]):
         mm, code = wet.get(str(10 + i), [0.0, 3])
-        hourly.append({"time_utc": first + i * 3600, "temp_c": 8.0, "precipitation_mm": None if 10 + i in unknown else mm, "weather_code": code})
+        hourly.append({"time_utc": first + i * 3600, "temp_c": 8.0, "precipitation_mm": None if 10 + i in unknown else mm, "weather_code": code,
+                       "precipitation_probability_pct": case.get("chances", {}).get(str(10 + i))})  # fmt: skip
     point: dict[str, Any] = {"coordinates": {"lat": 43.48, "lon": -1.56}, "utc_offset_s": SHARED["utcOffsetS"], "hourly": hourly, "daily": [],
                              "current": {"temp_c": 8.0, "weather_code": case.get("currentCode", 3)}}
     if "quarters" in case:
@@ -409,3 +410,16 @@ def test_the_card_opens_a_day_and_comes_back_to_the_same_place() -> None:
 
 def test_the_way_back_is_drawn_only_when_the_day_was_opened_from_a_page() -> None:
     assert "data-day-back" not in day()["page"] and "‹ Accueil" in text(day(back="home")["page"])
+
+
+@pytest.mark.parametrize(
+    ("code", "chance", "words"),
+    [(71, 30, "Neige faible, de "), (95, 30, "Orage, de "), (66, None, "Pluie verglaçante"), (51, 30, "Sec toute la journée, de "), (71, 60, "Chance de pluie 60 %, de ")],
+)
+def test_a_day_drawn_with_snow_ice_or_a_storm_is_not_said_dry(code: int, chance: int | None, words: str) -> None:
+    """However little falls (0.2 mm), its icon has it; a drizzle is no longer drawn on a dry day."""
+    point = rain(answer(), 1, {})
+    point["daily"][1].update(code=code, rain_mm=0.2, rain_probability_pct=chance, snowfall_cm=None)
+    out = day(point, asked="2026-12-23")
+    assert sentence(out).startswith(words)
+    assert (">sec</text>" in out["page"]) == words.startswith("Sec")  # the ribbon under it says the same

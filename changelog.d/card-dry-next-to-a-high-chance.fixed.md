@@ -1,0 +1,1 @@
+- Card: a time without an amount of rain but with a chance of one in two or more is no longer said dry. « Sec ces 12 prochaines heures » becomes « Sec jusqu’à 9 h, puis pluie possible (77 %) », and « Sec pour 24 h » of the Mountain page ends there too. A day drawn with snow, freezing rain or a storm says so rather than « Sec toute la journée ».
