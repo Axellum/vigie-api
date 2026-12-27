@@ -73,7 +73,7 @@ process.stdout.write(vm.runInContext(`(() => {
     lateWind: marine('wind', { seaTime: hourFrom(c) + 13 * 3600 }), lateSurf: marine('surf', { seaTime: hourFrom(c) + 13 * 3600 }),
     midSurf: marine('surf', { seaTime: hourFrom(c) + 35 * 3600 }),
     surf: pageSurf(c), plage: pagePlage(c), pages: availablePages(c, PAGE_IDS),
-    breaks: i.floor_tests ? i.floor_tests.map(([tide, hs]) => { const f = seabedOf(c.beach); if (!f) return 'nofloor'; const b = breakAt(f, tide, hs); return b.why === 'here' ? b.m : b.why; }) : null });
+    breaks: i.floor_tests ? i.floor_tests.map(([tide, hs, said]) => { const f = seabedOf(c.beach); if (!f) return 'nofloor'; const shore = shoreOf(f, tide), b = breakAt(f, tide, hs); if (said) return surfCut(c, 480, f, { tide, hs, shore, brk: b }); return b.why === 'here' ? b.m : b.why; }) : null });
 })()`, context));
 """
 
@@ -349,6 +349,16 @@ def test_waves_that_break_past_the_survey_are_at_no_distance_across_rocks() -> N
 
     assert "Les vagues cassent plus au large que le fond mesuré, à plus de" in said(rock=False)
     assert "Les vagues cassent plus au large que le fond mesuré." in said(rock=True)
+
+
+def test_a_wide_gap_of_the_survey_is_not_taken_for_rocks_at_a_low_tide() -> None:
+    """No value counted as 0 m: under a tide of -1 m, a gap of the survey of Gatseau became "rocks out of the water"."""
+    holed = copy.deepcopy(SEABED)
+    # A slope of 2 %: at -2.3 m the water starts 215 m from the spot, the survey stops from 230 to 290 m, the waves break at 340 m.
+    holed["profiles"] = [[None if 66 <= i <= 78 else 40 - i for i in range(121)] for _ in range(5)]
+    for tide in (-2.3, -1.8):
+        words = text(render(beach(seabed=holed), floor_tests=[[tide, 2.0, True]])["breaks"][0])
+        assert "du bord" in words and "rochers" not in words, tide
 
 
 def test_what_the_section_names_is_inside_it_when_the_water_is_far_out() -> None:

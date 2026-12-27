@@ -7677,7 +7677,7 @@ function surfCut(c, w, floor, o) {
   const off = brk?.why === 'here' && o.shore !== null ? Math.round((brk.m - o.shore) / 5) * 5 : null, past = o.shore === null ? 0 : Math.floor((Math.min(500, floor.last) - o.shore) / 10) * 10;
   let above = false; // ground clear of the water between its edge and the waves: a distance from the edge would cross it
   const to = off !== null ? brk.m : brk?.why === 'farther' ? Math.min(500, floor.last) : 0;
-  for (let d = o.shore ?? 501; d < to; d += 1) if (floor.Z(d) > o.tide + 1) above = true;
+  for (let d = o.shore ?? 501; d < to; d += 1) { const z = floor.Z(d); if (z !== null && z > o.tide + 1) above = true; } // a gap is no rock
   const words = above ? c.t(off === null ? 'cut_farther_any' : 'cut_past_land', { h: c.fmt(o.hs / BREAK_SHARE, 1) }) : !brk ? c.t('sf_breaks_unknown') : off === 0 ? c.t('cut_at_edge') : brk.why === 'farther' && past > 0 ? c.t('cut_farther', { m: past }) : brk.why === 'here' ? c.t(off === null ? 'cut_here_only' : 'cut_here', { m: off, h: c.fmt(o.hs / BREAK_SHARE, 1) })
     : c.t({ farther: 'cut_farther_any', nearer: 'cut_nearer', dry: 'cut_dry', land: 'cut_land', unknown: 'cut_unknown', flat: 'cut_flat' }[brk.why]);
   const dashed = open && floor.gaps.some((g) => g.joined && g.b[0] > d0 && g.a[0] < d1);
