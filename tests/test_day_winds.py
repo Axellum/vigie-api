@@ -288,10 +288,10 @@ def test_the_hours_of_the_models_are_cut_into_days_at_the_places_offset() -> Non
 
 def test_overseas_days_have_the_direction_and_the_gust_of_their_hours() -> None:
     start = local_midnight_hour()
-    steps = [overseas_hour(start + i) for i in range(24)]
+    steps = [overseas_hour(start - 1 + i) for i in range(25)]
     for i, step in enumerate(steps):
         step["wind_direction_deg"] = 90.0
-        step["gust_kmh"] = 30.0 + i  # the strongest, 53, at the last step of the day
+        step["gust_kmh"] = 29.0 + i  # the strongest, 53, at the last step of the day
     steps[3]["wind_direction_deg"] = 360.0  # 360 is north, as 0: one hour of north among 23 of east (equal speeds) is 87.5 degrees
     (only,) = daily_forecasts(parse_gateway_overseas(overseas_payload(steps)))
     assert (only.wind_deg, only.gust_max) == (88, 53.0)

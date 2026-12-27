@@ -254,6 +254,33 @@ def test_the_days_without_their_curve_mark_0_too(style: str) -> None:
     assert days.count(FREEZE) == 1 and ">0\u00b0</text>" in days
 
 
+@pytest.mark.parametrize("hours", [True, False])
+@pytest.mark.parametrize("style", ["clouds", "sky"])
+def test_a_low_near_0_is_written_under_the_line_which_stays_whole_there(style: str, hours: bool) -> None:
+    """The lows of the days from 0 °C up, written across the line of 0, looked as if they touched its dashes: they go just under
+    it (the owner, 2026-12-27), on the curve and without it. Those of the frost and those clear of the line stay under their point."""
+    under = 0
+    for by in (-3, -1, 0, 1, 3):
+        point = colder(LORIENT, by)
+        # Its last two days 9 °C colder than Lorient's: the line is drawn, and the lows of the first days are near it.
+        last = point["temp_hourly"]["temp_c"]
+        last[-48:] = [None if t is None else t - 9 + by for t in last[-48:]]
+        for d in point["daily"][-2:]:
+            d["tmin"], d["tmax"] = d["tmin"] - 9 + by, d["tmax"] - 9 + by
+        if not hours:
+            del point["temp_hourly"]
+        part = strip(home(point, {"forecast_style": style}), "d")
+        y, _ = line_of_0(part)
+        lows = [(float(top), int(size), txt) for _, top, _, size, txt in LABEL.findall(part) if int(size) in (13, 14)]
+        assert lows
+        for top, fs, txt in lows:
+            if txt.startswith("\u2212"):
+                continue
+            assert top > y + 0.9 or top + 1.2 * fs < y - 0.9, (by, txt, top, y)
+            under += abs(top - y - 2) < 0.15
+    assert under >= 2, under
+
+
 def test_the_classic_style_has_no_curve_and_no_line_of_0() -> None:
     page = home(colder(LORIENT, 11), {"forecast_style": "classic"})
     assert FREEZE not in strip(page, "h") and FREEZE not in strip(page, "d")

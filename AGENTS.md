@@ -127,8 +127,11 @@ owner (no `&&`).
     merged with two numbers (2026-10-28). Run `python scripts/prochain_adr.py` (it reads `origin/main` and every open pull request;
     exit 3 means it could not read them, so do not trust the number), reserve that number where the sessions coordinate before
     writing, and give the file this number from its first commit. `tests/test_fragments.py` fails on two ADR files with one number.
-20. **CI: every test on every change, in parts.** Each commit of `main` gets its own complete run, never cancelled by the next
-    merge (a new push to a pull request does cancel that pull request's run). pytest runs in four parts a Python, side by side,
+20. **CI: every test on every change that is ready, in parts.** On `main` one complete run goes at a time and a single one waits:
+    a newer merge replaces the one that waits, never the one in progress, so a commit of `main` may have no run of its own but the
+    latest always gets one (a new push to a pull request cancels that pull request's run). A **draft** runs the quick jobs, with
+    pytest on Python 3.13 only; Python 3.12, the Docker image, the card in Home Assistant and the fit of the demo start when it is marked ready, and
+    until then their required checks are missing, never green. pytest runs in four parts a Python, side by side,
     each in a job of its own (`python -m pytest -p tests.parts --part 2/4`: [`tests/parts.py`](tests/parts.py)
     deals whole test files, but for the files of its `CUT` dealt test by test, and the parts together run each test once);
     the required checks `Python 3.12` and `Python 3.13` are the jobs that wait for the parts, so their names do not change.

@@ -105,22 +105,26 @@ def test_the_scale_of_the_veil_is_in_the_title_of_the_days() -> None:
     assert "soleil · pluie · vent" not in text(home) and "pluie · vent" not in text(home)
 
 
-def test_the_hours_write_their_amount_and_their_chance_the_days_their_amount_and_no_chance() -> None:
+def test_the_hours_write_their_amount_and_their_chance_the_days_their_amount_or_dry() -> None:
     """Made-up rain at every hour of 14 days (`rain_hourly`) and a chance of rain each hour and each day: past the nowcast and
-    AROME-PI (the first six hours, from the recorded answer: dry, then a little rain), each hour writes its amount, and its chance on the line below; the days write
-    theirs (the daily total, since 2026-12-12) and no chance."""
+    AROME-PI (the first six hours, from the recorded answer: dry, then a little rain), each hour writes its amount, and its chance on the
+    line below; the days write theirs (the daily total, since 2026-12-12), else "dry", or their chance alone when it is one in two or more."""
     point = copy.deepcopy(ANGOULEME)
     point["rain_hourly"] = {"start_utc": HOUR, "interval_minutes": 60, "mm_per_step": [0.6] * 336}
     for h in point["hourly"]:
         h.update(precipitation_mm=0.6, precipitation_probability_pct=40)
     for d in point["daily"]:
-        d["rain_probability_pct"] = 80
+        d["rain_probability_pct"] = 40
     home = render(point)["home"]
     hours = amounts_of_hours(hours_block(home))
     assert len(hours) == 144 and hours[6:72] == ["0,6 mm"] * 66 and hours[72:] == ["40 %"] * 72
     assert all(x == "" or x.endswith(" mm") for x in hours[:6]) and "" in hours[:6] and " sec " not in f" {text(hours_block(home))} "
     assert amounts(days_block(home)) == ["21 mm", "0,5 mm", "4 mm", "8 mm", "sec", "sec", "sec", "0,8 mm", "sec", "sec"]
     assert "%" not in text(days_block(home))
+    for d in point["daily"]:
+        d["rain_probability_pct"] = 80
+    likely = amounts(days_block(render(point)["home"]))
+    assert likely == ["21 mm", "0,5 mm", "4 mm", "8 mm", "80 %", "80 %", "80 %", "0,8 mm", "80 %", "80 %"]
     parched = dry(ANGOULEME)
     for h in parched["hourly"]:
         h["precipitation_probability_pct"] = 40

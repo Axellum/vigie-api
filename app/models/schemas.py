@@ -337,6 +337,8 @@ class DailyForecast(ZoneDailyForecast):
         description="Highest temperature of the day from its sunrise to its sunset, worked out as `night_low` (ADR 0142); the key is left out "
         "when the day is over or one of its hours is unknown",
     )
+    #: Its code if it is dry (``app/collectors/dry_code.py``), from the very hours ``code`` comes from: it goes with the day, out of the answers.
+    _code_if_dry: Optional[int] = PrivateAttr(default=None)
 
     @model_serializer(mode="wrap")
     def _leave_out_what_is_unknown(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
@@ -405,7 +407,8 @@ class HourlyWeatherPoint(BaseModel):
         ge=0,
         le=99,
         description="WMO weather interpretation code of the hour that starts at `time_utc`: its precipitation is that hour's "
-        "(with Open-Meteo, its clouds and fog are the forecast at the end of the hour)",
+        "(with Open-Meteo, its clouds and fog are the forecast at the end of the hour). With Open-Meteo, a code of drizzle or rain beside less than "
+        "0.1 mm is given as that of the clouds; the hour in progress takes the code of `current` when it rains now (ADR 0127)",
     )
     is_day: Optional[bool] = Field(default=None, description="True during local daylight, False at night, null when unknown")
     freezing_level_m: Optional[int] = Field(

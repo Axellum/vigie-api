@@ -161,6 +161,17 @@ def test_the_beach_page_gives_the_sea_the_air_the_sand_and_what_comes() -> None:
     assert page.count("<svg") >= 4
 
 
+def test_the_beach_page_says_the_chance_where_it_is_likelier_wet_than_dry() -> None:
+    answer = beach()
+    for hour in answer["weather"]["hourly"]:
+        hour.update(precipitation_mm=0.0, precipitation_probability_pct=98)
+    for day in answer["weather"]["daily"]:
+        day.update(rain_mm=0.4, rain_probability_pct=97)
+    words = text(render(answer)["plage"]).replace("\u00a0", " ")
+    assert "Chance de pluie 98 % cette heure" in words and words.count("97 %") >= 4
+    assert not re.search(r"\b[Ss]ec\b", words)
+
+
 def test_in_english_and_wide() -> None:
     out = render(beach(), lang="en", width=1144)
     surf, plage = text(out["surf"]), text(out["plage"])
@@ -640,3 +651,22 @@ def test_a_temperature_is_frost_as_it_is_written() -> None:
         found = scene_temperatures(render(answer, dark=False)["plage"])
         assert len(found) == 2 and found[0][1].endswith(str(round(abs(air))))
         assert tuple(frost(x[0]) for x in found) == frosty, (air, feels, found)
+
+
+def test_a_high_water_has_the_coefficient_of_the_high_water_of_brest_it_comes_from() -> None:
+    """Dunkerque is eight hours after Brest: nearer the next high water of Brest, but the wave is that of the one before (73 and 78 as
+    served on 22 December 2026; the case of `TidePortsTest` in the app). Biarritz is twenty minutes before."""
+    data, now = copy.deepcopy(DEMO["beaches"][0]), DEMO["recorded_utc"] + 17
+    tide = data["activities"]["tide"]
+    tide["extremes"] = [next(e for e in tide["extremes"] if e["kind"] == "high" and e["time_utc"] > now + 6 * 3600)]
+    high = tide["extremes"][0]["time_utc"]
+
+    def said(*coefficients: tuple[float, int]) -> list[str]:
+        """The coefficients written on the ribbon, for high waters of Brest these hours from that of the beach."""
+        tide["coefficients_estimated"] = [
+            {"brest_high_water_utc": high + round(h * 3600), "value": value} for h, value in coefficients]
+        return re.findall(r">c\.\s*(\d+)<", ribbon(render(data, now=now, width=720)["main"])[2])
+
+    assert said((-8.1, 73), (4.38, 78)) == ["73"]  # Dunkerque
+    assert said((-12.15, 73), (1 / 3, 78)) == ["78"]  # Biarritz
+    assert said((-13, 73), (2, 78)) == []  # the one it comes from is not in the list

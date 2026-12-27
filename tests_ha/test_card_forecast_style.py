@@ -167,11 +167,12 @@ def test_the_gold_of_a_day_is_its_sunshine_alone_never_its_rain() -> None:
 
 
 def test_a_day_says_its_temperatures_its_rain_or_snow_and_its_wind() -> None:
-    """The high and the low over a bar of the day, the rain in a pill from 0.5 mm, "dry" when the answer gives less, nothing when
+    """The high and the low over a bar of the day, the rain in a pill from 0.5 mm, "dry" when the answer gives less with a low chance, nothing when
     it gives no amount, the fresh snow in place of the rain from 1 cm."""
     point = copy.deepcopy(ANGOULEME)
     days = point["daily"]
     days[1]["rain_mm"], days[2]["rain_mm"] = 4.2, 0.1  # made up
+    days[2]["rain_probability_pct"] = 40  # made up: the recorded 89 % would speak in the place of "dry" (test_card_rain_word.py)
     days[3].pop("rain_mm", None)  # made up: no amount
     days[4]["snowfall_cm"] = 3.0  # made up
     page = home(point, {"forecast_style": "classic"})
