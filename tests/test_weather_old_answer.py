@@ -64,3 +64,23 @@ async def test_a_file_of_met_norway_that_has_stopped_is_not_fresh_because_it_is_
     sim_clock.advance(4 * HOUR)
     held = await collector.fetch_point(48.85, 2.35, allow_stale_on_error=True)
     assert held["stale"] is True
+    assert held["current_age_s"] == held["daily_age_s"] == int(sim_clock.time()) - 1_792_332_000  # from 14:00Z, the hour it tells, not the last 304
+
+
+async def test_the_age_of_met_norway_after_a_failure_is_not_that_of_the_last_not_modified(sim_clock: SimClock) -> None:
+    sim_clock.now = READ_AT - SimClock.EPOCH
+    down = {"met": False}
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if down["met"]:
+            return httpx.Response(503)
+        return httpx.Response(304) if "If-Modified-Since" in request.headers else httpx.Response(200, json=_met_norway(), headers={"Last-Modified": "Sun, 18 Oct 2026 14:30:00 GMT"})
+
+    collector = MetNorwayCollector(http_client=Provider(answer=answer).client())
+    await collector.fetch_point(48.85, 2.35)
+    sim_clock.advance(4 * HOUR)
+    await collector.fetch_point(48.85, 2.35)
+    down["met"] = True
+    sim_clock.advance(HOUR)
+    held = await collector.fetch_point(48.85, 2.35)
+    assert held["stale"] is True and 5 * HOUR <= held["current_age_s"] < 6 * HOUR

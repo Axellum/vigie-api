@@ -1582,7 +1582,11 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
         )
         if not fetched.stale:
             return fetched.value
-        return {**as_stale_bundle(fetched.value), "current_age_s": fetched.age_s, "daily_age_s": fetched.age_s}
+        # A ``304`` renews the entry, not the weather: the age is that of the hour the file tells first, when it is older than the last read.
+        hours = fetched.value.get("hourly_all")
+        told = int(clock.wall()) - hours[0].time_utc if hours else 0
+        age_s = max(told, fetched.age_s or 0) if told > 0 else fetched.age_s
+        return {**as_stale_bundle(fetched.value), "current_age_s": age_s, "daily_age_s": age_s}
 
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Collected[dict[str, Any]]:
         """Ask MET Norway as its terms require: a conditional request, and the answer valid until ``Expires``.
