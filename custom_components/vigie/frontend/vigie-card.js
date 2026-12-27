@@ -2056,11 +2056,11 @@ function droughtItem(c, from) {
   };
 }
 // The drought VigiEau could not be read for (the API says `unavailable`; a null block is a place it does not cover): said on the Place
-// page, with why and where to check, never on the home page. Read on the French part of a cell across the border (`cell_part`), it is
-// not said of a place that is not in France.
+// page, with why and where to check, never on the home page. One of the French part of a cell across the border (`cell_part`) is not
+// said. A place abroad within about 2 km of the border has none, the API answering as in France there: it is told.
 function droughtUnread(c) {
   const dr = c.point?.drought;
-  if (!(dr && dr.status === 'unavailable' && (!dr.cell_part || c.inFrance))) return null;
+  if (!(dr && dr.status === 'unavailable' && !dr.cell_part)) return null;
   return {
     id: 'drought', tone: 'neutre', glyph: 'secheresse', name: c.t('drought'), word: cap(c.t('drought_unknown')), attribution: dr.attribution,
     lines: [c.t('drought_why')], link: ['https://vigieau.gouv.fr', c.t('drought_check')],

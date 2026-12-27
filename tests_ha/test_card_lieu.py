@@ -149,8 +149,11 @@ def test_an_unread_drought_alone_opens_the_water_tab() -> None:
 
 
 def test_a_drought_not_read_is_not_said_where_it_is_known_or_does_not_concern_the_place() -> None:
-    # Read: the level, or nothing. Tokyo with the unread French part of a cell (a place across the border): nothing either.
-    for base in (_unread("biarritz", status="confirmed_none"), demo("chamonix"), _unread("tokyo", cell_part={"lat": 50.78, "lon": 3.12, "country": "FR"})):
+    # Read: the level, or nothing. The unread French part of the cell of a place across the
+    # border: nothing either, though Météo-France reads its weather too.
+    abroad = _unread("biarritz", cell_part={"lat": 50.78, "lon": 3.12, "country": "FR"})
+    abroad["data"]["point"]["weather_provider"] = "Météo-France (AROME, ARPEGE)"
+    for base in (_unread("biarritz", status="confirmed_none"), demo("chamonix"), abroad):
         for page in render(base)["by_tab"].values():
             assert "Sécheresse : inconnue" not in text(page) and "Vérifier sur VigiEau" not in text(page)
 

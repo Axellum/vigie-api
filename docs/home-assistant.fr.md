@@ -746,7 +746,7 @@ source et sa page officielle :
 | Ligne | Montrée quand | Couleur |
 | --- | --- | --- |
 | Avalanches | un bulletin d'avalanches est en vigueur pour la zone (BRA de Météo-France, SLF, Avalanche.report), quel que soit son niveau | celle de l'échelle : 1 vert, 2 jaune, 3 orange, 4 et 5 rouge |
-| Sécheresse | des restrictions d'eau sont en vigueur (VigiEau : alerte, alerte renforcée, crise) ; une veille sans restriction n'est pas montrée. Quand VigiEau n'a pas pu être lu, la page Lieu dit « Sécheresse : inconnue », avec la raison et un lien ; l'accueil ne dit rien | alertes orange, crise rouge |
+| Sécheresse | des restrictions d'eau sont en vigueur (VigiEau : alerte, alerte renforcée, crise) ; une veille sans restriction n'est pas montrée. Quand VigiEau n'a pas pu être lu, ou n'a pas tout publié, la page Lieu dit « Sécheresse : inconnue », avec la raison et un lien ; l'accueil ne dit rien | alertes orange, crise rouge |
 | Pollens, en France métropolitaine et en Corse | l'indice de la commune (Atmo France, niveaux 1 à 6) est « faible » (2) ou plus aujourd'hui ou les jours suivants ; la ligne donne chaque jour et les taxons | 2 vert, 3 jaune, 4 orange, 5 et 6 rouge |
 | Pollens, ailleurs en Europe | une espèce atteint 1 grain/m³ dans les jours à venir (modèle CAMS) | neutre : le modèle ne donne aucun seuil sanitaire |
 | Sols | l'humidité du sol sur 10 jours n'est pas « autour de la normale » pour la saison (Météo-France, 1991-2020) ; la ligne dit tous les combien un sol pareil revient | sec : jaune, orange, rouge ; humide : neutre (l'échelle en bleu) |

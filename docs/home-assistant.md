@@ -728,7 +728,7 @@ official page:
 | Line | Shown when | Colour |
 | --- | --- | --- |
 | Avalanches | an avalanche bulletin is in force for the area (Météo-France BRA, SLF, Avalanche.report), whatever its level | the scale's: 1 green, 2 yellow, 3 orange, 4 and 5 red |
-| Drought | water restrictions are in force (VigiEau: alert, reinforced alert, crisis); a watch without restriction is not shown. When VigiEau could not be read, the Place page says "Drought: not known", with why and a link; the home page says nothing | alerts orange, crisis red |
+| Drought | water restrictions are in force (VigiEau: alert, reinforced alert, crisis); a watch without restriction is not shown. When VigiEau could not be read, or has not published everything, the Place page says "Drought: not known", with why and a link; the home page says nothing | alerts orange, crisis red |
 | Pollen, in metropolitan France and Corsica | the index of the commune (Atmo France, levels 1 to 6) is "low" (2) or more today or the next days; the line gives each day and the taxa | 2 green, 3 yellow, 4 orange, 5 and 6 red |
 | Pollen, elsewhere in Europe | a species reaches 1 grain/m³ over the next days (CAMS model) | neutral: the model gives no health threshold |
 | Soil | the moisture of the soil over 10 days is not "around normal" for the time of year (Météo-France, 1991-2020); the line says how often a soil like this comes back | dry: yellow, orange, red; wet: neutral (the scale in blue) |
