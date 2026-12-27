@@ -313,13 +313,14 @@ const TEXT = {
     cut_here: 'Les vagues cassent à environ <b>{m}\u00A0m du bord</b>, dans {h}\u00A0m d\u2019eau.', cut_at_edge: 'Les vagues cassent tout au bord de l\u2019eau.',
     cut_farther: 'Les vagues cassent plus au large que le fond mesuré, à plus de {m}\u00A0m du bord.', cut_farther_any: 'Les vagues cassent plus au large que le fond mesuré.',
     cut_nearer: 'Les vagues cassent plus près du bord que le fond mesuré.', cut_land: 'Où les vagues cassent\u00A0: inconnu, ce profil finit hors de l\u2019eau.', cut_dry: 'À cette marée, l\u2019eau est plus loin que le fond mesuré.',
-    cut_here_only: 'Les vagues cassent dans environ {h}\u00A0m d\u2019eau. Le bord de l\u2019eau est hors du levé.', cut_unknown: 'Où les vagues cassent\u00A0: inconnu, le fond n\u2019est pas mesuré.', cut_flat: 'Presque pas de vagues à cette heure.',
+    cut_here_only: 'Les vagues cassent dans environ {h}\u00A0m d\u2019eau. Le bord de l\u2019eau n\u2019est pas mesuré.',
+    cut_past_land: 'Les vagues cassent plus au large que des rochers ou un banc hors de l\u2019eau, dans environ {h}\u00A0m d\u2019eau.', cut_unknown: 'Où les vagues cassent\u00A0: inconnu, le fond n\u2019est pas mesuré.', cut_flat: 'Presque pas de vagues à cette heure.',
     cut_x5: 'Hauteurs grossies 5 fois.', cut_open: 'Voir le détail', cut_close: 'Fermer le détail', cut_detail: 'Le détail', cut_from: 'distance depuis le bord de l\u2019eau',
     cut_figures: 'Les chiffres\u00A0: la profondeur maintenant.', cut_hatched: 'Hachures\u00A0: fond non mesuré.', cut_both: 'Hachures et pointillé\u00A0: fond non mesuré.', cut_dashed: 'Pointillé\u00A0: fond non mesuré.', cut_same: 'Hauteurs grossies 5 fois, la même échelle pour toutes les plages.',
     cut_moves: 'Levé de {y}\u00A0: le sable bouge.', cut_moves_any: 'Le sable bouge depuis le levé.', cut_gap: 'non mesuré',
     sf_breaks_unknown: 'Hauteur de la houle inconnue : pas de déferlement estimé.',
-    sf_ind_k: 'Ce que dit le profil', sf_slope: 'Pente du haut de plage',
-    sf_bar: 'Barre de sable', sf_bar_v: '{a}\u00A0m, crête à {d}\u00A0m du bord', sf_bar_none: 'non repérée', sf_deep300: 'Profondeur à 300\u00A0m du bord',
+    sf_ind_k: 'Ce que dit le profil', sf_slope: 'Pente du haut de plage', sf_shore: 'Trait de côte (0 m IGN69)', sf_at_edge: 'au bord de l\u2019eau', sf_out: 'à {m}\u00A0m du bord', sf_in: 'à {m}\u00A0m du bord, côté terre',
+    sf_bar: 'Barre de sable', sf_bar_v: '{a}\u00A0m, crête à {d}\u00A0m du trait de côte', sf_bar_none: 'non repérée', sf_deep300: 'Profondeur à 300\u00A0m du bord',
     sf_nofloor: 'Pas de levé du fond pour cette plage : la houle et le vent sont donnés, pas la coupe.',
     sf_out_k: 'Les prochaines heures', sf_out_d: 'houle, note de Vigie, marée', sf_best: 'Meilleur : {t}', sf_days_k: 'Jour par jour', sf_best_h: 'meilleur {t} · {p}/{n}',
     sf_note_floor: 'Le fond est celui d\u2019un levé de {y} : une barre de sable bouge en quelques jours après une tempête.', sf_note_floor_any: 'Le fond est celui d\u2019un levé : une barre de sable bouge en quelques jours après une tempête.', sf_note: 'Le déferlement est une estimation, la note est calculée par Vigie : ni l\u2019un ni l\u2019autre ne remplacent les consignes de sécurité.', sf_note_rating: 'La note est calculée par Vigie : elle ne remplace pas les consignes de sécurité.', sf_not_nav: 'pas pour la navigation',
@@ -643,13 +644,14 @@ const TEXT = {
     cut_here: 'The waves break about <b>{m}\u00A0m from the edge</b>, in {h}\u00A0m of water.', cut_at_edge: 'The waves break right at the water\u2019s edge.',
     cut_farther: 'The waves break farther out than the floor measured, more than {m}\u00A0m from the edge.', cut_farther_any: 'The waves break farther out than the floor measured.',
     cut_nearer: 'The waves break closer to the shore than the floor measured.', cut_land: 'Where the waves break: unknown, this profile ends out of the water.', cut_dry: 'At this tide the water is past the floor measured.',
-    cut_here_only: 'The waves break in about {h}\u00A0m of water. The water\u2019s edge is off the survey.', cut_unknown: 'Where the waves break: unknown, the floor is not measured.', cut_flat: 'Next to no waves at this hour.',
+    cut_here_only: 'The waves break in about {h}\u00A0m of water. The water\u2019s edge is not measured.',
+    cut_past_land: 'The waves break farther out than rocks or a bar out of the water, in about {h}\u00A0m of water.', cut_unknown: 'Where the waves break: unknown, the floor is not measured.', cut_flat: 'Next to no waves at this hour.',
     cut_x5: 'Heights enlarged 5 times.', cut_open: 'See the detail', cut_close: 'Close the detail', cut_detail: 'The detail', cut_from: 'distance from the water\u2019s edge',
     cut_figures: 'The figures: the depth now.', cut_hatched: 'Hatching: floor not measured.', cut_both: 'Hatching and dashes: floor not measured.', cut_dashed: 'Dashes: floor not measured.', cut_same: 'Heights enlarged 5 times, the same scale for every beach.',
     cut_moves: 'Survey of {y}: the sand moves.', cut_moves_any: 'The sand has moved since the survey.', cut_gap: 'not measured',
     sf_breaks_unknown: 'Swell height unknown: no breaking point estimated.',
-    sf_ind_k: 'What the profile says', sf_slope: 'Slope of the upper beach',
-    sf_bar: 'Sand bar', sf_bar_v: '{a}\u00A0m, crest {d}\u00A0m from the edge', sf_bar_none: 'none found', sf_deep300: 'Depth 300\u00A0m out',
+    sf_ind_k: 'What the profile says', sf_slope: 'Slope of the upper beach', sf_shore: 'Shoreline (0 m IGN69)', sf_at_edge: 'at the water\u2019s edge', sf_out: '{m}\u00A0m from the edge', sf_in: '{m}\u00A0m from the edge, landward',
+    sf_bar: 'Sand bar', sf_bar_v: '{a}\u00A0m, crest {d}\u00A0m from the shoreline', sf_bar_none: 'none found', sf_deep300: 'Depth 300\u00A0m out',
     sf_nofloor: 'No survey of the sea floor for this beach: the swell and the wind are given, not the section.',
     sf_out_k: 'The coming hours', sf_out_d: 'swell, Vigie\u2019s rating, tide', sf_best: 'Best: {t}', sf_days_k: 'Day by day', sf_best_h: 'best {t} \u00B7 {p}/{n}',
     sf_note_floor: 'The sea floor is that of a survey of {y}: a sand bar moves within days of a storm.', sf_note_floor_any: 'The sea floor is that of a survey: a sand bar moves within days of a storm.', sf_note: 'The breaking point is an estimate and the rating is worked out by Vigie: neither replaces safety advice.', sf_note_rating: 'The rating is worked out by Vigie: it does not replace safety advice.', sf_not_nav: 'not for navigation',
@@ -7330,21 +7332,15 @@ function duneFoot(Z, from = -100) {
   for (let d = from; d <= 300; d += 1) { const z = Z(d); if (z !== null && z <= DUNE_FOOT_M) return d; }
   return null;
 }
-// The edge of the water at this tide, coming from the sea: where the ground stands clear of the water (`CLEAR_M`; a lower crest is a
-// bar the waves pass over), so that no distance crosses a point of rock nor starts in a pool behind a jetty. Past a wide gap, the first
-// water from the dune. `null` where the survey does not tell.
-const CLEAR_M = 1;
-function shoreOf(floor, tide) {
-  const { Z, first, last } = floor;
-  let d = Math.min(500, last), edge = null;
-  while (d >= first && Z(d) > tide) d -= 1; // a survey that ends on land: the water before it
-  for (; d >= first; d -= 1) {
-    const z = Z(d);
-    if (z === null) { const m = waterlineAt(Z, tide, duneFoot(Z, first) ?? first); return m === first && Z(m) < tide ? null : m; }
-    if (z <= tide) edge = null;
-    else { edge ??= d + 1; if (z > tide + CLEAR_M) return edge; }
-  }
-  return edge;
+// The edge of the water at this tide, from the spot, which is on the beach (the rule of the app): the first water seaward of a dry
+// spot, or the last landward of one under water. `null` where an unsurveyed stretch comes first or the survey ends. From the dune, a
+// hollow behind it was taken for the sea (Les Portes-en-Ré); from the sea, a rock 17 m high for the beach (Biarritz Miramar).
+function shoreOf({ Z, first, last }, tide) {
+  let d = clamp(0, first, last);
+  if (Z(d) === null) return null;
+  if (Z(d) > tide) { for (d += 1; d <= Math.min(500, last); d += 1) { const z = Z(d); if (z === null) return null; if (z <= tide) return d; } return null; }
+  for (; d > first; d -= 1) { const z = Z(d - 1); if (z === null) return null; if (z > tide) return d; }
+  return null;
 }
 // The foot of the dune behind that edge: going up from the water, the first ground at +4 m IGN69 of a rise that goes a metre
 // higher (a bump of the beach at 4.1 to 4.3 m halved the sand of two beaches of Hossegor).
@@ -7357,11 +7353,10 @@ function footOf(floor, shore) {
   }
   return foot;
 }
-// The width of the sand at a tide, from the foot of the dune to the water: none where the water first met from the dune is not the
-// one met from the sea (over 20 m apart), as a rock or a bar off the beach made it 1 m wide, or counted water as sand.
+// The width of the sand at a tide, from the foot of the dune to the water; none without a foot or an edge.
 function sandWidth(floor, tide) {
-  const edge = shoreOf(floor, tide), foot = edge === null ? null : footOf(floor, edge), near = waterlineAt(floor.Z, tide, duneFoot(floor.Z, floor.first) ?? floor.first);
-  return foot === null || near === null || Math.abs(edge - near) > 20 ? null : Math.max(0, edge - foot);
+  const edge = shoreOf(floor, tide), foot = edge === null ? null : footOf(floor, edge);
+  return foot === null ? null : Math.max(0, edge - foot);
 }
 // Where a wave of this height breaks: seaward to landward, the first point where the water is about 1.3 times as deep as the wave is
 // high. `why`: 'here' (at `m`), 'farther' (it breaks already where the survey ends), 'nearer' (not yet where a survey that starts
@@ -7485,8 +7480,8 @@ function scoreRing(c, pts, of, size) {
   return `<svg viewBox="0 0 50 50" width="${size}" height="${size}" aria-hidden="true"><circle cx="25" cy="25" r="${R}" fill="none" stroke="${P.filet}" stroke-width="5"/><circle cx="25" cy="25" r="${R}" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${r1(a)} 999" transform="rotate(-90 25 25)"/></svg>`;
 }
 // What the section between `d0` and `d1` leaves hatched: past the edges of the survey and over a gap too wide to be joined.
-// The left of the drawing: 90 m before the spot, or a little before an edge of the water that is there.
-const cutFrom = (shore) => (shore === null ? -90 : Math.min(-90, shore - 15));
+// The left of the drawing: 90 m before the spot, 100 where the edge of the water is there.
+const cutFrom = (shore) => (shore !== null && shore < -85 ? -100 : -90);
 function cutHatched(floor, d0, d1) {
   return floor.first > d0 || floor.last < d1 || floor.gaps.some((g) => !g.joined && g.b[0] > d0 && g.a[0] < d1);
 }
@@ -7590,7 +7585,9 @@ function surfCut(c, w, floor, o) {
   // The simple frame slides out to sea with what it shows; the whole survey where it would lose the edge of the water.
   const whole = open || (o.shore !== null && slid > 400 && o.shore < slid - 480), d1 = whole ? 500 : slid, d0 = whole || slid === 400 ? cutFrom(o.shore) : slid - 490;
   const off = brk?.why === 'here' && o.shore !== null ? Math.round((brk.m - o.shore) / 5) * 5 : null, past = o.shore === null ? 0 : Math.floor((Math.min(500, floor.last) - o.shore) / 10) * 10;
-  const words = !brk ? c.t('sf_breaks_unknown') : off === 0 ? c.t('cut_at_edge') : brk.why === 'farther' && past > 0 ? c.t('cut_farther', { m: past }) : brk.why === 'here' ? c.t(off === null ? 'cut_here_only' : 'cut_here', { m: off, h: c.fmt(o.hs / BREAK_SHARE, 1) })
+  let above = false; // ground clear of the water between its edge and the waves: a distance from the edge would cross it
+  for (let d = o.shore ?? 501; off !== null && d < brk.m; d += 1) if (floor.Z(d) > o.tide + 1) above = true;
+  const words = above ? c.t('cut_past_land', { h: c.fmt(o.hs / BREAK_SHARE, 1) }) : !brk ? c.t('sf_breaks_unknown') : off === 0 ? c.t('cut_at_edge') : brk.why === 'farther' && past > 0 ? c.t('cut_farther', { m: past }) : brk.why === 'here' ? c.t(off === null ? 'cut_here_only' : 'cut_here', { m: off, h: c.fmt(o.hs / BREAK_SHARE, 1) })
     : c.t({ farther: 'cut_farther_any', nearer: 'cut_nearer', dry: 'cut_dry', land: 'cut_land', unknown: 'cut_unknown', flat: 'cut_flat' }[brk.why]);
   const dashed = open && floor.gaps.some((g) => g.joined && g.b[0] > d0 && g.a[0] < d1);
   const svg = beachCut(c, w, floor, { ...o, d0, d1, top: open ? 12 : 11, bottom: open ? -14 : -10, detail: open }), hatch = cutHatched(floor, d0, d1), hatched = hatch || dashed ? `${c.t(!dashed ? 'cut_hatched' : hatch ? 'cut_both' : 'cut_dashed')} ` : '';
@@ -7991,14 +7988,17 @@ function pageSurf(c) {
   if (F.spot.bottom && bottomWords[F.spot.bottom]) tiles.push(beachTile(c, c.t('sf_bottom_k'), c.t(bottomWords[F.spot.bottom]), floor ? surveyed(c, B.seabed, 'sf_survey_d') : ''));
   const tilesHtml = tiles.length ? `<div class="bts" style="grid-template-columns:repeat(${wide || tiles.length < 3 ? Math.min(tiles.length, 2) : 2},minmax(0,1fr))">${tiles.join('')}</div>` : '';
   // the sea floor in section, and what the profile says
-  const hsBreak = num(sw.height_m) ? sw.height_m : num(wv.height_m) ? wv.height_m : null;
+  const hsBreak = num(sw.height_m) && !(sw.height_m < PART_MIN_M && num(wv.height_m)) ? sw.height_m : num(wv.height_m) ? wv.height_m : null; // no swell: the waves of the wind break too
   let cut = '', ind = '';
   if (floor && num(tn)) {
     const shore = shoreOf(floor, tn), brk = hsBreak === null ? null : breakAt(floor, tn, hsBreak, shore);
     cut = surfCut(c, W, floor, { tide: tn, hs: hsBreak ?? 0, shore, brk });
-    const dv = floor.derived, bar = barOf(dv), d300 = shore === null ? null : floor.Z(shore + 300), crest = bar && shore !== null ? bar.crest - shore : null;
+    const dv = floor.derived, bar = barOf(dv), d300 = shore === null ? null : floor.Z(shore + 300), crest = bar && num(dv.shoreline_m) ? bar.crest - dv.shoreline_m : null;
+    // The shoreline read on the profile drawn (`shoreline_m` is the middle one of the five); the crest from it, both the middle ones.
+    const line = shore === null ? null : shoreOf(floor, 0), out = line === null ? 0 : Math.round((line - shore) / 5) * 5;
     const rows = [
       num(dv.upper_slope_pct) ? [c.t('sf_slope'), `${c.fmt(dv.upper_slope_pct, 1)}&nbsp;%`] : null,
+      line !== null ? [c.t('sf_shore'), c.t(out > 0 ? 'sf_out' : out < 0 ? 'sf_in' : 'sf_at_edge', { m: Math.abs(out) })] : null,
       // Not found (`sf_bar_none`) only when Vigie worked the profiles out: without `derived` it says nothing of a bar.
       B.seabed?.derived && typeof B.seabed.derived === 'object' ? [c.t('sf_bar'), bar ? (crest > 0 ? c.t('sf_bar_v', { a: c.fmt(bar.amp, 1), d: Math.round(crest / 5) * 5 }) : `${c.fmt(bar.amp, 1)}&nbsp;m`) : c.t('sf_bar_none')] : null,
       d300 !== null ? [c.t('sf_deep300'), `${c.fmt(Math.max(0, tn - d300), 1)}&nbsp;m`] : null,

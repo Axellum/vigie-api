@@ -132,7 +132,8 @@ def test_the_surf_page_gives_the_round_the_section_the_profile_and_what_comes() 
     assert "Les vagues cassent à environ 15 m du bord , dans 1,5 m d’eau. Hauteurs grossies 5 fois. Voir le détail ›" in words
     assert "Profils du fond" not in words and "spot" not in words
     assert "Pente du haut de plage 2,2 %" in words
-    assert "Barre de sable 0,5 m, crête à 110 m du bord" in words and "Profondeur à 300 m du bord 6,8 m" in words
+    assert re.search(r"Trait de côte \(0 m IGN69\) à \d+ m du bord ", words) and re.search(r"Barre de sable 0,5 m, crête à \d+ m du trait de côte", words)
+    assert "Profondeur à 300 m du bord 6,8 m" in words
     # The hours and the days to come: a bar an hour (the tide as a line), the best hour, then day by day.
     assert "Les prochaines heures houle, note de Vigie, marée" in words and "Meilleur : Sam 9 h" in words
     assert "Jour par jour" in words and "Auj." in words and "2,4 m · 12 s" in words and "meilleur 9 h · 8/8" in words
@@ -250,27 +251,30 @@ def test_a_survey_without_the_edge_of_the_water_is_not_said_unsurveyed() -> None
     high = beach(seabed=shifted(-10))
     for hour in high["forecast"]["hours"]:
         hour["swell"]["height_m"] = 5
-    assert "Les vagues cassent dans environ 6,4 m d’eau. Le bord de l’eau est hors du levé." in text(render(high)["surf"])
+    assert "Les vagues cassent dans environ 6,4 m d’eau. Le bord de l’eau n’est pas mesuré." in text(render(high)["surf"])
     out = render(beach(seabed=shifted(10)), floor_tests=[[1.6, 1.1]])
     assert out["breaks"] == ["dry"] and "À cette marée, l’eau est plus loin que le fond mesuré." in text(out["surf"])
 
 
 def test_the_edge_of_the_water_is_the_one_the_waves_reach() -> None:
-    """Coming from the sea: at Pontaillac "370 m from the edge" crossed a point of rock of 7 m, and at Socoa the survey starts in the
-    pool behind the jetty. A survey that ends on land (Nauzan) said "the water is past the sea floor surveyed" over its water."""
+    """From the spot, as the app: at Pontaillac "370 m from the edge" crossed a point of rock of 7 m. A survey that ends on land (Nauzan) said "the water is past the sea floor surveyed" over its water."""
     def raised(start_m: int, stop_m: int, height: int) -> dict[str, Any]:
         survey = copy.deepcopy(SEABED)
         for row in survey["profiles"]:
             row[(start_m + 100) // 5 : (stop_m + 100) // 5 + 1] = [height] * ((stop_m - start_m) // 5 + 1)
         return survey
 
-    rock = text(render(beach(seabed=raised(150, 200, 70)))["surf"])  # +7 m from 150 to 200 m: the edge is at its foot, 200 m
-    assert "Les vagues cassent tout au bord de l’eau." in rock
+    rock = text(render(beach(seabed=raised(150, 200, 70)))["surf"])  # +7 m from 150 to 200 m, past the water of the beach
+    assert "Les vagues cassent plus au large que des rochers ou un banc hors de l’eau, dans environ" in rock and "du bord ," not in rock
     bar = text(render(beach(seabed=raised(150, 160, 20)))["surf"])  # 0.4 m out of the water: a bar, the edge stays at 70 m
     assert "Les vagues cassent à environ 90 m du bord" in bar
-    # The Beach tab measures the sand to the first water met from the dune: behind a rock it said 1 m at Miramar. No width then.
-    assert "de sable maintenant" in render(beach())["plage"]
-    assert "de sable maintenant" not in render(beach(seabed=raised(150, 200, 70)))["plage"]
+    # A rock off the beach (Miramar) and a hollow behind the dune (Petit Bec) leave the width of the sand as it is.
+    def sand(survey: dict[str, Any]) -> str:
+        found = re.search(r"(\d+) m de sable maintenant", text(render(beach(seabed=survey))["plage"]))
+        assert found
+        return found.group(1)
+
+    assert sand(SEABED) == sand(raised(150, 200, 70)) == sand(raised(-100, -90, 0))
     ends = render(beach(seabed=raised(450, 500, 70)), floor_tests=[[1.6, 1.1]])
     assert ends["breaks"] == ["land"] and "bord de l’eau" in text(ends["surf"])
     assert "inconnu, ce profil finit hors de l’eau." in text(ends["surf"]) and "plus loin que" not in text(ends["surf"])
