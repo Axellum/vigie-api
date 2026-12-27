@@ -39,8 +39,7 @@ OPEN_ON_THE_PHOTOGRAPH = {
 
 # The sites the shape of the coast calls `open` and where the aerial photograph of the IGN shows, or may show, calm water: behind a
 # reef or a breakwater, in a basin, a harbour or the mouth of a river; or the beach beside says it and the site was doubted. By the
-# reference of the source. Every site the rule alone calls
-# `open` was looked at (December 2026).
+# reference of the source. Every site the rule alone calls `open` was looked at (December 2026).
 CALM_ON_THE_PHOTOGRAPH = {
     "06029/131",  # Bijou, Cannes
     "06029/133",  # Moure Rouge
