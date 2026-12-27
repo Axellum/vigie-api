@@ -481,7 +481,9 @@ press or a right click on the map shows the weather of that point in a sheet, re
 The places belong to the entry, like the beaches kept (`.storage/vigie.saved_places`, 20 at most, seen by every screen at once
 through `vigie/card/saved_places/subscribe`), and show in the list of the "Places" button and on the map, where they and the
 place of Home Assistant are drawn as towns: the same pill, the same weather at the moment of the bar, with a small round mark.
-They come before the towns and the pins of the spots. The icon says what the place is: with "Beach" its pill has the flag of the
+They come before the towns and the pins of the spots. One kept at a beach, a ski area or a town of the map, or under its name, has
+one pill for both: its own, with the band, the tide or the snow of that one, whatever its icon; the other pill is back when its
+own has no room. Elsewhere the icon says what the place is: with "Beach" its pill has the flag of the
 beaches and its sheet the sea, the tide and the UV index; with "Mountain", the peaks, the altitudes and the snow of the ski area
 of its name within 30 km, else of the nearest one within 10 km, named with its distance and read where it is, not where the place
 is. A
