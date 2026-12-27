@@ -147,6 +147,21 @@ async def test_a_coast_missing_alone_does_not_list_the_warnings_of_its_departmen
     assert ("meteoalarm", SeverityLevel.RED) in here
 
 
+async def test_an_incomplete_map_says_how_old_its_warnings_are(
+    france: tuple[VigilanceService, MeteoFrance], sim_clock: SimClock
+) -> None:
+    service, source = france
+    whole = next(c for c in (await service.for_country("FR")).coverage if c.source == "meteofrance")
+    assert whole.status == "ok" and whole.copy_age_s is None
+    source.domains()[:] = [d for d in source.domains() if d["domain_id"] != "26"]  # the Drôme
+    sim_clock.advance(HOUR)
+    for later_h, age_s in ((0, 0), (4, 4 * HOUR)):  # read now, then the same incomplete map while nothing answers any more
+        sim_clock.advance(later_h * HOUR)
+        line = next(c for c in (await service.for_country("FR")).coverage if c.source == "meteofrance")
+        assert (line.status, line.fetched_age_s, line.copy_age_s) == ("stale", None, age_s)
+        source.map = 503
+
+
 async def test_a_long_failure_asks_meteoalarm_after_three_hours_and_drops_the_old_map_after_a_day(
     france: tuple[VigilanceService, MeteoFrance], upstream: Upstream, sim_clock: SimClock
 ) -> None:

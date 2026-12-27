@@ -216,6 +216,7 @@ from app.collectors.vigieau import (
 from app.collectors.vigieau import (
     latest_as_of as latest_vigieau_as_of,
 )
+from app.collectors.warm_snow import without_warm_snow
 from app.collectors.weather import (
     CLOUDS_STALE_MAX_AGE_S,
     MAX_FORECAST_DAYS,
@@ -1866,7 +1867,8 @@ class AggregatorService:
             forecast_grid_deg=forecast_grid_deg,
         )
         if bundle is not None:
-            bundle = with_dry_days(_without_what_is_over(bundle, utc_offset_s, clock.wall()))
+            # The snow of warm air first: it becomes rain, which a dry day does not draw.
+            bundle = with_dry_days(without_warm_snow(_without_what_is_over(bundle, utc_offset_s, clock.wall()), utc_offset_s))
         bundle = await self._with_piaf_rain(bundle, lat, lon)
         return (await self._with_radar_half_hour(bundle, lat, lon) if half_hour else bundle), fallback_used
 
@@ -3639,6 +3641,8 @@ class AggregatorService:
                     for t in sorted(medium_by_time)
                 ] or None
             credits.append(bundle.get("attribution"))
+            temp_hourly = temp_hourly_of(bundle, now_s)
+            daily = list(bundle.get("daily_10d") or [])[:days]
             out.append(
                 PointsPlace(
                     lat=round(lat, 4),
@@ -3650,10 +3654,11 @@ class AggregatorService:
                     rain_nowcast=nowcast if nowcast.mm_per_step is not None else None,
                     hourly=hourly_list,
                     medium_hourly=medium_hourly,
-                    daily=list(bundle.get("daily_10d") or [])[:days],
+                    # The low of the night and the high of the daylight, as /v1/point: a town of a map says those of its own page.
+                    daily=with_day_extremes(daily, lat, lon, bundle.get("utc_offset_s"), temp_hourly),
                     # The hour by hour temperature of /v1/point?compact=false&elevation= (``build_point_response``), for the curve
                     # of the days at a height; a place without an altitude never had it (its answer does not change).
-                    temp_hourly=temp_hourly_of(bundle, now_s) if height is not None else None,
+                    temp_hourly=temp_hourly if height is not None else None,
                     elevation_m=height,
                 )
             )

@@ -48,7 +48,7 @@ async def post(hass: HomeAssistant, url: str) -> None:
 async def test_the_documented_recipe_gives_new_upgraded_and_ended(hass: HomeAssistant, fake_url: str, no_stream: None) -> None:
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_NAME: "Vigie Fake", CONF_URL: fake_url, CONF_LOCATION: {CONF_LATITUDE: 45.0, CONF_LONGITUDE: 5.0}}
+        result["flow_id"], {CONF_NAME: "Vigie Fake", "advanced": {CONF_URL: fake_url}, CONF_LOCATION: {CONF_LATITUDE: 45.0, CONF_LONGITUDE: 5.0}}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY  # `/v1/health` of the fake instance passed the check
     await hass.async_block_till_done()

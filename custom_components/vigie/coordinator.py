@@ -8,6 +8,7 @@ and failing on their own (an instance too old for the earthquakes leaves the war
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass, replace
 from datetime import timedelta
 
@@ -83,6 +84,7 @@ class VigieCoordinator(DataUpdateCoordinator[VigieData]):
         )
         self._tracker = ChangeTracker()
         self._sequence = 0
+        self.read_utc: float | None = None  # when `data` was read, by Home Assistant's clock: a read that fails keeps the last one
 
     async def _async_update_data(self) -> VigieData:
         try:
@@ -99,6 +101,7 @@ class VigieCoordinator(DataUpdateCoordinator[VigieData]):
         if data.skipped:
             _LOGGER.warning("%d warning(s) of the answer could not be read and were left out", data.skipped)
         self._sequence += 1
+        self.read_utc = time.time()
         return replace(data, changes=self._tracker.update(data), sequence=self._sequence)
 
 

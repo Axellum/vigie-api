@@ -19,6 +19,24 @@
           "red": "mdi:alert-octagon"
         }
       },
+      "vigilance_today": {
+        "default": "mdi:weather-cloudy-alert",
+        "state": {
+          "green": "mdi:shield-check-outline",
+          "yellow": "mdi:alert-outline",
+          "orange": "mdi:alert",
+          "red": "mdi:alert-octagon"
+        }
+      },
+      "vigilance_tomorrow": {
+        "default": "mdi:weather-cloudy-alert",
+        "state": {
+          "green": "mdi:shield-check-outline",
+          "yellow": "mdi:alert-outline",
+          "orange": "mdi:alert",
+          "red": "mdi:alert-octagon"
+        }
+      },
       "strongest_earthquake": {
         "default": "mdi:waveform"
       },

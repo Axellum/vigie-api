@@ -161,6 +161,15 @@ def test_the_beach_page_gives_the_sea_the_air_the_sand_and_what_comes() -> None:
     assert page.count("<svg") >= 4
 
 
+def test_the_days_of_the_beach_say_the_low_of_the_night_and_the_high_of_the_daylight() -> None:
+    answer = shifted_air()
+    for d in answer["daily"]:
+        d |= {"night_low": {"temp_c": 3.0, "time_utc": READ_UTC, "whole": True}, "day_high": {"temp_c": 21.0, "time_utc": READ_UTC, "whole": True}}
+    page = render({**beach(), "weather": beach_weather(answer, READ_UTC)})["plage"]
+    temps = re.findall(r'<span class="pltmp"[^>]*>(.*?)</span><span class="t3">(.*?)</span>', page)
+    assert len(temps) >= 2 and set(temps) == {("21°", "3°")}
+
+
 def test_the_beach_page_says_the_chance_where_it_is_likelier_wet_than_dry() -> None:
     answer = beach()
     for hour in answer["weather"]["hourly"]:

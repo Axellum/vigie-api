@@ -129,6 +129,11 @@ def test_what_a_town_shows_at_each_moment() -> None:
     for read, date in zip(later[5:], ("2026-11-30", "2026-12-01"), strict=True):
         assert (read["temp"], read["low"], read["rain"]) == (days[date]["tmax"], days[date]["tmin"], days[date]["rain_mm"])
     assert out["far"] is None  # past the days of the forecast
+    night = {"temp_c": 3.5, "time_utc": NOW, "whole": True}
+    place = next(p for p in POINTS["places"] if town_weather(p) == w)  # through what the integration keeps of the answer
+    told = town_weather({**place, "daily": [{**d, "night_low": night, "day_high": {**night, "temp_c": 8.5}} for d in place["daily"]]})
+    read = run("return townReadAt(i.w, { kind: 'day', days: 2 }, Math.floor(Date.now() / 1000));", {"w": told})
+    assert (read["temp"], read["low"]) == (8.5, 3.5)  # the low of the night and the high of the daylight, when given
     # the rain of 3 hours from the moment, the gust from 45 km/h, else the mean wind from 30
     assert out["wet"]["rain"] == pytest.approx(2.4) and out["windy"]["wind"] == 52 and out["windy"]["deg"] == 250
     # with the nowcast, as on the website (vigie-web `nowcastRainMm`): its dry hour (12 steps of 5 minutes from 15:45 UTC, to
