@@ -28,7 +28,7 @@ from typing import Any, Optional
 import httpx
 
 from app import clock
-from app.collectors.base import BaseCollector, CacheEntry, Collected, parse_iso_utc
+from app.collectors.base import BaseCollector, CacheEntry, Collected, parse_iso_utc, optional_float
 
 MODEL_PROVIDER_ID = "meteofrance_snow_model"
 NIVO_PROVIDER_ID = "meteofrance_nivo"
@@ -172,7 +172,7 @@ def parse_posts(content: bytes, *, since: str) -> list[PostReading]:
         post, day = row["NUM_POSTE"].strip(), row["AAAAMMJJ"].strip()
         if day < since or row["NEIGETOT06"].strip() in MISSING or row["QNEIGETOT06"].strip() == DOUBTFUL:
             continue
-        if float(row["NEIGETOT06"]) > MAX_DEPTH_CM:  # a filler: the day before stands
+        if (optional_float(row["NEIGETOT06"]) or 0.0) > MAX_DEPTH_CM:  # a filler: the day before stands
             continue
         if post not in newest or newest[post][0] < day:
             newest[post] = (day, row)

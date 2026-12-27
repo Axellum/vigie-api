@@ -44,7 +44,7 @@ def test_a_post_never_gives_an_impossible_depth_and_the_others_stay() -> None:
 
 def test_a_post_with_an_impossible_depth_keeps_its_measure_of_the_day_before() -> None:
     header = "NUM_POSTE;NOM_USUEL;LAT;LON;ALTI;AAAAMMJJ;NEIGETOT06;QNEIGETOT06\n"
-    rows = "74056001;POST;45.9;6.8;1500;20261223;80;1\n74056001;POST;45.9;6.8;1500;20261224;9999;1\n"
+    rows = "74056001;POST;45.9;6.8;1500;20261222;abc;1\n74056001;POST;45.9;6.8;1500;20261223;80;1\n74056001;POST;45.9;6.8;1500;20261224;9999;1\n"
     (post,) = parse_posts((header + rows).encode(), since="20261219")
     assert post.depth_cm == 80 and post.observed_utc == 1_798_005_600  # 23 December 2026, 06:00 UTC
 
