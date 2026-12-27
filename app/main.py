@@ -741,6 +741,8 @@ async def _attach_ski_snowfall() -> None:
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Load the bundled fault traces, start the background scheduler when enabled and stop it cleanly on shutdown."""
     aggregator.places.faults()  # read once at the start, not by the first request that needs them
+    await aggregator.budget_memory.restore()  # before any request: what the budgets spent before the restart (ADR 0138)
+    aggregator.budget_memory.start()
     for map_collector in (
         aggregator.meteofrance_wind_field,
         aggregator.meteofrance_rain_field,
@@ -785,6 +787,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         await stop_event_loop_lag_monitor()
         await scheduler.stop()
         await aggregator.provider_history.stop()  # writes what was counted since the last write
+        await aggregator.budget_memory.stop()
         if prealert_pilot is not None:
             await prealert_pilot.stop()
         if rain_shadow_pilot is not None:
