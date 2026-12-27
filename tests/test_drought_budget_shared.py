@@ -56,8 +56,9 @@ async def test_the_coast_leaves_the_second_half_of_the_budget_to_the_others(
     provider = Provider(answer=_vigieau)
     service = _service(tmp_path / "coast.db", provider)
     _use(service, sim_clock, 0.5)
-    # VigiEau has no zone at the node: without the ground around it the drought is not known, and never "no restriction".
-    assert await service.get_drought_safe(*place, cell) is None
+    # VigiEau has no zone at the node: without the ground around it the drought is not known, which is said, and never "no restriction".
+    unread = await service.get_drought_safe(*place, cell)
+    assert unread is not None and unread.status == "unavailable" and unread.restrictions_in_force is None
     with pytest.raises(CollectorUnavailableError):
         await service.get_drought_zones(lat=place[0], lon=place[1], cell=cell)
     asked = provider.count
