@@ -10,6 +10,7 @@ from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
@@ -87,6 +88,36 @@ async def test_the_days_are_the_days_of_the_answer_and_no_hours_when_the_instanc
     assert first["precipitation"] == 28.9 and first["precipitation_probability"] == 100 and first["wind_speed"] == 58.0
     with pytest.raises(HomeAssistantError):
         await forecasts(hass, "hourly")  # the instance gave no hour: the entity does not offer them
+
+
+@pytest.mark.parametrize(
+    ("now", "offset_s", "dates"),
+    [
+        ("2026-10-20T10:00:00+00:00", 7200, [f"2026-10-{day}" for day in range(20, 30)]),  # summer time ends on the 25th
+        ("2027-03-24T10:00:00+00:00", 3600, [f"2027-03-{day}" for day in range(24, 32)]),  # and starts on the 28th
+    ],
+)
+async def test_the_days_after_a_change_of_time_keep_their_date(
+    hass: HomeAssistant,
+    mock_instance: Callable[..., None],
+    mock_entry: MockConfigEntry,
+    no_stream: None,
+    freezer: FrozenDateTimeFactory,
+    now: str,
+    offset_s: int,
+    dates: list[str],
+) -> None:
+    """The answer gives today's offset only: a day after the change starts at midnight on the new clocks. At today's offset, Monday
+    26 October 2026 started at 23:00 on Sunday, and Home Assistant wrote "Sunday" twice."""
+    freezer.move_to(now)
+    await hass.config.async_set_time_zone("Europe/Paris")
+    point = recorded(POINT)
+    point["server_utc"], point["utc_offset_s"] = int(datetime.fromisoformat(now).timestamp()), offset_s
+    point["daily"] = [{**point["daily"][0], "date": day} for day in dates]
+    mock_instance(point=point)
+    await setup_entry(hass, mock_entry)
+    starts = [datetime.fromisoformat(day["datetime"]).astimezone(ZoneInfo("Europe/Paris")) for day in await forecasts(hass, "daily")]
+    assert [start.strftime("%Y-%m-%d %H:%M") for start in starts] == [f"{day} 00:00" for day in dates]
 
 
 async def test_a_day_has_its_direction_and_its_gust_when_the_instance_gives_them(
