@@ -21,7 +21,7 @@ from __future__ import annotations
 import math
 import os
 from collections.abc import Mapping
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional, Union
 
 import httpx
@@ -64,6 +64,9 @@ def open_meteo_air_quality_url(env: Optional[Mapping[str, str]] = None) -> str:
     return raw or DEFAULT_OPEN_METEO_AIR_QUALITY_URL
 
 
+MAX_DISCHARGE_M3S = 1_000_000.0  # ours: the greatest flood measured, on the Amazon, is about 370,000 m³/s
+
+
 def _flood_series(daily: Mapping[str, Any], name: str) -> Optional[list[Optional[float]]]:
     """The series ``name`` of a Flood answer, day by day, a ``null`` kept where it is (so that the first value stays the day's):
     ``None`` when the answer leaves it out. Raises ``ValueError`` when it is there and is not a list of numbers and nulls: a string, a
@@ -79,7 +82,7 @@ def _flood_series(daily: Mapping[str, Any], name: str) -> Optional[list[Optional
         if value is None:
             series.append(None)
         elif isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
-            series.append(float(value))
+            series.append(float(value) if -0.5 <= value <= MAX_DISCHARGE_M3S else None)  # a filler is a day without a value
         else:
             raise ValueError(f"Open-Meteo Flood response: {name} holds a value that is not a number")
     return series
@@ -251,6 +254,19 @@ class OpenMeteoFloodCollector(BaseCollector[Union[FloodRiskStatus, NullDischarge
         )
 
 
+# What no air can be, ours and wide (the worst dust storms measured are about 15,000 µg/m³): a filler (-9999) is not an excellent air.
+MAX_CONCENTRATION_UGM3 = 50_000.0
+MAX_AIR_QUALITY_INDEX = 5_000.0
+MAX_UV_INDEX = 50.0
+MAX_POLLEN_GRAINS_M3 = 100_000.0
+
+
+def _amount(value: Any, most: float) -> Optional[float]:
+    """An amount of 0 to ``most``, or ``None`` when it is missing or cannot be true; a rounding just under 0 is 0."""
+    number = optional_float(value)
+    return None if number is None or not -0.5 <= number <= most else max(0.0, number)
+
+
 # CAMS European Air Quality domain (Open-Meteo ``cams_europe``: 30 N..72 N, 25 W..45 E).
 # Outside this box Open-Meteo returns ``null`` for all six pollen variables.
 CAMS_EUROPE_LAT_MIN = 30.0
@@ -265,6 +281,18 @@ AIR_CURRENT_VARIABLES = "us_aqi,uv_index"
 AIR_HOURLY_VARIABLES = ("pm2_5", "pm10", "ozone", "nitrogen_dioxide", "dust", "european_aqi")
 AIR_HOURLY_FORECAST_DAYS = 4
 AIR_HOURLY_MAX_HOURS = 72
+
+
+def _utc_text(stamp: Optional[str], utc_offset_s: Any) -> Optional[str]:
+    """A time of an answer, written at ``utc_offset_s``, as UTC in the same form; ``None`` when it is not a time or has no offset."""
+    offset = optional_float(utc_offset_s)
+    if stamp is None or offset is None:
+        return None
+    try:
+        local = datetime.fromisoformat(stamp)
+    except ValueError:
+        return None
+    return (local - timedelta(seconds=offset)).strftime("%Y-%m-%dT%H:%M")
 
 
 def is_in_cams_europe(lat: float, lon: float) -> bool:
@@ -311,14 +339,17 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
     def request_params(lat: float, lon: float) -> dict[str, str]:
         """Build Open-Meteo Air Quality query parameters (pollen hourly series requested only inside CAMS Europe)."""
         hourly_vars = list(AIR_HOURLY_VARIABLES)
+        clocks: dict[str, str] = {}
         if is_in_cams_europe(lat, lon):
             hourly_vars.extend(POLLEN_API_VARIABLES.values())
+            clocks["timezone"] = "auto"  # the peaks of the pollens are those of the days of the place, not of the days of UTC
         return {
             "latitude": coord_str(lat),
             "longitude": coord_str(lon),
             "current": AIR_CURRENT_VARIABLES,
             "hourly": ",".join(hourly_vars),
             "forecast_days": str(AIR_HOURLY_FORECAST_DAYS),
+            **clocks,
         }
 
     async def fetch_air_quality(self, lat: float, lon: float) -> AirQualityStatus:
@@ -348,7 +379,8 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
         """Extract CAMS European pollen observations and up-to-4-day daily peaks.
 
         Returns ``None`` when the provider supplied no non-null pollen values (e.g. outside Europe
-        or when no pollen variables were requested). Never fabricates missing values.
+        or when no pollen variables were requested). Never fabricates missing values. A day is the date of the times of the answer
+        (local at the place, ``timezone=auto``); ``observed_time`` is brought back to UTC.
         """
         curr = payload.get("current") or {}
         hourly = payload.get("hourly") or {}
@@ -357,16 +389,14 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
 
         observed_raw = curr.get("time")
         observed_time = observed_raw.strip() if isinstance(observed_raw, str) and observed_raw.strip() else None
-        obs_idx: Optional[int] = None
-        if observed_time is not None and times:
-            try:
-                obs_idx = times.index(observed_time)
-            except ValueError:
-                obs_idx = None
+        obs_idx = OpenMeteoAirQualityCollector._observed_hour_index(curr, times)
+        last_index = {ts[:10]: i for i, ts in enumerate(times) if ts[11:13] == "23"}  # the days whose last hour is in the answer
+        last_known: dict[PollenSpecies, int] = {}
 
         current_fields: dict[str, Optional[float]] = {}
         current_by_species: dict[PollenSpecies, Optional[float]] = {}
         day_buckets: dict[str, dict[PollenSpecies, list[float]]] = {}
+        impossible: set[tuple[str, PollenSpecies]] = set()
 
         for species in POLLEN_SPECIES:
             api_var = POLLEN_API_VARIABLES[species]
@@ -376,7 +406,7 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
             cur_val = optional_float(curr.get(api_var))
             if cur_val is None and obs_idx is not None and obs_idx < len(series):
                 cur_val = optional_float(series[obs_idx])
-            if cur_val is not None and cur_val < 0.0:
+            if cur_val is not None and not 0.0 <= cur_val <= MAX_POLLEN_GRAINS_M3:
                 cur_val = None
             rounded_cur = None if cur_val is None else round(cur_val, 1)
             current_fields[f"{species}_grains_m3"] = rounded_cur
@@ -386,9 +416,15 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
                 if idx >= len(series) or len(ts) < 10:
                     continue
                 val = optional_float(series[idx])
-                if val is None or val < 0.0:
+                if val is None:
                     continue
+                last_known[species] = idx
                 day = ts[:10]
+                if not -0.5 <= val <= MAX_POLLEN_GRAINS_M3:
+                    impossible.add((day, species))  # the peak of the other hours would pass for that of the day
+                    continue
+                if val < 0.0:
+                    continue
                 day_buckets.setdefault(day, {}).setdefault(species, []).append(val)
 
         has_current = any(v is not None for v in current_fields.values())
@@ -398,7 +434,10 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
         for day, per_species in list(day_buckets.items())[:POLLEN_FORECAST_DAYS]:
             day_fields = {
                 f"{species}_max_grains_m3": (
-                    round(max(per_species[species]), 1) if per_species.get(species) else None
+                    # The forecast ends inside the last day: the peak of a few hours of a day is not the day's.
+                    round(max(per_species[species]), 1)
+                    if per_species.get(species) and (day, species) not in impossible and last_known[species] >= last_index.get(day, len(times))
+                    else None
                 )
                 for species in POLLEN_SPECIES
             }
@@ -424,7 +463,7 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
             derived.append("dominant_species")
 
         return PollenStatus(
-            observed_time=observed_time if current_obj is not None else None,
+            observed_time=_utc_text(observed_time, payload.get("utc_offset_seconds")) if current_obj is not None else None,
             current=current_obj,
             daily=daily_list,
             dominant_species=dominant_species,
@@ -434,14 +473,19 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
 
     @staticmethod
     def _observed_hour_index(curr: Mapping[str, Any], times: list[str]) -> Optional[int]:
-        """Index of ``curr['time']`` inside ``hourly['time']``, or ``None`` when absent / unmatched."""
+        """Index in ``hourly['time']`` of the hour ``curr['time']`` is in: the same time, or less than an hour before it (a time zone of
+        half hours may label the two apart); ``None`` when there is none."""
         observed_raw = curr.get("time")
         observed_time = observed_raw.strip() if isinstance(observed_raw, str) and observed_raw.strip() else None
-        if observed_time is None or not times:
+        if observed_time is None:
             return None
-        try:
+        if observed_time in times:
             return times.index(observed_time)
-        except ValueError:
+        try:
+            observed = datetime.fromisoformat(observed_time)
+            starts = [datetime.fromisoformat(t) for t in times]
+            return next((i for i, start in enumerate(starts) if start <= observed < start + timedelta(hours=1)), None)
+        except (ValueError, TypeError):  # not times, or some with a zone and some without
             return None
 
     @staticmethod
@@ -461,7 +505,9 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
         if not times:
             return None
 
-        offset = optional_float(payload.get("utc_offset_seconds")) or 0.0
+        offset = optional_float(payload.get("utc_offset_seconds"))
+        if offset is None:
+            return None  # local times without their offset: no hour can be placed
         start_idx = OpenMeteoAirQualityCollector._observed_hour_index(curr, times)
         if start_idx is None:
             start_idx = 0
@@ -474,8 +520,8 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
             return values[idx] if idx < len(values) else None
 
         def non_neg(value: Any) -> Optional[float]:
-            num = optional_float(value)
-            return None if num is None else round(max(0.0, num), 1)
+            num = _amount(value, MAX_CONCENTRATION_UGM3)
+            return None if num is None else round(num, 1)
 
         pm25_arr = col("pm2_5")
         pm10_arr = col("pm10")
@@ -505,8 +551,8 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
             ozone = non_neg(at(o3_arr, idx))
             no2 = non_neg(at(no2_arr, idx))
             dust = non_neg(at(dust_arr, idx))
-            eaqi_raw = optional_float(at(eaqi_arr, idx))
-            eaqi = None if eaqi_raw is None else max(0, int(round(eaqi_raw)))
+            eaqi_raw = _amount(at(eaqi_arr, idx), MAX_AIR_QUALITY_INDEX)
+            eaqi = None if eaqi_raw is None else int(round(eaqi_raw))
             if all(v is None for v in (pm2_5, pm10, ozone, no2, dust, eaqi)):
                 continue
             points.append(
@@ -539,28 +585,28 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
         if obs_idx is None and times and not curr.get("time"):
             obs_idx = 0
 
-        def current_or_hourly(key: str) -> Optional[float]:
-            val = optional_float(curr.get(key))
+        def current_or_hourly(key: str, most: float = MAX_CONCENTRATION_UGM3) -> Optional[float]:
+            val = _amount(curr.get(key), most)
             if val is not None:
                 return val
             if obs_idx is not None and isinstance(hourly, dict):
                 arr = hourly.get(key)
                 if isinstance(arr, list) and obs_idx < len(arr):
-                    return optional_float(arr[obs_idx])
+                    return _amount(arr[obs_idx], most)
             return None
 
-        eu_raw = current_or_hourly("european_aqi")
-        us_raw = optional_float(curr.get("us_aqi"))
+        eu_raw = current_or_hourly("european_aqi", MAX_AIR_QUALITY_INDEX)
+        us_raw = _amount(curr.get("us_aqi"), MAX_AIR_QUALITY_INDEX)
         pm2_5 = current_or_hourly("pm2_5")
         pm10 = current_or_hourly("pm10")
-        uv = optional_float(curr.get("uv_index"))
+        uv = _amount(curr.get("uv_index"), MAX_UV_INDEX)
         dust = current_or_hourly("dust")
         pollens = OpenMeteoAirQualityCollector.parse_pollens(payload)
         air_hourly = OpenMeteoAirQualityCollector.parse_hourly(payload)
         if all(v is None for v in (eu_raw, us_raw, pm2_5, pm10, dust)) and pollens is None and air_hourly is None:
             raise ValueError("Open-Meteo Air Quality response has no air quality value")
 
-        eu_aqi = None if eu_raw is None else max(0, int(round(eu_raw)))
+        eu_aqi = None if eu_raw is None else int(round(eu_raw))
         warning = bool(
             (dust is not None and dust >= 100.0)
             or (pm10 is not None and pm10 >= 120.0)
@@ -568,11 +614,11 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
         )
         return AirQualityStatus(
             european_aqi=eu_aqi,
-            us_aqi=None if us_raw is None else max(0, int(round(us_raw))),
-            pm2_5_ugm3=None if pm2_5 is None else round(max(0.0, pm2_5), 1),
-            pm10_ugm3=None if pm10 is None else round(max(0.0, pm10), 1),
-            uv_index=None if uv is None else round(max(0.0, uv), 1),
-            dust_ugm3=None if dust is None else round(max(0.0, dust), 1),
+            us_aqi=None if us_raw is None else int(round(us_raw)),
+            pm2_5_ugm3=None if pm2_5 is None else round(pm2_5, 1),
+            pm10_ugm3=None if pm10 is None else round(pm10, 1),
+            uv_index=None if uv is None else round(uv, 1),
+            dust_ugm3=None if dust is None else round(dust, 1),
             ash_or_dust_warning=warning,
             pollens=pollens,
             attribution=credit_text(*AIR_QUALITY),

@@ -38,7 +38,7 @@ from app.models.schemas import SeverityLevel
 from app.models.vigilance import VigilanceCountry, VigilancePhenomenon
 from app.services.vigilance import VigilanceService
 from tests.helpers import SimClock
-from tests.vigilance_upstream import Upstream, make_service
+from tests.vigilance_upstream import Upstream, make_service, renewed
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "knmi"
 FOG = "public_warnings_2026-11-29T234246359987Z.json"  # a yellow fog warning in force, over most of the country
@@ -466,6 +466,7 @@ async def test_meteoalarm_stands_in_when_knmi_gives_no_answer(upstream: Upstream
     sim_clock.advance(IN_THE_FOG - SimClock.EPOCH)
     platform = Platform()
     platform.fail = 503
+    upstream.feeds["netherlands"] = renewed("netherlands", IN_THE_FOG)
     answer = await knmi_service(upstream, platform).for_country("NL")
     assert [(c.source, c.status) for c in answer.coverage] == [("knmi", "unavailable"), ("meteoalarm", "ok")]
     assert "Used because the national service gave no answer" in (answer.coverage[1].note or "")
@@ -473,6 +474,7 @@ async def test_meteoalarm_stands_in_when_knmi_gives_no_answer(upstream: Upstream
 
 async def test_without_a_key_meteoalarm_answers_for_the_netherlands(upstream: Upstream, sim_clock: SimClock) -> None:
     sim_clock.advance(IN_THE_FOG - SimClock.EPOCH)
+    upstream.feeds["netherlands"] = renewed("netherlands", IN_THE_FOG)
     answer = await knmi_service(upstream, None).for_country("NL")
     assert [(c.source, c.status) for c in answer.coverage] == [("meteoalarm", "ok")]
     assert upstream.feed_requests == ["netherlands"]

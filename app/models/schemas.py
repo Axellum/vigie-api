@@ -290,6 +290,17 @@ class NightRain(BaseModel):
     heavy: bool = Field(description="A heavy rain is forecast in the night: 2.5 mm or more in one hour, or 10 mm or more in all (ADR 0128)")
 
 
+class TimedTemperature(BaseModel):
+    """A temperature and its hour: ``night_low`` and ``day_high`` of a day of ``/v1/point``."""
+
+    temp_c: float = Field(description="Temperature (deg C)")
+    time_utc: int = Field(description="Its hour (Unix time, UTC): the first one when several hours reach it")
+    whole: bool = Field(
+        description="Every hour of the night (of the day) is still to come. False once it has begun: this is then the lowest (the highest) "
+        "of what is left of it, which `tmin` and `tmax` may exceed"
+    )
+
+
 class DailyForecast(ZoneDailyForecast):
     """Daily forecast of ``/v1/point``: the zone's, with the wind of the day worked out from its hours (kept out of the compact
     snapshot, whose budget it would exceed and whose display does not read it)."""
@@ -315,10 +326,25 @@ class DailyForecast(ZoneDailyForecast):
         "after it; the key is left out when the night is unknown, never for a dry one",
     )
 
+    night_low: Optional[TimedTemperature] = Field(
+        default=None,
+        description="Lowest temperature of the night that ends in the morning of the day, from the sunset of the day before to one hour after "
+        "the sunrise, worked out by Vigie from `temp_hourly` (ADR 0142): one low a night, where `tmin` is that of the 24 hours of the date. "
+        "With `compact=false` only; the key is left out when the night is over or one of its hours is unknown",
+    )
+    day_high: Optional[TimedTemperature] = Field(
+        default=None,
+        description="Highest temperature of the day from its sunrise to its sunset, worked out as `night_low` (ADR 0142); the key is left out "
+        "when the day is over or one of its hours is unknown",
+    )
+
     @model_serializer(mode="wrap")
-    def _leave_out_an_unknown_night(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
+    def _leave_out_what_is_unknown(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
         """The answers that never tell the night (compact, ``/v1/points``) read as they always did."""
-        return _without_keys_when(handler(self), self.night_rain is None, "night_rain")
+        data = handler(self)
+        for key in ("night_rain", "night_low", "day_high"):
+            data = _without_keys_when(data, getattr(self, key) is None, key)
+        return data
 
 
 class HourlyWeatherPoint(BaseModel):
@@ -403,6 +429,28 @@ class HourlyWeatherPoint(BaseModel):
 
 # A plain ``set``, not a ``frozenset``: pydantic calls ``add`` and ``update`` on it (``HourlyWeatherPoint.model_post_init``).
 _ALL_HOUR_FIELDS: set[str] = set(HourlyWeatherPoint.model_fields)
+
+
+class ComparedWithYesterday(BaseModel):
+    """Today's warmest hour against yesterday's, 8:00 to 20:00 local time: ``compared_with_yesterday`` of ``/v1/point``."""
+
+    date: str = Field(description="The day compared with the one before it, at the place (YYYY-MM-DD)")
+    until_utc: int = Field(
+        description="20:00 of that day (UTC epoch seconds). From then on the day is over: a client no longer announces the difference by itself, on a "
+        "home page or in a notification; a page opened to look at the two days still shows it"
+    )
+    today_max_c: float = Field(description="Warmest hour of today, 8:00 to 20:00, as forecast now (deg C)")
+    yesterday_max_c: float = Field(
+        description="Warmest hour of yesterday, 8:00 to 20:00 (deg C): calculated by the same models at the same place, not measured by a station"
+    )
+    difference_c: float = Field(description="`today_max_c` minus `yesterday_max_c` (deg C); above 0, today is warmer")
+    notable: bool = Field(description="The difference is worth a mention: 3 deg C or more once written as a whole figure, so 2.5 either way (round the difference without its sign, ADR 0141)")
+    today_hours_c: list[Optional[float]] = Field(
+        description="Temperature at each hour of today, 0:00 to 23:00 local time (24 values, deg C), calculated then forecast; null when unknown"
+    )
+    yesterday_hours_c: list[Optional[float]] = Field(
+        description="Temperature at each hour of yesterday, 0:00 to 23:00 local time (24 values, deg C), calculated by the same models; null when unknown"
+    )
 
 
 class PressureHistoryPoint(BaseModel):
@@ -1266,6 +1314,12 @@ class PointResponse(BaseModel):
         description="Hourly mean sea-level pressure over the past 24 hours before the current hour (hPa), for barometer "
         "trend charts. Populated only when `compact=false` and the weather provider supplied past hourly pressure; null otherwise",
     )
+    compared_with_yesterday: Optional[ComparedWithYesterday] = Field(
+        default=None,
+        description="Today's warmest hour against yesterday's, 8:00 to 20:00 local time, worked out by Vigie from one answer of the source "
+        "of `hourly`, and the hours of both days (ADR 0141). With `compact=false` only; the key is left out when one of those hours is unknown "
+        "(overseas, where the model gives no past hour, and with MET Norway)",
+    )
     air_hourly: Optional[list[AirHourlyPoint]] = Field(
         default=None,
         description="Hourly air quality forecast at the position (up to 72 hours, starting at the current hour) from "
@@ -1328,8 +1382,8 @@ class PointResponse(BaseModel):
     drought: Optional[DroughtStatus] = Field(
         default=None,
         description="French drought restriction summary (VigiEau, Licence Ouverte 2.0) when the position lies within covered French "
-        "territories (`FR, GP, MQ, GF, RE, YT`); null outside French coverage or when VigiEau is unavailable. Informative only: never "
-        "part of `local_alert_level`",
+        "territories (`FR, GP, MQ, GF, RE, YT`); `status` is `unavailable` when VigiEau could not be read, and the block is null outside "
+        "French coverage. Informative only: never part of `local_alert_level`",
     )
     avalanche: Optional[AvalancheStatus] = Field(
         default=None,
@@ -1375,6 +1429,7 @@ class PointResponse(BaseModel):
         answer reads as it always did."""
         data = _without_keys_when(handler(self), self.hazards_sources_stale is None, "hazards_sources_stale")
         data = _without_keys_when(data, self.current_age_s is None, "current_age_s")
+        data = _without_keys_when(data, self.compared_with_yesterday is None, "compared_with_yesterday")
         return _without_keys_when(data, self.daily_age_s is None, "daily_age_s")
 
 

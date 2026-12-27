@@ -45,7 +45,7 @@ What Vigie works out (``derived`` in the answers), as for France where it can be
   border, an area across a border, is written once). A place the files of France already hold is left out.
 
 What is **not** in the files: whether a beach is monitored, open or clean, whether a ski area is open, its snow and its pistes, and
-a surf verdict. The code stays MIT; the files are databases made with OpenStreetMap, **ODbL 1.0**, with their own notices.
+a surf verdict. The code keeps its own licence; the files are databases made with OpenStreetMap, **ODbL 1.0**, with their own notices.
 """
 
 from __future__ import annotations

@@ -23,6 +23,7 @@ import re
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
 
+from app import SOURCE_CODE_URL
 from app.attribution import CREDITS
 from app.collectors.weather import rainviewer_enabled_from_env
 
@@ -365,8 +366,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
   <footer>
     <p><strong>Not an official warning service.</strong> GDACS alerts are automatic and do not replace official
     warnings. Alerts and weather come from public providers, can be late, incomplete or wrong, and must not be the
-    only thing a decision rests on. The code is MIT-licensed; the data belongs to each provider under its own terms
-    (<code>SOURCES.md</code>).</p>
+    only thing a decision rests on. The code is free software (AGPL-3.0-or-later): <a href="<!--SOURCE-->" rel="noopener">its source</a>. The data
+    belongs to each provider under its own terms (<code>SOURCES.md</code>).</p>
     <h2>Data credits</h2>
     <ul>
 <!--CREDITS-->
@@ -394,8 +395,9 @@ def credits_html(include_rainviewer: bool = True) -> str:
 
 
 def render_dashboard(include_rainviewer: bool = True) -> str:
-    """The dashboard page with the credits of the sources filled in."""
-    return DASHBOARD_HTML.replace("<!--CREDITS-->", credits_html(include_rainviewer))
+    """The dashboard page with the credits of the sources and the address of the source code filled in."""
+    page = DASHBOARD_HTML.replace("<!--SOURCE-->", SOURCE_CODE_URL)
+    return page.replace("<!--CREDITS-->", credits_html(include_rainviewer))
 
 
 @router.get("/dashboard", response_class=HTMLResponse)

@@ -173,6 +173,25 @@ def test_only_the_days_whose_24_hours_are_all_there_are_given_and_their_values_a
     assert day.date == first.date().isoformat()
 
 
+@pytest.mark.parametrize(("known", "total"), [(24, 120.0), (23, None), (4, None), (0, None)])
+def test_a_part_of_the_rain_of_a_day_is_not_its_total(known: int, total: Optional[float]) -> None:
+    start = local_midnight_hour()
+    steps = [hour(start + i, rain=5.0 if i < known else None) for i in range(24)]
+    (day,) = daily_forecasts(parse_gateway_overseas(payload(steps)))
+    assert day.rain_mm == total
+    assert (day.tmin, day.wind_max) == (28.0, 18.0)
+
+
+@pytest.mark.parametrize(("known", "strongest"), [(24, 18.0), (18, 18.0), (17, None), (1, None)])
+def test_the_maximum_wind_needs_most_of_the_day(known: int, strongest: Optional[float]) -> None:
+    start = local_midnight_hour()
+    steps = [hour(start + i) for i in range(24)]
+    for step in steps[known:]:
+        step["wind_kmh"] = None
+    (day,) = daily_forecasts(parse_gateway_overseas(payload(steps)))
+    assert day.wind_max == strongest
+
+
 def test_a_day_with_a_missing_hour_is_not_given() -> None:
     start = local_midnight_hour()
     steps = [hour(start + i) for i in range(24) if i != 9]
@@ -206,6 +225,18 @@ def test_the_bundle_takes_the_models_days_and_completes_them_with_the_public_one
     assert days[1].tmax == 32.0 and days[1].date > model_day.date and days[1].tmin == 24.0  # the next day is the public one
     assert credit_text("meteofrance_overseas") in bundle["attribution"] and credit_text("open_meteo") in bundle["attribution"]
     assert bundle["hourly_cloud_cover"]
+
+
+def test_the_public_total_stands_for_a_rain_the_model_knows_in_part() -> None:
+    start = local_midnight_hour()
+    raw = parse_gateway_overseas(payload([hour(start + i, rain=5.0 if i else None) for i in range(24)]))
+    public = public_daily()
+    public["daily_10d"] = [day.model_copy(update={"rain_mm": 111.0}) for day in public["daily_10d"]]
+    bundle = merge_overseas_bundle(raw, public, NOW + 3600 * start)
+    alone = merge_overseas_bundle(raw, None, NOW + 3600 * start)
+    assert bundle is not None and alone is not None
+    assert (bundle["daily_10d"][0].rain_mm, bundle["daily_10d"][0].tmax) == (111.0, 28.0)
+    assert alone["daily_10d"][0].rain_mm is None
 
 
 def test_in_the_afternoon_today_comes_from_the_public_days_when_the_model_no_longer_covers_it() -> None:

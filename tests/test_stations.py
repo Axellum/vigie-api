@@ -21,7 +21,8 @@ from app.collectors.meteofrance_obs import (
     parse_latest,
 )
 from app.main import aggregator, app
-from app.services import stations
+from app.models.stations import StationMeasure
+from app.services import stations, surf
 
 KEY = "mf-obs-test-token-1234567890=="
 NOW = datetime(2026, 11, 15, 11, 42, tzinfo=timezone.utc).timestamp()
@@ -209,6 +210,25 @@ def test_spot_station_route_and_wind_forecast_comparison(monkeypatch: pytest.Mon
     assert comp["model_wind_relative"] == "offshore" and comp["regime_match"] is True
     assert "comparison" in compared["derived"] and "Open-Meteo" in compared["attribution"]
     assert client.get("/v1/surf/spots/nowhere/station").status_code == 404
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("minutes", "speed", "gust"), [(-24, 14.0, 22.0), (0, 14.0, 22.0), (6, 14.0, 25.0), (30, 14.0, 25.0), (54, 16.0, 25.0)])
+async def test_the_gust_compared_is_that_of_the_hour_of_the_measure(minutes: int, speed: float, gust: float) -> None:
+    """Open-Meteo's gust at 13:00 is the strongest from 12:00 to 13:00 (ADR 0080): a measure of 12:06 is compared with it, not with the
+    one at 12:00, which ended before the measure. The wind is an instant: the nearest hour's."""
+    noon = int(datetime(2026, 11, 15, 12, 0, tzinfo=timezone.utc).timestamp())
+    wind = {
+        "times": [noon - 3600, noon, noon + 3600],
+        "wind_speed_10m": [12.0, 14.0, 16.0],
+        "wind_gusts_10m": [20.0, 22.0, 25.0],
+        "wind_direction_10m": [95, 90, 85],
+    }
+    surf_collector = AsyncMock()
+    surf_collector.fetch_wind.return_value = (wind, False)
+    measure = StationMeasure(measured_utc=noon + minutes * 60, measured_at="", age_minutes=0, wind_speed_kmh=18.0, wind_gust_kmh=28.8)
+    compared = await stations._compare_with_forecast(surf_collector, surf.find_spot(HOSSEGOR), measure)
+    assert (compared.model_wind_speed_kmh, compared.model_wind_gust_kmh) == (speed, gust)
 
 
 def test_health_lists_meteofrance_obs_as_disabled_without_key_and_provider_with_key(monkeypatch: pytest.MonkeyPatch) -> None:

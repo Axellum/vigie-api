@@ -13,6 +13,7 @@ from typing import Any, Literal, Optional
 
 import httpx
 
+from app import clock
 from app.attribution import SPACE_WEATHER, credit_text
 from app.collectors.base import BaseCollector, optional_float, parse_iso_utc
 from app.models.schemas import SpaceWeatherStatus
@@ -35,6 +36,11 @@ def kp_to_noaa_g_scale(kp: float) -> StormScale:
     return "G0"
 
 
+# A Kp is dated from the start of its interval of 3 hours and published at its end: the latest is 3 to 6 hours old. Over this, an
+# interval at least is missing, and the file says nothing of now.
+MAX_KP_AGE_S = 9 * 3600
+
+
 class NOAASWPCCollector(BaseCollector[SpaceWeatherStatus]):
     """Asynchronous collector of the NOAA SWPC planetary Kp index."""
 
@@ -55,7 +61,16 @@ class NOAASWPCCollector(BaseCollector[SpaceWeatherStatus]):
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> SpaceWeatherStatus:
         resp = await self._get(client, self.KP_URL)
         resp.raise_for_status()
-        return self.parse_kp_json(resp.json())
+        status = self.parse_kp_json(resp.json())
+        if status.measured_utc is not None and clock.wall() - status.measured_utc > MAX_KP_AGE_S:
+            return SpaceWeatherStatus()  # unknown, and an answer: a failure would be asked again at once, for the same file
+        return status
+
+    @staticmethod
+    def _kp(value: Any) -> Optional[float]:
+        """A Kp, or ``None`` for a missing one or a number out of 0 to 9: a gap written 99 or -1 is no storm, nor a calm."""
+        number = optional_float(value)
+        return None if number is None or not 0.0 <= number <= 9.0 else number
 
     @staticmethod
     def _kp_of_row(row: Any, kp_column: Optional[int]) -> Optional[float]:
@@ -63,10 +78,10 @@ class NOAASWPCCollector(BaseCollector[SpaceWeatherStatus]):
         if isinstance(row, dict):
             for key in ("Kp", "kp", "kp_index"):
                 if key in row:
-                    return optional_float(row[key])
+                    return NOAASWPCCollector._kp(row[key])
             return None
         if isinstance(row, list) and kp_column is not None and len(row) > kp_column:
-            return optional_float(row[kp_column])
+            return NOAASWPCCollector._kp(row[kp_column])
         return None
 
     @staticmethod
@@ -98,7 +113,7 @@ class NOAASWPCCollector(BaseCollector[SpaceWeatherStatus]):
         if kp_val is None:
             raise ValueError("NOAA SWPC Kp payload has no readable Kp value")
 
-        kp_val = round(min(9.0, max(0.0, kp_val)), 1)
+        kp_val = round(kp_val, 1)
         return SpaceWeatherStatus(
             solar_kp=kp_val,
             solar_storm_level=kp_to_noaa_g_scale(kp_val),

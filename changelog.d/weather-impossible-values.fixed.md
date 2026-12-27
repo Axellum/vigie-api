@@ -1,0 +1,1 @@
+- A weather value that cannot be true (a filler such as -9999, a code that is no code) is unknown: it was served as it came, or as "no wind, no rain, clear sky". An answer of Open-Meteo or MET Norway that names another unit is refused, and the next source is asked.

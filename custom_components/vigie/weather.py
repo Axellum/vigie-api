@@ -6,7 +6,7 @@ Outre-mer), elsewhere Open-Meteo, said by the credit (``attribution``). A value 
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 
 from homeassistant.components.weather import Forecast, WeatherEntity, WeatherEntityFeature
@@ -14,6 +14,7 @@ from homeassistant.const import UnitOfPrecipitationDepth, UnitOfPressure, UnitOf
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
 from .coordinator import VigieConfigEntry
 from .entity import device_info
@@ -121,22 +122,19 @@ class VigieWeather(CoordinatorEntity[VigieWeatherCoordinator], WeatherEntity):
     def uv_index(self) -> float | None:
         return _number(self._current.get("uv_index"))
 
-    def _place_zone(self) -> timezone:
-        offset = self._point.get("utc_offset_s")
-        return timezone(timedelta(seconds=offset)) if isinstance(offset, int) and not isinstance(offset, bool) else timezone.utc
-
     async def async_forecast_daily(self) -> list[Forecast] | None:
-        """The days of the answer: their date is the place's own (midnight, at its UTC offset)."""
+        """The days of the answer, each at midnight on Home Assistant's clocks: it names a day on them, so another midnight (the one of
+        a place further east, or at an offset a change of time has ended) gives the day the name of the one before."""
         days = self._point.get("daily")
         if not isinstance(days, list):
             return None
-        zone = self._place_zone()
+        home = dt_util.get_default_time_zone()
         forecasts: list[Forecast] = []
         for day in days:
             if not isinstance(day, dict) or not isinstance(day.get("date"), str):
                 continue
             try:
-                when = datetime.combine(date.fromisoformat(day["date"]), datetime.min.time(), tzinfo=zone)
+                when = datetime.combine(date.fromisoformat(day["date"]), datetime.min.time(), tzinfo=home)
             except ValueError:
                 continue
             forecasts.append(

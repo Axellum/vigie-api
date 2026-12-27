@@ -1,7 +1,7 @@
 # Notice: the Roboto font of the card demo
 
 These three files are the **Roboto** font, served with the online demo of the card so that it is drawn in the font Home
-Assistant draws its cards in. They are **not** under the MIT licence of this repository: they stay under the licence of the font,
+Assistant draws its cards in. They are **not** under the licence of this repository: they stay under the licence of the font,
 the **Apache License 2.0**, whose text is [`LICENSE`](LICENSE) beside them.
 
 | | |

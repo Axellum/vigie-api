@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from typing import Any, Optional
 
 from app.collectors.base import BaseCollector
-from app.collectors.meteofrance_obs import LatestStations
+from app.collectors.meteofrance_obs import MAX_AIR_C, MAX_PRESSURE_HPA, MAX_WIND_KMH, MIN_AIR_C, LatestStations
 
 # A network publishes every 10 minutes: one read a publication.
 TEN_MINUTES_S = 600
@@ -43,14 +43,24 @@ class StationNetwork:
     licence: str
 
 
+def temperature(celsius: Optional[float]) -> Optional[float]:
+    """An air temperature (°C, to 0.1), or ``None`` for a missing one or one no station can measure."""
+    return None if celsius is None or not MIN_AIR_C <= celsius <= MAX_AIR_C else round(celsius, 1)
+
+
+def pressure(hpa: Optional[float]) -> Optional[float]:
+    """A pressure at sea level (hPa, to 0.1), or ``None`` for a missing one or one no station can measure."""
+    return None if hpa is None or not 800.0 < hpa <= MAX_PRESSURE_HPA else round(hpa, 1)
+
+
 def station_id(country: str, native: str) -> str:
     """The id of a station of another country's network: the country, then the service's own code (``CH-ABO``)."""
     return f"{country}-{native.strip()}"
 
 
 def kmh(value: Optional[float], factor: float = 1.0) -> Optional[float]:
-    """A speed in km/h (``value * factor``, rounded to 0.1), or ``None`` for a missing or negative one."""
-    if value is None or value < 0:
+    """A speed in km/h (``value * factor``, rounded to 0.1), or ``None`` for a missing one, a negative one or one over ``MAX_WIND_KMH``."""
+    if value is None or not 0 <= value * factor <= MAX_WIND_KMH:
         return None
     return round(value * factor, 1)
 

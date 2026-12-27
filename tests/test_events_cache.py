@@ -61,6 +61,7 @@ def upstream(world: World, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch)
             collector.consecutive_failures = 0
             collector.circuit_state = CircuitState.CLOSED
             collector.opened_at_monotonic = None
+        aggregator.meteoalarm._failing.clear()
 
     reset()
 
@@ -189,20 +190,39 @@ def test_a_warning_that_ends_leaves_the_answer_when_it_ends_not_when_the_feeds_e
 def test_a_failed_read_that_is_tried_again_is_not_kept(
     world: World, upstream: Upstream, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """One feed fails while the others answer (they close the circuit they share): every call tries it again, as without the cache."""
+    """One feed fails while the others answer (they close the circuit they share): a call tries it again, as without the cache."""
     settle(world)
     worked = spy_world_reads(world, monkeypatch)
     upstream.failing.add("CH")
     sim_clock.advance(FEED_TTL_S + 1)
-    for _ in range(3):
+    before = upstream.asked["CH"]
+    for _ in range(2):
         world_view(world)
-    assert len(worked) == 3 and upstream.asked["CH"] >= 3
+    assert len(worked) == 2 and upstream.asked["CH"] == before + 2
     assert world.aggregator.meteoalarm.circuit_state == CircuitState.CLOSED
-    assert world.aggregator.events_answers.not_kept_by["failed or stale read: meteoalarm_atom"] == 3  # said in /v1/health
+    assert world.aggregator.events_answers.not_kept_by["failed or stale read: meteoalarm_atom"] == 2  # said in /v1/health
     upstream.failing.clear()
     sim_clock.advance(1)
     recovered = world_view(world)  # the source is back: its warnings are in the very next answer
-    assert len(worked) == 4 and json.loads(recovered)["events"]
+    assert len(worked) == 3 and json.loads(recovered)["events"]
+
+
+def test_a_feed_that_failed_three_times_is_kept_a_minute_then_read_again(
+    world: World, upstream: Upstream, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The others answer, and the one that is down is left alone for a minute: so is the answer made without it."""
+    settle(world)
+    worked = spy_world_reads(world, monkeypatch)
+    upstream.failing.add("CH")
+    sim_clock.advance(FEED_TTL_S + 1)
+    before = upstream.asked["CH"]
+    for _ in range(6):
+        world_view(world)
+    assert len(worked) == 3 and upstream.asked["CH"] == before + 3
+    upstream.failing.clear()
+    sim_clock.advance(61)
+    world_view(world)
+    assert len(worked) == 4 and upstream.asked["CH"] == before + 4
 
 
 def test_an_open_circuit_is_kept_for_what_it_lasts(
