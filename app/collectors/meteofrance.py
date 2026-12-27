@@ -9,7 +9,8 @@ Why two endpoints and what they hold:
 - ``/cartevigilance/encours`` gives the vigilance colour (``1`` green, ``2`` yellow, ``3`` orange, ``4`` red) per department
   (``01`` to ``95``, ``2A``, ``2B``) and per coastal strip (``<dep>10``, e.g. ``6410`` for ``Pyrénées-Atlantiques``, where
   phenomenon ``9`` ``Vagues-submersion`` is published), for today (``J``) and tomorrow (``J1``), with the sub-daily time slots
-  (``timelaps_items``) of each phenomenon.
+  (``timelaps_items``) of each phenomenon. A phenomenon gives one warning per stretch of hours in one colour
+  (``_stretches``).
 - ``/textesvigilance/encours`` gives the follow-up bulletins written by Météo-France's forecasters (``text_bloc_items``), untouched.
   If the text endpoint fails while the map answers, the warnings are still served with their time slots.
 
@@ -29,7 +30,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any, NamedTuple, Optional
 
 import httpx
 
@@ -317,6 +318,57 @@ def _unread_departments(told_by_period: list[set[str]]) -> tuple[str, ...]:
     )
 
 
+class _Slot(NamedTuple):
+    colour: int
+    begin_utc: Optional[int]
+    end_utc: Optional[int]
+    text: Optional[str]
+
+
+class _Stretch(NamedTuple):
+    colour: int
+    onset_utc: Optional[int]
+    expires_utc: Optional[int]
+    slots: tuple[str, ...]
+    """Every slot of the phenomenon, whatever the stretch: who reads them (the Home Assistant integration) reads the whole day in one warning."""
+    suffix: str
+    """What its id has after the one of the phenomenon: nothing for the first stretch of the strongest colour."""
+
+
+def _stretches(slots: list[_Slot]) -> list[_Stretch]:
+    """The hours of each colour of a phenomenon: an orange of tomorrow does not start with the yellow of today, and a green night between
+    two yellow days is not yellow. A yellow that an orange interrupts is one stretch: the stronger one is in force meanwhile."""
+    found: list[_Stretch] = []
+    ordered = sorted(slots, key=lambda slot: (slot.begin_utc or 0, slot.end_utc or 0))
+    strongest = max((slot.colour for slot in slots), default=0)
+    texts = tuple(dict.fromkeys(slot.text for slot in slots if slot.text is not None))
+    for colour in sorted({slot.colour for slot in slots}, reverse=True):
+        runs: list[list[_Slot]] = []
+        until = 0.0
+        for slot in ordered:
+            if slot.colour < colour:
+                continue
+            if not runs or (slot.begin_utc or 0) > until:
+                runs.append([])
+            runs[-1].append(slot)
+            until = max(until, float("inf") if slot.end_utc is None else slot.end_utc)
+        own = [[slot for slot in run if slot.colour == colour] for run in runs]
+        for rank, run in enumerate((run for run in own if run), start=1):
+            begins = [slot.begin_utc for slot in run if slot.begin_utc is not None]
+            ends = [slot.end_utc for slot in run if slot.end_utc is not None]
+            name = COLORS[colour][1].value.lower() + (f"-{rank}" if rank > 1 else "")
+            found.append(
+                _Stretch(
+                    colour,
+                    min(begins, default=None),
+                    max(ends, default=None),
+                    texts,
+                    "" if colour == strongest and rank == 1 else f":{name}",
+                )
+            )
+    return found
+
+
 def parse_vigilance(map_payload: Any, texts_payload: Any = None, now_utc: Optional[float] = None) -> MeteoFranceVigilanceStatus:
     """Parse ``/cartevigilance/encours`` (and optional ``/textesvigilance/encours``) into ``MeteoFranceVigilanceStatus``.
 
@@ -336,8 +388,7 @@ def parse_vigilance(map_payload: Any, texts_payload: Any = None, now_utc: Option
     attribution = f"{base_credit}. Last update: {update_raw}" if update_raw else base_credit
     texts_by_domain = _extract_department_texts(texts_payload)
 
-    # Aggregate across periods (J and J1) by (dep_code, phenomenon_id).
-    aggregated: dict[tuple[str, str], dict[str, Any]] = {}
+    slots_of: dict[tuple[str, str], list[_Slot]] = {}  # across periods (J and J1), by (dep_code, phenomenon_id)
     told_by_period: list[set[str]] = []
     for period in periods:
         if not isinstance(period, Mapping):
@@ -363,9 +414,7 @@ def parse_vigilance(map_payload: Any, texts_payload: Any = None, now_utc: Option
                 color_id = _color_id(item.get("phenomenon_max_color_id"))
                 if color_id not in COLORS:
                     continue
-                slot_starts: list[int] = []
-                slot_ends: list[int] = []
-                slot_strings: list[str] = []
+                slots: list[_Slot] = []
                 for slot in item.get("timelaps_items") or []:
                     if not isinstance(slot, Mapping):
                         continue
@@ -376,53 +425,39 @@ def parse_vigilance(map_payload: Any, texts_payload: Any = None, now_utc: Option
                     e_raw = str(slot.get("end_time") or "").strip()
                     b_utc = _iso_to_utc(b_raw)
                     e_utc = _iso_to_utc(e_raw)
-                    if b_utc is not None:
-                        slot_starts.append(b_utc)
-                    if e_utc is not None:
-                        slot_ends.append(e_utc)
-                    if b_raw and e_raw:
-                        slot_strings.append(f"{b_raw}/{e_raw}:{COLORS[slot_color][0]}")
-                onset = min(slot_starts) if slot_starts else p_begin
-                expires = max(slot_ends) if slot_ends else p_end
-                key = (dep_code, phen_id)
-                current = aggregated.get(key)
-                if current is None:
-                    aggregated[key] = {
-                        "color_id": color_id,
-                        "onset_utc": onset,
-                        "expires_utc": expires,
-                        "slots": slot_strings,
-                    }
-                else:
-                    current["color_id"] = max(current["color_id"], color_id)
-                    if onset is not None:
-                        current["onset_utc"] = onset if current["onset_utc"] is None else min(current["onset_utc"], onset)
-                    if expires is not None:
-                        current["expires_utc"] = (
-                            expires if current["expires_utc"] is None else max(current["expires_utc"], expires)
+                    slots.append(
+                        _Slot(
+                            slot_color,
+                            p_begin if b_utc is None else b_utc,
+                            p_end if e_utc is None else e_utc,
+                            f"{b_raw}/{e_raw}:{COLORS[slot_color][0]}" if b_raw and e_raw else None,
                         )
-                    for s in slot_strings:
-                        if s not in current["slots"]:
-                            current["slots"].append(s)
+                    )
+                if color_id > max((slot.colour for slot in slots), default=0):
+                    slots.append(_Slot(color_id, p_begin, p_end, None))  # no slot tells when: the whole period
+                slots_of.setdefault((dep_code, phen_id), []).extend(slots)
+    stretches = [
+        (dep_code, phen_id, stretch) for (dep_code, phen_id), slots in slots_of.items() for stretch in _stretches(slots)
+    ]
 
     unread = _unread_departments(told_by_period) if told_by_period else tuple(nuts3 for nuts3, _ in DEPARTMENTS.values())
-    if len(unread) == len(DEPARTMENTS) and not aggregated:
+    if len(unread) == len(DEPARTMENTS) and not stretches:
         raise ValueError("Météo-France DPVigilance map tells the colour of no department for a period still to come")
 
     vigilances: list[Vigilance] = []
-    for (dep_code, phen_id), info in sorted(
-        aggregated.items(), key=lambda entry: (-entry[1]["color_id"], entry[0][0], entry[0][1])
+    for dep_code, phen_id, stretch in sorted(
+        stretches, key=lambda entry: (-entry[2].colour, entry[0], entry[1], entry[2].onset_utc or 0)
     ):
         nuts3, dep_name = DEPARTMENTS[dep_code]
-        color_label, level = COLORS[info["color_id"]]
+        color_label, level = COLORS[stretch.colour]
         phen_label, phenomenon = PHENOMENA.get(phen_id, (f"Phénomène {phen_id}", VigilancePhenomenon.OTHER))
         event_text = f"Vigilance {color_label.lower()} {phen_label.lower()}"
         parameters: list[VigilanceParameter] = [
             VigilanceParameter(name="phenomenon_id", value=phen_id),
-            VigilanceParameter(name="color_id", value=str(info["color_id"])),
+            VigilanceParameter(name="color_id", value=str(stretch.colour)),
         ]
-        if info["slots"]:
-            parameters.append(VigilanceParameter(name="timelaps", value=", ".join(info["slots"])))
+        if stretch.slots:
+            parameters.append(VigilanceParameter(name="timelaps", value=", ".join(stretch.slots)))
         dept_text = texts_by_domain.get(dep_code)
         headline = dept_text[0] if dept_text and dept_text[0] else f"{dep_name} ({dep_code}) : {event_text}"
         description = dept_text[1] if dept_text else None
@@ -436,6 +471,7 @@ def parse_vigilance(map_payload: Any, texts_payload: Any = None, now_utc: Option
             parameters=parameters,
         )
         stamp = update_raw or str(updated_utc or "current")
+        stamp += stretch.suffix
         vigilances.append(
             Vigilance(
                 id=f"meteofrance:{dep_code}:{phen_id}:{stamp}",
@@ -445,8 +481,8 @@ def parse_vigilance(map_payload: Any, texts_payload: Any = None, now_utc: Option
                 identifier=f"MF-VIGILANCE-{dep_code}-{phen_id}-{stamp}",
                 sent_utc=updated_utc,
                 effective_utc=updated_utc,
-                onset_utc=info["onset_utc"],
-                expires_utc=info["expires_utc"],
+                onset_utc=stretch.onset_utc,
+                expires_utc=stretch.expires_utc,
                 message_type="Alert",
                 status=VigilanceStatus.NEW,
                 level=level,
