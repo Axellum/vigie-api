@@ -95,7 +95,7 @@ HOUR_FIELDS = (
     "weather_code",
     "is_day",
 )
-DAY_FIELDS = ("date", "code", "tmin", "tmax", "rain_mm", "rain_probability_pct", "wind_max")
+DAY_FIELDS = ("date", "code", "tmin", "tmax", "rain_mm", "rain_probability_pct", "wind_max", "night_low", "day_high")
 NOWCAST_FIELDS = ("interval_minutes", "start_utc", "horizon_minutes", "mm_per_step", "rate_5m_mm_h")
 # What the card draws of a row of the summary, under the names of ``current`` (``wind_dir_deg`` of the API is the card's ``wind_deg``).
 SUMMARY_FIELDS = (

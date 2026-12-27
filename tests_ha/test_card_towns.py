@@ -130,7 +130,8 @@ def test_what_a_town_shows_at_each_moment() -> None:
         assert (read["temp"], read["low"], read["rain"]) == (days[date]["tmax"], days[date]["tmin"], days[date]["rain_mm"])
     assert out["far"] is None  # past the days of the forecast
     night = {"temp_c": 3.5, "time_utc": NOW, "whole": True}
-    told = {**w, "daily": [{**d, "night_low": night, "day_high": {**night, "temp_c": 8.5}} for d in w["daily"]]}
+    place = next(p for p in POINTS["places"] if town_weather(p) == w)  # through what the integration keeps of the answer
+    told = town_weather({**place, "daily": [{**d, "night_low": night, "day_high": {**night, "temp_c": 8.5}} for d in place["daily"]]})
     read = run("return townReadAt(i.w, { kind: 'day', days: 2 }, Math.floor(Date.now() / 1000));", {"w": told})
     assert (read["temp"], read["low"]) == (8.5, 3.5)  # the low of the night and the high of the daylight, when given
     # the rain of 3 hours from the moment, the gust from 45 km/h, else the mean wind from 30

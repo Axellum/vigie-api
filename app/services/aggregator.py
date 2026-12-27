@@ -3620,6 +3620,8 @@ class AggregatorService:
                     for t in sorted(medium_by_time)
                 ] or None
             credits.append(bundle.get("attribution"))
+            temp_hourly = temp_hourly_of(bundle, now_s)
+            daily = list(bundle.get("daily_10d") or [])[:days]
             out.append(
                 PointsPlace(
                     lat=round(lat, 4),
@@ -3631,10 +3633,11 @@ class AggregatorService:
                     rain_nowcast=nowcast if nowcast.mm_per_step is not None else None,
                     hourly=hourly_list,
                     medium_hourly=medium_hourly,
-                    daily=list(bundle.get("daily_10d") or [])[:days],
+                    # The low of the night and the high of the daylight, as /v1/point: a town of a map says those of its own page.
+                    daily=with_day_extremes(daily, lat, lon, bundle.get("utc_offset_s"), temp_hourly),
                     # The hour by hour temperature of /v1/point?compact=false&elevation= (``build_point_response``), for the curve
                     # of the days at a height; a place without an altitude never had it (its answer does not change).
-                    temp_hourly=temp_hourly_of(bundle, now_s) if height is not None else None,
+                    temp_hourly=temp_hourly if height is not None else None,
                     elevation_m=height,
                 )
             )

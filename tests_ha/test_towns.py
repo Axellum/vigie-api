@@ -53,7 +53,8 @@ def test_a_town_keeps_what_the_card_draws() -> None:
         "time_utc": 1795878000, "temp_c": 14.3, "precipitation_mm": 0.0, "precipitation_probability_pct": None, "wind_kmh": 1.8,
         "wind_gust_kmh": 4.3, "wind_deg": 259, "cloud_cover_pct": 67, "weather_code": 2, "is_day": True,
     }
-    assert town["daily"][0] == {"date": "2026-11-28", "code": 3, "tmin": 6.8, "tmax": 15.5, "rain_mm": 0.0, "rain_probability_pct": 0, "wind_max": 15.4}
+    assert town["daily"][0] == {"date": "2026-11-28", "code": 3, "tmin": 6.8, "tmax": 15.5, "rain_mm": 0.0, "rain_probability_pct": 0, "wind_max": 15.4,
+                                 "night_low": None, "day_high": None}  # an answer from before the two
     assert town_weather({**POINTS["places"][0], "current": None, "hourly": [], "daily": []}) is None
     # Hours into an outage the API has no "now" any more, but still the days to come: they stay.
     without_now = town_weather({**POINTS["places"][0], "current": None})
