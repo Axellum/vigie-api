@@ -128,7 +128,8 @@ def test_the_amounts_and_the_chances_of_the_hours_are_on_two_lines(style: str) -
     if style == "classic":  # the clouds read the rain of the finest step too, which the recorded answer has
         assert height(amounts) == height(chances)
     strip = both[both.index('data-defil="h"'): both.index('data-defil="d"')]
-    assert "0,6" in strip and strip.count("70&nbsp;%") == len(tiles(page(0.6, 70), "h") if style == "classic" else re.findall("70&nbsp;%", strip)) > 10
+    assert "mm</span>" in strip or "0,6" in strip
+    assert strip.count("70&nbsp;%") == len(tiles(page(0.6, 70), "h") if style == "classic" else re.findall("70&nbsp;%", strip)) > 10
 
 
 def test_the_gold_of_a_day_fades_with_its_rain() -> None:

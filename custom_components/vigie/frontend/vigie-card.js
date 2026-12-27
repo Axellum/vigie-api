@@ -4185,9 +4185,10 @@ function gauges(c, row, width = 0) {
     g.push(one('wind', compass(P, sz(28), cur.wind_deg, cur.wind_kmh), `${c.spd(cur.wind_kmh)}<small> ${c.t('kmh')}</small>`, [dir, gust].filter(Boolean).join(' · '), windTone(P, cur.wind_kmh)));
   }
   if (num(cur.pressure_hpa)) {
-    // Its trend in words, never a weather: "fair" stood beside "overcast" and rain at 1033 hPa (three reviews of 2026-12-27).
+    // Its trend in words, never a weather: "fair" stood beside "overcast" and rain at 1033 hPa (three reviews of 2026-12-27). The word takes the
+    // place of the arrow, as in the app and on the website.
     const n = notch(BARO_FROM, cur.pressure_hpa), tr = pressureTrend(c);
-    g.push(one('pressure', baroDial(P, sz(30), cur.pressure_hpa), `${c.fmt(cur.pressure_hpa)}${tr ? `&nbsp;${tr}` : ''}`, c.t('baro_trend')[tr] || 'hPa', P[BARO_TONE[n]]));
+    g.push(one('pressure', baroDial(P, sz(30), cur.pressure_hpa), c.fmt(cur.pressure_hpa), c.t('baro_trend')[tr] || 'hPa', P[BARO_TONE[n]]));
   }
   if (num(cur.humidity_pct)) {
     const n = notch(HUM_FROM, cur.humidity_pct), col = P[HUM_TONE[n]];
