@@ -2474,15 +2474,23 @@ class AggregatorService:
         (``CELL_PART_MAX_NODES`` at most, each asked alone), the first VigiEau places in a zone. An answer without a zone
         is never taken: VigiEau says the same of a point outside France, so it would turn "not known" into "no restriction". None when
         no node is in a zone; a request that fails raises, as for a position, and with ``old_none_is_a_failure`` so does one whose old
-        answer without a zone is served in its place (the ground of a cell of the coast: asked with ``spare``, so that it never uses up the
+        answer without a zone is served in its place, once no other node is found in a zone (the ground of a cell of the coast: asked with ``spare``, so that it never uses up the
         budget the other places need). ``asked`` is a node whose answer is known already: it is left out."""
         parts = [part for part in self.drought_cell_nodes(lat, lon, cell) if (part.lat, part.lon) != asked]
+        not_read = False
         for part in parts[:CELL_PART_MAX_NODES]:
-            fetched = await self.vigieau.fetch_point(part.lat, part.lon, with_commune=False, spare=old_none_is_a_failure)
+            try:
+                fetched = await self.vigieau.fetch_point(part.lat, part.lon, with_commune=False, spare=old_none_is_a_failure)
+            except CollectorUnavailableError:
+                if not old_none_is_a_failure:
+                    raise
+                not_read = True  # a zone may be held for the next node
+                continue
             if fetched.value.zones:
                 return part, fetched
-            if fetched.stale and old_none_is_a_failure:
-                raise CollectorUnavailableError("VigiEau did not answer for a part of the cell")
+            not_read = not_read or (fetched.stale and old_none_is_a_failure)
+        if not_read:
+            raise CollectorUnavailableError("VigiEau did not answer for a part of the cell")
         return None
 
     async def get_short_term_safe(self, lat: float, lon: float) -> Optional[ShortTerm]:

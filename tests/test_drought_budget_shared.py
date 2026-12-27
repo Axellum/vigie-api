@@ -14,6 +14,7 @@ import pytest
 from app.callers import caller_of, reading_for
 from app.collectors.base import CollectorUnavailableError
 from app.collectors.budget import QUOTAS
+from app.collectors.grid import coord_str
 from app.collectors.vigieau import VigiEauCollector
 from app.services.aggregator import AggregatorService
 from tests.helpers import Provider, SimClock, make_service
@@ -125,3 +126,39 @@ async def test_the_last_answer_of_a_coast_read_whole_is_told_with_its_age_when_v
     sim_clock.advance(24 * 3600)
     late = await service.get_drought_safe(*CANCALE, CELL)
     assert late is not None and late.status == "unavailable"
+
+
+@pytest.mark.parametrize("failing", [False, True])  # past half the budget, or VigiEau down
+@pytest.mark.parametrize("place", [DINARD, CANCALE])
+async def test_a_zone_held_at_the_third_node_is_told_when_the_first_ones_cannot_be_read(
+    tmp_path: Path, sim_clock: SimClock, place: tuple[float, float], failing: bool
+) -> None:
+    """A node in no zone is kept five minutes, a zone an hour: the first two are old when the third still holds its zone."""
+    down = False
+    offline = make_service(tmp_path / "nodes.db")
+    third = [n for n in offline.drought_cell_nodes(*place, CELL) if (n.lat, n.lon) != place][2]
+    zone_at = (coord_str(third.lat), coord_str(third.lon))
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        params = request.url.params
+        if down:
+            return httpx.Response(500)
+        if (params["lat"], params["lon"]) == zone_at:
+            return _json("zones_v2_halluin_node_with_zone.json")
+        return _json("zones_v2_lyon_latlon_commune.json" if "commune" in params else "zones_v2_lyon_latlon.json")
+
+    provider = Provider(answer=answer)
+    service = _service(tmp_path / "third.db", provider)
+    first = await service.get_drought_safe(*place, CELL)
+    assert first is not None and first.max_level == "vigilance" and first.cell_part == third
+    if failing:
+        down = True
+    else:
+        _use(service, sim_clock, 0.5)
+    for minutes, old in ((6, False), (61, True)):
+        sim_clock.advance(minutes * 60 - (6 * 60 if old else 0))
+        if old and not failing:
+            _use(service, sim_clock, 0.5)  # the first half left the window of 15 minutes
+        held = await service.get_drought_safe(*place, CELL)
+        assert held is not None and held.max_level == "vigilance" and held.stale is old
+        assert held.fetched_age_s == (61 * 60 if old else None)
