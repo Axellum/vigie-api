@@ -1,7 +1,7 @@
 // The languages of the dashboard card translated from its English texts (custom_components/vigie/frontend/lang/): what they lack, what
 // is broken in them, and the digests the card asks their files by. docs/card-languages.md says how they work.
 //
-// A missing translation is never an error: the card says the English text. A lost {variable}, an empty text, a text held for approval,
+// A missing translation is an error in a language of OPEN_LANGS only: elsewhere the card says the English text. A lost {variable}, an empty text, a text held for approval,
 // a character past Latin-1 and a digest that is not the one of the file are.
 //
 //   node scripts/card_languages.mjs                  how many texts each language lacks, and the errors (exit 1)
@@ -83,11 +83,11 @@ export function coverage(words, texts) {
   return { total: asked.size, missing, unused: Object.keys(words).filter((k) => !known.has(k)) };
 }
 
-/** The languages there are: their code, their words and the digest of their file. */
 /** What an open language lacks: the card says everything in its own words there; a hidden one may lack some. */
 export const lacking = (lang, words, texts, open) =>
   open.includes(lang) ? coverage(words, texts).missing.map((t) => `${t.key}: open, and no words for ${JSON.stringify(t.en)}`) : [];
 
+/** The languages there are: their code, their words and the digest of their file. */
 export async function languages() {
   return Promise.all(readdirSync(LANG_FOLDER).filter((f) => f.endsWith('.js')).sort().map(async (file) => {
     const path = join(LANG_FOLDER, file), source = readFileSync(path);

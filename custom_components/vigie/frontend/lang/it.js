@@ -171,7 +171,7 @@ export default {
   'Flooding': 'Alluvione',
   'Floods': 'Piene e alluvioni',
   'Floods: none': 'Piene: nessuna',
-  'Floods: {level}': 'Piene: {level}',
+  'Floods: {level}': 'Piene: allerta {level}',
   'Flow above the {m} normal ({q}&nbsp;m³/s)': 'Portata sopra la media di {m} ({q}&nbsp;m³/s)',
   'Flow below the {m} normal ({q}&nbsp;m³/s)': 'Portata sotto la media di {m} ({q}&nbsp;m³/s)',
   'Flow near the {m} normal ({q}&nbsp;m³/s)': 'Portata vicina alla media di {m} ({q}&nbsp;m³/s)',

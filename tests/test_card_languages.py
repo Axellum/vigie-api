@@ -114,12 +114,8 @@ def test_a_file_that_cannot_be_read_leaves_the_card_in_english(file: str) -> Non
 
 
 def test_a_language_the_card_is_shown_in_lacks_nothing() -> None:
-    """A hidden language may lack texts, an open one is checked whole: opened with a text less, the check fails."""
-    said = node(f"""const fs = await import('node:fs');
-      const source = fs.readFileSync({json.dumps(str(CARD))}, 'utf8').replace('const OPEN_LANGS = [];', "const OPEN_LANGS = ['de'];");
-      const opened = m.openCard(source), texts = m.cardTexts(opened);
-      const {{ words }} = (await m.languages()).find((l) => l.lang === 'de');
-      const less = {{ ...words }};
-      delete less.Rain;
-      console.log(JSON.stringify([m.lacking('de', less, texts, opened.OPEN_LANGS).length, m.lacking('de', less, texts, []).length]));""")
-    assert said == [1, 0]
+    """A text missing is a fault in an open language only: a change of the English text waits for nobody."""
+    said = node("""const texts = [{ en: 'Rain', key: 'rain' }, { en: 'Wind', key: 'wind' }];
+      const lacks = (words, open) => m.lacking('de', words, texts, open).length;
+      console.log(JSON.stringify([lacks({ Wind: 'Wind' }, ['de']), lacks({ Wind: 'Wind' }, []), lacks({ Wind: 'Wind', Rain: 'Regen' }, ['de'])]));""")
+    assert said == [1, 0, 0]
