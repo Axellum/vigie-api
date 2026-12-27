@@ -80,7 +80,14 @@ def _levels(provider: Provider) -> list[httpx.Request]:
 
 def _gateway_of_paris() -> Provider:
     now, daily = _recorded("paris_gateway_now"), _recorded("paris_gateway_daily")
-    return Provider(answer=lambda request: httpx.Response(200, json=now if "current" in request.url.params else daily))
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if "current" not in request.url.params:
+            return httpx.Response(200, json=daily)
+        local = datetime.fromtimestamp(app_clock.wall() // 900 * 900 + now["utc_offset_seconds"], tz=timezone.utc)
+        return httpx.Response(200, json={**now, "current": {**now["current"], "time": local.strftime("%Y-%m-%dT%H:%M")}})
+
+    return Provider(answer=answer)
 
 
 def _iso(epoch: int) -> str:

@@ -29,6 +29,7 @@ from typing import Any, Optional
 from app import clock
 from app.attribution import credit_text, merge_credits
 from app.collectors.day_code import DAYTIME
+from app.collectors.dry_code import RAIN_CODES, code_of, told_dry
 from app.collectors.grid import coord_str
 from app.collectors.meteofrance_overseas import weather_code
 from app.collectors.rain_chance import CellReader, RainChance
@@ -51,7 +52,6 @@ _EPS = 0.005  # half of the last digit of a hundredth: 0.1 + 0.3 is 0.4
 _H = 3600
 _FROZEN_OR_THUNDER = frozenset({56, 57, 66, 67, 71, 73, 75, 77, 85, 86, 95, 96, 99})
 _SNOW_CODES = frozenset({71, 73, 75, 77, 85, 86})
-_RAIN_CODES = frozenset({51, 53, 55, 61, 63, 65, 80, 81, 82})
 
 
 def enabled(env: Optional[Mapping[str, str]] = None) -> bool:
@@ -176,7 +176,7 @@ def _code(before: int, mm: float, cloud_pct: Optional[int]) -> int:
     """The weather code of an hour whose rain was decided here: that of its rain, or of its clouds when the rain went."""
     if mm >= 0.1:
         return weather_code(mm, cloud_pct) or before
-    if before not in _RAIN_CODES:
+    if before not in RAIN_CODES:
         return before
     clouds = weather_code(0.0, cloud_pct)
     return 3 if clouds is None else clouds
@@ -243,6 +243,8 @@ def with_mean_rain(
             continue
         else:
             served, codes, clouds = forecast.of(SERVED_LATER, hours) or [None], forecast.codes_of(hours) or [None], forecast.clouds_of(hours)
+            at_end = forecast.clouds_of(range(start + _H, start + 25 * _H, _H))
+            codes = [code_of(code, mm, cloud) for code, mm, cloud in zip(codes, served, at_end, strict=False)]  # those before are already
         known_served, known_codes = [mm for mm in served if mm is not None], [code for code in codes if code is not None]
         if len(known_served) < 24 or len(known_codes) < 24:
             continue
@@ -260,7 +262,8 @@ def with_mean_rain(
         # hour would be counted twice, or lost, between a day that changed and its neighbour.
         rain = [round(mm, 2) for mm in rain]
         told.update(zip(hours, zip(rain, new_codes, strict=True), strict=True))
-        days[place] = day.model_copy(update={"rain_mm": round(sum(rain), 1), "code": max(new_codes[DAYTIME])})
+        again = day.model_copy(update={"rain_mm": round(sum(rain), 1), "code": max(new_codes[DAYTIME])})
+        days[place] = told_dry(again, new_codes[DAYTIME])
         changed = changed or days[place] != day or rain != known_served or any(t not in own for t in hours)
     if not changed:
         return bundle

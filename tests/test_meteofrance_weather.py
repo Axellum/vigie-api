@@ -9,6 +9,7 @@ the network.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
@@ -146,7 +147,8 @@ def test_the_uv_key_comes_from_the_environment_and_a_wrong_one_is_not_used() -> 
 # ---------------------------------------------------------------- the gateway
 
 
-async def test_the_gateway_is_asked_for_the_blend_of_the_models_without_the_fields_they_lack() -> None:
+async def test_the_gateway_is_asked_for_the_blend_of_the_models_without_the_fields_they_lack(day_of: Callable[[str], None]) -> None:
+    day_of("2026-11-18T06:50+00:00")
     gateway = gateway_provider()
     collector = MeteoFranceWeatherCollector("http://gateway.test/", http_client=gateway.client())
     await collector.fetch_point(*VANNES)
@@ -159,7 +161,8 @@ async def test_the_gateway_is_asked_for_the_blend_of_the_models_without_the_fiel
     assert "uv_index" not in variables and "probability" not in variables  # the models have neither: not asked for
 
 
-async def test_a_point_is_read_once_per_cell_and_the_incomplete_days_are_left_out() -> None:
+async def test_a_point_is_read_once_per_cell_and_the_incomplete_days_are_left_out(day_of: Callable[[str], None]) -> None:
+    day_of("2026-11-18T06:50+00:00")
     gateway = gateway_provider()
     collector = MeteoFranceWeatherCollector("http://gateway.test", http_client=gateway.client())
     first = await collector.fetch_point(*VANNES)
@@ -187,7 +190,8 @@ async def test_an_answer_without_a_current_temperature_or_a_complete_day_is_refu
             await collector.fetch_point(*VANNES)
 
 
-async def test_an_answer_from_the_gateways_expired_cache_is_not_shown_as_current() -> None:
+async def test_an_answer_from_the_gateways_expired_cache_is_not_shown_as_current(day_of: Callable[[str], None]) -> None:
+    day_of("2026-11-18T06:50+00:00")
     stale = Provider(answer=lambda request: httpx.Response(200, json=gateway_now(), headers={"X-Cache-Status": "stale", "X-Cache-Age": "7200"}))
     collector = MeteoFranceWeatherCollector("http://gateway.test", http_client=stale.client())
     with pytest.raises(CollectorUnavailableError, match="expired cache"):

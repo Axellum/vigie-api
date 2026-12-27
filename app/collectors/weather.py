@@ -55,6 +55,7 @@ from app.collectors.base import (
 )
 from app.collectors.day_code import daytime_codes, is_daytime
 from app.collectors.day_winds import summarise_days
+from app.collectors.dry_code import SEEN_MM, code_of, codes_of_block, daytime_of_block, told_dry
 from app.collectors.grid import (
     DEFAULT_FORECAST_GRID_DEG,
     coord_str,
@@ -497,6 +498,10 @@ MET_NORWAY_UNITS = {
 }
 
 
+# An answer whose current weather is older than this is not the weather of now (ours: the sources give a time of the last hour).
+CURRENT_MAX_AGE_S = 6 * 3600
+
+
 def _check_units(units: Any, expected: dict[str, str]) -> None:
     """Raise ``ValueError`` when ``units`` names another unit than the one a value is read in. A unit not given is not judged, nor is
     ``undefined``, Open-Meteo's word for a variable the model asked does not have."""
@@ -551,6 +556,20 @@ def _metno_wind_kmh(value: Any) -> Optional[float]:
     """A wind of MET Norway (m/s) in km/h, one decimal, or ``None`` when it is missing or cannot be true."""
     number = _within(value, -ROUNDING, MAX_WIND_KMH / 3.6)
     return None if number is None else round(max(0.0, number) * 3.6, 1)
+
+
+def _refuse_old_current(epoch: Optional[int]) -> None:
+    """Raise ``ValueError`` when the time a source gives to its current weather is hours ago; a time not given is not judged."""
+    if epoch is not None and clock.wall() - epoch > CURRENT_MAX_AGE_S:
+        raise ValueError("the current weather of the answer is too old")
+
+
+def refuse_old_open_meteo(payload: dict[str, Any]) -> None:
+    """``_refuse_old_current`` for an Open-Meteo answer that just came: a server or a proxy may replay an old one. The current weather
+    is served without its time; the days and the hours carry theirs, and are not judged here."""
+    current = payload.get("current")
+    if isinstance(current, dict):
+        _refuse_old_current(_parse_local_or_utc_epoch(current.get("time"), optional_float(payload.get("utc_offset_seconds"))))
 
 
 def _sunshine_hours(seconds: Any) -> Optional[float]:
@@ -1159,6 +1178,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         )
         resp.raise_for_status()
         payload = resp.json()
+        refuse_old_open_meteo(payload)
         if part == "daily":
             return self.parse_daily(payload)
         if part == "hourly":
@@ -1270,10 +1290,17 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         times = daily.get("time") or []
         codes = daily.get("weather_code") or []
         hourly = payload.get("hourly") or {}
-        daytime = daytime_codes(hourly.get("time") or [], hourly.get("weather_code") or []) if isinstance(hourly, dict) else {}
         tmins = daily.get("temperature_2m_min") or []
         tmaxs = daily.get("temperature_2m_max") or []
         rains = daily.get("precipitation_sum") or []
+        # Where the hours come without their rain, a day whose total is dry has none in any of them (``dry_code.py``).
+        dry_days = {str(day) for day, mm in zip(times, rains, strict=False) if (total := _within(mm, -ROUNDING, SEEN_MM)) is not None and total < SEEN_MM}
+        daytime: dict[str, int] = {}
+        in_daytime: dict[str, list[int]] = {}
+        if isinstance(hourly, dict):
+            stamps = hourly.get("time") or []
+            hour_codes = codes_of_block(hourly, [str(stamp)[:10] in dry_days for stamp in stamps])
+            daytime, in_daytime = daytime_codes(stamps, hour_codes), daytime_of_block(stamps, hour_codes)
         probs = daily.get("precipitation_probability_max") or []
         winds = daily.get("wind_speed_10m_max") or []
         uvs = daily.get("uv_index_max") or []
@@ -1290,18 +1317,21 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             except ValueError:
                 continue
             daily_forecasts.append(
-                DailyForecast(
-                    date=day_iso,
-                    # The most severe of the 24 hours, when the source gives it, stands in for a day whose daytime is not all known.
-                    code=daytime.get(day_iso, _wmo_code(at(codes, idx))),
-                    tmin=_temperature(at(tmins, idx)),
-                    tmax=_temperature(at(tmaxs, idx)),
-                    rain_mm=_amount(at(rains, idx), MAX_DAILY_RAIN_MM),
-                    rain_probability_pct=_percent(at(probs, idx)),
-                    wind_max=_amount(at(winds, idx), MAX_WIND_KMH),
-                    uv_max=_amount(at(uvs, idx), MAX_UV_INDEX),
-                    sunshine_h=_sunshine_hours(at(suns, idx)),
-                    snowfall_cm=_amount(at(snows, idx), MAX_DAILY_SNOW_CM),
+                told_dry(
+                    DailyForecast(
+                        date=day_iso,
+                        # The most severe of the 24 hours, when the source gives it, stands in for a day whose daytime is not all known.
+                        code=daytime.get(day_iso, code_of(_wmo_code(at(codes, idx)), 0.0 if day_str in dry_days else None, None)),
+                        tmin=_temperature(at(tmins, idx)),
+                        tmax=_temperature(at(tmaxs, idx)),
+                        rain_mm=_amount(at(rains, idx), MAX_DAILY_RAIN_MM),
+                        rain_probability_pct=_percent(at(probs, idx)),
+                        wind_max=_amount(at(winds, idx), MAX_WIND_KMH),
+                        uv_max=_amount(at(uvs, idx), MAX_UV_INDEX),
+                        sunshine_h=_sunshine_hours(at(suns, idx)),
+                        snowfall_cm=_amount(at(snows, idx), MAX_DAILY_SNOW_CM),
+                    ),
+                    in_daytime.get(day_iso, []),
                 )
             )
         if not daily_forecasts:
@@ -1451,12 +1481,16 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
                 continue
             nxt = row_at.get(epoch + 3600)
             freezing = _within(read("freezing_level_height", idx, nxt), *FREEZING_LEVEL_BOUNDS_M)
+            mm = _amount(read("precipitation", idx, nxt), MAX_HOURLY_RAIN_MM, 2)
+            clouds = hourly.get("cloud_cover")
+            # A dry code tells the clouds of the end of the hour, ``cloud_cover_pct`` those of its start.
+            end_cloud = _percent(clouds[nxt]) if nxt is not None and isinstance(clouds, list) and nxt < len(clouds) else None
             point = HourlyWeatherPoint(
                 time_utc=epoch,
                 temp_c=_temperature(read("temperature_2m", idx, nxt)),
                 feels_like_c=_temperature(read("apparent_temperature", idx, nxt), FELT_TEMPERATURE_BOUNDS_C),
                 dew_point_c=_temperature(read("dew_point_2m", idx, nxt)),
-                precipitation_mm=_amount(read("precipitation", idx, nxt), MAX_HOURLY_RAIN_MM, 2),
+                precipitation_mm=mm,
                 precipitation_probability_pct=_percent(read("precipitation_probability", idx, nxt)),
                 precipitation_probability_3h_pct=None,
                 wind_kmh=_amount(read("wind_speed_10m", idx, nxt), MAX_WIND_KMH),
@@ -1469,7 +1503,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
                 pressure_hpa=_pressure(read("pressure_msl", idx, nxt)),
                 uv_index=_amount(read("uv_index", idx, nxt), MAX_UV_INDEX),
                 shortwave_wm2=_amount(read("shortwave_radiation", idx, nxt), MAX_RADIATION_WM2, low=-10.0),
-                weather_code=_wmo_code(read("weather_code", idx, nxt)),
+                weather_code=code_of(_wmo_code(read("weather_code", idx, nxt)), mm, end_cloud),
                 is_day=_optional_bool(read("is_day", idx, nxt)),
                 freezing_level_m=None if freezing is None else int(round(freezing)),
             )
@@ -1563,7 +1597,11 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
         )
         if not fetched.stale:
             return fetched.value
-        return {**as_stale_bundle(fetched.value), "current_age_s": fetched.age_s, "daily_age_s": fetched.age_s}
+        # A ``304`` renews the entry, not the weather: the age is that of the hour the file tells first, when it is older than the last read.
+        hours = fetched.value.get("hourly_all")
+        told = int(clock.wall()) - hours[0].time_utc if hours else 0
+        age_s = max(told, fetched.age_s or 0) if told > 0 else fetched.age_s
+        return {**as_stale_bundle(fetched.value), "current_age_s": age_s, "daily_age_s": age_s}
 
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Collected[dict[str, Any]]:
         """Ask MET Norway as its terms require: a conditional request, and the answer valid until ``Expires``.
@@ -1588,12 +1626,17 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
         if resp.status_code == 304:
             if previous is None:
                 raise ValueError("MET Norway answered 304 Not Modified to a request that was not conditional")
+            hours = previous.value.get("hourly_all")
+            _refuse_old_current(hours[0].time_utc if hours else None)  # a file that has stopped is "not modified" too
             return Collected(previous.value, fresh_for_s=lifetime, validators=previous.validators)
         resp.raise_for_status()
 
         last_modified = resp.headers.get("Last-Modified")
+        payload = resp.json()
+        series = (payload.get("properties") or {}).get("timeseries") or [{}]
+        _refuse_old_current(_parse_local_or_utc_epoch(series[0].get("time"), None))  # the first time is the hour in progress
         return Collected(
-            self.parse_response(resp.json(), utc_offset_s=kwargs.get("utc_offset_s")),
+            self.parse_response(payload, utc_offset_s=kwargs.get("utc_offset_s")),
             fresh_for_s=lifetime,
             validators={"Last-Modified": last_modified} if last_modified else None,
         )
@@ -1721,16 +1764,19 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
         daily_forecasts: list[DailyForecast] = []
         for day_key, vals in list(by_day.items())[: max(0, days)]:
             daily_forecasts.append(
-                DailyForecast(
-                    date=day_key,
-                    # The most severe symbol of the daytime (ADR 0127; WMO codes grow with severity), else of what is left of the day.
-                    code=max(vals["day_codes"] or vals["codes"], default=None),
-                    tmin=round(min(vals["temps"]), 1) if vals["temps"] and "temps" not in vals["impossible"] else None,
-                    tmax=round(max(vals["temps"]), 1) if vals["temps"] and "temps" not in vals["impossible"] else None,
-                    rain_mm=None if vals["rain"] is None or "rain" in vals["impossible"] else round(vals["rain"], 1),
-                    rain_probability_pct=None,
-                    wind_max=round(max(vals["winds"]), 1) if vals["winds"] and "winds" not in vals["impossible"] else None,
-                    uv_max=None,
+                told_dry(
+                    DailyForecast(
+                        date=day_key,
+                        # The most severe symbol of the daytime (ADR 0127; WMO codes grow with severity), else of what is left of the day.
+                        code=max(vals["day_codes"] or vals["codes"], default=None),
+                        tmin=round(min(vals["temps"]), 1) if vals["temps"] and "temps" not in vals["impossible"] else None,
+                        tmax=round(max(vals["temps"]), 1) if vals["temps"] and "temps" not in vals["impossible"] else None,
+                        rain_mm=None if vals["rain"] is None or "rain" in vals["impossible"] else round(vals["rain"], 1),
+                        rain_probability_pct=None,
+                        wind_max=round(max(vals["winds"]), 1) if vals["winds"] and "winds" not in vals["impossible"] else None,
+                        uv_max=None,
+                    ),
+                    vals["day_codes"] or vals["codes"],
                 )
             )
 

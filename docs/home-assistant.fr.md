@@ -771,7 +771,7 @@ source et sa page officielle :
 | Pollens, en France métropolitaine et en Corse | l'indice de la commune (Atmo France, niveaux 1 à 6) est « faible » (2) ou plus aujourd'hui ou les jours suivants ; la ligne donne chaque jour et les taxons | 2 vert, 3 jaune, 4 orange, 5 et 6 rouge |
 | Pollens, ailleurs en Europe | une espèce atteint 1 grain/m³ dans les jours à venir (modèle CAMS) | neutre : le modèle ne donne aucun seuil sanitaire |
 | Sols | l'humidité du sol sur 10 jours n'est pas « autour de la normale » pour la saison (Météo-France, 1991-2020) ; la ligne dit tous les combien un sol pareil revient | sec : jaune, orange, rouge ; humide : neutre (l'échelle en bleu) |
-| Feux de forêt | le danger du département est modéré (2 sur 4) ou plus demain ou après-demain (Météo-France, de juin à septembre) | 2 jaune, 3 orange, 4 rouge |
+| Feux de forêt | le danger du département est modéré (2 sur 4) ou plus demain ou après-demain (Météo-France, de juin à septembre). Quand il n'a pas pu être lu, la page Lieu dit « Feux de forêt : non lu », avec les alertes ; l'accueil ne dit rien | 2 jaune, 3 orange, 4 rouge |
 | Sargasses, en Martinique | l'H2S du dernier bulletin de Madininair (moyenne des 24 h avant midi) est « moyen » (3 sur 5) ou plus sur un site d'une commune à 10 km ou moins ; la ligne donne les communes proches, combien de leurs capteurs et leur valeur la plus haute | 3 jaune, 4 orange, 5 rouge |
 | Éclipse | une éclipse de Soleil que voit le lieu arrive dans les 30 jours (catalogue de la NASA, calculé par Vigie) ; la ligne donne la part du Soleil cachée, les heures, la hauteur du Soleil et les nuages de l'heure du maximum (années passées, puis ensemble ECMWF, puis prévision heure par heure) | neutre |
 

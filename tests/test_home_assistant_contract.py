@@ -168,7 +168,8 @@ def test_the_earthquake_builders_of_the_integration_tests_make_answers_of_the_ap
 
 
 def test_the_forest_fire_builder_of_the_integration_tests_makes_answers_of_the_api() -> None:
-    for answer in (payloads.forest_fire(), payloads.forest_fire(4, 3), payloads.forest_fire(None, None, reference_time=None, status="out_of_season")):
+    unsaid = [payloads.forest_fire(None, None, reference_time=None, status=status) for status in ("out_of_season", "unavailable")]
+    for answer in (payloads.forest_fire(), payloads.forest_fire(4, 3), *unsaid):
         response = ForestFireResponse.model_validate(answer)
         assert answer == json.loads(response.model_dump_json())
 
