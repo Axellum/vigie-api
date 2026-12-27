@@ -4350,7 +4350,7 @@ function rainSlots(c) {
   // The API serves no hour begun before the round hour of UTC: where the time is off by half an hour (India), the hour in progress can be
   // missing from the answer altogether, which is no hole.
   const late = !currentHours(c).some((h) => h.time_utc <= c.now);
-  const push = (from, to, wet, kind, r) => { if (to <= end || (from > end && !(late && !out.length))) return; out.push({ from: Math.max(from, end), to, wet, kind, r }); end = to; };
+  const push = (from, to, wet, kind, r) => { if (to <= end || (from > end && !(late && !out.length && from - end < 3600))) return; out.push({ from: Math.max(from, end), to, wet, kind, r }); end = to; };
   const byHour = (until) => { for (const h of currentHours(c)) if (num(h.precipitation_mm) && h.time_utc < until) push(h.time_utc, Math.min(h.time_utc + 3600, until), h.precipitation_mm >= 0.1, wmoPrecip(h.weather_code), h.precipitation_mm); };
   for (const b of nowcastBars(c)) {
     if (b.at > end) byHour(b.at);
