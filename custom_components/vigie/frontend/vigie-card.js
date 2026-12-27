@@ -2074,7 +2074,7 @@ function droughtUnread(c) {
   };
 }
 // The forest fire danger that could not be read (the API says `unavailable`): said with the alerts, never on the home page, where a
-// low danger shows nothing either. Out of season, or where Météo-France gives none, nothing is said.
+// low danger shows nothing either. The other statuses say nothing; an outage in winter is said too once the API holds no "out of season".
 function fireUnread(c) {
   const ff = c.data?.forest_fire;
   if (!(ff && ff.status === 'unavailable')) return null;
