@@ -58,17 +58,35 @@ def test_a_word_agrees_with_its_count() -> None:
 
 
 def test_the_check_sees_the_faults_it_is_there_for() -> None:
-    said = node("""const texts = [{ en: 'at {name}', key: 'at' }, { en: 'Red', key: 'level_red' }, { en: 'Red', key: 'run' }, { en: '<b>x</b> day', key: 'd' }];
+    said = node("""const texts = [{ en: 'at {name}', key: 'at' }, { en: 'Violet', key: 'level_red' }, { en: 'Violet', key: 'run' }, { en: '<b>x</b> day', key: 'd' }];
       const faults = (words) => m.faults(words, texts).length;
-      console.log(JSON.stringify([faults({ 'at {name}': 'in {name}' }), faults({ 'at {name}': 'in Name' }), faults({ Red: 'Rot' }),
-        faults({ 'run \\u00a6 Red': 'Rot' }), faults({ '<b>x</b> day': 'x Tag' }), faults({ 'at {name}': '' }), faults({ 'coef. ': 'Koeff.' }),
+      console.log(JSON.stringify([faults({ 'at {name}': 'in {name}' }), faults({ 'at {name}': 'in Name' }), faults({ Violet: 'Violett' }),
+        faults({ 'run \\u00a6 Violet': 'Violett' }), faults({ '<b>x</b> day': 'x Tag' }), faults({ 'at {name}': '' }), faults({ 'coef. ': 'Koeff.' }),
         faults({ '{n} h': '{n} [Stunde|Stunden]' }), faults({ '{n} h': '{n} [Stunde]Stunden' })]));""")
     assert said == [0, 1, 1, 0, 1, 1, 1, 0, 1]
 
 
 def test_what_limits_the_use_of_a_value_is_held() -> None:
-    held = node("""console.log(JSON.stringify(m.cardTexts(card).filter(m.isHeld).map((t) => t.key)));""")
+    """Those of the card were approved: one of them whose English changes, or a new one, is held."""
+    held = node("""const changed = m.cardTexts(card).map((t) => ({ ...t, en: `${t.en} Now.` }));
+      console.log(JSON.stringify(changed.filter(m.isHeld).map((t) => t.key)));""")
     assert {"sf_note", "runs_safety", "ecl_safety", "aval_note", "level_red"} <= set(held)
+
+
+def test_the_approved_words_cannot_change_without_a_word() -> None:
+    said = node("""console.log(JSON.stringify(['Rot', 'Gr\\u00fcn'].map((w) => m.faults({ Red: w }, [{ en: 'Red', key: 'level_red' }], 'de').length)));""")
+    assert said == [0, 1]
+
+
+def test_the_warning_of_the_header_names_its_level_as_the_country_does() -> None:
+    said = node("""const out = {};
+      card.holdWords('es', { Wind: 'Viento', Red: 'rojo', '{level} warning': 'Aviso {level}' }); card.holdWords('de', { Red: 'Rot', '{level} warning': 'Warnstufe {level}' });
+      for (const lang of ['fr', 'en', 'de', 'es']) {
+        const T = card.tables.TEXT[lang], c = { lang, t: (k, v) => Object.entries(v || {}).reduce((s, [n, x]) => s.replace(`{${n}}`, x), T[k]) };
+        out[lang] = [card.warningWords(c, card.tables.PHENOMENON[lang].wind, T.level_red), card.warningWords(c, null, T.level_red)];
+      }
+      console.log(JSON.stringify(out));""")
+    assert said == {"fr": ["Vent rouge", "Vigilance rouge"], "en": ["Red wind", "Red warning"], "de": ["Wind · Rot", "Warnstufe Rot"], "es": ["Viento · rojo", "Aviso rojo"]}
 
 
 def loading(file: str) -> Any:

@@ -66,9 +66,13 @@ def gauge_id(country: str, native: str) -> str:
     return f"{country}-{native.strip()}"
 
 
+# Ours: the widest tide of the world is about 16 m, and a storm surge adds under 14 m. More, over or under the datum, is a filler.
+MAX_LEVEL_M = 20.0
+
+
 def metres(value: Optional[float], factor: float) -> Optional[float]:
-    """A height in metres (``value * factor``, to the millimetre), or ``None`` for a missing one."""
-    if value is None:
+    """A height in metres (``value * factor``, to the millimetre), or ``None`` for a missing one or one no sea has (``MAX_LEVEL_M``)."""
+    if value is None or abs(value * factor) > MAX_LEVEL_M:
         return None
     return round(value * factor, 3)
 
