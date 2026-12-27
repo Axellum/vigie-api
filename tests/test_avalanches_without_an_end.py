@@ -11,7 +11,14 @@ from typing import Any
 import httpx
 import pytest
 
-from app.collectors.avalanches import is_bulletin_active, parse_euregio_json, parse_slf_geojson, refresh_expiry_flags
+from app.collectors.avalanches import (
+    EuregioAvalancheCollector,
+    SLFAvalancheCollector,
+    is_bulletin_active,
+    parse_euregio_json,
+    parse_slf_geojson,
+    refresh_expiry_flags,
+)
 from app.collectors.base import CollectorUnavailableError
 from app.collectors.meteofrance_bra import MeteoFranceBRACollector, parse_bra_xml
 from tests.helpers import SimClock, make_service
@@ -95,6 +102,19 @@ def test_one_undated_bulletin_of_the_euregio_ends_with_its_neighbours_while_the_
     assert not any(is_bulletin_active(b, late) for b in held.match_regions([region]))
     assert all(b.is_expired for b in refresh_expiry_flags(held.match_regions([region]), late))
     assert "held_until" not in held.bulletins[0].model_dump_json()
+
+
+@pytest.mark.parametrize("source", ["slf", "euregio"])
+async def test_an_answer_with_an_undated_bulletin_is_kept_for_a_restart_with_its_limit(source: str, sim_clock: SimClock) -> None:
+    sim_clock.now = WRITTEN.timestamp() - SimClock.EPOCH
+    name = {"slf": "slf_caaml_en.geojson", "euregio": "euregio_winter_caaml_en.json"}[source]
+    payload = json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+    undated(payload["features"][0]["properties"] if source == "slf" else payload["bulletins"][0])
+    client = httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(200, json=payload)))
+    collector = SLFAvalancheCollector(http_client=client) if source == "slf" else EuregioAvalancheCollector(http_client=client)
+    feed = (await collector.fetch_feed()).value
+    first = feed.features[0].bulletin if source == "slf" else feed.bulletins[0]
+    assert first.held_until is not None  # ``_answers_kept_whole`` (conftest) checks that the answer read here can be kept with it
 
 
 def test_the_publication_stands_for_a_missing_start() -> None:

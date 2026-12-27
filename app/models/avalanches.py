@@ -1,7 +1,7 @@
 """Pydantic models for avalanche bulletins (CAAML v6 from SLF Switzerland/Liechtenstein and EAWS Euregio; Météo-France BRA; NVE Norway)."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, PrivateAttr
@@ -139,15 +139,16 @@ class AvalancheBulletin(BaseModel):
     bulletin_url: Optional[str] = Field(default=None, description="Official public bulletin page URL.")
     attribution: str = Field(..., description="Required attribution line and licence for this bulletin.")
 
-    # For a bulletin without any date: the latest end of its neighbours. Not served: the source did not give it.
-    _held_until: Optional[datetime] = PrivateAttr(default=None)
+    # For a bulletin without any date: the latest end of its neighbours (UTC epoch seconds, a type that is kept for a restart). Not
+    # served: the source did not give it.
+    _held_until: Optional[int] = PrivateAttr(default=None)
 
     @property
     def held_until(self) -> Optional[datetime]:
-        return self._held_until
+        return None if self._held_until is None else datetime.fromtimestamp(self._held_until, timezone.utc)
 
     def hold_until(self, end: datetime) -> None:
-        self._held_until = end
+        self._held_until = int(end.timestamp())
 
 
 class AvalancheStatus(StaleAge):
