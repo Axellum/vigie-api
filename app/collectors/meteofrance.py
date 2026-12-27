@@ -27,12 +27,13 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Optional
 
 import httpx
 
+from app import clock
 from app.attribution import credit_text
 from app.collectors.base import METEO_FRANCE_PORTAL_CONNECTION, BaseCollector
 from app.models.schemas import SeverityLevel
@@ -175,12 +176,23 @@ DEPARTMENTS: dict[str, tuple[str, str]] = {
 }
 
 
+# The departments that also have a coastal strip of their own in the map (``<dep>10``), as read on 2026-12-27.
+COASTAL_DEPARTMENTS = frozenset(
+    ("06", "11", "13", "14", "17", "22", "29", "2A", "2B", "30", "33", "34", "35", "40", "44", "50", "56", "59", "62", "64", "66", "76", "80", "83", "85")
+)
+
+
 @dataclass(frozen=True)
 class MeteoFranceVigilanceStatus:
     """The current warnings of Météo-France, and the publication timestamp of the bulletin."""
 
     updated_utc: Optional[int]
     vigilances: tuple[Vigilance, ...]
+    # The areas the answer does not tell the colour of (absent, or a colour that cannot be read): never green. The NUTS3 codes of the
+    # departments (metropolitan map), the ISO codes of the territories (overseas feeds).
+    unread: tuple[str, ...] = ()
+    # Overseas: when the map of each territory was published, by ISO code (the archive holds one map per territory).
+    updates: dict[str, int] = field(default_factory=dict)
 
 
 def meteofrance_key_from_env(env: Optional[Mapping[str, str]] = None) -> tuple[Optional[str], Optional[str]]:
@@ -269,8 +281,48 @@ def _extract_department_texts(payload: Any) -> dict[str, tuple[Optional[str], st
     return out
 
 
-def parse_vigilance(map_payload: Any, texts_payload: Any = None) -> MeteoFranceVigilanceStatus:
-    """Parse ``/cartevigilance/encours`` (and optional ``/textesvigilance/encours``) into ``MeteoFranceVigilanceStatus``."""
+def _color_id(value: Any) -> Optional[int]:
+    """A colour id of the map (1 to 4); ``None`` for anything else: a colour that cannot be read is not green."""
+    if isinstance(value, bool):
+        return None
+    try:
+        color = int(value)
+    except (TypeError, ValueError):
+        return None
+    return color if color == 1 or color in COLORS else None
+
+
+def _told_domains(domain_ids: list[Any]) -> set[str]:
+    """The domains of a period whose every phenomenon has a colour that can be read (green included)."""
+    told: set[str] = set()
+    for domain in domain_ids:
+        items = domain.get("phenomenon_items") if isinstance(domain, Mapping) else None
+        if (
+            isinstance(items, list)
+            and items
+            and all(isinstance(item, Mapping) and _color_id(item.get("phenomenon_max_color_id")) is not None for item in items)
+        ):
+            told.add(str(domain.get("domain_id") or "").strip().upper())
+    return told
+
+
+def _unread_departments(told_by_period: list[set[str]]) -> tuple[str, ...]:
+    """The NUTS3 codes of the departments that a period leaves out, on land or on their coast."""
+    return tuple(
+        nuts3
+        for department, (nuts3, _) in DEPARTMENTS.items()
+        if any(
+            department not in told or (department in COASTAL_DEPARTMENTS and f"{department}10" not in told) for told in told_by_period
+        )
+    )
+
+
+def parse_vigilance(map_payload: Any, texts_payload: Any = None, now_utc: Optional[float] = None) -> MeteoFranceVigilanceStatus:
+    """Parse ``/cartevigilance/encours`` (and optional ``/textesvigilance/encours``) into ``MeteoFranceVigilanceStatus``.
+
+    Green is a colour of the map, never the absence of one: the departments it does not tell are in ``unread``, and a map that tells none
+    is an error (the caller falls back). A period over at ``now_utc`` tells nothing of now.
+    """
     if not isinstance(map_payload, Mapping) or not isinstance(map_payload.get("product"), Mapping):
         raise ValueError("Météo-France DPVigilance answer has no `product` object")
     product: Mapping[str, Any] = map_payload["product"]
@@ -286,6 +338,7 @@ def parse_vigilance(map_payload: Any, texts_payload: Any = None) -> MeteoFranceV
 
     # Aggregate across periods (J and J1) by (dep_code, phenomenon_id).
     aggregated: dict[tuple[str, str], dict[str, Any]] = {}
+    told_by_period: list[set[str]] = []
     for period in periods:
         if not isinstance(period, Mapping):
             continue
@@ -293,6 +346,8 @@ def parse_vigilance(map_payload: Any, texts_payload: Any = None) -> MeteoFranceV
         p_end = _iso_to_utc(period.get("end_validity_time"))
         timelaps = period.get("timelaps")
         domain_ids = timelaps.get("domain_ids") if isinstance(timelaps, Mapping) else None
+        if now_utc is None or p_end is None or p_end > now_utc:
+            told_by_period.append(_told_domains(domain_ids) if isinstance(domain_ids, list) else set())
         if not isinstance(domain_ids, list):
             continue
         for domain in domain_ids:
@@ -305,10 +360,7 @@ def parse_vigilance(map_payload: Any, texts_payload: Any = None) -> MeteoFranceV
                 if not isinstance(item, Mapping):
                     continue
                 phen_id = str(item.get("phenomenon_id") or "").strip()
-                try:
-                    color_id = int(item.get("phenomenon_max_color_id") or 1)
-                except (TypeError, ValueError):
-                    continue
+                color_id = _color_id(item.get("phenomenon_max_color_id"))
                 if color_id not in COLORS:
                     continue
                 slot_starts: list[int] = []
@@ -317,10 +369,7 @@ def parse_vigilance(map_payload: Any, texts_payload: Any = None) -> MeteoFranceV
                 for slot in item.get("timelaps_items") or []:
                     if not isinstance(slot, Mapping):
                         continue
-                    try:
-                        slot_color = int(slot.get("color_id") or 1)
-                    except (TypeError, ValueError):
-                        continue
+                    slot_color = _color_id(slot.get("color_id"))
                     if slot_color not in COLORS:
                         continue
                     b_raw = str(slot.get("begin_time") or "").strip()
@@ -355,6 +404,10 @@ def parse_vigilance(map_payload: Any, texts_payload: Any = None) -> MeteoFranceV
                     for s in slot_strings:
                         if s not in current["slots"]:
                             current["slots"].append(s)
+
+    unread = _unread_departments(told_by_period) if told_by_period else tuple(nuts3 for nuts3, _ in DEPARTMENTS.values())
+    if len(unread) == len(DEPARTMENTS) and not aggregated:
+        raise ValueError("Météo-France DPVigilance map tells the colour of no department for a period still to come")
 
     vigilances: list[Vigilance] = []
     for (dep_code, phen_id), info in sorted(
@@ -413,7 +466,7 @@ def parse_vigilance(map_payload: Any, texts_payload: Any = None) -> MeteoFranceV
                 web=WEB_URL,
             )
         )
-    return MeteoFranceVigilanceStatus(updated_utc=updated_utc, vigilances=tuple(vigilances))
+    return MeteoFranceVigilanceStatus(updated_utc=updated_utc, vigilances=tuple(vigilances), unread=unread)
 
 
 class MeteoFranceVigilanceCollector(BaseCollector[MeteoFranceVigilanceStatus]):
@@ -448,4 +501,4 @@ class MeteoFranceVigilanceCollector(BaseCollector[MeteoFranceVigilanceStatus]):
                 texts_payload = texts_resp.json()
         except Exception:  # noqa: BLE001 - the map alone is enough to serve the warnings if the text endpoint fails
             texts_payload = None
-        return parse_vigilance(map_payload, texts_payload)
+        return parse_vigilance(map_payload, texts_payload, now_utc=clock.wall())

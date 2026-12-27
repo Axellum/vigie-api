@@ -137,6 +137,17 @@ LICENCE_VERIFIED: dict[str, bool] = {
     "smhi": True,
     "geosphere": True,
 }
+# How old an answer may be before "nothing in force" stops meaning it (ADR 0140): the bound every client of the API follows (the
+# integration, the site, the app, the surf verdicts). Past it MeteoAlarm is asked beside a national source that no longer answers.
+UNSURE_AFTER_S = 3 * 3600
+# The longest an answer is served stale: past a day the warnings it holds have been renewed or lifted by their issuer, and the source
+# is ``unavailable`` with the age of its last answer. (A copy read back after a restart has its own, shorter bound: ADR 0099.)
+STALE_MAX_AGE_S = 24 * 3600
+# A list that its source stopped renewing is as old as its own date, however recently it was read. The usual rhythm, read on real
+# answers: Météo-France's map at least at 6:00 and 16:00, the overseas maps once or twice a day, Vigicrues at 10:00 and 16:00, the
+# feeds of MeteoAlarm every half hour even when they are empty.
+CONTENT_MAX_AGE_S: dict[str, int] = {"meteofrance": 24 * 3600, "vigicrues": 36 * 3600, "meteoalarm": 6 * 3600}
+OVERSEAS_CONTENT_MAX_AGE_S = 48 * 3600
 TSUNAMI_SOURCE = "tsunami"
 TSUNAMI_COUNTRIES = ("US", "CA")  # the countries the UGC zone codes of the domestic tsunami messages belong to
 FLOODING_WORD = "flooding"  # MeteoAlarm awareness type 12 (CAP profile v2.0): Météo-France's "inondation" (river floods)
@@ -188,6 +199,8 @@ class SourceData:
     credit: Optional[str] = None  # the credit of this very source, when it is not the one of its kind (a registry service has its own)
     seen: Optional[list[Vigilance]] = None  # everything the source listed, in force or not (the archive keeps it all)
     restored: bool = False  # the answer is the copy kept before a restart, read back because the source failed (ADR 0099)
+    partial: bool = False  # the source answered now, but a part of its list could not be read: it ends no warning (ADR 0140)
+    unread_codes: tuple[str, ...] = ()  # the NUTS3 codes of the areas the answer does not tell, when they are known
 
     @property
     def key(self) -> str:
@@ -268,6 +281,46 @@ def _more_recent(fallback: VigilanceCoverage, copy: VigilanceCoverage) -> bool:
         and copy.fetched_age_s is not None
         and fallback.fetched_age_s < copy.fetched_age_s
     )
+
+
+def _too_old_to_tell(coverage: VigilanceCoverage) -> bool:
+    """Whether the source gave nothing, or an answer whose silence no longer means that nothing is in force."""
+    return coverage.status == "unavailable" or (coverage.fetched_age_s is not None and coverage.fetched_age_s > UNSURE_AFTER_S)
+
+
+def _hours(seconds: float) -> str:
+    return f"{seconds / 3600:.0f} h"
+
+
+def checked(data: SourceData, content_max_age_s: Optional[int] = None, unread: int = 0) -> SourceData:
+    """``data`` with a ``coverage`` that never lets an old or incomplete answer pass for "nothing in force" (ADR 0140).
+
+    - A list older than ``content_max_age_s`` by its own date is ``stale``, of that age.
+    - Past ``STALE_MAX_AGE_S`` nothing of it is served: ``unavailable``, with the age of the last answer.
+    - An answer with ``unread`` parts that could not be read serves the others, ``stale`` with no age: no client takes that for
+      "nothing in force", and each still shows the warnings.
+    """
+    coverage = data.coverage
+    if coverage.status == "unavailable":
+        return data
+    notes = [data.note] if data.note else []
+    if content_max_age_s is not None and coverage.feed_updated_utc is not None:
+        content_age_s = int(clock.wall()) - coverage.feed_updated_utc
+        if content_age_s > content_max_age_s:
+            coverage.status = "stale"
+            coverage.fetched_age_s = max(content_age_s, coverage.fetched_age_s or 0)
+            notes.append(f"The source answers, but its list has not been renewed for {_hours(content_age_s)}.")
+    if coverage.status == "stale" and coverage.fetched_age_s is not None and coverage.fetched_age_s > STALE_MAX_AGE_S:
+        notes.append(f"Its last list is {_hours(coverage.fetched_age_s)} old: too old to be served.")
+        gone = coverage.model_copy(update={"status": "unavailable", "note": " ".join(notes)})
+        return SourceData(data.source, data.country, [], gone, source_id=data.source_id, credit=data.credit)
+    if unread:
+        data.partial = coverage.status == "ok"
+        coverage.status = "stale"
+        coverage.fetched_age_s = None
+        notes.append(f"{unread} parts of the answer could not be read: a warning may be missing.")
+    data.note = " ".join(notes) or None
+    return data
 
 
 class VigilanceService:
@@ -499,7 +552,7 @@ class VigilanceService:
         feed: MeteoAlarmFeed = fetched.value
         now = clock.wall()
         vigilances = [v for v in feed.vigilances if is_active(v, now)]
-        return SourceData(
+        data = SourceData(
             "meteoalarm",
             country,
             vigilances,
@@ -512,6 +565,7 @@ class VigilanceService:
             ),
             seen=list(feed.vigilances),
         )
+        return checked(data, CONTENT_MAX_AGE_S["meteoalarm"], feed.broken)
 
     async def _nws(self) -> SourceData:
         try:
@@ -520,7 +574,7 @@ class VigilanceService:
             return self._unavailable("noaa_nws", NWS_COUNTRY, exc)
         now = clock.wall()
         vigilances = [v for v in fetched.value if is_active(v, now)]
-        return SourceData(
+        data = SourceData(
             "noaa_nws",
             NWS_COUNTRY,
             vigilances,
@@ -532,6 +586,7 @@ class VigilanceService:
             ),
             seen=list(fetched.value),
         )
+        return checked(data)
 
     async def _tsunami(self, country: Optional[str]) -> SourceData:
         """The tsunami messages in force that name a country (``US``, ``CA``), or all of them (``None``)."""
@@ -543,7 +598,7 @@ class VigilanceService:
         now = clock.wall()
         named = [v for v in fetched.value if country is None or v.country == country]
         vigilances = [v for v in named if is_active(v, now)]
-        return SourceData(
+        data = SourceData(
             TSUNAMI_SOURCE,
             country,
             vigilances,
@@ -557,6 +612,7 @@ class VigilanceService:
             note=TSUNAMI_NOTE,
             seen=named,
         )
+        return checked(data)
 
     @staticmethod
     def _vtec_keys(vigilance: Vigilance) -> set[str]:
@@ -603,10 +659,13 @@ class VigilanceService:
         vigilances: list[Vigilance],
         updated_utc: Optional[int] = None,
         note: Optional[str] = None,
+        *,
+        content_max_age_s: Optional[int] = None,
+        unread: int = 0,
     ) -> SourceData:
         now = clock.wall()
         active = [v for v in vigilances if is_active(v, now)]
-        return SourceData(
+        data = SourceData(
             source,
             country,
             active,
@@ -621,6 +680,7 @@ class VigilanceService:
             seen=list(vigilances),
             restored=bool(getattr(fetched, "restored", False)),
         )
+        return checked(data, content_max_age_s, unread)
 
     async def _dwd(self) -> SourceData:
         assert self.dwd is not None
@@ -629,7 +689,7 @@ class VigilanceService:
         except (CollectorUnavailableError, ValueError) as exc:
             return self._unavailable("dwd", "DE", exc)
         status = fetched.value
-        return self._national_data("dwd", "DE", self.dwd, "status", fetched, list(status.vigilances), status.updated_utc)
+        return self._national_data("dwd", "DE", self.dwd, "status", fetched, list(status.vigilances), status.updated_utc, unread=status.broken)
 
     async def _meteofrance_overseas(self, country: str) -> SourceData:
         """What the overseas feeds of Météo-France say for one territory (one cached read per feed, shared by its territories)."""
@@ -641,7 +701,21 @@ class VigilanceService:
             return self._unavailable("meteofrance", country, exc)
         status = fetched.value
         mine = [v for v in status.vigilances if v.country == country]
-        return self._national_data("meteofrance", country, self.meteofrance_overseas, feed, fetched, mine, status.updated_utc)
+        updated_utc = status.updates.get(country, status.updated_utc)
+        unread = country in status.unread
+        if unread and not mine:
+            return self._unavailable("meteofrance", country, ValueError("the feed holds no readable map of this territory"))
+        return self._national_data(
+            "meteofrance",
+            country,
+            self.meteofrance_overseas,
+            feed,
+            fetched,
+            mine,
+            updated_utc,
+            content_max_age_s=OVERSEAS_CONTENT_MAX_AGE_S,
+            unread=int(unread),
+        )
 
     async def _meteofrance(self, country: str = FRANCE) -> SourceData:
         if country != FRANCE:
@@ -652,7 +726,19 @@ class VigilanceService:
         except (CollectorUnavailableError, ValueError) as exc:
             return self._unavailable("meteofrance", FRANCE, exc)
         status = fetched.value
-        return self._national_data("meteofrance", FRANCE, self.meteofrance, "status", fetched, list(status.vigilances), status.updated_utc)
+        data = self._national_data(
+            "meteofrance",
+            FRANCE,
+            self.meteofrance,
+            "status",
+            fetched,
+            list(status.vigilances),
+            status.updated_utc,
+            content_max_age_s=CONTENT_MAX_AGE_S["meteofrance"],
+            unread=len(status.unread),
+        )
+        data.unread_codes = status.unread
+        return data
 
     async def _eccc(self) -> SourceData:
         assert self.eccc is not None
@@ -660,7 +746,8 @@ class VigilanceService:
             fetched = await self.eccc.fetch_alerts()
         except (CollectorUnavailableError, ValueError) as exc:
             return self._unavailable("eccc", "CA", exc)
-        return self._national_data("eccc", "CA", self.eccc, "alerts", fetched, list(fetched.value.vigilances), note=ECCC_NOTE)
+        alerts = fetched.value
+        return self._national_data("eccc", "CA", self.eccc, "alerts", fetched, list(alerts.vigilances), note=ECCC_NOTE, unread=alerts.broken)
 
     async def _metservice(self) -> SourceData:
         assert self.metservice is not None
@@ -675,7 +762,7 @@ class VigilanceService:
             if feed.unreadable
             else None
         )
-        return self._national_data("metservice", "NZ", self.metservice, "feed", fetched, list(feed.vigilances), note=note)
+        return self._national_data("metservice", "NZ", self.metservice, "feed", fetched, list(feed.vigilances), note=note, unread=feed.unreadable)
 
     async def _knmi(self) -> SourceData:
         assert self.knmi is not None
@@ -695,7 +782,7 @@ class VigilanceService:
         ]
         note = f"Not in this answer: {'; '.join(left)}." if left else None
         return self._national_data(
-            "knmi", "NL", self.knmi, "warnings", fetched, list(snapshot.vigilances), snapshot.generated_utc, note=note
+            "knmi", "NL", self.knmi, "warnings", fetched, list(snapshot.vigilances), snapshot.generated_utc, note=note, unread=snapshot.skipped
         )
 
     async def _smhi(self) -> SourceData:
@@ -706,7 +793,7 @@ class VigilanceService:
             return self._unavailable("smhi", "SE", exc)
         document = fetched.value
         note = f"{document.skipped} areas of the document could not be read: they are not in this answer." if document.skipped else None
-        return self._national_data("smhi", "SE", self.smhi, "warnings", fetched, list(document.vigilances), note=note)
+        return self._national_data("smhi", "SE", self.smhi, "warnings", fetched, list(document.vigilances), note=note, unread=document.skipped)
 
     async def _geosphere(self) -> SourceData:
         assert self.geosphere is not None
@@ -729,7 +816,9 @@ class VigilanceService:
             if count
         ]
         note = " ".join(f"{item}." for item in left) or None
-        return self._national_data("geosphere", "AT", self.geosphere, "warnings", fetched, list(warnings.vigilances), note=note)
+        return self._national_data(
+            "geosphere", "AT", self.geosphere, "warnings", fetched, list(warnings.vigilances), note=note, unread=warnings.skipped
+        )
 
     async def _vigicrues(self) -> SourceData:
         assert self.vigicrues is not None
@@ -744,7 +833,18 @@ class VigilanceService:
         )
         if flow.skipped:
             note += f" {flow.skipped} sections above green could not be read."
-        return self._national_data("vigicrues", FRANCE, self.vigicrues, "flow", fetched, list(flow.vigilances), flow.updated_utc, note)
+        return self._national_data(
+            "vigicrues",
+            FRANCE,
+            self.vigicrues,
+            "flow",
+            fetched,
+            list(flow.vigilances),
+            flow.updated_utc,
+            note,
+            content_max_age_s=CONTENT_MAX_AGE_S["vigicrues"],
+            unread=flow.skipped,
+        )
 
     async def _swic(self, source: SwicSource) -> SourceData:
         """One service of the WMO registry: its own feeds (and the WMO's copy), read like any source, its own ``coverage`` line."""
@@ -772,7 +872,7 @@ class VigilanceService:
             feed_updated_utc=feed.updated_utc,
             fetched_age_s=self._age(self.swic, source.source_id),
         )
-        return SourceData(
+        data = SourceData(
             "swic",
             country,
             active,
@@ -782,6 +882,7 @@ class VigilanceService:
             credit=credit_of(source),
             seen=list(feed.vigilances),
         )
+        return checked(data, unread=len(feed.feed_errors) + feed.pending + feed.unreadable)
 
     async def _ask(self, entry: str, country: str) -> SourceData:
         """One entry of the plan of a country: a source by name (``dwd``, ``meteoalarm``...) or ``swic:<service>``."""
@@ -822,13 +923,11 @@ class VigilanceService:
         services = self.swic_sources(country)
         if services and country in COUNTRY_OVERRIDES:  # the national services (ADR 0006, 0066); MeteoAlarm if every one of them failed
             group = list(await asyncio.gather(*(self._swic(service) for service in services)))
-            if all(data.coverage.status == "unavailable" for data in group):
-                fallback = await self._meteoalarm(country)
-                fallback.fallback = True
-                fallback.note = (
-                    "Used because the national service gave no answer; its copies of the warnings may not be matched to a point."
-                )
-                group.append(fallback)
+            if all(_too_old_to_tell(data.coverage) for data in group):
+                fallback = await self._stand_in(country)
+                silent = all(data.coverage.status == "unavailable" for data in group)
+                if silent or all(_more_recent(fallback.coverage, data.coverage) for data in group):
+                    return [*(self._giving_way(data) for data in group), fallback]
             return group
         national = self._national(country)
         if national is not None:
@@ -851,29 +950,48 @@ class VigilanceService:
         return sources
 
     async def _with_meteoalarm_fallback(self, data: SourceData, country: str) -> list[SourceData]:
-        """The national source of ``country``, and MeteoAlarm when the national source gave no answer.
+        """The national source of ``country``, and MeteoAlarm when the national source gave no answer, or none for ``UNSURE_AFTER_S``.
+
+        When Météo-France's map leaves departments out, MeteoAlarm is asked for those only (``unread_codes``).
 
         A copy of the national source kept before a restart and read back (ADR 0099) gives way to MeteoAlarm when MeteoAlarm answers,
         as the national source did without a copy, or serves its own last answer and that answer is more recent than the copy (the newest
         answer wins); it stays when MeteoAlarm has nothing more recent.
         """
-        if data.coverage.status != "unavailable" and not data.restored:
+        if data.unread_codes and not _too_old_to_tell(data.coverage) and not data.restored:
+            fallback = await self._stand_in(country)
+            missing = set(data.unread_codes)
+            fallback.vigilances = [v for v in fallback.vigilances if any(code.value in missing for code in v.area.geocodes)]
+            fallback.note = "Used for the areas that the answer of the national service does not tell."
+            return [data, fallback]
+        if not _too_old_to_tell(data.coverage) and not data.restored:
             return [data]
+        fallback = await self._stand_in(country)
+        if data.coverage.status == "unavailable" or _more_recent(fallback.coverage, data.coverage):
+            return [self._giving_way(data), fallback]
+        return [data]
+
+    async def _stand_in(self, country: str) -> SourceData:
+        """MeteoAlarm's copy of the warnings of a country whose national service does not tell them."""
         fallback = await self._meteoalarm(country)
         fallback.fallback = True
-        fallback.note = "Used because the national service gave no answer; its copies of the warnings may not be matched to a point."
-        if not data.restored:
-            return [data, fallback]
-        if _more_recent(fallback.coverage, data.coverage):
-            gave_way = VigilanceCoverage(
-                source=data.source,
-                country=data.country,
-                status="unavailable",
-                note="The provider gave no answer; its last answer, kept from before a restart, gives way to MeteoAlarm, whose answer is "
-                "more recent.",
-            )
-            return [SourceData(data.source, data.country, [], gave_way), fallback]
-        return [data]
+        words = "Used because the national service gave no answer; its copies of the warnings may not be matched to a point."
+        fallback.note = f"{words} {fallback.note}" if fallback.note else words
+        return fallback
+
+    @staticmethod
+    def _giving_way(data: SourceData) -> SourceData:
+        """A source whose last answer gives way to MeteoAlarm's: ``unavailable``, with the age of that answer."""
+        if data.coverage.status == "unavailable":
+            return data
+        kept = ", kept from before a restart," if data.restored else ""
+        gave_way = data.coverage.model_copy(
+            update={
+                "status": "unavailable",
+                "note": f"The provider gave no answer; its last answer{kept} gives way to MeteoAlarm, whose answer is more recent.",
+            }
+        )
+        return SourceData(data.source, data.country, [], gave_way, source_id=data.source_id, credit=data.credit)
 
     async def _sources(self, countries: list[str], archive: bool = True) -> list[SourceData]:
         """The sources of these countries; ``archive=False`` when the caller archives them itself, once their words are read."""
@@ -893,11 +1011,12 @@ class VigilanceService:
         if self.archive is None:
             return
         answered = [data for data in sources if data.coverage.status == "ok"]
-        if not answered:
+        partial = [data for data in sources if data.partial]  # what it lists was seen; the source is not noted as read
+        if not answered and not partial:
             return
         seen = [
             (vigilance, self._held_document(vigilance, documents or {}))
-            for data in answered
+            for data in [*answered, *partial]
             for vigilance in (data.seen if data.seen is not None else data.vigilances)
         ]
         await self.archive.observe([(data.key, data.country) for data in answered], seen, self._as_archived)
@@ -1218,7 +1337,7 @@ class VigilanceService:
     async def _current(self, lat: float, lon: float) -> tuple[dict[str, Vigilance], set[str], set[str], set[str]]:
         """The warnings covering a position by ``track_key`` (without the issuer's words: a cheap, cached read).
 
-        With them, the sources that answered and those that did not (the picture is incomplete for the latter only), and
+        With them, the sources that answered, those that did not or not whole (the picture is incomplete for the latter only), and
         the keys of the warnings still in force that a river section says better (see ``_without_covered_flooding``).
         The copies a fallback source gives of a national service's warnings are left out (they are in the answer, not in
         the pushes).
@@ -1231,7 +1350,8 @@ class VigilanceService:
         shown = keep_the_strongest(self._without_covered_flooding(found))
         covered = set(keep_the_strongest(found)) - set(shown)
         silent = {data.key for data in sources if data.coverage.status == "unavailable"}
-        return shown, {data.key for data in sources} - silent, silent, covered
+        incomplete = {data.key for data in sources if data.partial}  # it answered, and what it no longer lists may only be unread
+        return shown, {data.key for data in sources} - silent, silent | incomplete, covered
 
     async def refresh(self, points: list[FollowedPoint]) -> None:
         """Keep the feeds of the needed countries fresh (a cached feed costs nothing): called by the scheduler."""
@@ -1266,7 +1386,16 @@ class VigilanceService:
             known = self._known.get(point.key, set())
             if previous is not None and silent:
                 # What a silent source said at the last look still stands, and still covers the flooding warnings it covered.
-                merged = {**{key: v for key, v in previous.items() if vigilance_source_key(v) in silent}, **current}
+                # A source that answers, but not whole, may stay so for long: what it no longer lists stands until its own end only.
+                now_utc = clock.wall()
+                merged = {
+                    **{
+                        key: v
+                        for key, v in previous.items()
+                        if vigilance_source_key(v) in silent and (vigilance_source_key(v) not in answered or is_active(v, now_utc))
+                    },
+                    **current,
+                }
                 kept = {v.id for v in self._without_covered_flooding(list(merged.values()))}
                 current = {key: v for key, v in merged.items() if v.id in kept}
             self._tracked[point.key] = current

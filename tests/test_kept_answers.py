@@ -53,7 +53,7 @@ from tests.helpers import SimClock, make_service, unavailable_client
 from tests.test_nhc import Server as NHCServer
 from tests.test_nhc import collector_for as nhc_for
 from tests.test_storm_dedup import gdacs_storm
-from tests.vigilance_upstream import Upstream
+from tests.vigilance_upstream import Upstream, renewed
 from tests.vigilance_upstream import make_service as vigilance_service
 
 HOUR = 3600
@@ -503,14 +503,14 @@ async def test_a_copy_gives_way_to_meteoalarm_served_stale_when_its_answer_is_mo
     db, _ = germany_read
     sim_clock.advance(5 * HOUR)
     service = started(upstream, db)
-    del upstream.feeds["germany"]  # MeteoAlarm answers
+    upstream.feeds["germany"] = renewed("germany", clock.wall())  # MeteoAlarm answers
     first = await service.for_country("DE")
     assert statuses(first) == [("dwd", "unavailable"), ("meteoalarm", "ok")]
 
     upstream.feeds["germany"] = 503  # and fails once its answer (3 minutes) has expired: it serves that answer stale
     sim_clock.advance(360)
     after = await service.for_country("DE")
-    assert [(c.source, c.status, c.fetched_age_s) for c in after.coverage] == [("dwd", "unavailable", None), ("meteoalarm", "stale", 360)]
+    assert [(c.source, c.status, c.fetched_age_s) for c in after.coverage] == [("dwd", "unavailable", 5 * HOUR + 360), ("meteoalarm", "stale", 360)]
     assert [v.id for v in after.vigilances] == [v.id for v in first.vigilances]
 
 

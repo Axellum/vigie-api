@@ -187,14 +187,25 @@ class VigilanceCoverage(BaseModel):
     )
     country: Optional[str] = Field(default=None, description="ISO 3166-1 alpha-2 country")
     status: Literal["ok", "stale", "unavailable"] = Field(
-        ..., description="`stale`: the provider did not answer, the last answer is served; `unavailable`: no answer at all"
+        ...,
+        description=(
+            "`stale`: the provider did not answer or no longer renews its list, the last answer is served (a day at most), or, with a null "
+            "`fetched_age_s`, it answered but a part of the answer could not be read; `unavailable`: nothing is served. An empty list means "
+            "that nothing is in force only with `ok`, or `stale` for three hours at most"
+        ),
     )
     warnings_in_feed: Optional[int] = Field(default=None, description="Warnings the source lists for the country (per area), whatever the point")
     warnings_not_matchable: Optional[int] = Field(
         default=None, description="Of those, the ones whose area has no shape on this instance: they cannot be matched to a point"
     )
     feed_updated_utc: Optional[int] = Field(default=None, description="Time the source says its list was updated")
-    fetched_age_s: Optional[int] = Field(default=None, description="Age of the answer the API holds (seconds)")
+    fetched_age_s: Optional[int] = Field(
+        default=None,
+        description=(
+            "Age of the answer the API holds (seconds), or of the list itself when its source stopped renewing it; with `unavailable`, of the "
+            "last answer when it is known"
+        ),
+    )
     note: Optional[str] = None
 
 
