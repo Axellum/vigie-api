@@ -7613,12 +7613,10 @@ function marineRibbon(c, index) {
       if (high) { lastHigh = x; highEnd = left + 2 * half; } else { lastLow = x; lowEnd = left + 2 * half; }
       s += word(name(e), x, ly, fs, 700, P.texte, ` ${halo}`);
     });
-    const highs = ex.filter((e) => e.kind === 'high');
-    (Array.isArray(B?.activities?.tide?.coefficients_estimated) ? B.activities.tide.coefficients_estimated : []).forEach((k) => {
-      if (!k || !num(k.brest_high_water_utc) || !num(k.value)) return;
-      const near = highs.reduce((a, e) => (!a || Math.abs(e.time_utc - k.brest_high_water_utc) < Math.abs(a.time_utc - k.brest_high_water_utc) ? e : a), null);
-      if (!near || Math.abs(near.time_utc - k.brest_high_water_utc) > 5 * 3600) return;
-      s += word(`${c.t('coef_short')}${k.value}`, X(near.time_utc), Y(near.height_m) + 16, fs, 700, P.pluie, ` ${halo}`);
+    const coefs = Array.isArray(B?.activities?.tide?.coefficients_estimated) ? B.activities.tide.coefficients_estimated : [];
+    ex.filter((e) => e.kind === 'high').forEach((e) => {
+      const value = coefficientOf(coefs, e.time_utc);
+      if (value !== null) s += word(`${c.t('coef_short')}${value}`, X(e.time_utc), Y(e.height_m) + 16, fs, 700, P.pluie, ` ${halo}`);
     });
     if (key) s += `<text x="${w - 3}" y="${keyY}" text-anchor="end" font-size="${fs - 1}" font-weight="700" fill="${P.orange}" ${halo}>${key}</text>`;
     s += `<line x1="0" x2="${w}" y1="${sTop}" y2="${sTop}" stroke="${P.filet}"/>`;
@@ -10743,6 +10741,13 @@ function tideJourney(data, t) {
     if (high && (last || Math.abs(high.t - t) < 7 * 3600)) out.push({ id, name: TIDE_PORTS.find((p) => p.id === id).name, t: high.t });
   }
   return out;
+}
+// The coefficient of a high water at `t`: that of the high water of Brest it comes from, up to half a day before in the east of the
+// Channel, an hour and a half after at most in the south; the rule of the app (`TidePorts.coefficientOf`). The nearest one gave
+// Dunkerque, eight hours after Brest, the coefficient of the next tide (78 for 73, 2026-12-27).
+function coefficientOf(list, t) {
+  const from = list.filter((k) => k && num(k.brest_high_water_utc) && num(k.value) && k.brest_high_water_utc >= t - 43200 && k.brest_high_water_utc <= t + 5400);
+  return from.length ? from.reduce((a, k) => (k.brest_high_water_utc > a.brest_high_water_utc ? k : a)).value : null;
 }
 // The coefficient of the high water nearest an instant, within a day of it.
 function coefficientAt(list, t) {

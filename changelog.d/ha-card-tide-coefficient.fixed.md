@@ -1,0 +1,1 @@
+- Home Assistant card, Sea page: each high water of the ribbon has the coefficient of the high water of Brest it comes from. In the east of the Channel (Dunkerque, eight hours after Brest) it had the one of the next tide.
