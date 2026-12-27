@@ -759,7 +759,8 @@ official page:
 The colours follow each source's own levels; none of them is an official warning level.
 
 Old page names `surf` and `plage` open under `sea`. A card starting on `surf` still opens on Surf.
-The Litto3D sections (2020-2022) show sampled profiles, with gaps left blank. The estimated breaking point and dry sand
+The Litto3D sections (2020-2022) show sampled profiles, their heights drawn 5 times larger than their distances for every beach. A gap
+of 50 m at most is joined by a dashed line and says "not surveyed" when touched; the rest of what is not surveyed is hatched. The estimated breaking point and dry sand
 width assume the model mean level coincides with IGN69. Sand banks move. These estimates are not for navigation or safety.
 
 **A page with nothing for the place is not shown**, even ticked: inland there is no Sea page, outside France a Place page without its rivers, its risks and its climate; without a station no Mountain page. Outside France, the
