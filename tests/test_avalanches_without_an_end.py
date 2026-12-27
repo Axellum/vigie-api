@@ -6,6 +6,7 @@ import json
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -28,7 +29,7 @@ def bulletin(end: bytes) -> bytes:
 
 
 @pytest.mark.parametrize("end", [b"", b' DATEVALIDITE=""', b' DATEVALIDITE="tomorrow"'])
-@pytest.mark.parametrize(("age", "active"), [(timedelta(hours=3), True), (timedelta(hours=23), True), (timedelta(days=2), False), (timedelta(days=41), False)])
+@pytest.mark.parametrize(("age", "active"), [(timedelta(hours=3), True), (timedelta(hours=26), True), (timedelta(days=2), False), (timedelta(days=41), False)])
 def test_a_bulletin_without_an_end_holds_one_day(end: bytes, age: timedelta, active: bool) -> None:
     now = WRITTEN + age
     read = parse_bra_xml(bulletin(end), now)
@@ -47,24 +48,35 @@ def test_a_bra_whose_date_cannot_be_read_is_refused_and_not_no_bulletin() -> Non
         parse_bra_xml(re.sub(rb' DATEBULLETIN="[^"]*"', b' DATEBULLETIN="16/11/2026"', FIXTURE), WRITTEN)
 
 
-def test_a_caaml_answer_with_an_undated_bulletin_is_refused() -> None:
-    """Without its bulletin the region would read as "no bulletin in force"."""
+@pytest.mark.parametrize("attribute", [b"DATEBULLETIN", b"ID"])
+def test_a_bra_with_a_danger_and_no_date_or_no_massif_is_not_no_bulletin(attribute: bytes) -> None:
+    damaged = re.sub(rb"(<BULLETINS_NEIGE_AVALANCHE[^>]*?) " + attribute + rb'="[^"]*"', rb"\1", FIXTURE, count=1)
+    assert damaged != FIXTURE
+    with pytest.raises(ValueError, match="no massif code or no date"):
+        parse_bra_xml(damaged, WRITTEN)
+
+
+def undated(props: dict[str, Any]) -> None:
+    props["validTime"], props["publicationTime"] = {}, None
+
+
+def test_a_caaml_answer_with_no_date_at_all_is_refused() -> None:
+    """Its levels could be of any day, and leaving them out would read "no bulletin in force"."""
     slf = json.loads((FIXTURES / "slf_caaml_en.geojson").read_text(encoding="utf-8"))
     euregio = json.loads((FIXTURES / "euregio_winter_caaml_en.json").read_text(encoding="utf-8"))
-    for props in (slf["features"][0]["properties"], euregio["bulletins"][0]):
-        props["validTime"] = {}
-        props["publicationTime"] = None
-    with pytest.raises(ValueError, match="no date"):
+    for props in [f["properties"] for f in slf["features"]] + euregio["bulletins"]:
+        undated(props)
+    with pytest.raises(ValueError, match="no bulletin has a date"):
         parse_slf_geojson(slf, WRITTEN)
-    with pytest.raises(ValueError, match="no date"):
+    with pytest.raises(ValueError, match="no bulletin has a date"):
         parse_euregio_json(euregio, WRITTEN)
 
 
-def test_a_bulletin_with_no_date_at_all_is_not_said_in_force() -> None:
-    read = parse_bra_xml(FIXTURE, WRITTEN)
-    assert read is not None
-    undated = read.model_copy(update={"valid_from": None, "valid_until": None, "publication_time": None})
-    assert not is_bulletin_active(undated, WRITTEN)
+def test_one_undated_bulletin_does_not_take_the_others_down() -> None:
+    slf = json.loads((FIXTURES / "slf_caaml_en.geojson").read_text(encoding="utf-8"))
+    count = len(parse_slf_geojson(slf, WRITTEN).features)
+    undated(slf["features"][0]["properties"])
+    assert len(parse_slf_geojson(slf, WRITTEN).features) == count > 1
 
 
 def test_the_publication_stands_for_a_missing_start() -> None:
@@ -72,7 +84,7 @@ def test_the_publication_stands_for_a_missing_start() -> None:
     assert read is not None
     published = read.model_copy(update={"valid_from": None, "valid_until": None, "publication_time": WRITTEN})
     assert is_bulletin_active(published, WRITTEN + timedelta(hours=20))
-    assert not is_bulletin_active(published, WRITTEN + timedelta(hours=25))
+    assert not is_bulletin_active(published, WRITTEN + timedelta(hours=27))
 
 
 async def test_the_point_does_not_show_the_level_of_an_old_bulletin(tmp_path: Path, sim_clock: SimClock) -> None:

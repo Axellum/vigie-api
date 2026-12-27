@@ -116,7 +116,7 @@ class AvalancheBulletin(BaseModel):
     valid_until: Optional[datetime] = Field(default=None, description="Bulletin validity end (UTC).")
     next_update: Optional[datetime] = Field(default=None, description="Scheduled next update timestamp (UTC), when published.")
     unscheduled: bool = Field(default=False, description="True when SLF/provider marks this as an unscheduled update.")
-    is_expired: bool = Field(default=False, description="True when `valid_until` is strictly before the current server UTC time; without a `valid_until`, 24 hours after `valid_from` (else `publication_time`).")
+    is_expired: bool = Field(default=False, description="True when `valid_until` is strictly before the current server UTC time; without a `valid_until`, 26 hours after `valid_from` (else `publication_time`).")
     max_danger_level: Optional[int] = Field(default=None, ge=1, le=5, description="Highest numeric danger rating in this bulletin (1..5).")
     max_danger_label: Optional[str] = Field(default=None, description="CAAML label for `max_danger_level`.")
     regions: list[AvalancheRegion] = Field(default_factory=list, description="Matched or listed EAWS micro-regions.")

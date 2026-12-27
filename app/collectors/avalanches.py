@@ -238,11 +238,6 @@ def _parse_bulletin_dict(
     vt = props.get("validTime") if isinstance(props.get("validTime"), dict) else {}
     valid_from = _parse_dt(vt.get("startTime"))
     valid_until = _parse_dt(vt.get("endTime"))
-    publication_time = _parse_dt(props.get("publicationTime"))
-    if valid_from is None and valid_until is None and publication_time is None:
-        # Neither in force nor over: skipping it would read as "no bulletin in force". The answer is refused, the last one held serves.
-        raise ValueError(f"{source}: a bulletin has no date that can be read")
-
     ratings, max_level, max_label, _ = _parse_danger_ratings(props.get("dangerRatings"))
     problems = _parse_problems(props.get("avalancheProblems"))
 
@@ -266,7 +261,7 @@ def _parse_bulletin_dict(
         bulletin_id=bulletin_id.strip(),
         source=source,
         lang=props.get("lang") if isinstance(props.get("lang"), str) else None,
-        publication_time=publication_time,
+        publication_time=_parse_dt(props.get("publicationTime")),
         valid_from=valid_from,
         valid_until=valid_until,
         next_update=_parse_dt(props.get("nextUpdate")),
@@ -287,6 +282,13 @@ def _parse_bulletin_dict(
     return bulletin.model_copy(update={"is_expired": _is_over(bulletin, now_utc)})
 
 
+def _refuse_undated(bulletins: Sequence[AvalancheBulletin]) -> None:
+    """Raise when no bulletin of the answer has a date: the dates have changed their name, and nothing says that a level is of today.
+    One undated bulletin among dated ones is kept: left out, its regions would read "no bulletin in force"."""
+    if bulletins and all(b.valid_from is None and b.valid_until is None and b.publication_time is None for b in bulletins):
+        raise ValueError("no bulletin has a date that can be read")
+
+
 def _bulletin_subdivision(bulletin: AvalancheBulletin) -> Optional[str]:
     if bulletin.max_danger_level is None:
         return None
@@ -295,8 +297,8 @@ def _bulletin_subdivision(bulletin: AvalancheBulletin) -> Optional[str]:
 
 
 # A bulletin whose end is missing or cannot be read is in force for this long after it begins (or after its publication), ours: the
-# services publish one a day. Past it, or with no date at all, nothing says that it still holds.
-NO_END_VALID_FOR = timedelta(hours=24)
+# services publish one a day, and the recorded ones of Météo-France last 26 hours. Past it, nothing says that it still holds.
+NO_END_VALID_FOR = timedelta(hours=26)
 
 
 def _is_over(bulletin: AvalancheBulletin, now_utc: datetime) -> bool:
@@ -304,7 +306,7 @@ def _is_over(bulletin: AvalancheBulletin, now_utc: datetime) -> bool:
     if bulletin.valid_until is not None:
         return now_utc > bulletin.valid_until
     begins = bulletin.valid_from or bulletin.publication_time
-    return begins is None or now_utc > begins + NO_END_VALID_FOR
+    return begins is not None and now_utc > begins + NO_END_VALID_FOR
 
 
 def is_bulletin_active(bulletin: AvalancheBulletin, now_utc: datetime) -> bool:
@@ -488,6 +490,7 @@ def parse_slf_geojson(payload: dict[str, Any], now_utc: datetime) -> SLFFeed:
             continue
         features.append(_SLFFeature(bulletin=bulletin, geom=geom, prep=prep(geom)))
 
+    _refuse_undated([f.bulletin for f in features])
     return _slf_feed(features, now_utc)
 
 
@@ -552,6 +555,7 @@ def parse_euregio_json(
         for region in bulletin.regions:
             by_region_mut.setdefault(region.region_id, []).append(bulletin)
 
+    _refuse_undated(bulletins)
     by_region = {rid: tuple(items) for rid, items in by_region_mut.items()}
     return EuregioFeed(bulletins=tuple(bulletins), by_region=by_region, fetched_utc=now_utc)
 

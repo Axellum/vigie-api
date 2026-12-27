@@ -281,6 +281,8 @@ def parse_bra_xml(data: bytes, now_utc: datetime, *, region_name: Optional[str] 
     code = (root.get("ID") or "").strip()
     written_raw = (root.get("DATEBULLETIN") or "").strip()
     if not code.isdigit() or not written_raw:
+        if root.find("CARTOUCHERISQUE/RISQUE") is not None:  # a danger is there, but not where or when: no "no bulletin"
+            raise ValueError("BRA answer has a danger and no massif code or no date")
         return None
     valid_from = _parse_paris(written_raw)
     if valid_from is None:  # a bulletin is there, but not when: no "no bulletin"
