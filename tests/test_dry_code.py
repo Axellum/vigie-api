@@ -9,7 +9,7 @@ from typing import Any, Optional
 
 import pytest
 
-from app.collectors.dry_code import code_of, with_dry_days
+from app.collectors.dry_code import code_of, skies_of_block, skies_of_points, with_dry_days
 from app.collectors.weather import OpenMeteoCollector
 from app.models.schemas import CurrentWeather, DailyForecast, HourlyWeatherPoint, RainNowcast
 from app.services.aggregator import _with_rain_in_progress
@@ -114,11 +114,13 @@ def test_a_day_said_dry_draws_no_rain(code: int, mm: Optional[float], chance: Op
     midnight = int(datetime.fromisoformat(DAY + "T00:00:00+01:00").timestamp())
     hours = [HourlyWeatherPoint(time_utc=midnight + 3600 * h, weather_code=3 if h < 8 else 51 if h == 14 else 2 if h == 15 else 1) for h in range(24)]
     day = DailyForecast(date=DAY, code=code, rain_mm=mm, rain_probability_pct=chance)
-    bundle = {"utc_offset_s": 3600, "daily_10d": [day], "hourly_all": hours}
+    bundle = {"daily_10d": [day], "dry_skies": skies_of_points(hours, 3600)}
     assert with_dry_days(bundle)["daily_10d"][0].code == expected
     assert day.code == code  # the caches keep theirs
-    assert with_dry_days({**bundle, "hourly_all": [], "code_hours": [(p.time_utc, p.weather_code) for p in hours]})["daily_10d"][0].code == expected
-    assert with_dry_days({**bundle, "hourly_all": []})["daily_10d"][0].code == (3 if expected == 2 else expected)
+    ends = [(datetime.fromisoformat(DAY) + timedelta(hours=h + 1)).strftime("%Y-%m-%dT%H:%M") for h in range(24)]
+    assert skies_of_block(ends, [p.weather_code for p in hours]) == bundle["dry_skies"]
+    without = with_dry_days({"daily_10d": [day], "hourly_all": hours, "utc_offset_s": 3600})  # the hours are not in every answer
+    assert without["daily_10d"][0].code == (3 if expected == 2 else expected)
 
 
 @pytest.mark.parametrize("case", CASES["hours"], ids=lambda case: case["name"])

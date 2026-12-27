@@ -55,7 +55,7 @@ from app.collectors.base import (
 )
 from app.collectors.day_code import daytime_codes, is_daytime
 from app.collectors.day_winds import summarise_days
-from app.collectors.dry_code import SEEN_MM, code_of, codes_of_block
+from app.collectors.dry_code import SEEN_MM, code_of, codes_of_block, skies_of_block, skies_of_points
 from app.collectors.grid import (
     DEFAULT_FORECAST_GRID_DEG,
     coord_str,
@@ -1197,6 +1197,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             "rain_next_60m": now["rain_next_60m"],
             "rain_next_60m_start_utc": now.get("rain_next_60m_start_utc"),
             "daily_10d": daily["daily_10d"],
+            "dry_skies": daily.get("dry_skies", {}),
             "hourly_cloud_cover": daily.get("hourly_cloud_cover", []),
             "node_elevation_m": daily.get("node_elevation_m"),
         }
@@ -1277,9 +1278,11 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         # Where the hours come without their rain, a day whose total is dry has none in any of them (``dry_code.py``).
         dry_days = {str(day) for day, mm in zip(times, rains, strict=False) if (total := _within(mm, -ROUNDING, SEEN_MM)) is not None and total < SEEN_MM}
         daytime: dict[str, int] = {}
+        skies: dict[str, int] = {}
         if isinstance(hourly, dict):
             stamps = hourly.get("time") or []
-            daytime = daytime_codes(stamps, codes_of_block(hourly, [str(stamp)[:10] in dry_days for stamp in stamps]))
+            hour_codes = codes_of_block(hourly, [str(stamp)[:10] in dry_days for stamp in stamps])
+            daytime, skies = daytime_codes(stamps, hour_codes), skies_of_block(stamps, hour_codes)
         probs = daily.get("precipitation_probability_max") or []
         winds = daily.get("wind_speed_10m_max") or []
         uvs = daily.get("uv_index_max") or []
@@ -1317,6 +1320,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         return {
             "utc_offset_s": None if utc_offset is None else int(utc_offset),
             "daily_10d": daily_forecasts,
+            "dry_skies": skies,
             # The altitude of the temperatures of the days (``forecast_elevation_m`` of ``/v1/point``): kept here too, the hours may fail.
             "node_elevation_m": optional_float(payload.get("elevation")),
             "hourly_cloud_cover": OpenMeteoCollector.parse_hourly_clouds(payload),
@@ -1752,6 +1756,7 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
             "rain_next_60m": None,
             "rain_next_60m_start_utc": None,
             "daily_10d": daily_forecasts,
+            "dry_skies": skies_of_points(hourly_points, utc_offset_s or 0),
             "hourly_cloud_cover": clouds,
             "hourly_all": hourly_points,
         }

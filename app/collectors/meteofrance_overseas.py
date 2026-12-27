@@ -30,6 +30,7 @@ from app.attribution import OPEN_METEO_WEATHER, credit_text, merge_credits
 from app.collectors.base import SELF_HOSTED_CONNECTION, BaseCollector
 from app.collectors.day_code import DAYTIME
 from app.collectors.day_winds import MIN_HOURS, summarise_day
+from app.collectors.dry_code import skies_of_points
 from app.collectors.grid import DEFAULT_FORECAST_GRID_DEG, coord_str, snap_to_grid
 from app.models.schemas import CurrentWeather, DailyForecast, HourlyWeatherPoint
 
@@ -256,6 +257,7 @@ def merge_overseas_bundle(raw: OverseasRaw, public_daily: Optional[Mapping[str, 
         "rain_next_60m": None,
         "rain_next_60m_start_utc": None,
         "daily_10d": [days[date] for date in sorted(days)],
+        "dry_skies": {**((public_daily or {}).get("dry_skies") or {}), **skies_of_points(hourly_points(raw), raw.utc_offset_s)},
         "hourly_cloud_cover": list((public_daily or {}).get("hourly_cloud_cover", [])),
         "hourly_all": hourly_points(raw),
     }

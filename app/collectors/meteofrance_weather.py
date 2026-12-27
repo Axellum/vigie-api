@@ -42,6 +42,7 @@ from app.collectors.base import SELF_HOSTED_CONNECTION, BaseCollector
 from app.collectors.budget import UsageWindow
 from app.collectors.day_winds import dates_with_winds, winds_of_points
 from app.collectors.day_winds import with_day_winds as set_day_winds
+from app.collectors.dry_code import skies_of_points
 from app.collectors.grid import (
     DEFAULT_FORECAST_GRID_DEG,
     FINE_FORECAST_GRID_DEG,
@@ -513,6 +514,7 @@ def merge_france_bundle(
         "rain_next_60m": france["rain_next_60m"],
         "rain_next_60m_start_utc": france.get("rain_next_60m_start_utc"),
         "daily_10d": [days[date] for date in sorted(days)],
+        "dry_skies": {**((public_daily or {}).get("dry_skies") or {}), **skies_of_points(france.get("hourly_all"), offset)},
         "hourly_cloud_cover": list((public_daily or {}).get("hourly_cloud_cover", [])),
         "hourly_all": list(france.get("hourly_all") or []),
         "day_temps": list(france.get("day_temps") or []),

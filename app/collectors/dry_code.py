@@ -8,7 +8,7 @@ of them matters, and the amount says little of it.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -55,9 +55,43 @@ def codes_of_block(hourly: dict[str, Any], dry: Sequence[bool] = ()) -> list[Any
     return out
 
 
+def dry_skies(hours: Iterable[tuple[float, Optional[int]]], offset_s: Optional[float]) -> dict[str, int]:
+    """The most severe sky without rain of the daytime of each local day, from ``(UTC epoch of the start of the hour, code)``."""
+    skies: dict[str, int] = {}
+    if offset_s is None:
+        return skies
+    for time_utc, code in hours:
+        local = datetime.fromtimestamp(time_utc + offset_s, tz=timezone.utc)
+        if code is not None and code < 51 and is_daytime(local):
+            date = local.date().isoformat()
+            skies[date] = max(skies.get(date, 0), code)
+    return skies
+
+
+def skies_of_points(points: Optional[Iterable[Any]], offset_s: Optional[float]) -> dict[str, int]:
+    """``dry_skies`` of the hours of a model."""
+    return dry_skies(((p.time_utc, p.weather_code) for p in points or [] if isinstance(p, HourlyWeatherPoint)), offset_s)
+
+
+def skies_of_block(times: Iterable[Any], codes: Iterable[Any]) -> dict[str, int]:
+    """``dry_skies`` of an Open-Meteo ``hourly`` block, whose times are local and END the hour of their code."""
+    hours: list[tuple[float, Optional[int]]] = []
+    for stamp, value in zip(times, codes, strict=False):
+        code = optional_float(value)
+        try:
+            end = datetime.fromisoformat(str(stamp)).replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
+        if code is not None and 0 <= code <= 99:
+            hours.append((end.timestamp() - 3600, int(code)))
+    return dry_skies(hours, 0)
+
+
 def with_dry_days(bundle: dict[str, Any]) -> dict[str, Any]:
     """``bundle`` with no rain in the code of a day the clients say dry: its code is then the most severe of the skies without rain of its
-    daytime, overcast when none is known. The bundle, which the caches share, is never changed: a copy is, or the very same object."""
+    daytime (``dry_skies`` of the bundle), overcast when none is known. They come with the days, never from the hours that only some
+    answers ask for: the same day would have two codes. The bundle, which the caches share, is never changed: a copy is, or the very
+    same object."""
     days = list(bundle.get("daily_10d") or [])
     dry = [
         i
@@ -70,15 +104,7 @@ def with_dry_days(bundle: dict[str, Any]) -> dict[str, Any]:
     ]
     if not dry:
         return bundle
-    skies: dict[str, int] = {}
-    offset = bundle.get("utc_offset_s")
-    if offset is not None:
-        hours = [(p.time_utc, p.weather_code) for p in bundle.get("hourly_all") or [] if isinstance(p, HourlyWeatherPoint)]
-        for time_utc, code in [*(bundle.get("code_hours") or []), *hours]:
-            local = datetime.fromtimestamp(time_utc + offset, tz=timezone.utc)
-            if code is not None and code < 51 and is_daytime(local):
-                date = local.date().isoformat()
-                skies[date] = max(skies.get(date, 0), code)
+    skies = bundle.get("dry_skies") or {}
     for i in dry:
         days[i] = days[i].model_copy(update={"code": skies.get(days[i].date, 3)})
     return {**bundle, "daily_10d": days}
