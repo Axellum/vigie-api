@@ -134,9 +134,10 @@ Rules that hold the whole model:
   (`warnings_not_matchable`) instead of letting an empty list read as "nothing to fear". Which codes have a
   shape, and why the others do not, is in [`SOURCES.md`](../SOURCES.md).
 - **A provider that does not answer is reported** (`coverage[].status`: `stale` with the age of the last answer,
-  or `unavailable`), never an all-clear, and it is not credited.
+  or `unavailable`), never an all-clear, and it is not credited. An answer that is empty, incomplete or no longer renewed
+  is reported the same way ([ADR 0140](decisions/0140-an-empty-or-old-answer-is-not-green.md)).
 - **One source per country.** The national source answers for its country and MeteoAlarm's copy of it is not asked
-  for (Germany); MeteoAlarm stands in only if the national service gives no answer. France has two sources, which
+  for (Germany); MeteoAlarm stands in only if the national service gives no answer, or none for three hours. France has two sources, which
   say two things (the départements, the rivers); a MeteoAlarm "flooding" warning that a river section of the answer
   says at the same level or higher is left out ([`data-sources.md`](data-sources.md)). A service of the WMO registry
   answers only for a country that has no collector, except Spain (AEMET gives polygons where MeteoAlarm gives codes);

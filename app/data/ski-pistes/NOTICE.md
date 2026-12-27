@@ -1,6 +1,6 @@
 # Notice: `app/data/ski-pistes/`
 
-The files in this directory (`index.json` and `*.json.gz`) are a **database made from OpenStreetMap and from the IGN's RGE ALTI**. They are **not** under the MIT licence of the code of this repository: the part made from OpenStreetMap is under **ODbL 1.0**, and any copy or adaptation of it must be too. The IGN's part is under the **Licence Ouverte 2.0** (Etalab) and needs only its source and date.
+The files in this directory (`index.json` and `*.json.gz`) are a **database made from OpenStreetMap and from the IGN's RGE ALTI**. They are **not** under the licence of the code of this repository: the part made from OpenStreetMap is under **ODbL 1.0**, and any copy or adaptation of it must be too. The IGN's part is under the **Licence Ouverte 2.0** (Etalab) and needs only its source and date.
 
 | | |
 | --- | --- |
@@ -15,4 +15,4 @@ The files in this directory (`index.json` and `*.json.gz`) are a **database made
 ## Share-alike
 
 - These files (and every derivative database made from them) stay under **ODbL 1.0** for what comes from OpenStreetMap; the IGN heights carry the Licence Ouverte 2.0 credit and date. Whoever receives the files receives this notice.
-- The API code that reads them stays under the MIT licence; answers from `GET /v1/ski/pistes` and `GET /v1/ski/pistes/{area_id}` carry the credits of both sources.
+- The API code that reads them stays under its own licence; answers from `GET /v1/ski/pistes` and `GET /v1/ski/pistes/{area_id}` carry the credits of both sources.

@@ -250,7 +250,7 @@ const VERDICT_COLOUR = { good: 'vert', possible: 'jaune', poor: 'rouge' };
 // translated from the English: its file is read only on a screen in that language, and a text it does not have is said in English.
 // `LANG_FILES`: the languages there are, with the digest of their file (scripts/card_languages.mjs writes them). `OPEN_LANGS`: those
 // a card may be shown in; the others stay hidden, in English.
-const LANG_FILES = { de: '32ebcb8f162b', es: 'da34c3e92828', it: '2a6c66206201', nl: '1c408b371351' };
+const LANG_FILES = { de: 'a7fa2efef142', es: 'cc692248611c', it: '993f11ddf3e4', nl: '4c7f41f64f52' };
 const OPEN_LANGS = [];
 const THOUSANDS = { fr: '&nbsp;', en: ',', de: '.', es: '&nbsp;', it: '.', nl: '.' };
 // North, east, south, west: the "O" of the French west is the east of a German or a Dutch compass.
@@ -563,7 +563,8 @@ const TEXT = {
     drought: 'Sécheresse', drought_vigilance: 'vigilance', drought_alerte: 'alerte', drought_alerte_renforcee: 'alerte renforcée', drought_crise: 'crise',
     restrictions: 'restrictions d\u2019eau', restrictions_long: 'Des restrictions d\u2019usage de l\u2019eau sont en vigueur.',
     water_AEP: 'Eau potable', water_SUP: 'Eaux de surface', water_SOU: 'Eaux souterraines', until_date: 'jusqu\u2019au {d}',
-    drought_link: 'Les restrictions sur VigiEau',
+    drought_link: 'Les restrictions sur VigiEau', drought_unknown: 'inconnue', drought_check: 'Vérifier sur VigiEau',
+    drought_why: 'VigiEau n\u2019a pas répondu, ou n\u2019a pas tout publié pour ce lieu. Des restrictions d\u2019eau sont possibles.',
     pollen: 'Pollens', pollen_pill: 'Pollens · {s}', pollen_det: 'jusqu\u2019à {p}&nbsp;grains/m³',
     pollen_note: 'Pic du jour en grains par m³ d\u2019air, prévision du modèle européen CAMS, pas un comptage.',
     species_alder: 'aulne', species_birch: 'bouleau', species_grass: 'graminées', species_mugwort: 'armoise', species_olive: 'olivier',
@@ -883,7 +884,8 @@ const TEXT = {
     drought: 'Drought', drought_vigilance: 'watch', drought_alerte: 'alert', drought_alerte_renforcee: 'reinforced alert', drought_crise: 'crisis',
     restrictions: 'water restrictions', restrictions_long: 'Restrictions on the use of water are in force.',
     water_AEP: 'Drinking water', water_SUP: 'Surface water', water_SOU: 'Groundwater', until_date: 'until {d}',
-    drought_link: 'The restrictions on VigiEau',
+    drought_link: 'The restrictions on VigiEau', drought_unknown: 'not known', drought_check: 'Check on VigiEau',
+    drought_why: 'VigiEau did not answer, or has not published everything for this place. Water restrictions are possible.',
     pollen: 'Pollen', pollen_pill: 'Pollen · {s}', pollen_det: 'up to {p}&nbsp;grains/m³',
     pollen_note: 'Peak of the day in grains per m³ of air, a forecast of the European CAMS model, not a count.',
     species_alder: 'alder', species_birch: 'birch', species_grass: 'grass', species_mugwort: 'mugwort', species_olive: 'olive',
@@ -2053,6 +2055,17 @@ function droughtItem(c, from) {
     rows: zones.slice(0, 3).map((z) => ({ tone: DROUGHT_TONE[z.level], a: c.t(`water_${z.water_type}`), b: mixed ? c.t(`drought_${z.level}`) : '',
       c: z.decree_valid_until ? c.t('until_date', { d: dateWord(c, z.decree_valid_until) }) : '' })),
     link: ['https://vigieau.gouv.fr', c.t('drought_link')],
+  };
+}
+// The drought VigiEau could not be read for (the API says `unavailable`; a null block is a place it does not cover): said on the Place
+// page, with why and where to check, never on the home page. One of the French part of a cell across the border (`cell_part`) is not
+// said. A place abroad within about 2 km of the border has none, the API answering as in France there: it is told.
+function droughtUnread(c) {
+  const dr = c.point?.drought;
+  if (!(dr && dr.status === 'unavailable' && !dr.cell_part)) return null;
+  return {
+    id: 'drought', tone: 'neutre', glyph: 'secheresse', name: c.t('drought'), word: cap(c.t('drought_unknown')), attribution: dr.attribution,
+    lines: [c.t('drought_why')], link: ['https://vigieau.gouv.fr', c.t('drought_check')],
   };
 }
 // The line of the soil moisture (SIM2): out of the season line while it is around the normal, unless `all` (the Water & Soil tab).
@@ -6760,7 +6773,7 @@ const placeHasWater = (w) => w?.status === 'available' && ((w.rivers || []).leng
 // gases of the sargassum (Martinique) and the next eclipse, which come with the weather. The place of Home Assistant (rivers,
 // Géorisques) is France only and not the one of a place chosen in the head of the card (`c.place` is then null).
 const lieuPlace = (c) => (c.inFrance && c.placeAvailable !== false ? c.place || null : null);
-const lieuHasWater = (c) => placeHasWater(lieuPlace(c)?.water) || !!droughtItem(c, 'vigilance') || !!soilItem(c, true);
+const lieuHasWater = (c) => placeHasWater(lieuPlace(c)?.water) || !!droughtItem(c, 'vigilance') || !!droughtUnread(c) || !!soilItem(c, true);
 const OF_WATER = ['drought', 'soil']; // the lines of the season that the Water & Soil tab says in full
 // The Risks tab is there always, as the old Alerts page was: it says "Warnings unknown" when the warnings are not read (the link of
 // the home page's warnings opens it).
@@ -7034,9 +7047,9 @@ function lieuMassif(c, w) {
 // The river nearest the place, its 48 hours, the groundwater and the drought and soils lines.
 function lieuWater(c, w) {
   const P = c.P, W = lieuPlace(c)?.water, has = placeHasWater(W), found = has ? riverOf(W) : null;
-  const dr = droughtItem(c, 'vigilance'), so = soilItem(c, true), G = has ? W.groundwater : null;
-  if (!found && !G && !dr && !so) return '';
-  let s = lieuTitle(c.t('lieu_water'), [has ? "Hub'Eau" : '', dr ? 'VigiEau' : '', so ? 'SIM2' : ''].filter(Boolean).join(' \u00B7 '), w);
+  const dr = droughtItem(c, 'vigilance'), so = soilItem(c, true), G = has ? W.groundwater : null, un = droughtUnread(c);
+  if (!found && !G && !dr && !un && !so) return '';
+  let s = lieuTitle(c.t('lieu_water'), [has ? "Hub'Eau" : '', dr || un ? 'VigiEau' : '', so ? 'SIM2' : ''].filter(Boolean).join(' \u00B7 '), w);
   const notes = [];
   if (found) {
     const { R, main, series } = found;
@@ -7061,8 +7074,8 @@ function lieuWater(c, w) {
     notes.push(`${c.t('pl_groundwater')} ${esc(G.commune || titleCase(String(G.name || '')))}${depth ? ` ${depth}` : ''}`);
   }
   if (notes.length && lieuLevel(c) < 4) s += `<div class="t2" style="font-size:${c.wide ? 13 : 12.5}px;margin-top:5px;line-height:1.3">${notes.join(' \u00B7 ')}</div>`;
-  if (dr || so) {
-    const left = dr ? (() => {
+  if (dr || un || so) {
+    const left = un ? `<span class="wtr">${glyph('secheresse', 18, P.t3, 2.2)}<span>${un.name}${colonOf(c)}<b style="color:${P.t2}">${c.t('drought_unknown')}</b></span></span>` : dr ? (() => {
       const names = [...new Set((dr.zones || []).map((z) => z.name).filter((n) => typeof n === 'string' && n))].slice(0, 2).map(esc).join(', ');
       const tail = [lieuLevel(c) === 0 || c.wide ? names : '', dr.restrictions === true ? c.t('restrictions') : c.t('lieu_no_restr')].filter(Boolean).join(', ');
       return `<span class="wtr">${glyph('secheresse', 18, toneColour(c, dr.tone), 2.2)}<span>VigiEau${colonOf(c)}<b style="color:${toneColour(c, dr.tone)}">${cap(c.t(`drought_${dr.level}`))}</b> <span class="t2">(${tail})</span></span></span>`;
@@ -7170,7 +7183,7 @@ function lieuSummary(c) {
   const rsk = lieuRisks(c, wide ? inner(row2B) : inner(c.W)), wat = lieuWater(c, rsk && wide ? inner(row2A) : inner(c.W));
   const cols = (a, b, tpl) => (a && b ? `<div class="duo" style="grid-template-columns:${tpl};align-items:stretch;gap:${gap}px">${a}${b}</div>` : a || b);
   const w = c.W - 3;
-  const names = [...providers(c.data?.warnings?.attribution, avalancheOf(c)?.av.attribution, droughtItem(c, 'vigilance')?.attribution, soilItem(c, true)?.attribution, c.normals?.attribution)
+  const names = [...providers(c.data?.warnings?.attribution, avalancheOf(c)?.av.attribution, (droughtItem(c, 'vigilance') || droughtUnread(c))?.attribution, soilItem(c, true)?.attribution, c.normals?.attribution)
     .filter((n) => !["Hub'Eau", 'Géorisques'].includes(n)), ...(placeHasWater(lieuPlace(c)?.water) ? ["Hub'Eau (OFB, BRGM)"] : []), ...(placeHasRisks(lieuPlace(c)?.risks) ? ['Géorisques (BRGM)'] : [])];
   const R = lieuPlace(c)?.risks, commune = R?.commune?.name ? `${esc(R.commune.name)}${R.commune.insee ? ` (${esc(R.commune.insee)})` : ''}` : '';
   const head = placeChips(c, c.placeViews, 'summary', wide && commune ? `<span class="glisse" style="font-size:14px;color:${P.t2}">${commune}</span>` : '');
@@ -7202,7 +7215,7 @@ function waterSentence(c, W, so) {
 }
 function lieuWaterTab(c, chips) {
   const W = lieuPlace(c)?.water, has = placeHasWater(W), half = Math.floor((c.W - 28) / 2);
-  const dr = droughtItem(c, 'vigilance'), so = soilItem(c, true);
+  const dr = droughtItem(c, 'vigilance') || droughtUnread(c), so = soilItem(c, true);
   const river = (w) => (has && riverOf(W) ? riverBlock(c, W, w) + otherRivers(c, W) : ''), well = (w) => (has ? wellBlock(c, W, w) : '');
   const names = [...(has && c.data?.warnings ? ['Vigicrues'] : []), ...(has ? ["Hub'Eau (OFB, BRGM)"] : []), ...providers(dr?.attribution, so?.attribution)];
   const credit = foot(c, [...new Set(names)]);

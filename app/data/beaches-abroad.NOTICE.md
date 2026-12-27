@@ -1,6 +1,6 @@
 # Notice: `beaches-abroad.json.gz`
 
-This file is a **database made from OpenStreetMap**. It is **not** under the MIT licence of the code of this repository: it is under the
+This file is a **database made from OpenStreetMap**. It is **not** under the licence of the code of this repository: it is under the
 licence of the database it comes from, and any copy or adaptation of it must be too.
 
 | | |
@@ -15,5 +15,5 @@ licence of the database it comes from, and any copy or adaptation of it must be 
 ## Share-alike, and what it means for this repository
 
 - **This file** (and every database made from it) is ODbL 1.0. Whoever receives the file receives this notice.
-- **The code** of the API that reads it is a separate work under the MIT licence; the answers of `GET /v1/beaches` carry the credit of
+- **The code** of the API that reads it is a separate work under its own licence; the answers of `GET /v1/beaches` carry the credit of
   OpenStreetMap. That reading of the licence is the project's, **not a lawyer's advice**.

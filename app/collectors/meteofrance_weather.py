@@ -54,6 +54,7 @@ from app.collectors.meteo_gateway import in_piaf_box
 from app.collectors.meteofrance_uv import UvGrids, uv_now
 from app.collectors.rain_chance import credit_of_corrected_hours
 from app.collectors.weather import MAX_FORECAST_DAYS, SEAM_FADE_HOURS, OpenMeteoCollector
+from app.collectors.yesterday import ASKED_PAST_HOURS, with_day_temps
 from app.models.schemas import CurrentWeather, DailyForecast, HourlyWeatherPoint
 
 TOGGLE_ENV = "VIGIE_METEO_GATEWAY_WEATHER"
@@ -284,7 +285,7 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
             params["forecast_days"] = str(MAX_FORECAST_DAYS)
             params["hourly"] = HOURLY_VARIABLES
             params["forecast_hours"] = str(HOURLY_ASKED_HOURS + LATER_HOURS)
-            params["past_hours"] = str(HOURLY_PAST_HOURS)
+            params["past_hours"] = str(ASKED_PAST_HOURS)
         else:
             params["current"] = CURRENT_VARIABLES
             params["minutely_15"] = "precipitation"
@@ -391,6 +392,7 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
             "daily": daily["daily_10d"],
             "hourly_all": daily.get("hourly_all", []),
             "later_hours": daily.get("later_hours", []),
+            "day_temps": daily.get("day_temps", []),
             "elevation_m": daily.get("elevation_m"),
             "grid_deg": step,
         }
@@ -422,7 +424,7 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
             days = [day for day in parsed["daily_10d"] if day.tmax is not None and day.tmin is not None]
             if not days:
                 raise ValueError("gateway answer has no complete day")
-            hourly_parsed = OpenMeteoCollector.parse_hourly(payload, extra_hour=True)
+            hourly_parsed = with_day_temps(OpenMeteoCollector.parse_hourly(payload, extra_hour=True), clock.wall(), HOURLY_PAST_HOURS)
             hours, later_hours = hourly_parsed["hourly_all"], []
             if hours:
                 end = hours[0].time_utc + (HOURLY_PAST_HOURS + HOURLY_FORECAST_HOURS) * 3600
@@ -433,6 +435,7 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
                 "daily_10d": days,
                 "hourly_all": hours,
                 "later_hours": later_hours,
+                "day_temps": hourly_parsed["day_temps"],
                 "elevation_m": hourly_parsed.get("elevation_m"),
             }
         return OpenMeteoCollector.parse_now(payload)  # ValueError without a current temperature
@@ -512,6 +515,7 @@ def merge_france_bundle(
         "daily_10d": [days[date] for date in sorted(days)],
         "hourly_cloud_cover": list((public_daily or {}).get("hourly_cloud_cover", [])),
         "hourly_all": list(france.get("hourly_all") or []),
+        "day_temps": list(france.get("day_temps") or []),
     }
 
 

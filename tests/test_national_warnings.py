@@ -109,7 +109,9 @@ async def test_norway_is_answered_by_met_norway_and_by_nve(sim_clock: SimClock) 
     server = server_with("index_no_met.xml", "index_no_nve.xml")
     service = samples.service_serving_everything("verified", server)
     answer = await service.for_country("NO")
-    assert [(c.source_id, c.status) for c in answer.coverage] == [("no-met-en", "ok"), ("no-nve-xx", "ok")]
+    assert [(c.source_id, c.status) for c in answer.coverage] == [("no-met-en", "stale"), ("no-nve-xx", "ok")]
+    # The recording has one of the two feeds of MET Norway: an answer that is not whole never says that nothing is in force.
+    assert answer.coverage[0].fetched_age_s is None and "1 of the 2 feeds" in (answer.coverage[0].note or "")
     flood = [v for v in answer.vigilances if service_of(v) == "no-nve-xx"]
     assert flood and flood[0].area.has_polygon and flood[0].attribution.startswith("Source: NVE")
     assert "feeds.meteoalarm.org" not in {request.url.host for request in server.requests}

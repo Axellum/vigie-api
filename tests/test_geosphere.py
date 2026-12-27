@@ -35,7 +35,7 @@ from app.collectors.geosphere import (
 from app.models.schemas import SeverityLevel
 from app.models.vigilance import VigilanceCountry, VigilancePhenomenon
 from tests.helpers import SimClock
-from tests.vigilance_upstream import Upstream, make_service
+from tests.vigilance_upstream import Upstream, make_service, renewed
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "geosphere"
 RECORDED = 1_796_040_780  # 2026-11-30T12:13:00Z, when the answers were recorded
@@ -271,6 +271,7 @@ async def test_meteoalarm_stands_in_when_geosphere_gives_no_answer(upstream: Ups
     server.status = 503
     service = make_service(upstream)
     service.geosphere = collector_on(server)
+    upstream.feeds["austria"] = renewed("austria", RECORDED)
     answer = await service.for_country("AT")
     assert [(c.source, c.status) for c in answer.coverage] == [("geosphere", "unavailable"), ("meteoalarm", "ok")]
     assert "Used because the national service gave no answer" in (answer.coverage[1].note or "")

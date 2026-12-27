@@ -134,9 +134,10 @@ Les règles qui tiennent tout le modèle :
   (`warnings_not_matchable`) au lieu de laisser une liste vide se lire comme « rien à craindre ». Quels codes ont une
   forme, et pourquoi les autres n'en ont pas, se trouve dans [`SOURCES.md`](../SOURCES.md) (en anglais).
 - **Un fournisseur qui ne répond pas est signalé** (`coverage[].status` : `stale` avec l'âge de la dernière réponse,
-  ou `unavailable`), jamais une fin d'alerte, et il n'est pas crédité.
+  ou `unavailable`), jamais une fin d'alerte, et il n'est pas crédité. Une réponse vide, incomplète ou qui n'est plus
+  renouvelée est signalée de la même façon ([ADR 0140](decisions/0140-an-empty-or-old-answer-is-not-green.md), en anglais).
 - **Une source par pays.** La source nationale répond pour son pays et la copie qu'en fait MeteoAlarm n'est pas demandée
-  (Allemagne) ; MeteoAlarm ne prend le relais que si le service national ne répond pas. La France a deux sources, qui
+  (Allemagne) ; MeteoAlarm ne prend le relais que si le service national ne répond pas, ou plus depuis trois heures. La France a deux sources, qui
   disent deux choses (les départements, les rivières) ; une vigilance « crue » de MeteoAlarm qu'un tronçon de rivière de la réponse
   dit au même niveau ou à un niveau supérieur est écartée ([`data-sources.fr.md`](data-sources.fr.md)). Un service du registre de l'OMM
   ne répond que pour un pays qui n'a pas de collecteur, sauf l'Espagne (l'AEMET donne des polygones là où MeteoAlarm donne des codes) ;
