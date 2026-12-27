@@ -6,7 +6,7 @@ Outre-mer), elsewhere Open-Meteo, said by the credit (``attribution``). A value 
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone, tzinfo
+from datetime import date, datetime, timezone
 from typing import Any
 
 from homeassistant.components.weather import Forecast, WeatherEntity, WeatherEntityFeature
@@ -122,29 +122,19 @@ class VigieWeather(CoordinatorEntity[VigieWeatherCoordinator], WeatherEntity):
     def uv_index(self) -> float | None:
         return _number(self._current.get("uv_index"))
 
-    def _place_zone(self) -> tzinfo:
-        """The clocks of the place. The answer gives their offset when it was made, not their changes of time: Home Assistant's time
-        zone, which knows them, when it had that same offset then; else that offset for every day."""
-        offset, made = self._point.get("utc_offset_s"), self._point.get("server_utc")
-        if not isinstance(offset, int) or isinstance(offset, bool):
-            return timezone.utc
-        home = dt_util.get_default_time_zone()
-        if isinstance(made, int) and datetime.fromtimestamp(made, home).utcoffset() == timedelta(seconds=offset):
-            return home
-        return timezone(timedelta(seconds=offset))
-
     async def async_forecast_daily(self) -> list[Forecast] | None:
-        """The days of the answer: their date is the place's own (midnight on its clocks, ``_place_zone``)."""
+        """The days of the answer, each at midnight on Home Assistant's clocks: it names a day on them, so another midnight (the one of
+        a place further east, or at an offset a change of time has ended) gives the day the name of the one before."""
         days = self._point.get("daily")
         if not isinstance(days, list):
             return None
-        zone = self._place_zone()
+        home = dt_util.get_default_time_zone()
         forecasts: list[Forecast] = []
         for day in days:
             if not isinstance(day, dict) or not isinstance(day.get("date"), str):
                 continue
             try:
-                when = datetime.combine(date.fromisoformat(day["date"]), datetime.min.time(), tzinfo=zone)
+                when = datetime.combine(date.fromisoformat(day["date"]), datetime.min.time(), tzinfo=home)
             except ValueError:
                 continue
             forecasts.append(

@@ -331,7 +331,7 @@ def checked(data: SourceData, content_max_age_s: Optional[int] = None, unread: i
         data.read_now = coverage.status == "ok"
         data.age_s = coverage.fetched_age_s
         coverage.status = "stale"
-        coverage.fetched_age_s = None
+        coverage.fetched_age_s, coverage.copy_age_s = None, data.age_s
         notes.append(f"{unread} parts of the answer could not be read: a warning may be missing.")
     data.note = " ".join(notes) or None
     return data
@@ -1020,7 +1020,7 @@ class VigilanceService:
         if coverage.status != "unavailable" and any(localization_of(v, self.geometries) == "none" for v in fallback.vigilances):
             if not fallback.partial:
                 fallback.partial, fallback.read_now, fallback.age_s = True, coverage.status == "ok", coverage.fetched_age_s
-            coverage.status, coverage.fetched_age_s = "stale", None
+            coverage.status, coverage.fetched_age_s, coverage.copy_age_s = "stale", None, fallback.age_s
         return fallback
 
     @staticmethod
@@ -1033,6 +1033,7 @@ class VigilanceService:
             update={
                 "status": "unavailable",
                 "fetched_age_s": _age_of(data),
+                "copy_age_s": None,
                 "note": f"The provider gave no answer; its last answer{kept} gives way to MeteoAlarm, whose answer is more recent.",
             }
         )

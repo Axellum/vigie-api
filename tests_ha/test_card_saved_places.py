@@ -251,8 +251,9 @@ def test_a_beach_of_the_users_own_has_the_tide_of_the_nearest_beach_at_any_zoom(
       return { read, sea, lines, places, credits: card._ownMarksCredits() };
     """, [kept("Coin", 43.6, -1.5, "fish"), kept("Ma plage", 43.4, -1.6, "waves"), kept("Chalet", 43.05, -1.4, "mountain")],
         tides=tides, listed=listed, fields=["id", "name", "lat", "lon", "kind", "lifts", "drop_m", "snow_fill", "snow_top_cm", "tide"])  # fmt: skip
-    # one ask for each beach and mountain of theirs, a small box around it, then not again before its time
-    assert [(p["kinds"], [round(v, 2) for v in p["bbox"]]) for p in out["places"]] == [(["beach"], [-1.68, 43.35, -1.52, 43.45]), (["ski_area"], [-1.48, 43.0, -1.32, 43.1])]
+    # one ask for each place of theirs, a small box around it, then not again before its time: the kind its icon says, else both
+    asked = [(sorted(p["kinds"]), [round(v, 2) for v in p["bbox"]]) for p in out["places"]]
+    assert asked == [(["beach", "ski_area"], [-1.58, 43.55, -1.42, 43.65]), (["beach"], [-1.68, 43.35, -1.52, 43.45]), (["ski_area"], [-1.48, 43.0, -1.32, 43.1])]
     assert out["sea"] is True and out["lines"] == 1 and out["credits"] == ["Tide: test."]  # the mountain, abroad, shows nothing to credit
     assert "la mer monte" in next(p["label"] for p in out["read"] if p["id"] == "ma-plage")
 
@@ -301,10 +302,11 @@ def test_the_place_whose_sheet_opens_is_not_left_under_the_buttons() -> None:
 
 def test_a_place_just_kept_elsewhere_has_its_weather_at_once() -> None:
     out = drawn("""
-      await card._fetchMine(); await settle(); const first = asked.length;
-      card._fetchMine(); await settle(); const same = asked.length;          // nothing new: not asked again
+      const weathers = () => asked.filter((a) => a.type === 'vigie/card/towns');
+      await card._fetchMine(); await settle(); const first = weathers().length;
+      card._fetchMine(); await settle(); const same = weathers().length;          // nothing new: not asked again
       card._saved = [...card._saved, { id: 'n', name: 'Neuf', lat: 43.1, lon: -1.7, icon: 'pin' }]; card._fetchMine(); await settle();
-      return { first, same, after: asked.length, at: asked[asked.length - 1].at };
+      return { first, same, after: weathers().length, at: weathers().pop().at };
     """, [kept("Coin", 43.6, -1.5, "fish")])  # fmt: skip
     assert (out["first"], out["same"], out["after"]) == (1, 1, 2) and len(out["at"]) == 1
 
@@ -414,6 +416,84 @@ def test_the_pins_and_the_towns_make_room_for_the_places() -> None:
     out = drawn(script, [kept("Coin", 43.6, -1.5, "fish"), kept("Repère", 42.95, -1.5, "pin")], spots=spots)
     assert sorted(out["without"][0]) == ["free", "under"] and sorted(out["without"][1]) == ["away", "beside"]
     assert out["with"] == [["free"], ["away"]]
+
+
+# A ski area with its snow, two beaches of one name with their tide, and a beach beside the middle of a town (made-up points).
+LISTED = [["ski-x", "Iraty", 43.02, -1.36, "ski_area", 5, 300, 0.5, 80, None], ["beach-n", "Grande Plage", 43.612, -1.5, "beach", None, None, None, None, 0],
+          ["beach-s", "Grande Plage", 43.6, -1.5, "beach", None, None, None, None, 0], ["beach-t", "Plage du Port", 43.4, -1.602, "beach", None, None, None, None, 0]]  # fmt: skip
+STANDS = REAL + """
+  const now = Math.floor(Date.now() / 1000), call = card._hass.callWS, answer = { fields: ['id', 'name', 'lat', 'lon', 'kind', 'lifts', 'drop_m', 'snow_fill', 'snow_top_cm', 'tide'],
+    places: i.listed, count: 4, retry_s: null, refresh_s: 10800, snow_day: new Date().toISOString().slice(0, 10), attribution: 'Test.',
+    tides: { start_utc: now - 2 * 3600, curves: [[[0, 0, -190], [360, 1, 190], [720, 0, -190]]] } };
+  card._hass.callWS = async (m) => (m.type === 'vigie/card/town_places' ? { ...answer, places: i.listed.filter((x) => m.kinds.includes(x[4])) } : call(m));
+  card._data = null; townsAt([['Iraty', 43.03, -1.37], ['Biarritz', 43.4, -1.6]]);
+  for (const x of townPlacesOf(answer)) card._townPool.set(x.id, [{ ...x, of: x.id, from: 9, order: 2 }]);
+  // The map close to a point: 100 px for 0.01 degree.
+  const look = (lat, lon) => { map.project = ([x, y]) => ({ x: 200 + (x - lon) * 10000, y: 250 + (lat - y) * 10000 }); card._townList = null; card._mapMineLayout(); card._mapTownsLayout(); return drawnTowns(); };
+  await card._fetchMine(); await settle(); await settle();
+"""
+
+
+def test_a_place_kept_and_the_place_it_was_kept_at_are_one_pill() -> None:
+    """Kept at a ski area, a beach or a town, a place had a second pill beside its own once the map was close, and with the icon of a
+    pin neither the snow nor the tide (the site has the same rule, vigie-web ``keptPlaces.ts``)."""
+
+    def one(name: str, lat: float, lon: float, icon: str) -> dict[str, Any]:
+        script = STANDS + "const others = look(i.saved[0].lat, i.saved[0].lon); return { ...pills()[0], others, line: (html.match(/class=\"l2\"[^>]*>([^<]*)/) || [])[1] || null };"
+        return drawn(script, [kept(name, lat, lon, icon)], listed=LISTED)
+
+    for icon in ("pin", "mountain"):  # at the village of the ski area, 1.4 km from the middle of it: its snow, and its pill goes
+        ski = one("Iraty", 43.03, -1.37, icon)
+        assert ski["band"] == "ski_area" and ski["mark"] and "80" in ski["line"] and ski["others"] == []
+        assert ski["label"].startswith("Iraty (lieu gardé, montagne) : ")
+    # There under another name, it is the village: the ski area keeps its pill.
+    hut = one("Cabane", 43.03, -1.37, "star")
+    assert hut["band"] is None and hut["others"] == ["ski-x"]
+    # In the ski area under the name of a town 2.4 km away: its snow, and the town keeps its pill.
+    out = drawn(STANDS + """
+      card._townPool.set('t', [{ id: 'far', of: 'far', from: 9, order: 1, name: 'Laur', lat: 43.02, lon: -1.33 }]);
+      const others = look(43.02, -1.345); return { ...pills()[0], others };
+    """, [kept("Laur", 43.02, -1.36, "pin")], listed=LISTED)  # fmt: skip
+    assert out["band"] == "ski_area" and "far" in out["others"] and "ski-x" not in out["others"]
+    # On a beach: its tide, and the beach of the same name 1.2 km away is another one.
+    for name in ("Notre plage", "Grande Plage"):
+        beach = one(name, 43.601, -1.5, "home")
+        assert beach["band"] == "beach" and beach["line"].startswith("haute ") and beach["others"] == ["beach-n"]
+    # In a town, nearer than the beach beside it: the town, without a tide.
+    town = one("Chez nous", 43.4, -1.6, "home")
+    assert town["band"] is None and town["line"] is None and "Biarritz" not in town["others"]
+
+
+def test_the_sheet_of_a_place_just_kept_is_read_as_soon_as_what_it_stands_for_is_known() -> None:
+    """With a pin, only the answer of the list says that the place is a ski area: its sheet stayed on "Reading...", nothing asked."""
+    out = drawn(STANDS + """
+      card._saved = []; card._placeMarks = card._ownMarkAsks = null; asked.length = 0;
+      card._mapSel = { kind: 'mine', id: i.saved[0].id }; card._saved = i.saved; card._placeSheetAgain(); const before = asked.length;
+      await card._fetchMine(); await settle(); await settle();
+      return { before, kind: card._sheetPlace()?.kind ?? null, asked: asked.map((m) => m.type) };
+    """, [kept("Iraty", 43.03, -1.37, "pin")], listed=LISTED)  # fmt: skip
+    assert out["before"] == 0 and out["kind"] == "ski_area"
+    assert "vigie/card/ski_areas" in out["asked"]
+
+
+def test_the_other_pill_stays_while_the_place_kept_has_only_its_mark() -> None:
+    """At the edge or under another one, a place kept is a round mark, without a name nor the snow: the ski area keeps its pill. The
+    name of the town beside it is not written a second time in the background, but only while the place has its own pill."""
+    out = drawn(STANDS + """
+      map.getBounds = () => null; const state = () => ({ own: 'dx' in card._mineShown[0], names: card._mineRoom.filter((r) => r[3] === 'center').length });
+      const seen = [look(43.03, -1.37), state()], edge = [look(43.03, -1.37 + 0.0214), state()], back = [look(43.03, -1.37), state()];
+      return { seen, edge, back };
+    """, [kept("Iraty", 43.03, -1.37, "pin")], listed=LISTED)  # fmt: skip
+    assert out["seen"] == out["back"] == [[], {"own": True, "names": 1}]
+    assert out["edge"][1] == {"own": False, "names": 0} and "ski-x" in out["edge"][0]
+
+
+def test_the_other_pill_is_back_when_the_place_kept_is_out_of_view_or_removed() -> None:
+    out = drawn(STANDS + """
+      map.getBounds = () => null; const first = look(43.03, -1.37), away = look(43.02, -1.346);
+      card._saved = []; return { first, away, removed: look(43.03, -1.37) };
+    """, [kept("Iraty", 43.03, -1.37, "pin")], listed=LISTED)  # fmt: skip
+    assert out == {"first": [], "away": ["ski-x"], "removed": ["Iraty", "ski-x"]}
 
 
 def test_nothing_is_drawn_under_the_buttons_nor_the_views_of_the_tides() -> None:

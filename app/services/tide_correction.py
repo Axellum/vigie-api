@@ -59,6 +59,10 @@ MAX_AGE_MINUTES = 60
 MIN_COVERAGE = 0.5
 # A gap this large is a gauge fault or a wrong datum, not weather (a guard of ours, not measured).
 MAX_ANOMALY_M = 1.5
+# A measure further than this from the median gap of the window is a spike of the gauge (a value such as 9.99 or 999), left out of the
+# mean: one minute at 999 m moved it by 1.3 m. Ours too, and wide on purpose: a storm surge can rise by more than 2 m in a few hours
+# above a calm half-day, on top of the error of the model, and it is what the correction is for.
+MAX_SPIKE_M = 4.0
 
 DEFAULT_ON_BY = "VIGIE_TIDE_CORRECTION"  # "on": an instance applies the correction unless a request says `correct=false`
 
@@ -127,7 +131,8 @@ def nearest_station(lat: float, lon: float, max_km: float = MAX_DISTANCE_KM) -> 
 def trailing_anomaly(mjd: np.ndarray, residual: np.ndarray, now_mjd: float) -> Optional[tuple[float, float, int]]:
     """The mean of ``residual`` (observed - modelled - offset, one per measure at ``mjd``, sorted) over the last
     ``WINDOW_MINUTES`` before the last measure not after ``now_mjd``: (anomaly, time of that measure, measures in the mean).
-    ``None`` when the last measure is older than ``MAX_AGE_MINUTES`` or the window holds under ``MIN_COVERAGE`` of its minutes."""
+    A spike (``MAX_SPIKE_M``) is no measure. ``None`` when the last measure is older than ``MAX_AGE_MINUTES`` or the window holds under
+    ``MIN_COVERAGE`` of its minutes."""
     end = int(np.searchsorted(mjd, now_mjd, side="right"))
     if end == 0:
         return None
@@ -135,8 +140,18 @@ def trailing_anomaly(mjd: np.ndarray, residual: np.ndarray, now_mjd: float) -> O
     if (now_mjd - last) / MINUTE > MAX_AGE_MINUTES:
         return None
     start = int(np.searchsorted(mjd, last - WINDOW_MINUTES * MINUTE, side="left"))
-    window = residual[start:end]
-    window = window[np.isfinite(window)]
+    times, window = mjd[start:end], residual[start:end]
+    finite = np.isfinite(window)
+    times, window = times[finite], window[finite]
+    if len(window):
+        sound = np.abs(window - np.median(window)) <= MAX_SPIKE_M
+        if not sound.any():  # two groups of measures, the median between them: no telling which is wrong, ``decide`` refuses the mean
+            sound[:] = True
+        if not sound[-1]:  # the gauge is wrong now: the last measure is the last sound one
+            last = float(times[sound][-1])
+            if (now_mjd - last) / MINUTE > MAX_AGE_MINUTES:
+                return None
+        window = window[sound]
     if len(window) < MIN_COVERAGE * WINDOW_MINUTES:
         return None
     return float(window.mean()), last, len(window)

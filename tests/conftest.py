@@ -12,8 +12,9 @@ from __future__ import annotations
 import asyncio
 import os
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock
@@ -208,6 +209,16 @@ def _put_the_sources_back() -> str:
 
 
 _SOURCES = _sources_of_the_application()
+
+
+@pytest.fixture()
+def day_of(monkeypatch: pytest.MonkeyPatch) -> Callable[[str], None]:
+    """Sets the wall clock of the collectors to the time (ISO 8601) at which a recorded answer was read: an old one is refused."""
+
+    def set_wall(stamp: str) -> None:
+        monkeypatch.setattr(app_clock, "_wall", lambda: datetime.fromisoformat(stamp).timestamp())
+
+    return set_wall
 
 
 @pytest.fixture()

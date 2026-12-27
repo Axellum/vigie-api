@@ -1,0 +1,1 @@
+- Card: on the curve of the days, a low near 0° is written just under the dashed line of 0°, which stays whole, instead of across it.

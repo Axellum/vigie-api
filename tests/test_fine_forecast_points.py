@@ -130,7 +130,7 @@ def _distinct_grenoble_gateway() -> Provider:
         ele = request.url.params.get("elevation")
         temp_c, wind_kmh, gust_kmh = by_coord.get(
             (lat, lon),
-            (round(10.0 + (float(lat) - 45.0) * 10.0, 1), round(15.0 + float(lon), 1), round(30.0 + float(lon), 1)),
+            (round(10.0 + (float(lat) - 45.0) * 5.0, 1), round(15.0 + float(lon), 1), round(30.0 + float(lon), 1)),
         )
         if ele is not None:
             temp_c = round(temp_c - float(ele) / 500.0, 1)

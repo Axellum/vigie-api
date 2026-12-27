@@ -78,12 +78,13 @@ async def test_the_weather_entity_shows_the_current_weather_of_the_answer(
 async def test_the_days_are_the_days_of_the_answer_and_no_hours_when_the_instance_gives_none(
     hass: HomeAssistant, mock_instance: Callable[..., None], mock_entry: MockConfigEntry, no_stream: None
 ) -> None:
+    await hass.config.async_set_time_zone("Europe/Paris")
     mock_instance()
     await setup_entry(hass, mock_entry)
     days = await forecasts(hass, "daily")
     assert len(days) == 10
     first = days[0]
-    assert first["datetime"] == "2026-11-22T00:00:00+01:00"  # the place's own day, at its UTC offset
+    assert first["datetime"] == "2026-11-22T00:00:00+01:00"  # the day of the answer, at midnight on Home Assistant's clocks
     assert first["condition"] == "rainy" and first["temperature"] == 18.1 and first["templow"] == 13.3
     assert first["precipitation"] == 28.9 and first["precipitation_probability"] == 100 and first["wind_speed"] == 58.0
     with pytest.raises(HomeAssistantError):
@@ -118,6 +119,41 @@ async def test_the_days_after_a_change_of_time_keep_their_date(
     await setup_entry(hass, mock_entry)
     starts = [datetime.fromisoformat(day["datetime"]).astimezone(ZoneInfo("Europe/Paris")) for day in await forecasts(hass, "daily")]
     assert [start.strftime("%Y-%m-%d %H:%M") for start in starts] == [f"{day} 00:00" for day in dates]
+
+
+@pytest.mark.parametrize(
+    ("home", "place", "now"),
+    [
+        ("Europe/Paris", "Indian/Reunion", "2026-12-31T21:30:00+00:00"),  # already the 1st of January there
+        ("Europe/Paris", "Pacific/Noumea", "2028-02-28T22:00:00+00:00"),  # the 29th of February there
+        ("Europe/Paris", "America/Martinique", "2026-10-20T10:00:00+00:00"),
+        ("Pacific/Tahiti", "Europe/Paris", "2027-03-24T10:00:00+00:00"),
+    ],
+)
+async def test_the_days_of_a_place_with_other_clocks_keep_their_date(
+    hass: HomeAssistant,
+    mock_instance: Callable[..., None],
+    mock_entry: MockConfigEntry,
+    no_stream: None,
+    freezer: FrozenDateTimeFactory,
+    home: str,
+    place: str,
+    now: str,
+) -> None:
+    """Home Assistant names a day on its own clocks: midnight in Réunion is 21:00 the day before in Paris, and every day of the place
+    had the name of the one before."""
+    freezer.move_to(now)
+    await hass.config.async_set_time_zone(home)
+    moment = datetime.fromisoformat(now)
+    there = moment.astimezone(ZoneInfo(place))
+    dates = [(there.date() + timedelta(days=i)).isoformat() for i in range(10)]
+    point = recorded(POINT)
+    point["server_utc"], point["utc_offset_s"] = int(moment.timestamp()), int(there.utcoffset().total_seconds())
+    point["daily"] = [{**point["daily"][0], "date": day} for day in dates]
+    mock_instance(point=point)
+    await setup_entry(hass, mock_entry)
+    starts = [datetime.fromisoformat(day["datetime"]).astimezone(ZoneInfo(home)) for day in await forecasts(hass, "daily")]
+    assert [start.date().isoformat() for start in starts] == dates
 
 
 async def test_a_day_has_its_direction_and_its_gust_when_the_instance_gives_them(

@@ -147,6 +147,21 @@ async def test_a_coast_missing_alone_does_not_list_the_warnings_of_its_departmen
     assert ("meteoalarm", SeverityLevel.RED) in here
 
 
+async def test_an_incomplete_map_says_how_old_its_warnings_are(
+    france: tuple[VigilanceService, MeteoFrance], sim_clock: SimClock
+) -> None:
+    service, source = france
+    whole = next(c for c in (await service.for_country("FR")).coverage if c.source == "meteofrance")
+    assert whole.status == "ok" and whole.copy_age_s is None
+    source.domains()[:] = [d for d in source.domains() if d["domain_id"] != "26"]  # the Drôme
+    sim_clock.advance(HOUR)
+    for later_h, age_s in ((0, 0), (4, 4 * HOUR)):  # read now, then the same incomplete map while nothing answers any more
+        sim_clock.advance(later_h * HOUR)
+        line = next(c for c in (await service.for_country("FR")).coverage if c.source == "meteofrance")
+        assert (line.status, line.fetched_age_s, line.copy_age_s) == ("stale", None, age_s)
+        source.map = 503
+
+
 async def test_a_long_failure_asks_meteoalarm_after_three_hours_and_drops_the_old_map_after_a_day(
     france: tuple[VigilanceService, MeteoFrance], upstream: Upstream, sim_clock: SimClock
 ) -> None:
@@ -321,3 +336,25 @@ def test_every_department_is_told_or_named_as_unread() -> None:
     assert parse_vigilance(whole_map(_sample_map_payload())).unread == ()
     partial = parse_vigilance(_sample_map_payload())
     assert len(partial.unread) == len(DEPARTMENTS) - 2  # 64 (with its coast) and 26 are told
+
+
+async def test_meteoalarm_stands_in_on_a_border_whose_other_country_does_not_answer(
+    france: tuple[VigilanceService, MeteoFrance], upstream: Upstream, sim_clock: SimClock
+) -> None:
+    """Spain's feed down, asked beside that of France near the border, and Météo-France silent for three hours: a red warning only
+    MeteoAlarm has is told."""
+    service, source = france
+    upstream.feeds["spain"] = 503
+    await service.for_point(*BIARRITZ)
+    source.map = 503
+    for _ in range(3):
+        await service.for_country("ES")
+        sim_clock.advance(1)
+    sim_clock.advance(3 * HOUR + 60)
+    for _ in range(3):  # the feed of Spain is asked again, and fails again, before that of France is needed
+        await service.for_country("ES")
+    red = atom_entry("a", level="Red", kind="Thunderstorm", code="FR615", name="Pyrénées-Atlantiques")
+    upstream.feeds["france"] = atom_feed(red)
+    answer = await service.for_point(*BIARRITZ)
+    assert {c.country: c.status for c in answer.coverage if c.source == "meteoalarm"} == {"FR": "ok"}
+    assert ("meteoalarm", SeverityLevel.RED) in {(v.source, v.level) for v in answer.vigilances}

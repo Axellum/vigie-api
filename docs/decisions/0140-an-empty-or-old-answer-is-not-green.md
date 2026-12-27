@@ -23,7 +23,8 @@ And a national source down for long stayed `stale` without a bound, and MeteoAla
    is over tells nothing of now. Overseas, a territory with no readable map is `unavailable`; the others stay. An empty Vigicrues is an error.
 2. **An incomplete answer** keeps its warnings and is `stale` with a null `fetched_age_s`: the clients already take that for "not known"
    and still show the warnings. For the departments that Météo-France's map leaves out, MeteoAlarm is asked, and only for them. It ends no
-   warning in the pushes before the warning's own end.
+   warning in the pushes before the warning's own end. `copy_age_s` says how old what it lists is: incomplete is not old, and a
+   notification of the site warns of an old copy only.
 3. **A list is as old as its own date.** Not renewed for 24 h (Météo-France, published at 6:00 and 16:00 at least), 48 h (its overseas
    maps, once or twice a day), 36 h (Vigicrues, twice a day) or 6 h (MeteoAlarm, every half hour even when empty; the DWD, every ten minutes), it is `stale`, of that age.
 4. **An answer is served a day at most.** Past it, `unavailable` with the age of the last answer: its warnings have been renewed or lifted by then.
