@@ -502,7 +502,7 @@ class TemperatureRange(BaseModel):
     The range of a day is that of its lowest and of its highest, each on its own: not the range of its hours."""
 
     share_pct: int = Field(description="How often the measure is expected between the bounds (times out of 100)")
-    start_utc: int = Field(description="Start of the first hour (UTC epoch seconds): local midnight, tomorrow, by the offset of now (an hour away on the eve of a clock change)")
+    start_utc: int = Field(description="Start of the first hour (UTC epoch seconds): local midnight, tomorrow, by the offset of now (an hour away on the day of a clock change, before it)")
     interval_minutes: int = Field(default=60, description="Length of a step (minutes)")
     low_c: list[float] = Field(description="Lower bound (degrees Celsius) at the start of each hour from `start_utc` on, 72 at most")
     high_c: list[float] = Field(description="Upper bound (degrees Celsius) of the same hours")
