@@ -250,7 +250,7 @@ const VERDICT_COLOUR = { good: 'vert', possible: 'jaune', poor: 'rouge' };
 // translated from the English: its file is read only on a screen in that language, and a text it does not have is said in English.
 // `LANG_FILES`: the languages there are, with the digest of their file (scripts/card_languages.mjs writes them). `OPEN_LANGS`: those
 // a card may be shown in; the others stay hidden, in English.
-const LANG_FILES = { de: '28859b858930', es: '97d0bb2a80ac', it: '412894f2f7d1', nl: 'bd8f59226bbc' };
+const LANG_FILES = { de: 'a7fa2efef142', es: 'cc692248611c', it: '993f11ddf3e4', nl: '4c7f41f64f52' };
 const OPEN_LANGS = [];
 const THOUSANDS = { fr: '&nbsp;', en: ',', de: '.', es: '&nbsp;', it: '.', nl: '.' };
 // North, east, south, west: the "O" of the French west is the east of a German or a Dutch compass.
@@ -1655,6 +1655,8 @@ function warningGroups(c) {
 // one), or some of them have no level or no place. Nothing on the card may then tell that there is no warning.
 const unreadWarnings = (c) => { const w = c.data?.warnings; return !!w && !w.note && (w.max_level === null || w.warnings_read === false); };
 const unreadPill = (c, size) => `<button class="pastille petite" data-go="alerts" style="background:transparent;color:${c.P.t2};padding:0;font-weight:500${size ? `;font-size:${size}px` : ''}">${glyph('info', 13, c.P.t3, 2.2)}${c.t('warnings_unknown')}</button>`;
+// "Orange wind", "Vent orange"; in the other languages "Tormentas \u00B7 rojo", a colour that has no word to agree with.
+const warningWords = (c, phen, said) => (!phen ? c.t('warning', { level: said }) : c.lang === 'fr' || c.lang === 'en' ? c.t('warning_of', { p: c.lang === 'fr' ? phen : phen.toLowerCase(), level: said }) : `${phen} \u00B7 ${said}`);
 function header(c, onAlerts) {
   const w = c.data?.warnings;
   const level = w?.max_level;
@@ -1663,7 +1665,7 @@ function header(c, onAlerts) {
   let right, two;
   if (LEVEL_COLOUR[level]) {
     const col = c.P[LEVEL_COLOUR[level]], top = warningGroups(c)[0], phen = top && top.level === level ? PHENOMENON[c.lang][top.phenomenon] : null;
-    const words = (said) => (phen ? c.t('warning_of', { p: c.lang === 'fr' ? phen : inSentence(c.lang, phen), level: said }) : c.t('warning', { level: said }));
+    const words = (said) => warningWords(c, phen, said);
     const pill = (inside) => `<button class="pastille" data-go="alerts" style="background:${col};color:${c.P.sur};font-size:${c.wide ? 17 : 14}px">${glyph('danger', 16, c.P.sur, 2.4)}${inside}</button>`;
     right = pill(words(c.t(`level_${level}`)));
     two = pill(`<span class="sur2">${words(`<span>${c.t(`level_${level}`)}</span>`)}</span>`); // the level on a line of its own (`clockTop`)
@@ -1770,7 +1772,7 @@ function warningPill(c, fs, g, inline) {
   const more = groups.length > 1 ? ` <span class="plus" style="background:${alpha(col, 0.25)};color:${col}">+${groups.length - 1}</span>` : '';
   const when = top.onset !== null && top.onset > c.now ? c.t('from', { t: c.hm(top.onset) }) : top.expires !== null && !top.open ? c.t('until', { t: c.hm(top.expires) }) : '';
   const det = when ? (inline ? ` <span class="det" style="font-size:${fs - 1}px">· ${when}</span>` : `<small>${when}</small>`) : '';
-  return `<button class="puce"${go} style="font-size:${fs}px;background:${alpha(col, 0.2)};border-color:${alpha(col, 0.65)}">${glyph(PHENOMENON_GLYPH[top.phenomenon] || 'danger', g, col, 2.2)}<span class="tx">${esc(PHENOMENON[c.lang][top.phenomenon] || top.phenomenon)} · ${c.t(`level_${top.level}`).toLowerCase()}${more}${det}</span></button>`;
+  return `<button class="puce"${go} style="font-size:${fs}px;background:${alpha(col, 0.2)};border-color:${alpha(col, 0.65)}">${glyph(PHENOMENON_GLYPH[top.phenomenon] || 'danger', g, col, 2.2)}<span class="tx">${esc(PHENOMENON[c.lang][top.phenomenon] || top.phenomenon)} · ${inSentence(c.lang, c.t(`level_${top.level}`))}${more}${det}</span></button>`;
 }
 
 function days(c, list, n, o = {}) {
@@ -6867,7 +6869,7 @@ function riverBlock(c, W, w) {
   const floods = (c.data?.warnings?.vigilances || []).filter((v) => v.source === 'vigicrues' && LEVEL_RANK[v.level]);
   if (c.data?.warnings && (floods.length || c.data.warnings.rivers_read !== null)) {
     const top = floods.sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level])[0];
-    notes.push(top ? c.t('pl_vigicrues', { level: c.t(`level_${top.level}`).toLowerCase() }) : c.t(c.data.warnings.rivers_read === false ? 'pl_vigicrues_unread' : 'pl_vigicrues_none'));
+    notes.push(top ? c.t('pl_vigicrues', { level: inSentence(c.lang, c.t(`level_${top.level}`)) }) : c.t(c.data.warnings.rivers_read === false ? 'pl_vigicrues_unread' : 'pl_vigicrues_none'));
   }
   if (num(R.observed_utc) && c.now - R.observed_utc > 3 * 3600) notes.push(c.t('pl_read_at', { t: c.hm(R.observed_utc) }));
   if (notes.length) s += `<div class="note">${notes.join(' · ')}</div>`;
@@ -6996,7 +6998,7 @@ function lieuVigil(c, w) {
   const read = !!c.data?.warnings, W = c.data?.warnings || {};
   const P = c.P, groups = warningGroups(c), compact = !c.wide, top = groups[0], col = top ? P[LEVEL_COLOUR[top.level]] : null;
   const floods = c.inFrance ? (W.vigilances || []).filter((v) => v.source === 'vigicrues' && LEVEL_RANK[v.level]).sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level]) : [];
-  const level = floods[0] ? c.t(`level_${floods[0].level}`).toLowerCase() : '';
+  const level = floods[0] ? inSentence(c.lang, c.t(`level_${floods[0].level}`)) : '';
   const riversUnread = W.rivers_read === false;
   const floodWords = !c.inFrance || !read || (W.rivers_read === null && !floods[0]) ? '' : riversUnread && !floods[0] ? c.t('pl_vigicrues_unread') : floods[0] ? c.t(compact ? 'lieu_floods' : 'pl_vigicrues', { level }) : c.t(compact ? 'lieu_floods_none' : 'pl_vigicrues_none');
   const name = (g) => `${esc(PHENOMENON[c.lang][g.phenomenon] || g.phenomenon)} \u00B7 ${c.t(`level_${g.level}`)}`;
