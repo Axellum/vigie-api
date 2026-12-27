@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import datetime, timezone
+from functools import lru_cache
 from typing import Any, Optional
 
 import numpy as np
@@ -19,9 +20,11 @@ from app.services.terrain_horizon import solar_position_utc
 # The air is often coldest just after the sunrise: an hour of day still belongs to the night.
 AFTER_SUNRISE_S = 3600
 SUN_DOWN_DEG = -0.833  # its upper edge on the horizon, refraction included
-# A day without a sunrise then a sunset (the polar day and night, a sunset after midnight): the hours of the icon of the day (ADR 0127).
+# A day without a sunrise then a sunset (the polar day and night, a sunset after midnight), or with less than four hours of daylight (its
+# high would be that of one hour, or of none): the hours of the icon of the day (ADR 0127).
 DAY_START_H, DAY_END_H = 8, 20
 _H = 3600
+SHORTEST_DAY_S = 4 * _H
 _STEP_MIN = 10  # the height of the Sun is close to a straight line over it: its crossing of the horizon is right to a few seconds
 _DAY_MIN = 1440
 
@@ -36,6 +39,7 @@ def _sun_height_deg(lat: float, lon: float, minutes: np.ndarray) -> np.ndarray:
     return heights
 
 
+@lru_cache(maxsize=4096)  # 14 days a place, the same at each refresh
 def sunrise_and_sunset(lat: float, lon: float, midnight_utc: int) -> tuple[int, int]:
     """The sunrise and the sunset of the local day that starts at ``midnight_utc``, to the minute."""
     minutes = midnight_utc // 60 + np.arange(0, _DAY_MIN + 1, _STEP_MIN)
@@ -44,7 +48,8 @@ def sunrise_and_sunset(lat: float, lon: float, midnight_utc: int) -> tuple[int, 
     sets = np.flatnonzero((above[:-1] > 0) & (above[1:] <= 0))
     if len(rises) == 1 and len(sets) == 1 and rises[0] < sets[0]:
         rise, down = (60 * round(float(minutes[i] + _STEP_MIN * above[i] / (above[i] - above[i + 1]))) for i in (rises[0], sets[0]))
-        return rise, down
+        if down - rise >= SHORTEST_DAY_S:
+            return rise, down
     return midnight_utc + DAY_START_H * _H, midnight_utc + DAY_END_H * _H
 
 
