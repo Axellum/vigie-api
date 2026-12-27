@@ -2438,7 +2438,7 @@ class AggregatorService:
         key = (*node, 2.0 * self.vigieau.grid_step_deg) if small else (lat, lon, cell)
         if not self._cell_reaches_the_sea(*key):
             return None, fetched
-        if not fetched.stale and self._cells_in_no_zone.get(key) is fetched.value:
+        if self._cells_in_no_zone.get(key) is fetched.value:  # an old answer too: it is told with its age (``point_status_of``)
             return None, fetched
         found = await self._drought_of_cell_part(*key, old_none_is_a_failure=True, asked=node if small else None)
         if found is not None:

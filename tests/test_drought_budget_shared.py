@@ -107,3 +107,21 @@ async def test_one_caller_cannot_use_up_the_budget_of_the_drought(sim_clock: Sim
     assert collector.budget.used_part(sim_clock.now) <= 0.4
     with reading_for(OTHER):
         assert (await collector.fetch_point(*LYON)).value.status == "confirmed_none"
+
+
+async def test_the_last_answer_of_a_coast_read_whole_is_told_with_its_age_when_vigieau_fails(tmp_path: Path, sim_clock: SimClock) -> None:
+    failing = False
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500) if failing else _vigieau(request)
+
+    service = _service(tmp_path / "failing.db", Provider(answer=answer))
+    whole = await service.get_drought_safe(*CANCALE, CELL)
+    assert whole is not None and whole.status == "confirmed_none" and not whole.stale
+    failing = True
+    sim_clock.advance(61 * 60)
+    old = await service.get_drought_safe(*CANCALE, CELL)
+    assert old is not None and old.status == "confirmed_none" and old.stale and old.fetched_age_s == 61 * 60
+    sim_clock.advance(24 * 3600)
+    late = await service.get_drought_safe(*CANCALE, CELL)
+    assert late is not None and late.status == "unavailable"

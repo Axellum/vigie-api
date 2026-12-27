@@ -140,8 +140,9 @@ VigiEau allows 300 requests in 15 minutes and this API sends 270 at most. On 202
 places used the 270 at once: with nothing in memory, the drought was gone for every place for 14 minutes. A place costs one request
 when it is in a zone, two when it is in none, and up to five on the coast by the amendments above.
 
-- **The requests around a node of the coast** are sent only while less than half of the budget is used. Past it the last answer held is
-  given with its age; with nothing held the drought is not known.
+- **The requests around a node of the coast** are sent only while less than half of the budget is used. Past it the last zone held is
+  given with its age; otherwise the drought is not known. When VigiEau does not answer at all, the last answer of a cell read whole is
+  given with its age, "no restriction" included (24 hours at most for that one).
 - **Ground that cannot be read is never "no restriction"**, whatever the reason and wherever the node is. Until now a node on the
   ground kept its answer, but the simplified borders put on the ground some nodes that are in the water (Cancale, Perros-Guirec).
 - **One caller has 40 % of the budget** (108 requests in 15 minutes, 65 % before).
