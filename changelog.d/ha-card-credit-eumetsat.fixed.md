@@ -1,1 +1,0 @@
-- Home Assistant card: the notice of EUMETSAT for the clouds seen by Meteosat is written with the other sources, under the pages whose weather used that image. The weather entity already carried it in its `attribution`.

@@ -20,6 +20,7 @@ from app.collectors.hubeau import (
     parse_readings,
     season_rank,
 )
+from app.models.water_levels import WaterLevelsResponse
 from app.services.water_levels import hourly, query_water_levels
 from tests.helpers import Provider, SimClock
 
@@ -218,3 +219,82 @@ async def test_outside_france_no_request_is_sent(sim_clock: SimClock) -> None:
         HubEauHydrometryCollector(http_client=provider.client()), HubEauPiezometryCollector(http_client=provider.client()), lat=51.5, lon=-0.12
     )
     assert answer.status == "outside_coverage" and provider.count == 0
+
+
+def _failing(end: str, code: str | None = None) -> Provider:
+    """Hub'Eau as recorded, but the requests whose path ends with ``end`` (for the well ``code``, when given) fail."""
+    recorded = _hubeau().answer
+    assert recorded is not None
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith(end) and (code is None or request.url.params["code_bss"] == code):
+            return httpx.Response(500, text="Internal Server Error")
+        return recorded(request)
+
+    return Provider(answer=answer)
+
+
+async def _near_nimes(provider: Provider) -> WaterLevelsResponse:
+    return await query_water_levels(
+        HubEauHydrometryCollector(http_client=provider.client()), HubEauPiezometryCollector(http_client=provider.client()), lat=NIMES[0], lon=NIMES[1]
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("code", [None, "09652X0199/COURB2"])
+async def test_wells_whose_levels_cannot_be_read_are_said_not_read(sim_clock: SimClock, code: str | None) -> None:
+    """The list of the wells was read, and not the levels of one that may have some: not the same as a place with no well."""
+    _at_noon(sim_clock)
+    answer = await _near_nimes(_failing("/chroniques", code))
+    assert answer.status == "available" and answer.rivers and answer.groundwater is None
+    assert answer.note is not None and "groundwater could not be read" in answer.note
+
+
+@pytest.mark.asyncio
+async def test_a_place_with_no_well_is_not_said_unread(sim_clock: SimClock) -> None:
+    _at_noon(sim_clock)
+    recorded = _hubeau().answer
+    assert recorded is not None
+
+    def no_well(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"count": 0, "data": []}) if request.url.path.endswith("niveaux_nappes/stations") else recorded(request)
+
+    answer = await _near_nimes(Provider(answer=no_well))
+    assert answer.status == "available" and answer.groundwater is None
+    assert answer.note is not None and "could not be read" not in answer.note
+
+
+@pytest.mark.asyncio
+async def test_the_month_of_the_main_station_not_read_is_said(sim_clock: SimClock) -> None:
+    _at_noon(sim_clock)
+    answer = await _near_nimes(_failing("/obs_elab"))
+    assert answer.main is not None and answer.main.series and answer.main.month_mean_flow_m3s is None
+    assert answer.note is not None and "mean flow of the month could not be read" in answer.note
+
+
+@pytest.mark.asyncio
+async def test_the_48_hours_of_the_main_station_not_read_are_said(sim_clock: SimClock) -> None:
+    _at_noon(sim_clock)
+    recorded = _hubeau().answer
+    assert recorded is not None
+
+    def no_series(request: httpx.Request) -> httpx.Response:
+        alone = request.url.path.endswith("observations_tr") and "," not in request.url.params["code_entite"]
+        return httpx.Response(500) if alone else recorded(request)
+
+    answer = await _near_nimes(Provider(answer=no_series))
+    assert answer.main is not None and answer.main.series == [] and answer.main.month_mean_flow_m3s is not None
+    assert answer.note is not None and "last 48 hours of the main station could not be read" in answer.note
+
+
+@pytest.mark.asyncio
+async def test_a_well_with_no_daily_level_and_its_hourly_ones_not_read_is_said_not_read(sim_clock: SimClock) -> None:
+    _at_noon(sim_clock)
+    hourly_down = _failing("/chroniques_tr").answer
+    assert hourly_down is not None
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"count": 0, "data": []}) if request.url.path.endswith("/chroniques") else hourly_down(request)
+
+    said = await _near_nimes(Provider(answer=answer))
+    assert said.groundwater is None and said.note is not None and "groundwater could not be read" in said.note
