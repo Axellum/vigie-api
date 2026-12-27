@@ -863,12 +863,14 @@ async def vigicrues_image_problem(client: httpx.AsyncClient, flow_updated: Optio
 
 
 async def check_vigicrues(client: httpx.AsyncClient) -> Result:
-    """Vigicrues flow: the whole flow must be there, every section above green read, and the publication image still follow it."""
+    """Vigicrues flow: the whole flow must be there, every section named, those above green read, and the publication image still follow it."""
     flow = (await VigicruesCollector()._collect(client)).value
     if flow.sections < VIGICRUES_MIN_SECTIONS:
         return Result("vigicrues_flow", "FAIL", f"only {flow.sections} sections in the flow (it has had about 337)")
     if flow.skipped:
         return Result("vigicrues_flow", "FAIL", f"{flow.skipped} sections above green could not be read")
+    if flow.unnamed:
+        return Result("vigicrues_flow", "FAIL", f"{flow.unnamed} of {flow.sections} sections have no name or no territory: was a field renamed?")
     problem = await vigicrues_image_problem(client, flow.updated_utc)
     if problem:
         return Result("vigicrues_flow", "FAIL", f"{problem}: the collector would read the whole flow every hour instead of at each publication")

@@ -1080,6 +1080,11 @@ async def test_vigicrues_a_calm_day_is_empty_a_short_flow_or_an_unreadable_secti
     unreadable = await national_run("www.vigicrues.gouv.fr", vigicrues_host(json.dumps(broken).encode()), "vigicrues_flow")
     assert unreadable["vigicrues_flow"].outcome == "FAIL" and "could not be read" in unreadable["vigicrues_flow"].detail
 
+    # On a calm day too, when no warning would show it.
+    renamed = json.loads(json.dumps(calm).replace('"lbentcru"', '"libelle"'))
+    nameless = await national_run("www.vigicrues.gouv.fr", vigicrues_host(json.dumps(renamed).encode()), "vigicrues_flow")
+    assert nameless["vigicrues_flow"].outcome == "FAIL" and "341 of 341 sections have no name" in nameless["vigicrues_flow"].detail
+
 
 @pytest.mark.asyncio
 async def test_vigicrues_the_publication_image_must_still_follow_the_flow() -> None:
