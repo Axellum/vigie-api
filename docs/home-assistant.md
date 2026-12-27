@@ -650,8 +650,9 @@ same 72 hours and scroll the same way.
 or case, and follows the name of each stormy day, in the colour of its level: AROME's lightning over the hours it forecasts
 (France, about two days), and past them or outside France a weather code of storm (95 to 99), counted as likely; no bolt when
 neither gives one. The temperatures take their colour from one scale for the whole card: from 0 °C down, colours of their own,
-lavender to violet, then magenta as it gets colder; a figure written "0°" or below takes them, one written "1°" the ramp of the
-milder days. The curves of the clouds and of the drawn sky mark 0 °C with a dashed
+lavender to violet, then magenta as it gets colder; a figure written "0°" or below takes them. From 1 °C up: blue, white at 14 °C,
+green from 18 to 20, yellow up to 24, then red at 35, in darker tones on a light theme (`docs/temperature-scale.json`, the reference of
+every Vigie display). The curve of the days writes one low a night and one high a day, at their hour. The curves of the clouds and of the drawn sky mark 0 °C with a dashed
 line when they go through it, which gives way to the figures written across it. The feels-like and the water of the sea are
 coloured as the air. Each figure reads at 4.5:1 at least where it is written: on the card and the tiles, on the columns of the
 clouds style (through their tint at the height of the figure, under the whole figure: across the edge of a night or of two days,

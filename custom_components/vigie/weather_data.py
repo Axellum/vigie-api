@@ -721,7 +721,8 @@ _HOUR_KEEP = (
     "time_utc", "temp_c", "precipitation_mm", "precipitation_probability_pct", "weather_code", "is_day", "wind_kmh", "wind_deg",
     "wind_gust_kmh", "freezing_level_m",
 )
-_DAY_KEEP = ("date", "code", "tmin", "tmax", "rain_mm", "rain_probability_pct", "snowfall_cm", "wind_max", "wind_deg", "gust_max", "sunshine_h")
+_DAY_KEEP = ("date", "code", "tmin", "tmax", "rain_mm", "rain_probability_pct", "snowfall_cm", "wind_max", "wind_deg", "gust_max", "sunshine_h",
+             "night_low", "day_high")
 # And of an answer of `/v1/avalanches`: the bulletins in force, without their long texts.
 _AVALANCHE_KEEP = ("status", "covered_by", "region_id", "region_name", "max_danger_level", "max_danger_label", "stale", "attribution")
 _BULLETIN_KEEP = (
@@ -1094,7 +1095,8 @@ _WX_HOUR_KEEP = (
     "time_utc", "temp_c", "precipitation_mm", "precipitation_probability_pct", "weather_code", "is_day", "wind_kmh", "wind_deg",
     "wind_gust_kmh", "uv_index",
 )
-_WX_DAY_KEEP = ("date", "code", "tmin", "tmax", "rain_mm", "rain_probability_pct", "wind_max", "wind_deg", "gust_max", "uv_max", "sunshine_h")
+_WX_DAY_KEEP = ("date", "code", "tmin", "tmax", "rain_mm", "rain_probability_pct", "wind_max", "wind_deg", "gust_max", "uv_max", "sunshine_h",
+                "night_low", "day_high")
 
 
 def beach_weather(answer: Any, now_utc: int) -> dict[str, Any] | None:
