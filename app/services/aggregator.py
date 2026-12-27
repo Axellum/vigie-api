@@ -300,6 +300,7 @@ from app.models.watch import WatchedPointsStatus, WatchedSource
 from app.services import activities as activities_service
 from app.services import surf as surf_service
 from app.services.aurora import AuroraService
+from app.services.budget_memory import BudgetMemory
 from app.services.cloud_image import (
     CloudImageReader,
     current_with,
@@ -1188,6 +1189,8 @@ class AggregatorService:
         self.cloud_image: Optional[CloudImageReader] = None
         # What each source did, hour by hour, written every 5 minutes (``GET /v1/providers/month``, ADR 0069).
         self.provider_history = ProviderHistory(lambda: self.storage, self.get_listed_collectors)
+        # What each call budget spent, put back after a restart: the providers go on counting (ADR 0138).
+        self.budget_memory = BudgetMemory(lambda: self.storage, self.get_all_collectors)
         # The surf forecasts the API reads are kept, with their issue time, to measure their error (no request of its own).
         self.surf_archive = SurfForecastArchive(lambda: self.storage)
         self.events_answers = EventsAnswers()  # GET /v1/events, serialized, kept while nothing it was made from changed
