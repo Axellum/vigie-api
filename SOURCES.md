@@ -242,12 +242,12 @@ The other services of the registry that are not excluded have **no terms researc
 **Never read, whatever the setting:** Hong Kong Observatory (`hk-hko-xx`, contradictory terms; the owner's decision of 2026-10-20) and
 the China Meteorological Administration (`cn-cma-xx`, a feed of 1,000 items and about 1 MB with a 89 KiB document each, and no terms found).
 
-The borders used to tell the country of a position (Natural Earth, public domain) are in the table "Shapes" above; a warning that
+The borders used to tell the country of a position (Natural Earth, public domain, and the ground the IGN adds to France) are in the table "Shapes" above; a warning that
 names only codes (the Philippines, India) is listed by `country=` and counted in `warnings_not_matchable`, it is not matched to a point.
 
 ## Countries with no source (and why)
 
-The borders (`app/data/countries.geojson.gz`, Natural Earth, public domain: the table "Shapes" above) hold **every country**, so a
+The borders (`app/data/countries.geojson.gz`, Natural Earth and, along the borders of France, the IGN: the table "Shapes" above) hold **every country**, so a
 position finds its country whether or not the instance reads a source for it. A position in a country with no source is answered with
 the country and the reason (`uncovered` and `note` of `GET /v1/vigilances`; `GET /v1/vigilances/countries?uncovered=true` lists all of
 them): a stable `reason_code`, for a client to translate, and one English sentence. A territory has its own ISO code (Puerto Rico `PR`,
