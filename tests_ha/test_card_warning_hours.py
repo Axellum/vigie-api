@@ -26,8 +26,7 @@ vm.runInContext(`Date.now = () => ${Number(input.now)} * 1000;`, context);
 vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context, { filename: 'vigie-card.js' });
 context.__input = input;
 process.stdout.write(vm.runInContext(`(() => {
-  const c = makeContext('fr', true, 400, { warnings: { max_level: 'orange', vigilances: __input.vigilances } }, { type: 'custom:vigie-card' });
-  Object.assign(c, { now: __input.now, offset: 3600 });
+  const c = makeContext('fr', true, 400, { point: { utc_offset_s: 3600 }, warnings: { max_level: 'orange', vigilances: __input.vigilances } }, { type: 'custom:vigie-card' });
   const [g] = warningGroups(c);
   return JSON.stringify({ level: g.level, onset: g.onset, expires: g.expires, when: warningWhen(c, g), pill: warningPill(c, 14, 14, true), page: frieze(c, [g], 360) });
 })()`, context));
