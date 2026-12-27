@@ -112,9 +112,12 @@ FARTHER_SHORE_KM = 2.0  # how far the shore of those is looked for
 # on 2026-12-26 and 27, every open beach of the catalogue; these, by ``source:ref``, have no exposure.
 CALM_ON_THE_PHOTOGRAPH = {
     "ign:PAIOROGR0000000017254257",  # Plage des Souzeaux
+    "ign:PAIOROGR0000000017254333",  # Plage de Ker Châlon
     "ign:PAIOROGR0000000017254334",  # Plage des Sapins
     "ign:PAIOROGR0000000017254335",  # Plage de la Tourette
+    "ign:PAIOROGR0000000017254461",  # Plage Clemenceau
     "ign:PAIOROGR0000000023220574",  # Plage de Trégastel
+    "ign:PAIOROGR0000000023220596",  # Plage de Dossen
     "ign:PAIOROGR0000000023220661",  # Plage de Park an Iliz
     "ign:PAIOROGR0000000023220674",  # ar Vale
     "ign:PAIOROGR0000000023220692",  # Plage des Crapauds
@@ -144,8 +147,11 @@ CALM_ON_THE_PHOTOGRAPH = {
     "ign:PAIOROGR0000000028742263",  # Plage de Port Charlotte
     "ign:PAIOROGR0000000028742267",  # Plage de Saint-Marc
     "ign:PAIOROGR0000000028742338",  # Plage du Pavillon
+    "ign:PAIOROGR0000000028742339",  # Plage de la Lande
     "ign:PAIOROGR0000000028742340",  # Plage Convert
     "ign:PAIOROGR0000000028742469",  # Plage de la Boutinardière
+    "ign:PAIOROGR0000000028742483",  # Plage des Carrés
+    "ign:PAIOROGR0000000028742493",  # Grande Plage
     "ign:PAIOROGR0000000028742521",  # Plage de la Source
     "ign:PAIOROGR0000000032370133",  # Plage du Gros Jonc
     "ign:PAIOROGR0000000032370289",  # Plage de Soubregeon
@@ -159,6 +165,7 @@ CALM_ON_THE_PHOTOGRAPH = {
     "ign:PAIOROGR0000000038467149",  # Plage d'el Canu (Platja del Canó)
     "ign:PAIOROGR0000000038467154",  # Plage d'el Saurel (Platja del Sorell)
     "ign:PAIOROGR0000000040206799",  # Plage des Galets
+    "ign:PAIOROGR0000000040206802",  # Plage des Ours
     "ign:PAIOROGR0000000040206889",  # They de la Gracieuse
     "ign:PAIOROGR0000000040207188",  # Plage Bonneveine
     "ign:PAIOROGR0000000040207190",  # Plage de la Vieille Chapelle
@@ -168,6 +175,7 @@ CALM_ON_THE_PHOTOGRAPH = {
     "ign:PAIOROGR0000000050698034",  # Plage de la Corniche
     "ign:PAIOROGR0000000059007602",  # le Grouin
     "ign:PAIOROGR0000000073937612",  # Plage des Sablettes
+    "ign:PAIOROGR0000000073938093",  # Plage Gazagnaire
     "ign:PAIOROGR0000000073938134",  # Plage de la Figueirette
     "ign:PAIOROGR0000000074661513",  # Plage du Pourrousset
     "ign:PAIOROGR0000000074661907",  # Plage de la Croisette
@@ -197,6 +205,7 @@ CALM_ON_THE_PHOTOGRAPH = {
     "ign:PAIOROGR0000000087157877",  # Plage des Sables Blancs
     "ign:PAIOROGR0000000087157960",  # Plage de Rouvran
     "ign:PAIOROGR0000000087157986",  # Plage du Porigo
+    "ign:PAIOROGR0000000087158145",  # Trech Yoc'h
     "ign:PAIOROGR0000000108327747",  # Plage de Vardiola
     "ign:PAIOROGR0000000108327923",  # Marina d'Arje
     "ign:PAIOROGR0000000109748173",  # Plage de l'Alga
@@ -209,6 +218,10 @@ CALM_ON_THE_PHOTOGRAPH = {
     "ign:PAIOROGR0000000222905043",  # Plage Sud
     "ign:PAIOROGR0000000222934126",  # Plage du Grand Roucas
     "ign:PAIOROGR0000000222934128",  # Plage de l'Huveaune
+    "ign:PAIOROGR0000000224679907",  # Porz Ronan
+    "ign:PAIOROGR0000000224679908",  # Porz ar Roelen
+    "ign:PAIOROGR0000000224679909",  # Toull Bili
+    "ign:PAIOROGR0000000224679910",  # Toul an Truc
     "ign:PAIOROGR0000000224679911",  # an Aod Vihan
     "ign:PAIOROGR0000000224679912",  # Lenn A'Ballut
     "ign:PAIOROGR0000000224679914",  # Porz Ledan
@@ -253,6 +266,7 @@ CALM_ON_THE_PHOTOGRAPH = {
     "ign:PAIOROGR0000000327838410",  # Plage de l'Esplanade
     "ign:PAIOROGR0000000327838413",  # Plage de la Coudoulière
     "ign:PAIOROGR0000000327838416",  # Plage du Gaou
+    "ign:PAIOROGR0000000329472104",  # Plage du Billou
     "ign:PAIOROGR0000000329876688",  # Plage de Perharidy
     "ign:PAIOROGR0000000330241821",  # Plage de Gouron
     "ign:PAIOROGR0000000330241825",  # Plage des Salins
@@ -281,14 +295,17 @@ CALM_ON_THE_PHOTOGRAPH = {
     "ign:PAIOROGR0000001271242423",  # Plage Jupate
     "ign:PAIOROGR0000001271275017",  # Plage de l'Autre Bord
     "ign:PAIOROGR0000001369864474",  # Kawana
+    "ign:PAIOROGR0000002000206281",  # Plage de la Pipe
     "ign:PAIOROGR0000002000206298",  # Plage de la Raie Profonde
     "ign:PAIOROGR0000002005112587",  # Plage du Château - Plage Publique
     "ign:PAIOROGR0000002005112591",  # Plage de Robinson - Plage Publique
+    "ign:PAIOROGR0000002008281975",  # Plage de la Lèque et son Parc Paysager
     "ign:PAIOROGR0000002008339790",  # Plage des 4 Vaulx
     "ign:PAIOROGR0000002008339791",  # Plage de la Fosse
     "ign:PAIOROGR0000002008339799",  # Plage Kastel Yar
     "ign:PAIOROGR0000002008339800",  # Plage de Port Béni
     "ign:PAIOROGR0000002008339802",  # Plage de l'Île à Poule
+    "ign:PAIOROGR0000002010464894",  # Plage du Pérello
     "ign:PAIOROGR0000002100062341",  # Carro
     "ign:PAIOROGR0000002101673554",  # Plage des Bébés
     "ign:PAIOROGR0000002101787791",  # Plage de la Ferriere
@@ -329,6 +346,7 @@ CALM_ON_THE_PHOTOGRAPH = {
     "ign:PAIOROGR0000002275547952",  # Plage du Martray
     "ign:PAIOROGR0000002275547953",  # Plage du Boutillon
     "ign:PAIOROGR0000002287574733",  # Port de l'Église
+    "ign:PAIOROGR0000002287574741",  # Plage Bleue
     "ign:PAIOROGR0000002287574743",  # Plage sous le Phare
     "ign:PAIOROGR0000002287574744",  # Treh Sinago
     "ign:PAIOROGR0000002287903802",  # Plage du Fort Neuf
@@ -337,6 +355,7 @@ CALM_ON_THE_PHOTOGRAPH = {
     "ign:PAIOROGR0000002332049193",  # Plage de Neuvillette
     "ign:PAIOROGR0000002332050375",  # Plage du Parc
     "ign:PAIOROGR0000002332050377",  # Plage du Pointreau
+    "ign:PAIOROGR0000002333961667",  # Plage de Tahiti
     "ign:PAIOROGR0000002341953209",  # Plage de l'Anse Laborde
     "ign:PAIOROGR0000002341953226",  # Plage des Dauphins
     "ign:PAIOROGR0000002341953236",  # Plage de l'Anse Talisseronde
@@ -402,6 +421,7 @@ CALM_ON_THE_PHOTOGRAPH = {
     "osm:relation/3621775",  # Grève Rose
     "osm:relation/4055819",  # Les Trois Roches
     "osm:relation/4081619",  # Le Port de la Motte
+    "osm:relation/4835431",  # Plage de Gilberge
     "osm:relation/5449863",  # Plage de la Sentinelle
     "osm:relation/5449867",  # Plage du port
     "osm:relation/5479045",  # Plage de Port le Goff
