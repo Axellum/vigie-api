@@ -640,7 +640,7 @@ finest step of the answer, as the drawn sky, with its amount under each hour and
 shade each night from the top of the clouds to just above the amounts, under the icons, the clouds and the veil, darker in the
 light theme so that it shows there as in the dark one. *Classic*
 gives a tile to each hour and each day, closer to the first versions of the card: the icon, the temperatures, the rain (its
-amount, or its chance), the UV from 3, the snow, the sunshine, the wind and its gust. Both head each hour and each day with a
+amount, and under it its chance), the UV from 3, the snow, the sunshine, the wind and its gust. Both head each hour and each day with a
 small header, tinted from plain to gold by its sunshine, as the drawn sky. *Drawn sky* (`sky`) gives each hour and each day a case with a small header (the hour; the
 day), coloured from plain to gold by the sunshine (the light of the hour; the hours of sunshine of the day over its daylight), and the sky of the Meridien screen painted under it: night to day with the sunrise and the sunset, grey under the clouds and blue in the sun, the stars at night and
 the glow of the dawn and the dusk; the three layers of clouds packed at the top, as thick as they cover, the bolt of a storm in them; under them what

@@ -3,7 +3,7 @@ since 2026-12-20, the owner: "the veil").
 
 The hours and the days draw their rain as a veil at the finest step of the answer (the nowcast, AROME-PI's quarter hours, then
 the hours; the days hour by hour), as the drawn sky draws it: its height logarithmic and its colours those of the drawn sky, with
-their scale in the title of the days. Each hour writes its amount under it, else its chance of rain; each day its amount, and no
+their scale in the title of the days. Each hour writes its amount under it, then its chance of rain; each day its amount, and no
 chance. The strips go on over every hour of `hourly` (72) and every day of `daily`, scrolled sideways. The hours of sunshine and
 the strip of AROME-PI's quarter hours are on the Details page only. The answer is the one recorded at Angoulême on 2026-11-22; the
 rain of each case is made up and labelled as such. Drawn by Node outside a browser (``card_render.cjs``); the scrolling itself is

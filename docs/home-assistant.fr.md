@@ -649,11 +649,11 @@ plus froide de 2,6 °C). La page Montagne demande la météo du sommet et de la 
 
 **Les heures et les jours de l'accueil** existent en trois styles. *Nuages*, par défaut, les dessine comme l'écran Meridien :
 les nuages par étage (hauts, moyens, bas), la lumière du soleil, une courbe des températures, la pluie en voile au pas le
-plus fin de la réponse, comme le ciel dessiné, avec sa quantité sous chaque heure et chaque jour, puis le vent et sa rafale ;
+plus fin de la réponse, comme le ciel dessiné, avec sa quantité sous chaque heure (et dessous sa probabilité) et chaque jour, puis le vent et sa rafale ;
 ses jours ombrent chaque nuit du haut des nuages jusqu'au-dessus des quantités, sous les icônes, les nuages et le voile, plus
 sombre dans le thème clair pour qu'elle s'y voie comme en sombre.
 *Classique* donne une tuile à chaque heure et à chaque jour, plus proche des premières versions de la carte : l'icône, les
-températures, la pluie (sa quantité, ou sa probabilité), l'UV dès 3, la neige, le soleil, le vent et sa rafale. Les deux
+températures, la pluie (sa quantité, et dessous sa probabilité), l'UV dès 3, la neige, le soleil, le vent et sa rafale. Les deux
 coiffent chaque heure et chaque jour d'un petit en-tête, teinté du neutre au doré selon l'ensoleillement, comme le ciel
 dessiné. *Ciel dessiné* (`sky`) donne à chaque heure et à chaque
 jour une case avec un petit en-tête (l'heure ; le jour), teinté du neutre au doré selon l'ensoleillement (la lumière de

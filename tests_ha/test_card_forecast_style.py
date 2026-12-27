@@ -130,13 +130,13 @@ def test_the_amounts_and_the_chances_of_the_hours_are_on_two_lines(style: str) -
         assert height(amounts) == height(chances)
     strip = both[both.index('data-defil="h"'): both.index('data-defil="d"')]
     assert "mm</span>" in strip or "0,6" in strip
-    assert strip.count("70&nbsp;%") == len(tiles(page(0.6, 70), "h") if style == "classic" else re.findall("70&nbsp;%", strip)) > 10
+    assert strip.count("70&nbsp;%") == len(ANGOULEME["hourly"])  # the hours with an amount too
 
 
 @pytest.mark.parametrize("style", ["clouds", "classic"])
 def test_a_page_short_of_room_gives_back_the_line_of_the_chances_and_keeps_those_of_the_dry_hours(style: str) -> None:
     """The first recording of the change lost every chance of the clouds and the sky band with a fog (Chamonix, 2026-12-27): short of
-    room, one line has the amount of an hour, else its chance, as before; the band of the sky is not given back for the second line."""
+    room, one line has the amount of an hour, else its chance, as before."""
     point = copy.deepcopy(ANGOULEME)
     point.pop("rain_hourly", None)
     for i, hour in enumerate(point["hourly"]):
@@ -160,7 +160,8 @@ def test_the_gold_of_a_day_is_its_sunshine_alone_never_its_rain() -> None:
         strip = page[page.index('data-defil="d"'):]
         if style == "sky":
             return re.findall(r'<rect x="[\d.]+" y="0" width="[\d.]+" height="\d+" rx="8" fill="(#[0-9a-fA-F]{6})"/>', strip)
-        return re.findall(r"#[0-9A-Fa-f]{6}", strip[: strip.index('class="gr kl"')])
+        # the header of each day and the ground of its column, with their colours
+        return re.findall(r'<span class="ph[^>]*>|class="cb[^>]*>|<div class="[^"]*" style="[^"]*(?:background|gradient)[^>]*>', strip)
 
     for style in ("clouds", "classic", "sky"):
         assert len(heads(0, style)) > 5 and heads(0, style) == heads(36, style), style

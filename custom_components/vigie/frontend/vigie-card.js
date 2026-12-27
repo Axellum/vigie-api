@@ -250,7 +250,7 @@ const VERDICT_COLOUR = { good: 'vert', possible: 'jaune', poor: 'rouge' };
 // translated from the English: its file is read only on a screen in that language, and a text it does not have is said in English.
 // `LANG_FILES`: the languages there are, with the digest of their file (scripts/card_languages.mjs writes them). `OPEN_LANGS`: those
 // a card may be shown in; the others stay hidden, in English.
-const LANG_FILES = { de: '7ee54bb33a8a', es: 'ab126253ba45', it: 'd2f83665a281', nl: '1c70896bcd34' };
+const LANG_FILES = { de: 'b561eb5bbb0a', es: 'e42d5a1e9f8a', it: 'a77bf8e7166e', nl: '9f1a069b22bb' };
 const OPEN_LANGS = [];
 const THOUSANDS = { fr: '&nbsp;', en: ',', de: '.', es: '&nbsp;', it: '.', nl: '.' };
 // North, east, south, west: the "O" of the French west is the east of a German or a Dutch compass.
@@ -502,7 +502,7 @@ const TEXT = {
     data: 'Données', relayed: 'relayées par Vigie', warning_of: '{p} {level}',
     gusts_abbr: 'raf.', updated_short: 'màj {t}', daylight: '{d} de jour', moon_lit: 'lune {n}&nbsp;%', moon_waxing: 'croissante', moon_waning: 'décroissante',
     air_k: 'air', clouds_k: 'nuages', freezing_k: 'isotherme 0', cloud_levels: ['H', 'M', 'B'], uv_words: ['faible', 'modéré', 'élevé', 'très élevé', 'extrême'],
-    baro_trend: { '\u2197': 'en hausse', '\u2192': 'stable', '\u2198': 'en baisse' }, hum_words: ['sec', 'confort', 'humide', 'très humide'],
+    hum_words: ['sec', 'confort', 'humide', 'très humide'],
     aqi_word: ['bon', 'assez bon', 'moyen', 'dégradé', 'mauvais', 'très mauvais'],
     snow_in: 'Neige dans {n}&nbsp;min', snow_now: 'Il neige', rain_at: 'Pluie {d}à {t}', snow_at: 'Neige {d}à {t}', amount_until: '{mm} jusqu\u2019à {d}{t}', int_light: 'faible', int_moderate: 'modérée', int_heavy: 'forte',
     then: '{a}, puis {b}', then_on: 'puis {b}', next_rain: 'Prochaine pluie {d}vers {t}', dry_until: 'Sec jusqu\u2019à {d}{t}',
@@ -824,7 +824,7 @@ const TEXT = {
     data: 'Data', relayed: 'relayed by Vigie', warning_of: '{level} {p}',
     gusts_abbr: 'gusts', updated_short: 'updated {t}', daylight: '{d} of daylight', moon_lit: 'moon {n}&nbsp;%', moon_waxing: 'waxing', moon_waning: 'waning',
     air_k: 'air', clouds_k: 'clouds', freezing_k: 'freezing level', cloud_levels: ['H', 'M', 'L'], uv_words: ['low', 'moderate', 'high', 'very high', 'extreme'],
-    baro_trend: { '\u2197': 'rising', '\u2192': 'steady', '\u2198': 'falling' }, hum_words: ['dry', 'comfortable', 'humid', 'very humid'],
+    hum_words: ['dry', 'comfortable', 'humid', 'very humid'],
     aqi_word: ['good', 'fair', 'moderate', 'poor', 'very poor', 'extremely poor'],
     snow_in: 'Snow in {n}&nbsp;min', snow_now: 'Snowing', rain_at: 'Rain {d}at {t}', snow_at: 'Snow {d}at {t}', amount_until: '{mm} until {d}{t}', int_light: 'light', int_moderate: 'moderate', int_heavy: 'heavy',
     then: '{a}, then {b}', then_on: 'then {b}', next_rain: 'Next rain {d}around {t}', dry_until: 'Dry until {d}{t}',
@@ -2443,7 +2443,7 @@ const LIGHT_ROWS = 17;
 // The hours from now (72 hours), 5 to 18 of them in view (`hourSlots`) and the others scrolled to, by a finger or the mouse: a
 // column per slot under a tinted header (the hour, the time of now, a new day's name; the owner, 2026-12-20: tinted headers "yes,
 // in both"), its icon, the temperature curve (its scale over all the hours: it does not change while scrolling), the rain, its
-// amount or else its chance, the wind and its gust 5 km/h or more above it, in the colours of their steps. The rain is a veil at
+// amount and under it its chance, the wind and its gust 5 km/h or more above it, in the colours of their steps. The rain is a veil at
 // the finest step of the answer, as the drawn sky's ("the veil", 2026-12-20): the minutes of the nowcast, AROME-PI's quarter
 // hours, then the hours. The clouds by level under the icons and the dotted line of the light under the temperatures, an hour
 // each (see `skyHours`), the peak of each day written in W/m² (not the peak of a day already lit when the strip starts: its
@@ -2476,7 +2476,7 @@ function hoursBlock(c, w, cut = 0, give = 0) {
   const odds = list.map((x, i) => (num(x.p) && x.p >= 10 && !(c.oneLine && said[i]) ? `<span class="pc" style="color:${stripTone(P, 'chance', x.p) || P.t3}">${x.p}&nbsp;%</span>` : ''));
   const hasA = said.some(Boolean), hasP = odds.some(Boolean), two = hasA && hasP && !c.oneLine;
   if (two) c.twoLines = 13;
-  // Under the header (`hh`) the body of the strip: the rain (`zone`), its amount or its chance (`yA`), the wind (`yWind`).
+  // Under the header (`hh`) the body of the strip: the rain (`zone`), its amount and its chance (`yA`), the wind (`yWind`).
   // The rain and the wind in the ways of the card (`rain_style`, `wind_style`): the veil and the figures unless it says others.
   const RW = c.rainOf('clouds'), WW = c.windOf('clouds'), thin = CLOUD_ZONE[RW] === 1 ? Math.min(10, give) : 0;
   if (give > thin) cut = Math.min(34, cut + give - thin);
@@ -4050,6 +4050,7 @@ const AQI_TONE = ['vert', 'vert', 'jaune', 'orange', 'rouge', 'rouge'];
 // with the clouds by level and the freezing level), and a band of the sky draws the course of the sun over the day, the UV and
 // the moon. The bands of colour of the gauges (the UV's are the WHO's, the air's the site's):
 const BARO_FROM = [990, 1005, 1020, 1035], BARO_TONE = ['rouge', 'pluie', 't2', 'jaune', 'orange'];
+const BARO_TREND = { '\u2197': 'pl_rising_now', '\u2192': 'pl_steady_now', '\u2198': 'pl_falling_now' };
 const HUM_FROM = [30, 60, 80], HUM_TONE = ['orange', 'vert', 'vent', 'pluie'];
 const UV_FROM = [3, 6, 8, 11], UV_TONE = ['vert', 'jaune', 'orange', 'rouge', 'violet'];
 const notch = (from, v) => from.filter((b) => v >= b).length;
@@ -4175,7 +4176,7 @@ function skyLine(c, w, D) {
   const times = [D.rise !== null ? `\u2191&nbsp;${c.hm(D.rise)}` : '', D.set !== null ? `\u2193&nbsp;${c.hm(D.set)}` : ''].filter(Boolean).join(tight ? ' ' : ' · ');
   const len = D.len && w >= 420 ? `<span class="dj">${c.t('daylight', { d: dayLength(c, D.len) })}</span>` : '';
   const uv = num(cur.uv_index) ? `<span class="uvb" style="background:${P[UV_TONE[notch(UV_FROM, cur.uv_index)]]};color:${P.sur}">UV&nbsp;${c.fmt(cur.uv_index)}</span>` : '';
-  const moon = c.t('moon_lit', { n: c.fmt(m.lit * 100) }); // its percentage alone was read as a chance of rain; a narrow card says it when touched
+  const moon = c.t('moon_lit', { n: c.fmt(m.lit * 100) }); // its percentage alone was read as a chance of rain; a narrow card keeps the word in its title
   return `<div class="ciel ligne${tight ? ' serre' : ''}">${arc}<b>${times}</b>${len}${uv}<span class="ml2" title="${moon}">${moonDisc(P, 16, m, moonRight(c, m))}${w >= 330 ? moon : `${c.fmt(m.lit * 100)}&nbsp;%`}</span></div>`;
 }
 
@@ -4251,7 +4252,7 @@ function gauges(c, row, width = 0) {
     // Its trend in words, never a weather: "fair" stood beside "overcast" and rain at 1033 hPa (three reviews of 2026-12-27). The word takes the
     // place of the arrow, as in the app and on the website.
     const n = notch(BARO_FROM, cur.pressure_hpa), tr = pressureTrend(c);
-    g.push(one('pressure', baroDial(P, sz(30), cur.pressure_hpa), c.fmt(cur.pressure_hpa), c.t('baro_trend')[tr] || 'hPa', P[BARO_TONE[n]]));
+    g.push(one('pressure', baroDial(P, sz(30), cur.pressure_hpa), c.fmt(cur.pressure_hpa), BARO_TREND[tr] ? c.t(BARO_TREND[tr]) : 'hPa', P[BARO_TONE[n]]));
   }
   if (num(cur.humidity_pct)) {
     const n = notch(HUM_FROM, cur.humidity_pct), col = P[HUM_TONE[n]];
