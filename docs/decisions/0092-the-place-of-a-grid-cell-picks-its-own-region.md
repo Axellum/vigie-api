@@ -133,3 +133,28 @@ above: 41 of the 49 points were right before, 49 after. At the point of the sear
 Perros-Guirec (alert), Roscoff, Douarnenez and Lorient (vigilance, which the app does not show: it speaks from an alert on). For 85
 other towns, nearly all on the coast: 156 of 170 before, 167 after. The three left: Agde (two points), wrong before and after, and one
 point of Port-Vendres, right before, wrong after. A place free of any restriction may read its neighbour's zone, as above.
+
+## Amendment (2026-12-27): the ground of the coast leaves the budget to the others
+
+VigiEau allows 300 requests in 15 minutes and this API sends 270 at most. On 2026-12-27, two minutes after a restart, a check of many
+places used the 270 at once: with nothing in memory, the drought was gone for every place for 14 minutes. A place costs one request
+when it is in a zone, two when it is in none, and up to five on the coast by the amendments above.
+
+- **The requests around a node of the coast** are sent only while less than half of the budget is used. Past it the last answer held is
+  given with its age, and a node in the water with nothing held is not known, never "no restriction".
+- **One confirmation of "no restriction" serves its department for a minute.** VigiEau reads only the department from the commune of the
+  second request, so its answer is that of every point in no zone there. Not for longer: a bad moment of VigiEau answers like a point
+  in no zone, and only a new confirmation tells them apart.
+- **One caller has 40 % of the budget** (108 requests in 15 minutes, 65 % before).
+
+New places read one after the other before the drought is missing, with VigiEau simulated (`cell` of 0.05 and, on the coast, of 0.01):
+
+| Places | Before | After |
+|---|---:|---:|
+| inland, in a zone | 270 | 270 |
+| inland, in no zone | 135 | 248 |
+| coast, a zone on the ground | 108 | 69, and the places inland still answer |
+| coast, no zone | 56 | 32, and the places inland still answer |
+
+Left as it is: a restart still empties the memory, since the places asked are not written to disk (ADR 0099). A request without a
+caller (a program on the same host) has no share, so it can still use up the budget.
