@@ -40,5 +40,6 @@ cases (1,765 stations, the same autumn).
 - No request more. Read on the server on 2026-12-27, the answer of the gateway's Open-Meteo is 16 % larger (11.5 to 13.3 kB) and as
   quick; the 48 hours are there. The key itself is about 390 bytes of `/v1/point`. The weight counted for a request is unchanged: our rule counts whole days, not past hours.
 - Outside metropolitan France, and in spring and summer, the rule is a definition, not a result.
-- On the day the clocks change, the hours of yesterday are read one hour off.
+- On the day the clocks change, the hours before the change are read one hour off, `until_utc` too until then; the day after, the 0:00 of
+  yesterday only.
 - A client that shows another moment than now does not show it: it speaks of today.

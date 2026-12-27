@@ -14,6 +14,7 @@ from app.collectors.yesterday import ASKED_PAST_HOURS, compared_with_yesterday, 
 from app.models.schemas import DeviceType, HourlyWeatherPoint
 from tests.helpers import Provider, SimClock, make_service
 from tests.test_meteofrance_weather import VANNES, gateway_daily, gateway_now
+from tests.test_named_models import AMSTERDAM
 from tests.test_point_hourly import BASE_UTC, _local_iso, _open_meteo_hourly_payload, _open_meteo_router
 
 H = 3600
@@ -120,6 +121,16 @@ async def test_a_point_compares_two_days_of_the_source_that_gives_its_hours(
     assert "past_hours" in str(gateway.requests[0].url) + str(gateway.requests[-1].url)
     # Asked with the hours already asked for: the hourly part, and GFS's freezing level, which keeps its 24 hours.
     assert sorted(r.url.params["past_hours"] for r in public.with_param("past_hours")) == ["24", str(ASKED_PAST_HOURS)]
+
+
+async def test_where_a_model_is_asked_by_its_name_both_days_are_its_own(sim_clock: SimClock, tmp_path: Path) -> None:
+    """ICON-D2 in the Netherlands (its hours replace those of ``best_match``): never yesterday of the one and today of the other."""
+    best, named = (_open_meteo_router(_payload(BASE_UTC, ASKED_PAST_HOURS, 336, *days)) for days in ((9.0, 4.0), (7.0, 13.0)))
+    public = Provider(answer=lambda r: (named if r.url.params.get("models") == "icon_d2" else best).answer(r))
+    service = make_service(tmp_path / "named.db", open_meteo=OpenMeteoCollector(http_client=public.client()))
+    point = await service.build_point_response(*AMSTERDAM, device_type=DeviceType.WEB, compact=False)
+    told = point.compared_with_yesterday
+    assert told is not None and (told.yesterday_max_c, told.today_max_c) == (7.0, 13.0)
 
 
 async def test_the_compact_answer_does_not_carry_it(sim_clock: SimClock, tmp_path: Path) -> None:

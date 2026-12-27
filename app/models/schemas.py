@@ -418,7 +418,7 @@ class ComparedWithYesterday(BaseModel):
         description="Warmest hour of yesterday, 8:00 to 20:00 (deg C): calculated by the same models at the same place, not measured by a station"
     )
     difference_c: float = Field(description="`today_max_c` minus `yesterday_max_c` (deg C); above 0, today is warmer")
-    notable: bool = Field(description="The difference is worth a mention: 3 deg C or more once written as a whole figure, so 2.5 (ADR 0141)")
+    notable: bool = Field(description="The difference is worth a mention: 3 deg C or more once written as a whole figure, so 2.5 either way (round the difference without its sign, ADR 0141)")
     today_hours_c: list[Optional[float]] = Field(
         description="Temperature at each hour of today, 0:00 to 23:00 local time (24 values, deg C), calculated then forecast; null when unknown"
     )
