@@ -1,4 +1,4 @@
-"""DWD: the lightning seen by Meteosat's Lightning Imager over France and around, a minute or so after the flash (ADR 0064).
+"""DWD: the lightning seen by Meteosat's Lightning Imager over France and around (ADR 0064).
 
 **What is read.** The DWD's public GeoServer (``maps.dwd.de``, no registration) holds the last 72 hours of the flashes of the
 Lightning Imager of MTG-I1 over Europe, as a layer of outlines (``dwd:Accumulated_Flash_Geometry``, WFS). No page describing its fields was
@@ -15,8 +15,9 @@ found; what follows was read in its answers on 2026-12-23:
   the same number.
 
 **What it is not.** Lightning seen from space, between clouds as well as to the ground, and an area rather than a point: not a strike, and
-not a warning. "No flash" is only known when the layer is up to date, which an empty answer does not say: the time of the newest image,
-anywhere in the layer, is read first, and goes with the flashes.
+not a warning. The newest image is about a minute old when it is asked for; read every five minutes, the one held here is about four minutes old
+(ADR 0064). "No flash" is only known when the layer is up to date, which an empty answer does not say: the time of the newest image, anywhere in
+the layer, is read first, and goes with the flashes.
 
 **Licence.** The service names https://www.dwd.de/copyright as its access constraints: CC BY 4.0 with a source note. EUMETSAT's Data Policy
 grants the derived products of the instrument under CC BY 4.0 as well, with an attribution: both are in the credit (``app/attribution.py``).
@@ -156,7 +157,7 @@ def parse_read(content: bytes, since: int, layer: int) -> LightningRead:
 class DwdLightningCollector(BaseCollector[LightningRead]):
     """The flashes over France and around since a given time."""
 
-    listed = False  # counted in the metrics, never in the public lists of the sources: nothing of it is served (ADR 0064)
+    listed = False  # read in shadow, it is counted in the metrics only (ADR 0064)
 
     def __init__(self, http_client: Optional[httpx.AsyncClient] = None) -> None:
         super().__init__(
