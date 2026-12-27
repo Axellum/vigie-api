@@ -324,8 +324,10 @@ def season_rank(history: list[tuple[str, float]], day: date, level: float, windo
     the share of them that were lower (0-1), the sorted levels, the number of years, the first and the last year. ``None`` with fewer than 10 years.
 
     A level belongs to the year of the nearest anniversary of ``day``, not to its calendar year: in early January, the late December just
-    gone is this very season (left out, like the rest of it), and each winter counts once."""
+    gone is this very season (left out, like the rest of it), and each winter counts once. The first and the last year are those the
+    levels were measured in, so never a year before the well's first one."""
     values: list[float] = []
+    measured: set[int] = set()
     years: set[int] = set()
     window = timedelta(days=window_days)
     for iso, value in history:
@@ -333,14 +335,17 @@ def season_rank(history: list[tuple[str, float]], day: date, level: float, windo
             d = date.fromisoformat(iso)
         except ValueError:
             continue
+        if not date.min.year < d.year < date.max.year:  # no year before or after it
+            continue
         for year in (d.year - 1, d.year, d.year + 1):
             if abs(d - _anniversary(day, year)) <= window:
                 if year != day.year:
                     values.append(value)
                     years.add(year)
+                    measured.add(d.year)
                 break
     if len(years) < 10:
         return None
     values.sort()
     lower = sum(1 for v in values if v < level)
-    return lower / len(values), values, len(years), str(min(years)), str(max(years))
+    return lower / len(values), values, len(years), str(min(measured)), str(max(measured))

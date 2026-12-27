@@ -112,12 +112,24 @@ def test_the_season_of_early_january_is_not_compared_with_its_own_december() -> 
 
 
 def test_the_end_of_december_reads_the_january_that_followed_the_other_years() -> None:
-    """On 28 December 2026, 1 to 12 January 2026 belong to the season of December 2025: they count, and count for 2025."""
+    """On 28 December 2026, 1 to 12 January 2026 belong to the season of December 2025: they count, and count for that winter."""
     rank = season_rank(_daily(date(2010, 7, 1), date(2026, 12, 28), lambda day: float(day.year)), date(2026, 12, 28), 0.0)
     assert rank is not None
     _share, values, years, first, last = rank
-    assert (years, first, last) == (16, "2010", "2025")
+    assert (years, first, last) == (16, "2010", "2026")
     assert values.count(2026.0) == 12 and len(values) == 16 * 31
+
+
+def test_the_first_year_is_one_the_well_was_measured_in() -> None:
+    """A well opened on 1 January 2010, read on 28 December: that January is of the winter of December 2009, but no level is of 2009."""
+    rank = season_rank(_daily(date(2010, 1, 1), date(2026, 12, 28), lambda _day: 1.0), date(2026, 12, 28), 1.0)
+    assert rank is not None and rank[2:] == (17, "2010", "2026")
+
+
+def test_a_date_at_the_edge_of_the_calendar_is_left_out() -> None:
+    others = [(f"{year}-11-03", 1.0) for year in range(2000, 2012)]
+    found = season_rank([("0001-01-01", 9.0), ("9999-12-31", 9.0), *others], date(2026, 11, 3), 2.0)
+    assert found is not None and found[1:3] == ([1.0] * 12, 12)
 
 
 @pytest.mark.parametrize("day", [date(2028, 2, 29), date(2028, 1, 2), date(2028, 12, 31), date(2027, 3, 1)])
