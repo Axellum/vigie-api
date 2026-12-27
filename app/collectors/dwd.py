@@ -106,6 +106,7 @@ class DWDStatus:
     updated_utc: Optional[int]
     vigilances: tuple[Vigilance, ...]
     skipped: int = 0  # documents that were not a real warning (a test, an all-clear) or could not be read
+    broken: int = 0  # of those, the ones that could not be read
 
 
 def derive_level(severity: Optional[str]) -> Optional[SeverityLevel]:
@@ -283,7 +284,7 @@ def parse_status(content: bytes, updated_utc: Optional[int] = None) -> DWDStatus
             skipped += 1
     if members and not vigilances and broken:
         raise ValueError(f"DWD status: {broken} documents, none could be read")
-    return DWDStatus(updated_utc=updated_utc, vigilances=tuple(vigilances), skipped=skipped + broken)
+    return DWDStatus(updated_utc=updated_utc, vigilances=tuple(vigilances), skipped=skipped + broken, broken=broken)
 
 
 class DWDCollector(BaseCollector[DWDStatus]):

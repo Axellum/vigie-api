@@ -115,6 +115,7 @@ class ECCCAlerts:
 
     vigilances: tuple[Vigilance, ...]
     skipped: int = 0  # items that are not an alert in force (an ended one) or could not be read
+    broken: int = 0  # of those, the ones that could not be read
 
 
 def derive_level(colour: Optional[str]) -> Optional[SeverityLevel]:
@@ -226,7 +227,7 @@ def parse_items(payload: Any) -> ECCCAlerts:
             vigilances.append(parsed)
     if features and not vigilances and broken:
         raise ValueError(f"ECCC answer: {broken} items, none could be read")
-    return ECCCAlerts(vigilances=tuple(vigilances), skipped=skipped + broken)
+    return ECCCAlerts(vigilances=tuple(vigilances), skipped=skipped + broken, broken=broken)
 
 
 class ECCCCollector(BaseCollector[ECCCAlerts]):
@@ -249,7 +250,7 @@ class ECCCCollector(BaseCollector[ECCCAlerts]):
 
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Collected[ECCCAlerts]:
         vigilances: list[Vigilance] = []
-        skipped = 0
+        skipped = broken = 0
         for page in range(MAX_PAGES):
             resp = await self._get(
                 client,
@@ -262,8 +263,9 @@ class ECCCCollector(BaseCollector[ECCCAlerts]):
             alerts = parse_items(payload)
             vigilances.extend(alerts.vigilances)
             skipped += alerts.skipped
+            broken += alerts.broken
             returned = len(payload["features"])
             matched = payload.get("numberMatched")
             if returned < PAGE_SIZE or not isinstance(matched, int) or (page + 1) * PAGE_SIZE >= matched:
                 break
-        return Collected(ECCCAlerts(vigilances=tuple(vigilances), skipped=skipped))
+        return Collected(ECCCAlerts(vigilances=tuple(vigilances), skipped=skipped, broken=broken))

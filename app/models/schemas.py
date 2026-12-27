@@ -1356,8 +1356,8 @@ class PointResponse(BaseModel):
     drought: Optional[DroughtStatus] = Field(
         default=None,
         description="French drought restriction summary (VigiEau, Licence Ouverte 2.0) when the position lies within covered French "
-        "territories (`FR, GP, MQ, GF, RE, YT`); null outside French coverage or when VigiEau is unavailable. Informative only: never "
-        "part of `local_alert_level`",
+        "territories (`FR, GP, MQ, GF, RE, YT`); `status` is `unavailable` when VigiEau could not be read, and the block is null outside "
+        "French coverage. Informative only: never part of `local_alert_level`",
     )
     avalanche: Optional[AvalancheStatus] = Field(
         default=None,

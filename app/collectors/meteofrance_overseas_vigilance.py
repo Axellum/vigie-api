@@ -32,7 +32,7 @@ import json
 import os
 import re
 import zipfile
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -306,16 +306,41 @@ def territory_vigilances(
     return updated_utc, found
 
 
+def tells_territory(territory: Territory, payload: Any) -> bool:
+    """Whether a map tells the colours of a territory: its own domain is there, every colour can be read, and one at least is a level (a
+    domain whose every phenomenon is ``0`` or ``-1``, "no level", tells nothing)."""
+    own = _domains(payload).get(territory.domain)
+    items = own.get("phenomenon_items") if own is not None else None
+    if not isinstance(items, list) or not items:
+        return False
+    colors = [color_of(item.get("phenomenon_max_color_id")) if isinstance(item, Mapping) else None for item in items]
+    return None not in colors and any(color is not None and color >= 1 for color in colors)
+
+
+def _status(
+    territories: Iterable[Territory], found: list[Vigilance], updates: dict[str, int], told: set[str]
+) -> MeteoFranceVigilanceStatus:
+    return MeteoFranceVigilanceStatus(
+        updated_utc=max(updates.values()) if updates else None,
+        vigilances=tuple(found),
+        unread=tuple(territory.country for territory in territories if territory.country not in told),
+        updates=updates,
+    )
+
+
 def parse_map_feed(territories: tuple[Territory, ...], payload: Any) -> MeteoFranceVigilanceStatus:
     """The warnings of the territories of one JSON map (French Polynesia, New Caledonia)."""
-    updated: list[int] = []
+    updates: dict[str, int] = {}
+    told: set[str] = set()
     found: list[Vigilance] = []
     for territory in territories:
         when, vigilances = territory_vigilances(territory, payload)
         if when is not None:
-            updated.append(when)
+            updates[territory.country] = when
+        if tells_territory(territory, payload):
+            told.add(territory.country)
         found.extend(vigilances)
-    return MeteoFranceVigilanceStatus(updated_utc=max(updated) if updated else None, vigilances=tuple(found))
+    return _status(territories, found, updates, told)
 
 
 def _spm_vigilances(content: bytes) -> tuple[Optional[int], list[Vigilance]]:
@@ -336,6 +361,8 @@ def _spm_vigilances(content: bytes) -> tuple[Optional[int], list[Vigilance]]:
     if level_match is None:
         raise ValueError("Saint-Pierre-et-Miquelon level not found in the file")
     color = int(level_match.group(1))
+    if color < 1:
+        raise ValueError("Saint-Pierre-et-Miquelon file gives no level")
     described = label_and_level(color)
     if described is None:
         return updated, []
@@ -386,8 +413,8 @@ def _json_member(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> Any:
 
 
 def parse_zip(content: bytes) -> MeteoFranceVigilanceStatus:
-    """The warnings of the ZIP of ``/vigilanceom/flux/dernier``. A file that cannot be read leaves its territory out (it is
-    counted: when no map of the archive can be read at all, ``ValueError``)."""
+    """The warnings of the ZIP of ``/vigilanceom/flux/dernier``. A file that is missing or cannot be read leaves its territory out (named
+    in ``unread``; when no map of the archive can be read at all, ``ValueError``)."""
     if len(content) > MAX_ZIP_BYTES:
         raise ValueError("Météo-France overseas vigilance archive is too large")
     try:
@@ -412,7 +439,8 @@ def parse_zip(content: bytes) -> MeteoFranceVigilanceStatus:
         except (ValueError, KeyError):
             continue  # a file of the archive that cannot be read leaves its territory out; the others stay
     readable = 0
-    updated: list[int] = []
+    updates: dict[str, int] = {}
+    told: set[str] = set()
     found: list[Vigilance] = []
     for payload in maps:
         try:
@@ -428,20 +456,23 @@ def parse_zip(content: bytes) -> MeteoFranceVigilanceStatus:
             }
             when, vigilances = territory_vigilances(territory, payload, own_bulletin)
             if when is not None:
-                updated.append(when)
+                updates[territory.country] = when
+            if tells_territory(territory, payload):
+                told.add(territory.country)
             found.extend(vigilances)
     if spm is not None:
         try:
             when, vigilances = _spm_vigilances(spm)
             readable += 1
             if when is not None:
-                updated.append(when)
+                updates["PM"] = when
+            told.add("PM")
             found.extend(vigilances)
         except ValueError:
             pass
     if readable == 0:
         raise ValueError("Météo-France overseas vigilance archive holds no readable map")
-    return MeteoFranceVigilanceStatus(updated_utc=max(updated) if updated else None, vigilances=tuple(found))
+    return _status([territory for territory in TERRITORIES if territory.feed == "zip"], found, updates, told)
 
 
 def parse_feed(feed: str, content: bytes) -> MeteoFranceVigilanceStatus:
