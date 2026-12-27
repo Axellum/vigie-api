@@ -73,7 +73,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 import httpx
-from shapely import make_valid, unary_union
+from shapely import make_valid, set_precision, unary_union
 from shapely.geometry import MultiPolygon, Polygon, mapping, shape
 from shapely.geometry.base import BaseGeometry
 
@@ -301,6 +301,7 @@ def with_missed_french_ground(countries: list[dict[str, Any]], departments: list
     beside = unary_union(neighbours).buffer(BORDER_MARGIN_DEG)
     ign = unary_union([shape(item["geometry"]) for item in departments])
     missed = ign.intersection(beside).difference(france.buffer(BORDER_MARGIN_DEG))
+    missed = set_precision(missed, DEPARTMENT_GRID_DEG)  # rounded here, so that the shapes written stay valid
     polygons = [part for ground in (france, missed) for part in polygons_of(ground) if isinstance(part, Polygon) and part.area > 0]
     return [
         feature(MultiPolygon(polygons), item["properties"], decimals=4) if item["properties"]["country"] == "FR" else item for item in countries
@@ -398,7 +399,7 @@ def build_departments_fr(source: Path, nuts: Path) -> list[dict[str, Any]]:
 
     They are simplified together (a coverage): a border shared by two departments stays one line, with no gap and no overlap.
     """
-    from shapely import coverage_simplify, set_precision
+    from shapely import coverage_simplify
 
     from app.collectors.meteofrance import DEPARTMENTS
 

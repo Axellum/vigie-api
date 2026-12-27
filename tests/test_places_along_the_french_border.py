@@ -68,6 +68,19 @@ def test_the_country_of_the_other_places_does_not_change(place: str, lat: float,
     assert default_countries().countries_for_point(lat, lon) == countries, place
 
 
+def test_what_changes_beyond_the_border_is_the_margin_and_the_nearest_coast() -> None:
+    """The 2 km margin now starts at the true border: a town abroad within it gets both countries. At sea, the nearest coast answers."""
+    countries = default_countries()
+    assert set(countries.countries_for_point(49.4960, 5.9851)) == {"LU", "FR"}  # Esch-sur-Alzette
+    assert countries.countries_for_point(43.70, 7.56) == ["FR"]  # off Menton: it was Italy's
+
+
+def test_the_shape_of_france_is_valid() -> None:
+    features = json.loads(gzip.decompress((DATA_DIR / "countries.geojson.gz").read_bytes()))["features"]
+    france = shape(next(item["geometry"] for item in features if item["properties"]["country"] == "FR"))
+    assert france.is_valid and all(part.area > 0 for part in france.geoms)
+
+
 def _country(code: str, geometry: Any) -> dict[str, Any]:
     return {"type": "Feature", "properties": {"country": code, "name": code}, "geometry": mapping(geometry)}
 
