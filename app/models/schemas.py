@@ -405,6 +405,19 @@ class HourlyWeatherPoint(BaseModel):
 _ALL_HOUR_FIELDS: set[str] = set(HourlyWeatherPoint.model_fields)
 
 
+class ComparedWithYesterday(BaseModel):
+    """Today's warmest hour against yesterday's, 8:00 to 20:00 local time: ``compared_with_yesterday`` of ``/v1/point``."""
+
+    date: str = Field(description="The day compared with the one before it, at the place (YYYY-MM-DD)")
+    until_utc: int = Field(description="20:00 of that day (UTC epoch seconds): the comparison is not to be told from then on")
+    today_max_c: float = Field(description="Warmest hour of today, 8:00 to 20:00, as forecast now (deg C)")
+    yesterday_max_c: float = Field(
+        description="Warmest hour of yesterday, 8:00 to 20:00 (deg C): calculated by the same models at the same place, not measured by a station"
+    )
+    difference_c: float = Field(description="`today_max_c` minus `yesterday_max_c` (deg C); above 0, today is warmer")
+    notable: bool = Field(description="The difference is worth a mention: 3 deg C or more once written as a whole figure, so 2.5 (ADR 0141)")
+
+
 class PressureHistoryPoint(BaseModel):
     """One past hourly mean sea-level pressure sample (up to 24 hours before now)."""
 
@@ -1266,6 +1279,12 @@ class PointResponse(BaseModel):
         description="Hourly mean sea-level pressure over the past 24 hours before the current hour (hPa), for barometer "
         "trend charts. Populated only when `compact=false` and the weather provider supplied past hourly pressure; null otherwise",
     )
+    compared_with_yesterday: Optional[ComparedWithYesterday] = Field(
+        default=None,
+        description="Today's warmest hour against yesterday's, 8:00 to 20:00 local time, worked out by Vigie from one answer of the source "
+        "of `hourly` (ADR 0141). With `compact=false` only; the key is left out from 20:00 on, and when an hour of either day is unknown "
+        "(overseas, where the model gives no past hour, and with MET Norway)",
+    )
     air_hourly: Optional[list[AirHourlyPoint]] = Field(
         default=None,
         description="Hourly air quality forecast at the position (up to 72 hours, starting at the current hour) from "
@@ -1375,6 +1394,7 @@ class PointResponse(BaseModel):
         answer reads as it always did."""
         data = _without_keys_when(handler(self), self.hazards_sources_stale is None, "hazards_sources_stale")
         data = _without_keys_when(data, self.current_age_s is None, "current_age_s")
+        data = _without_keys_when(data, self.compared_with_yesterday is None, "compared_with_yesterday")
         return _without_keys_when(data, self.daily_age_s is None, "daily_age_s")
 
 

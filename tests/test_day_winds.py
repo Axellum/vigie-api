@@ -163,7 +163,7 @@ def test_the_hourly_request_is_the_one_it_was_and_weighs_the_same() -> None:
     assert len(params["hourly"].split(",")) == 17 and "freezing_level_height" not in params["hourly"]
     assert {"wind_speed_10m", "wind_gusts_10m", "wind_direction_10m"} <= set(params["hourly"].split(","))
     assert "_dominant" not in params["hourly"] and "_dominant" not in OpenMeteoCollector.DAILY_VARIABLES
-    assert (params["forecast_hours"], params["forecast_days"], params["past_hours"]) == ("336", "14", "24")
+    assert (params["forecast_hours"], params["forecast_days"], params["past_hours"]) == ("336", "14", "37")
     assert OpenMeteoCollector().call_weight(params) == 1.7
     assert OpenMeteoCollector().call_weight(OpenMeteoCollector.request_params("daily", 48.85, 2.35)) == 1.0
 
