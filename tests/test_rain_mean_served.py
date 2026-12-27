@@ -87,13 +87,17 @@ class World:
         self.holes: set[tuple[str, int]] = set()  # (model, day)
         self.frozen: set[tuple[str, int, int]] = set()  # (model, day, hour)
         self.thunder: set[tuple[int, int]] = set()  # (day, hour) of the served models
+        self.drizzle: set[tuple[int, int]] = set()  # (day, hour) of the served models: a code of drizzle, whatever the amount
         self.gateway = Provider(answer=self._gateway)
         self.open_meteo = Provider(answer=self._open_meteo)
 
     def _with_thunder(self, payload: dict[str, Any], labels: range, name: str = "weather_code") -> None:
         for i, t in enumerate(labels):
-            if ((t - 3600 - MIDNIGHT) // 86400, (t - 3600 - MIDNIGHT) % 86400 // 3600) in self.thunder:
+            hour = ((t - 3600 - MIDNIGHT) // 86400, (t - 3600 - MIDNIGHT) % 86400 // 3600)
+            if hour in self.thunder:
                 payload[name][i] = 95
+            elif hour in self.drizzle:
+                payload[name][i] = 51
 
     def _gateway(self, request: httpx.Request) -> httpx.Response:
         params = request.url.params
@@ -343,6 +347,15 @@ async def test_a_rain_taken_away_on_the_fifth_day_leaves_the_clouds_of_its_hour(
     point = await point_of(World(best=at((4, 9, 0.3), (5, 9, 0.3))), tmp_path)
     for day in (4, 5):
         assert hours_of(point, day, "code_hourly", "code")[9] == 2 and point.daily[day].code == 2
+
+
+async def test_a_drizzle_without_an_amount_is_not_told(switched_on: SimClock, tmp_path: Path) -> None:
+    world = World()
+    world.drizzle = {(2, 14), (4, 14)}  # a day of the hours of Météo-France, a day of the later ones
+    point = await point_of(world, tmp_path)
+    for day in (2, 4):
+        assert hours_of(point, day)[14] == 0.0 and hours_of(point, day, "code_hourly", "code")[14] == 2
+        assert point.daily[day].code == 2
 
 
 async def test_the_third_day_is_whole_just_after_midnight(switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

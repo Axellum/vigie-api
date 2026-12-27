@@ -12,23 +12,28 @@ from collections.abc import Sequence
 from typing import Any, Optional
 
 from app.collectors.base import optional_float
-from app.collectors.meteofrance_overseas import weather_code
 
 RAIN_CODES = frozenset({51, 53, 55, 61, 63, 65, 80, 81, 82})
 SEEN_MM = 0.1
+#: From this cover on the sky is overcast.
+OVERCAST_PCT = 80
+
+
+def sky_code(cover_pct: float) -> int:
+    """The WMO code of a sky by its cloud cover, at the limits of Open-Meteo, which the codes that are served already follow."""
+    return 0 if cover_pct < 20 else 1 if cover_pct < 50 else 2 if cover_pct < OVERCAST_PCT else 3
 
 
 def code_of(code: Optional[int], mm: Optional[float], cloud_pct: Optional[float]) -> Optional[int]:
-    """``code``, or that of the clouds (overcast when they are unknown) when it tells rain in an hour known dry."""
+    """``code``, or that of the clouds at the end of the hour (overcast when they are unknown) when it tells rain in an hour known dry."""
     if code not in RAIN_CODES or mm is None or mm >= SEEN_MM:
         return code
-    clouds = weather_code(0.0, cloud_pct)
-    return 3 if clouds is None else clouds
+    return 3 if cloud_pct is None else sky_code(cloud_pct)
 
 
 def codes_of_block(hourly: dict[str, Any], dry: Sequence[bool] = ()) -> list[Any]:
-    """The ``weather_code`` of an Open-Meteo ``hourly`` block, each row through ``code_of``. A code and an amount are those of the hour
-    that ENDS at the time of the row, the clouds those of its start: the row before. ``dry``: the rows known dry without an amount."""
+    """The ``weather_code`` of an Open-Meteo ``hourly`` block, each row through ``code_of``: its code and its amount are those of the
+    hour that ENDS at its time, and the clouds of a dry code are the ones of that end too. ``dry``: the rows known dry without an amount."""
     codes = hourly.get("weather_code") or []
     rain, clouds = hourly.get("precipitation") or [], hourly.get("cloud_cover") or []
     out: list[Any] = []
@@ -37,6 +42,6 @@ def codes_of_block(hourly: dict[str, Any], dry: Sequence[bool] = ()) -> list[Any
         mm = optional_float(rain[i]) if i < len(rain) else None
         if mm is None and i < len(dry) and dry[i]:
             mm = 0.0
-        cloud = optional_float(clouds[i - 1]) if 0 < i <= len(clouds) else None
+        cloud = optional_float(clouds[i]) if i < len(clouds) else None
         out.append(value if code is None else code_of(int(code), mm, cloud))
     return out

@@ -405,7 +405,8 @@ class HourlyWeatherPoint(BaseModel):
         ge=0,
         le=99,
         description="WMO weather interpretation code of the hour that starts at `time_utc`: its precipitation is that hour's "
-        "(with Open-Meteo, its clouds and fog are the forecast at the end of the hour)",
+        "(with Open-Meteo, its clouds and fog are the forecast at the end of the hour). With Open-Meteo, a code of drizzle or rain beside less than "
+        "0.1 mm is given as that of the clouds; the hour in progress takes the code of `current` when it rains now (ADR 0127)",
     )
     is_day: Optional[bool] = Field(default=None, description="True during local daylight, False at night, null when unknown")
     freezing_level_m: Optional[int] = Field(

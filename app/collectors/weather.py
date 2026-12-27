@@ -1224,7 +1224,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
                 DailyForecast(
                     date=day_iso,
                     # The most severe of the 24 hours, when the source gives it, stands in for a day whose daytime is not all known.
-                    code=daytime.get(day_iso, _clamped_int(at(codes, idx), 0, 99)),
+                    code=daytime.get(day_iso, code_of(_clamped_int(at(codes, idx), 0, 99), 0.0 if day_str in dry_days else None, None)),
                     tmin=_rounded(at(tmins, idx)),
                     tmax=_rounded(at(tmaxs, idx)),
                     rain_mm=_non_negative(at(rains, idx)),
@@ -1381,7 +1381,10 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             nxt = row_at.get(epoch + 3600)
             wd = optional_float(read("wind_direction_10m", idx, nxt))
             freezing = optional_float(read("freezing_level_height", idx, nxt))
-            mm, cloud = _non_negative(read("precipitation", idx, nxt), 2), _clamped_int(read("cloud_cover", idx, nxt), 0, 100)
+            mm = _non_negative(read("precipitation", idx, nxt), 2)
+            clouds = hourly.get("cloud_cover")
+            # A dry code tells the clouds of the end of the hour, ``cloud_cover_pct`` those of its start.
+            end_cloud = _clamped_int(clouds[nxt], 0, 100) if nxt is not None and isinstance(clouds, list) and nxt < len(clouds) else None
             point = HourlyWeatherPoint(
                 time_utc=epoch,
                 temp_c=_rounded(read("temperature_2m", idx, nxt)),
@@ -1393,14 +1396,14 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
                 wind_kmh=_non_negative(read("wind_speed_10m", idx, nxt)),
                 wind_gust_kmh=_non_negative(read("wind_gusts_10m", idx, nxt)),
                 wind_deg=None if wd is None else int(round(wd)) % 360,
-                cloud_cover_pct=cloud,
+                cloud_cover_pct=_clamped_int(read("cloud_cover", idx, nxt), 0, 100),
                 cloud_low_pct=_clamped_int(read("cloud_cover_low", idx, nxt), 0, 100),
                 cloud_mid_pct=_clamped_int(read("cloud_cover_mid", idx, nxt), 0, 100),
                 cloud_high_pct=_clamped_int(read("cloud_cover_high", idx, nxt), 0, 100),
                 pressure_hpa=_non_negative(read("pressure_msl", idx, nxt)),
                 uv_index=_non_negative(read("uv_index", idx, nxt)),
                 shortwave_wm2=_non_negative(read("shortwave_radiation", idx, nxt)),
-                weather_code=code_of(_clamped_int(read("weather_code", idx, nxt), 0, 99), mm, cloud),
+                weather_code=code_of(_clamped_int(read("weather_code", idx, nxt), 0, 99), mm, end_cloud),
                 is_day=_optional_bool(read("is_day", idx, nxt)),
                 freezing_level_m=None if freezing is None else int(round(freezing)),
             )
