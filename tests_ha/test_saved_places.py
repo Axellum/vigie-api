@@ -153,7 +153,9 @@ async def test_without_the_weather_option_there_are_no_places(
         {"type": "vigie/card/data_at", "lat": 43.5, "lon": -1.5},
     ):
         answer = await ask(hass_ws_client, hass, {**message, "entry_id": entry.entry_id})
-        assert not answer["success"] and answer["error"]["code"] == "not_found", message["type"]
+        # The card draws the answer to `data_at`: it says that the option is unticked.
+        code = "weather_off" if message["type"] == "vigie/card/data_at" else "not_found"
+        assert not answer["success"] and answer["error"]["code"] == code, message["type"]
 
 
 # ---------------------------------------------------------------------------------------------- the card shown elsewhere

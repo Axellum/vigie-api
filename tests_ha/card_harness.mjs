@@ -61,6 +61,15 @@ failing.setConfig({ spot: 'auto' });
 failing.hass = hass(async () => { throw { code: 'weather_off' }; });
 await tick();
 out.failed_after = drawn(failing);
+// ... in the words of the reason given beside the code.
+out.reasons = {};
+for (const reason of ['entry_waiting', 'entry_gone', 'entry_off']) {
+  const card = new Card();
+  card.setConfig({ spot: 'none', entry_id: reason });
+  card.hass = hass(async () => { throw { code: 'not_found', translation_key: reason }; });
+  await tick();
+  out.reasons[reason] = drawn(card);
+}
 
 // 6. An answer older than half an hour is not drawn.
 stored.set('vigie-card:last:old|auto', JSON.stringify({ at: Date.now() - 31 * 60 * 1000, data: answer }));

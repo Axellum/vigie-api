@@ -140,6 +140,13 @@ return { asks: at(DATA), error: card._error };
     assert got["error"] == "not_found"
 
 
+def test_the_reason_beside_a_refusal_is_kept_and_only_a_place_removed_is_not_asked_again() -> None:
+    script = CARD + "refuse = i.refuse; const card = await newCard({ entry_id: 'e1' }); await turn(60000); return [at(DATA), card._error];"
+    for reason, asks in (("entry_waiting", [0, 5, 15, 35]), ("entry_off", [0, 5, 15, 35]), ("entry_gone", [0])):
+        assert run(script, {"refuse": {"code": "not_found", "translation_key": reason}}) == [asks, reason]
+    assert run(script, {"refuse": {"code": "not_found"}}) == [[0, 5, 15, 35], "not_found"]
+
+
 def test_a_beach_or_a_station_refused_alone_is_asked_again_alone() -> None:
     got = run(CARD + r"""
 const card = await newCard({ entry_id: 'e1', beaches: ['a'], stations: [{ name: 'A', latitude: 45, longitude: 6 }] });

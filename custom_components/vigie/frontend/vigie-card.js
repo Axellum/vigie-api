@@ -117,7 +117,10 @@ const tooOld = (hass, err) => err?.code === 'unknown_command' && [undefined, nul
 const AGAIN_MS = 5 * 1000;
 // Home Assistant's frontend gives that number inside the answer it makes up (`{ type: 'result', success: false, error: { code: 3 } }`).
 const refusalCode = (err) => err?.code ?? err?.error?.code ?? err;
-const notReady = (err) => typeof refusalCode(err) === 'number' || ['unknown_command', 'not_found'].includes(refusalCode(err));
+const notReady = (err) => typeof refusalCode(err) === 'number' || (['unknown_command', 'not_found'].includes(refusalCode(err)) && err?.translation_key !== 'entry_gone');
+// Why the integration found no entry, said beside its `not_found` (`_why_no_entry`): the code stays the one the cards of before know.
+const NO_ENTRY = ['entry_waiting', 'entry_gone', 'entry_off'];
+const refusalSaid = (err) => (NO_ENTRY.includes(err?.translation_key) ? err.translation_key : err?.code || 'error');
 const dropFollow = (unsub) => { if (unsub) { try { Promise.resolve(unsub()).catch(() => { /* already closed */ }); } catch (err) { /* already closed */ } } };
 const IDLE_RETURN_MS = 60 * 1000;
 const CYCLE_MS = 20 * 1000;
@@ -439,6 +442,9 @@ const TEXT = {
     mtn_line_top: 'Sommet {m}', mtn_line_base: 'Pied {m}', mtn_row_sky: 'Ciel {a}', mtn_row_wind: 'Vent/raf.', mtn_row_mm: 'Précip.',
     mtn_sum_snow: 'Neige au sol&nbsp;: {p}', mtn_sum_snow_k: 'Neige au sol',
     loading: 'Chargement\u2026', not_found: 'Aucune entrée Vigie chargée dans Home Assistant.',
+    entry_waiting: 'Vigie n\u2019a pas encore pu lire ses données. Home Assistant réessaie tout seul.',
+    entry_gone: 'Le lieu de cette carte a été supprimé de Home Assistant. Modifiez la carte et choisissez son lieu principal.',
+    entry_off: 'Vigie est désactivée ou en erreur. Regardez-la dans Paramètres, Appareils et services.',
     weather_off: 'L\u2019option « Météo du lieu et carte du tableau de bord » de cette entrée est décochée.',
     error: 'Les données de Vigie ne répondent pas pour le moment.',
     updated: 'Mis à jour à {t}', feels: 'ressenti {t}', gusts: 'rafales', kmh: 'km/h',
@@ -755,6 +761,9 @@ const TEXT = {
     mtn_line_top: 'Top {m}', mtn_line_base: 'Base {m}', mtn_row_sky: 'Sky {a}', mtn_row_wind: 'Wind/gust', mtn_row_mm: 'Precip.',
     mtn_sum_snow: 'Snow on the ground: {p}', mtn_sum_snow_k: 'Snow on the ground',
     loading: 'Loading\u2026', not_found: 'No Vigie entry is loaded in Home Assistant.',
+    entry_waiting: 'Vigie could not read its data yet. Home Assistant tries again by itself.',
+    entry_gone: 'The place of this card was removed from Home Assistant. Edit the card and choose its main place.',
+    entry_off: 'Vigie is disabled or in error. See it in Settings, Devices & services.',
     weather_off: 'The option \u201CWeather of the place and dashboard card\u201D of this entry is unticked.',
     error: 'The data of Vigie do not answer for now.',
     updated: 'Updated at {t}', feels: 'feels like {t}', gusts: 'gusts', kmh: 'km/h',
@@ -11308,7 +11317,7 @@ class VigieCard extends HTMLElement {
       if (key === this._dataKey) { this._data = data; this._error = null; this._refused?.delete('data'); }
     } catch (err) {
       if (key === this._dataKey) {
-        this._error = this._refusal('data', err) && this._data ? null : err?.code || 'error';
+        this._error = this._refusal('data', err) && this._data ? null : refusalSaid(err);
         if (this._refused?.has('data')) this._mapError = null; // refused for the same reason: whether there is a map is not known
       }
     } finally {
@@ -11769,7 +11778,7 @@ class VigieCard extends HTMLElement {
       keepAnswer(key, data);
       if (key === this._atKey) { this._atData = data; this._atError = null; this._refused?.delete('at'); }
     } catch (err) {
-      if (key === this._atKey && !(this._refusal('at', err) && this._atData)) this._atError = err?.code || 'error';
+      if (key === this._atKey && !(this._refusal('at', err) && this._atData)) this._atError = refusalSaid(err);
     } finally {
       this._askingAt = false;
     }
@@ -13965,7 +13974,7 @@ class VigieCard extends HTMLElement {
     root.classList?.toggle('d-airy', c.density === 'airy'); root.classList?.toggle('d-compact', c.density === 'compact');
     if (root.dataset) root.dataset.page = this._page;
     if (shownError || !shown) {
-      const words = shownError === 'not_found' ? c.t('not_found') : shownError === 'weather_off' ? c.t('weather_off') : shownError ? c.t('error') : c.t('loading');
+      const words = ['not_found', 'weather_off', ...NO_ENTRY].includes(shownError) ? c.t(shownError) : shownError ? c.t('error') : c.t('loading');
       // A place chosen that does not answer (yet): its name, its menu, and the way back.
       root.innerHTML = at ? `<div class="entete">${header(c).name}</div>${c.atMenuOpen ? atMenu(c) : ''}<div class="vide">${words}` +
         `<button class="retour" data-at="${HOME_ID}">${c.t('at_back', { n: esc(c.homeName) })}</button></div>` : `<div class="vide">${words}</div>`;
