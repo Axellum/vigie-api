@@ -1868,7 +1868,7 @@ class AggregatorService:
         )
         if bundle is not None:
             # The snow of warm air first: it becomes rain, which a dry day does not draw.
-            bundle = with_dry_days(without_warm_snow(_without_what_is_over(bundle, utc_offset_s, clock.wall())))
+            bundle = with_dry_days(without_warm_snow(_without_what_is_over(bundle, utc_offset_s, clock.wall()), utc_offset_s))
         bundle = await self._with_piaf_rain(bundle, lat, lon)
         return (await self._with_radar_half_hour(bundle, lat, lon) if half_hour else bundle), fallback_used
 

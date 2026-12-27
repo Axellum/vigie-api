@@ -103,12 +103,16 @@ def test_a_warm_day_and_hours_of_another_run_do_not_contradict_each_other(snow_c
     assert (day.code, day.snowfall_cm) == (code, snow)
 
 
-def test_the_days_of_met_norway_are_those_of_utc() -> None:
-    bundle = {**_bundle(1.8, 85, None, [1.8] * 6 + [6.0] * 18, _snowy(10, 13)), "utc_offset_s": None}
-    for key in ("code_hours", "temp_hours"):
-        bundle[key] = [(t + 3600, value) for t, value in bundle[key]]
-    bundle["medium_hours"] = []
-    assert without_warm_snow(bundle)["daily_10d"][0].code == 80
+def test_the_days_of_met_norway_are_read_at_the_offset_it_was_asked_with() -> None:
+    """MET Norway gives no offset back: its days are local with the one it was given, in UTC without. Snow at 8:00 by 1 °C stays."""
+    codes = [73 if h == 8 else 85 if h == 14 else 3 for h in range(24)]
+    local = {**_bundle(1.0, 85, None, [1.0] * 10 + [6.0] * 14, codes), "utc_offset_s": None, "medium_hours": []}
+    assert without_warm_snow(local, 3600)["daily_10d"][0].code == 85
+    for shift, offset in ((0, 3600), (3600, None)):
+        bundle = {**_bundle(1.8, 85, None, [1.8] * 6 + [6.0] * 18, _snowy(10, 13)), "utc_offset_s": None, "medium_hours": []}
+        for key in ("code_hours", "temp_hours"):
+            bundle[key] = [(t + shift, value) for t, value in bundle[key]]
+        assert without_warm_snow(bundle, offset)["daily_10d"][0].code == 80
 
 
 def test_a_medium_range_hour_follows_its_own_amount() -> None:

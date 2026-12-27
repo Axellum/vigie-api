@@ -98,8 +98,10 @@ def _codes(bundle: Mapping[str, Any]) -> dict[int, int]:
     return codes
 
 
-def without_warm_snow(bundle: dict[str, Any]) -> dict[str, Any]:
-    """The weather of a point without the snow of its warm hours and days; the same object when it has none."""
+def without_warm_snow(bundle: dict[str, Any], utc_offset_s: Optional[int] = None) -> dict[str, Any]:
+    """The weather of a point without the snow of its warm hours and days; the same object when it has none.
+
+    ``utc_offset_s``: the offset the weather was asked with. MET Norway makes its days with it, or in UTC without one, and gives none back."""
     hours = bundle.get("hourly_all") or []
     later_codes = bundle.get("code_hours") or []
     days = bundle.get("daily_10d") or []
@@ -124,6 +126,8 @@ def without_warm_snow(bundle: dict[str, Any]) -> dict[str, Any]:
         out["medium_hours"] = known.points(medium)
     before, after = _codes(bundle), _codes(out)
     if days:
-        # An offset that is not known: the days are those of UTC (MET Norway).
-        out["daily_10d"] = [_day(day, before, after, bundle.get("utc_offset_s") or 0) for day in days]
+        offset = bundle.get("utc_offset_s")
+        if offset is None:
+            offset = utc_offset_s or 0
+        out["daily_10d"] = [_day(day, before, after, offset) for day in days]
     return out
