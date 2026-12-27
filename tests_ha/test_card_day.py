@@ -19,6 +19,7 @@ import pytest
 
 from custom_components.vigie.card import CARD_FILE
 
+from .conftest import FIXTURES
 from .test_card_season import text
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
@@ -142,6 +143,38 @@ def test_the_sentence_of_today_is_the_next_twelve_hours() -> None:
     assert sentence(day(rain(answer(), 0, {15: 0.6}, code=73))) == "Il neige."
     assert sentence(day(rain(answer(), 0, {}, gust={21: 62.0}))) == "Sec ces 12 prochaines heures, rafales fortes vers 21 h."
     assert sentence(day(rain(answer(), 0, {}, gust={15: 62.0, 17: 55.0}), lang="en")).startswith("Dry for the next 12 hours, strong gusts until ")
+
+
+SHARED = json.loads((FIXTURES / "rain-sentence.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("case", SHARED["cases"], ids=lambda case: case["name"])
+def test_the_sentence_of_the_next_twelve_hours_is_the_one_of_the_website(case: dict[str, Any]) -> None:
+    """The cases shared with the website and the app (their `about` says how to read them)."""
+    first, wet, unknown = SHARED["firstHour"], case["wetHours"], case.get("unknownHours", [])
+    hourly = []
+    for i in range(SHARED["hours"]):
+        mm, code = wet.get(str(10 + i), [0.0, 3])
+        hourly.append({"time_utc": first + i * 3600, "temp_c": 8.0, "precipitation_mm": None if 10 + i in unknown else mm, "weather_code": code})
+    point: dict[str, Any] = {"coordinates": {"lat": 43.48, "lon": -1.56}, "utc_offset_s": SHARED["utcOffsetS"], "hourly": hourly, "daily": [],
+                             "current": {"temp_c": 8.0, "weather_code": case.get("currentCode", 3)}}
+    if "quarters" in case:
+        point["short_term"] = {"interval_minutes": 15, "steps": [
+            {"time_utc": q["end"], "precipitation": q["kind"], "rain_mm": q["mm"]} for q in case["quarters"]]}
+    if "radar" in case:
+        point["rain_nowcast"] = {"start_utc": case["now"], "interval_minutes": 5, "rate_5m_mm_h": case["radar"], "attribution": "Météo-France PIAF"}
+    assert sentence(day(point, now=case["now"])) == (case["fr"] or "")
+
+
+@pytest.mark.parametrize("case", SHARED["windOfTheDay"], ids=lambda case: case["name"])
+def test_the_gust_of_a_day_is_said_only_when_its_figure_is_another(case: dict[str, Any]) -> None:
+    point = answer()
+    for h in point["hourly"]:
+        h["wind_kmh"], h["wind_gust_kmh"] = 10.0, 15.0
+    point["hourly"][20]["wind_kmh"] = None  # an hour of the 23rd without its wind: the day says its own
+    point["daily"][1].update(wind_max=case["windMax"], gust_max=case["gustMax"])
+    page = text(day(point, asked="2026-12-23")["page"])
+    assert case["fr"] in page
 
 
 def quarters(wet: dict[int, float] | None = None, kind: str = "rain") -> dict[str, Any]:

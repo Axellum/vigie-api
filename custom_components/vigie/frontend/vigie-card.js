@@ -4342,17 +4342,19 @@ function kindAt(c, ts) {
   return wmoPrecip([h?.weather_code, c.point?.current?.weather_code].find(precipCode));
 }
 // The rain from now on, as one list of slots: the nowcast first, then AROME-PI by 15 minutes, then the hours; each source only
-// after the end of the one before. A slot: {from, to, wet, kind, r} (r in mm per hour, null when unknown).
+// after the end of the one before, the hours in a hole of the quarter hours. A slot: {from, to, wet, kind, r} (r in mm per hour, null when unknown).
 function rainSlots(c) {
   const out = [];
   let end = c.now;
   const push = (from, to, wet, kind, r) => { if (to <= end) return; out.push({ from: Math.max(from, end), to, wet, kind, r }); end = to; };
   for (const b of nowcastBars(c)) push(b.at, b.at + b.minutes * 60, b.r > 0, null, b.noRate ? null : b.r);
   const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
+  const byHour = (until) => { for (const h of currentHours(c)) if (num(h.precipitation_mm) && h.time_utc < until) push(h.time_utc, Math.min(h.time_utc + 3600, until), h.precipitation_mm >= 0.1, wmoPrecip(h.weather_code), h.precipitation_mm); };
   for (const s of Array.isArray(st?.steps) ? st.steps : []) {
+    if (num(s.time_utc) && s.time_utc - m > end) byHour(s.time_utc - m);
     if (num(s.time_utc) && typeof s.precipitation === 'string') push(s.time_utc - m, s.time_utc, rainsAt(s), s.precipitation === 'none' ? null : s.precipitation, num(s.rain_mm) ? s.rain_mm * 3600 / m : null);
   }
-  for (const h of currentHours(c)) if (num(h.precipitation_mm)) push(h.time_utc, h.time_utc + 3600, h.precipitation_mm >= 0.1, wmoPrecip(h.weather_code), h.precipitation_mm);
+  byHour(Infinity);
   return out;
 }
 // The rain from now slice by slice at the finest step the answer gives, for the cases of the drawn sky ({from, to, r, kind,
@@ -4891,23 +4893,28 @@ const skyWord = (c, code, night) => (night && code === 0 ? CONDITION[c.lang]['cl
 const plain = (s) => String(s).replace(/&nbsp;/g, ' ');
 const degOf = (c, v) => `${c.deg(v)}°`;
 const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
-// The next 12 hours in one sentence: "Sec ces 12 prochaines heures.", "Sec jusqu'à 18 h, rafales fortes vers 21 h."; '' when the rain of
-// one of them is unknown (nothing is said dry without data). It reads what the tile of the home page that opens this page reads, in the
+// The next 12 hours in one sentence: "Sec ces 12 prochaines heures.", "Sec jusqu'à 18 h, rafales fortes vers 21 h."; '' when the rain is
+// unknown somewhere before the first one (nothing is said dry without data). Twelve hours from now, not from the round hour: at 10:30 it said
+// them dry up to 22:00 alone. The cases are those of the site and of the app (`tests_ha/fixtures/rain-sentence.json`). It reads what the tile of the home page that opens this page reads, in the
 // same order: the storm, the radar, then the slots of `rainSlots` (the radar, AROME-PI's quarter hours, the hours), never the hours
 // alone, which would say dry under "Pluie dans environ 15 min", or rain at 16:00 where the radar sees none before 16:20.
 function nextHoursWords(c, rows) {
   const h = rows.slice(0, 12);
-  if (h.length < 12 || h.some((r) => !num(r.h?.mm))) return '';
-  const windy = h.map((r) => (r.h.gust || 0) >= 50), last = windy.lastIndexOf(true), end = h[11].t + 3600;
-  return `${comingRain(c, end)}${last < 0 ? '' : windy[0] ? c.t('day_gusts_to', { t: c.hm(h[last].t + 3600) }) : c.t('day_gusts_near', { t: c.hm(h[last].t) })}.`;
+  const windy = h.map((r) => (r.h?.gust || 0) >= 50), last = windy.lastIndexOf(true), said = comingRain(c, c.now + 12 * 3600);
+  return said && `${said}${last < 0 ? '' : windy[0] ? c.t('day_gusts_to', { t: c.hm(h[last].t + 3600) }) : c.t('day_gusts_near', { t: c.hm(h[last].t) })}.`;
 }
 function comingRain(c, end) {
   const first = nowcastFirst(c), sm = nextStorm(c), snowy = (ts) => SNOWY.includes(kindAt(c, ts));
   if (sm && sm.from < end && (sm.from <= c.now || first === null || first < 0)) return stormWords(c, sm);
   if (first > 0) return rainSaidWords(c, rainSaid(c));
   if (first === 0) return c.t(snowy(c.now) ? 'snow_now' : 'rain_now');
-  const wet = rainSlots(c).find((s) => s.wet && s.from < end);
-  if (!wet) return c.t('day_dry12');
+  let wet = null, known = c.now;
+  for (const s of rainSlots(c)) {
+    if (s.from > known || known >= end) break;
+    if (s.wet) { wet = s; break; }
+    known = s.to;
+  }
+  if (!wet) return known >= end ? c.t('day_dry12') : '';
   if (wet.from > c.now) return c.t('day_dry_to', { t: c.hm(wet.from) });
   return c.t(snowy(c.now) ? 'snow_now' : num(wet.r) && wet.r < 1 ? 'day_drops' : 'rain_now'); // no radar here: the hour or the quarter hour alone
 }
@@ -4940,7 +4947,7 @@ function dayWindWords(c, d, rows) {
   if (!num(d?.wind_max)) return '';
   const most = (...v) => { const known = v.filter(num); return known.length ? Math.max(...known) : null; };
   const wind = most(d.wind_max, ...rows.map((r) => r.h?.wind)), gust = most(d.gust_max, ...rows.map((r) => r.h?.gust));
-  return `${c.t('day_wind', { v: c.spd(wind) })}${gust !== null && Math.round(gust) > Math.round(wind) ? c.t('day_wind_gust', { v: c.spd(gust) }) : ''}.`;
+  return `${c.t('day_wind', { v: c.spd(wind) })}${gust !== null && gust > wind && c.spd(gust) !== c.spd(wind) ? c.t('day_wind_gust', { v: c.spd(gust) }) : ''}.`;
 }
 // The band of the days: its icon, its highest and its lowest; the one shown ringed in green.
 function dayBand(c, D) {
@@ -10743,8 +10750,8 @@ function tideJourney(data, t) {
   return out;
 }
 // The coefficient of a high water at `t`: that of the high water of Brest it comes from, up to half a day before in the east of the
-// Channel, an hour and a half after at most in the south; the rule of the app (`TidePorts.coefficientOf`). The nearest one gave
-// Dunkerque, eight hours after Brest, the coefficient of the next tide (78 for 73, 2026-12-27).
+// Channel, an hour and a half after at most in the south; the rule of the app (`TidePorts.coefficientOf`). The nearest one would
+// give Dunkerque, eight hours after Brest, the coefficient of the next tide (78 for 73). No beach of the Sea page is that far today.
 function coefficientOf(list, t) {
   const from = list.filter((k) => k && num(k.brest_high_water_utc) && num(k.value) && k.brest_high_water_utc >= t - 43200 && k.brest_high_water_utc <= t + 5400);
   return from.length ? from.reduce((a, k) => (k.brest_high_water_utc > a.brest_high_water_utc ? k : a)).value : null;

@@ -1,0 +1,1 @@
+- Home Assistant card, the page of the day: the sentence of the next twelve hours counts them from now, not from the round hour (at 10:30 it said "dry for the next 12 hours" with rain at 22:00). Rain before an hour not known is said; nothing is said dry over a missing hour. The gust of a day is written only when its figure, in the unit shown, is above that of the wind.
