@@ -25,10 +25,12 @@ And a national source down for long stayed `stale` without a bound, and MeteoAla
    and still show the warnings. For the departments that Météo-France's map leaves out, MeteoAlarm is asked, and only for them. It ends no
    warning in the pushes before the warning's own end.
 3. **A list is as old as its own date.** Not renewed for 24 h (Météo-France, published at 6:00 and 16:00 at least), 48 h (its overseas
-   maps, once or twice a day), 36 h (Vigicrues, twice a day) or 6 h (MeteoAlarm, every half hour even when empty), it is `stale`, of that age.
+   maps, once or twice a day), 36 h (Vigicrues, twice a day) or 6 h (MeteoAlarm, every half hour even when empty; the DWD, every ten minutes), it is `stale`, of that age.
 4. **An answer is served a day at most.** Past it, `unavailable` with the age of the last answer: its warnings have been renewed or lifted by then.
 5. **MeteoAlarm stands in after three hours** of a national source's silence, not only when nothing of it is left: it is then the more recent of the two.
-   When it does not answer either, the old warnings stay, with their age, until the day is over.
+   When it does not answer either, the old warnings stay, with their age, until the day is over. They stay too when some of MeteoAlarm's copies
+   have no shape here (Germany's): at a point, a warning in force would go and nothing would stand in for it. Whenever such copies stand in, that line is
+   `stale` with no age: they are listed, and no place is said to be without warning.
 
 ## What was read
 
@@ -38,6 +40,8 @@ Vigicrues, MeteoAlarm and the five national services read before MeteoAlarm. KNM
 
 ## Consequences
 
+- Not bounded by their own date, which was not studied: KNMI, ECCC, MetService, the NWS and the services of the WMO registry. An alert of the NWS that cannot be read is
+  still left out without a word.
 - Of the 12 services of the WMO registry read by default, Mexico's lists six documents that do not load (Argentina's, 50 at a first read): these
   countries say "not known" instead of "nothing in force" as long as it lasts, and still show their warnings.
 - If Météo-France adds or renames a department or a coast, the map tells one less than expected and its area says "not known": the table is to be updated.

@@ -129,6 +129,18 @@ async def test_an_incomplete_map_still_shows_its_warnings_and_meteoalarm_tells_t
     assert {area for source_name, area in by_source if source_name == "meteoalarm"} == {"Drôme"}  # nothing twice
 
 
+async def test_a_coast_missing_alone_does_not_list_the_warnings_of_its_department_twice(
+    france: tuple[VigilanceService, MeteoFrance], upstream: Upstream
+) -> None:
+    service, source = france
+    source.domains()[:] = [d for d in source.domains() if d["domain_id"] != "6410"]
+    entry = {"code": "FR615", "name": "Pyrénées-Atlantiques", "expires": "2026-10-21T22:00:00+00:00"}
+    upstream.feeds["france"] = atom_feed(atom_entry("a", kind="Wind", **entry), atom_entry("b", kind="Coastalevent", **entry))
+    answer = await service.for_country("FR")
+    here = [(v.source, v.phenomenon) for v in answer.vigilances if v.area.description == "Pyrénées-Atlantiques"]
+    assert sorted(here) == [("meteoalarm", VigilancePhenomenon.COASTAL), ("meteofrance", VigilancePhenomenon.WIND)]
+
+
 async def test_a_long_failure_asks_meteoalarm_after_three_hours_and_drops_the_old_map_after_a_day(
     france: tuple[VigilanceService, MeteoFrance], upstream: Upstream, sim_clock: SimClock
 ) -> None:
@@ -187,10 +199,13 @@ async def test_a_warning_the_map_leaves_out_has_not_ended_until_its_own_end(
     source.domains()[:] = [d for d in source.domains() if d["domain_id"] not in ("64", "6410")]
     sim_clock.advance(700)
     assert await service.poll_changes(here) == []
+    incomplete, source.map = source.map, 503  # the incomplete answer served again, stale
+    sim_clock.advance(700)
+    assert await service.poll_changes(here) == []
     source.map = whole
     sim_clock.advance(700)
     assert await service.poll_changes(here) == []  # still there: not told a second time
-    source.domains()[:] = [d for d in source.domains() if d["domain_id"] not in ("64", "6410")]
+    source.map = incomplete
     source.map["product"]["update_time"] = "2026-10-22T06:00:00Z"
     source.map["product"]["periods"][0]["end_validity_time"] = "2026-10-23T00:00:00Z"
     sim_clock.advance(44 * HOUR)  # past the end of each of them, the map still incomplete
@@ -253,6 +268,36 @@ async def test_a_feed_of_meteoalarm_that_is_no_longer_renewed_is_not_green(upstr
     answer = await service.for_country("DK")
     status, age_s = statuses(answer)["meteoalarm"]
     assert status == "stale" and age_s > 8 * HOUR and not says_nothing_in_force(answer)
+
+
+async def test_a_warning_of_the_dwd_stays_at_its_place_when_the_copies_of_meteoalarm_have_no_shape(
+    upstream: Upstream, sim_clock: SimClock
+) -> None:
+    """The areas of MeteoAlarm's German feed have no shape here: standing in, it would empty the place, and turn it green."""
+    copy_of_it = atom_entry("c", code="DE999", name="Nirgendwo", expires="2026-10-25T00:00:00+00:00")
+    sim_clock.advance(samples.NATIONAL_RECORDED_AT - SimClock.EPOCH)
+    service = make_service(upstream, national=True)
+    listed = (await service.for_country("DE")).vigilances
+    lasting = max(listed, key=lambda v: max(v.ends_utc or 0, v.expires_utc or 0))
+    place = lasting.shape.representative_point()
+    upstream.dwd = 503
+    sim_clock.advance(4 * HOUR)
+    upstream.feeds["germany"] = atom_feed(copy_of_it)
+    answer = await service.for_point(place.y, place.x)
+    assert lasting.id in [v.id for v in answer.vigilances] and statuses(answer) == {"dwd": ("stale", 4 * HOUR)}
+    # Once the last list of the DWD is a day old, MeteoAlarm is all there is: it cannot say that nothing is in force at this place.
+    sim_clock.advance(21 * HOUR)
+    upstream.feeds["germany"] = atom_feed(copy_of_it).replace(b"2026-10-20T10:00:00Z", b"2026-10-21T12:00:00Z")
+    sim_clock.advance(700)
+    answer = await service.for_point(place.y, place.x)
+    assert statuses(answer)["dwd"][0] == "unavailable" and statuses(answer)["meteoalarm"] == ("stale", None)
+    assert not says_nothing_in_force(answer)
+
+
+async def test_a_status_of_the_dwd_that_is_no_longer_renewed_is_not_green(upstream: Upstream, sim_clock: SimClock) -> None:
+    sim_clock.advance(samples.NATIONAL_RECORDED_AT - SimClock.EPOCH + 30 * 24 * HOUR)  # the recorded file, dated 2026-10-20
+    answer = await make_service(upstream, national=True).for_country("DE")
+    assert statuses(answer)["dwd"][0] == "unavailable" and not says_nothing_in_force(answer)
 
 
 async def test_a_german_document_that_cannot_be_read_forbids_green(upstream: Upstream, sim_clock: SimClock, monkeypatch: Any) -> None:
