@@ -51,17 +51,19 @@ classes, those of the icons (under 20 %, 20 to 79 %, 80 % and more).
 
   The gain now is 1.4 points (95 % interval by days 0.5 to 2.4); at 1, 2 and 3 hours the error goes from 19.5 to 18.1, 21.0 to 19.7 and 22.3 to 21.6. The rule was written after seeing these very days: the shadow has to confirm it.
 
-- **The light under these clouds** (point 11; worked out on 2026-12-27, once the image was in service). The radiation is measured at 74 stations of Météo-France that this archive of AROME's forecast of the day before also has:
-  a formula learned on the hours of the 20 days, then compared on the 40 others, at 7, 10, 13 and 16 h UTC with the sun up, 7,603 pairs for the hour that starts now. "Part" is the light over that of a clear sky, from 0 to 1.
+- **The light under these clouds** (point 11; worked out on 2026-12-27, once the image was in service). The radiation is measured at 74 stations of Météo-France that an archive of AROME's forecast of the day before also has:
+  a formula learned on the hours of the 20 days, then this code played on the 40 others, at 7, 10, 13 and 16 h UTC with the sun up. "Part" is the light over that of a clear sky, from 0 to 1.
+  **The radiation of this archive is some 30 % too strong under a clear sky, which that of the answers of Vigie is not** (1.03 times a clear sky in the middle, on 86 clear hours of recorded answers, some of them repeated). The cause is not known.
+  The forecast is thus brought down to the scale of what is served (0.785 of the archive), which is an estimate:
 
-| Light of the hour, forecast then corrected | Pairs | Error of the part | Error, W/m2 | Part told | Part measured |
+| Light of the hour that starts now, forecast then corrected | Pairs | Error of the part | Error, W/m2 | Part told | Part measured |
 |---|---:|---:|---:|---:|---:|
-| All | 7,603 | 0.209 then 0.145 | 105 then 48 | | |
-| The image adds clouds: 80 % or more, under 50 % in the forecast | 347 | 0.483 then 0.233 | | 1.00 then 0.51 | 0.51 |
-| The image clears an overcast sky: under 20 % | 471 | 0.132 then 0.106 | | 0.87 then 0.99 | 0.89 |
+| All | 7,603 | 0.183 then 0.147 | 60 then 48 | 0.66 then 0.60 | 0.60 |
+| The image adds clouds: 80 % or more, under 50 % in the forecast | 389 | 0.457 then 0.222 | 150 then 77 | 0.97 then 0.49 | 0.52 |
+| The image clears an overcast sky: under 20 %, 80 % or more in the forecast | 547 | 0.178 then 0.134 | 52 then 35 | 0.74 then 0.97 | 0.85 |
 
-  The error of the part falls by 0.064 (95 % interval by days 0.048 to 0.082) now, 0.050 in 1 hour, 0.031 in 2 hours and 0.008 in 3 hours. The code itself, played again on the same pairs, gives 0.217 then 0.150 and 105 then 49 W/m2. Most of it comes from the forecast, which tells some 40 % more light than is measured, under a clear sky too. Scaling the forecast by the
-  change of cover was tried: it does less well now, and worse than nothing from 1 hour on. That the light never goes up where the image has at least the clouds of the forecast was added after a first look at the 40 days: without it, the darkest skies of the forecast were made too bright.
+  The error in W/m2 goes from 57 to 49 in 1 hour, 59 to 53 in 2 hours and 66 to 61 in 3 hours. In the study of the formulas the error of the part falls by 0.039 now (95 % interval by days 0.026 to 0.053), then 0.024, 0.016 and 0.008.
+  Scaling the forecast by the change of cover was tried: it does less well, with next to no gain from 1 hour on. That the light never goes up where the image has at least the clouds of the forecast was added after a first look at the 40 days: without it, the darkest skies of the forecast were made too bright.
 
 - In mist (the nearest other station sees less than 5 km) the image does worse than the forecast: 18.4 points against 14.3, on 529 pairs.
 - AROME-PI was tried too: it does better than the forecast served, but not better than ICON with its limits set again, and stops at 5 hours.
@@ -118,6 +120,7 @@ Point 10 is judged on its own: `kept_overcast` says where it held the image back
 - The card was drawn on made up answers, by day, in two of its styles: the clouds drawn follow the icon, both when the image adds a cover and when it clears it.
   Until point 11, the gold of an hour's head, the dotted curve of the light and the blue or the grey behind the clouds of the drawn sky could disagree with the icon.
 - **Two radiations in one answer**: for up to five hours, `sky_hourly` and `hourly` can differ. The clients that draw the sky (the card, the Android app, Méridien) read `sky_hourly` first.
+- **The light can change where the clouds do not**, as the image is in these hours too. Under a thin veil the image calls overcast, as the forecast does, the sky is drawn too dark (part told 0.45, measured 0.61), though nearer to the measure than before on average.
 - **Mist is only seen where there is a station.** Some 157 stations give the visibility: over most of the country none is within 20 km, and the image is used there without this check. A station that is silent is not told from one that is not there. The shadow judges this check badly, few of its stations having a neighbour that near.
 - Between two readings of a place, the Home Assistant integration reads the radar alone: for some ten minutes it can keep the sky of the image beside a shower nearby.
 - When on, the visibility of the stations is read all the time (up to 240 requests a day), where it was read only for a visitor.

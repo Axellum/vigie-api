@@ -472,6 +472,11 @@ def test_the_light_never_goes_up_where_the_image_has_the_clouds_of_the_forecast(
     assert ci.light_with(*PARIS, [lit(0, 100, clear), lit(1, 100, clear)], 100.0, FIRST)[FIRST] < 0.5 * clear
 
 
+def test_the_clouds_of_an_hour_are_those_of_its_start_and_its_end() -> None:
+    for covers, goes_up in (((0, 100), True), ((100, 0), True), ((0, 70), False)):  # 50, 50 and 35 % over the hour, 40 % in the image
+        assert (FIRST in ci.light_with(*PARIS, [lit(0, covers[0], 50.0), lit(1, covers[1], 50.0)], 40.0, FIRST)) is goes_up
+
+
 def test_the_light_is_left_alone_where_the_clouds_are() -> None:
     assert ci.light_with(*PARIS, [lit(0, 0, None), lit(1, 0, None)], 100.0, FIRST) == {}  # not known stays not known
     assert set(ci.light_with(*PARIS, [lit(0, 0, 300.0), lit(1, 0, 300.0, 61, 1.0), lit(2, 0, 300.0)], 100.0, FIRST)) == {FIRST}  # the rain, and the hour after it
