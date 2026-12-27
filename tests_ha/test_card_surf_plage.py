@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import copy
 import datetime as dt
+import gzip
 import json
 import re
 import shutil
 import subprocess
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -65,14 +67,29 @@ process.stdout.write(vm.runInContext(`(() => {
   const marine = (seaTab, extra = {}) => pageMarine({ ...c, seaTab, knots: true, ...extra });
   const grouped = marineConfig({ pages: ['home', 'sea', 'plage', 'surf', 'map'], start_page: 'surf' });
   return JSON.stringify({ grouped, main: marine('plage'), wind: marine('wind'), windKmh: marine('wind', { knots: false }),
-    ride: marine('surf', { seaProfile: 1 }), later: marine('plage', { seaTime: hourFrom(c) + 3600 }),
+    ride: marine('surf', { seaProfile: 1, seaCut: true }), gapSurf: marine('surf', { seaCut: true, seaGap: 0 }), later: marine('plage', { seaTime: hourFrom(c) + 3600 }),
     far: marine('plage', { seaTime: hourFrom(c) + 50 * 3600 }), last: marine('plage', { seaTime: hourFrom(c) + 71 * 3600 }),
     farWind: marine('wind', { seaTime: hourFrom(c) + 60 * 3600 }), farSurf: marine('surf', { seaTime: hourFrom(c) + 60 * 3600 }),
     lateWind: marine('wind', { seaTime: hourFrom(c) + 13 * 3600 }), lateSurf: marine('surf', { seaTime: hourFrom(c) + 13 * 3600 }),
     midSurf: marine('surf', { seaTime: hourFrom(c) + 35 * 3600 }),
     surf: pageSurf(c), plage: pagePlage(c), pages: availablePages(c, PAGE_IDS),
-    breaks: i.floor_tests ? i.floor_tests.map(([tide, hs]) => { const f = seabedOf(c.beach); return f ? breakAt(f.Z, tide, hs) : 'nofloor'; }) : null });
+    breaks: i.floor_tests ? i.floor_tests.map(([tide, hs, said]) => { const f = seabedOf(c.beach); if (!f) return 'nofloor'; const shore = shoreOf(f, tide), b = breakAt(f, tide, hs); if (said) return surfCut(c, 480, f, { tide, hs, shore, brk: b }); return b.why === 'here' ? b.m : b.why; }) : null });
 })()`, context));
+"""
+
+
+WIDTHS = r"""
+const fs = require('fs'), vm = require('vm');
+const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+const context = { console, HTMLElement: class {}, customElements: { get: () => undefined, define: () => {} } };
+context.window = context;
+vm.createContext(context);
+vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context, { filename: 'vigie-card.js' });
+context.__input = input;
+process.stdout.write(vm.runInContext(`JSON.stringify(Object.fromEntries(Object.entries(__input.spots).flatMap(([id, spot]) => {
+  const floor = seabedOf({ seabed: { profile: __input.profile, profiles: spot.profiles } });
+  return floor ? [[id, __input.tides.map((tide) => sandWidth(floor, tide))]] : [];
+})))`, context));
 """
 
 
@@ -127,10 +144,13 @@ def test_the_surf_page_gives_the_round_the_section_the_profile_and_what_comes() 
     assert "Houle 1,1 m · 9 s NO · 6 kW/m" in words and "Vent 3 km/h rafales 6 · de terre" in words
     assert "Marée +1,6 m montante · pleine mer 18 h 25" in words and "Fond Sable levé 2020-2022" in words
     # The section, with the breaking point worked out from the swell and the tide, and what the profile says.
-    assert "Coupe du fond calculé" in words and "Déferle à ≈ 85 m" in words
-    assert "La vague casse à environ 85 m du spot, par 1,5 m de fond (estimation)." in words
-    assert "Pente du haut de plage 2,2 %" in words and "Trait de côte (0 m IGN69) à 85 m" in words
-    assert "Barre de sable 0,5 m, crête à 180 m" in words and "Profondeur à 300 m 5 m" in words
+    # The distances are from the edge of the water (70 m from the spot at this tide), the depths under the water of now.
+    assert "La plage en coupe estimation" in words and "les vagues cassent bord de l’eau" in words
+    assert "Les vagues cassent à environ 15 m du bord , dans 1,5 m d’eau. Hauteurs grossies 5 fois. Voir le détail ›" in words
+    assert "Profils du fond" not in words and "spot" not in words
+    assert "Pente du haut de plage 2,2 %" in words
+    assert re.search(r"Trait de côte \(0 m IGN69\) à \d+ m du bord ", words) and re.search(r"Barre de sable 0,5 m Profondeur", words)
+    assert "Profondeur à 300 m du bord 6,8 m" in words
     # The hours and the days to come: a bar an hour (the tide as a line), the best hour, then day by day.
     assert "Les prochaines heures houle, note de Vigie, marée" in words and "Meilleur : Sam 9 h" in words
     assert "Jour par jour" in words and "Auj." in words and "2,4 m · 12 s" in words and "meilleur 9 h · 8/8" in words
@@ -161,11 +181,31 @@ def test_the_beach_page_gives_the_sea_the_air_the_sand_and_what_comes() -> None:
     assert page.count("<svg") >= 4
 
 
+def test_the_days_of_the_beach_say_the_low_of_the_night_and_the_high_of_the_daylight() -> None:
+    answer = shifted_air()
+    for d in answer["daily"]:
+        d |= {"night_low": {"temp_c": 3.0, "time_utc": READ_UTC, "whole": True}, "day_high": {"temp_c": 21.0, "time_utc": READ_UTC, "whole": True}}
+    page = render({**beach(), "weather": beach_weather(answer, READ_UTC)})["plage"]
+    temps = re.findall(r'<span class="pltmp"[^>]*>(.*?)</span><span class="t3">(.*?)</span>', page)
+    assert len(temps) >= 2 and set(temps) == {("21°", "3°")}
+
+
+def test_the_beach_page_says_the_chance_where_it_is_likelier_wet_than_dry() -> None:
+    answer = beach()
+    for hour in answer["weather"]["hourly"]:
+        hour.update(precipitation_mm=0.0, precipitation_probability_pct=98)
+    for day in answer["weather"]["daily"]:
+        day.update(rain_mm=0.4, rain_probability_pct=97)
+    words = text(render(answer)["plage"]).replace("\u00a0", " ")
+    assert "Chance de pluie 98 % cette heure" in words and words.count("97 %") >= 4
+    assert not re.search(r"\b[Ss]ec\b", words)
+
+
 def test_in_english_and_wide() -> None:
     out = render(beach(), lang="en", width=1144)
     surf, plage = text(out["surf"]), text(out["plage"])
     assert 'class="duo"' in out["surf"] and 'class="duo"' in out["plage"]
-    assert "The beach faces NW · 296°" in surf and "Breaks at ≈ 85 m" in surf and "Slope of the upper beach 2.2 %" in surf
+    assert "The beach faces NW · 296°" in surf and "The waves break about 15 m from the edge , in 1.5 m of water." in surf and "Slope of the upper beach 2.2 %" in surf
     assert "Day by day" in surf and "best 09:00 · 8/8" in surf
     assert "slight sea · 1.2 m" in plage and "offshore wind of 3 km/h" in plage and "Overcast · 11° feels like 9°" in plage
     assert "31 m of sand now" in plage and "The days to come" in plage and "rip currents in orange" in text(out["main"])
@@ -175,9 +215,9 @@ def test_without_a_survey_or_an_air_the_pages_give_what_they_have_and_no_more() 
     out = render(beach(seabed=None, air=False))
     surf, plage = text(out["surf"]), text(out["plage"])
     # No section and no sand width: a line says why; the swell, the wind and the hours are still there.
-    assert "Pas de levé du fond pour cette plage" in surf and "Déferle" not in surf and "Pente du haut de plage" not in surf
+    assert "Pas de levé du fond pour cette plage" in surf and "cassent" not in surf and "Pente du haut de plage" not in surf
     assert "Houle 1,1 m · 9 s" in surf and "Les prochaines heures" in surf
-    assert "de sable" not in plage and "Coupe" not in plage and "PLAGE EN COUPE" not in out["plage"]
+    assert "de sable" not in plage and "Coupe" not in plage and "plage en coupe" not in plage
     # No air: no weather, no hours and no days of it; the sea, the tide and the tiles stay.
     assert "Mer peu agitée" in plage and "Marée +1,6 m" in plage and "Les heures qui viennent" not in plage and "Les jours qui viennent" not in plage
     assert "ressenti" not in plage
@@ -187,12 +227,192 @@ def test_a_survey_with_nothing_in_it_is_not_drawn_and_a_gap_stops_the_breaking_p
     empty = copy.deepcopy(SEABED)
     empty["profiles"] = [[None] * len(row) for row in empty["profiles"]]
     out = render(beach(seabed=empty))
-    assert "Pas de levé du fond pour cette plage" in text(out["surf"]) and "Déferle" not in text(out["surf"])
-    # A wave of 1.1 m at +1.6 m of tide breaks at 85 m ; a bigger one further out ; a tide too low or a flat sea, nowhere
-    # that is not on the profile ; never a value drawn across a gap.
-    out = render(beach(), floor_tests=[[1.6, 1.1], [1.6, 2.4], [1.6, 0.05]])
-    near, big, flat = out["breaks"]
-    assert near == 85 and big > near and (flat is None or flat <= near)
+    assert "Pas de levé du fond pour cette plage" in text(out["surf"]) and "cassent" not in text(out["surf"])
+    # A wave of 1.1 m at +1.6 m of tide breaks at 85 m ; a bigger one further out ; a sea next to flat, nowhere ; a wave of 6 m
+    # breaks already where the survey ends.
+    out = render(beach(), floor_tests=[[1.6, 1.1], [1.6, 2.4], [1.6, 0.05], [-1.5, 6]])
+    assert out["breaks"] == [85, 115, "flat", "farther"]
+
+
+def holed(start_m: int, stop_m: int) -> dict[str, Any]:
+    """The survey without the values from ``start_m`` to ``stop_m`` (both left out), on its five profiles."""
+    survey = copy.deepcopy(SEABED)
+    first, step = survey["profile"]["from_m"], survey["profile"]["step_m"]
+    for row in survey["profiles"]:
+        for i in range((start_m - first) // step, (stop_m - first) // step + 1):
+            row[i] = None
+    return survey
+
+
+def test_a_small_gap_of_the_survey_is_joined_and_said_not_surveyed() -> None:
+    """A gap let the water down to the bottom of the drawing, a blue column in the sand (the owner, 2026-12-27). Up to 50 m between
+    two values it is joined by a dashed line, and touched it says that it is not surveyed; the breaking point is still found."""
+    out = render(beach(seabed=holed(205, 245)), floor_tests=[[1.6, 1.1]])
+    assert out["breaks"] == [85]
+    assert out["surf"].count("data-sea-gap=") == 1 and 'stroke-dasharray="4 4"/>' in out["surf"]
+    assert "url(#h" not in out["surf"] and "Hachures" not in text(out["surf"])
+    assert text(out["gapSurf"]).count("non mesuré") == text(out["surf"]).count("non mesuré") + 2  # the bubble, over the title, and the legend of the detail
+    assert "Pointillé : fond non mesuré." in text(out["gapSurf"])
+
+
+def test_a_wide_gap_of_the_survey_is_hatched_and_never_said_too_shallow() -> None:
+    """« La houle ne trouve pas assez de fond pour déferler » was said of a sea floor nobody surveyed, and of a wave breaking
+    farther out than the survey: three cases, three sentences."""
+    out = render(beach(seabed=holed(205, 250)), floor_tests=[[1.6, 1.1], [-1.5, 6]])
+    assert out["breaks"] == ["unknown", "farther"]
+    words = text(out["surf"])
+    assert "data-sea-gap=" not in out["surf"] and "url(#h" in out["surf"]
+    assert "Où les vagues cassent : inconnu, le fond n’est pas mesuré. Hachures : fond non mesuré." in words
+    assert "environ" not in words and "assez de fond" not in words
+    high = beach()
+    for hour in high["forecast"]["hours"]:
+        hour["swell"]["height_m"] = 9
+    assert re.search(r"Les vagues cassent plus au large que le fond mesuré, à plus de \d+0 m du bord\.", text(render(high)["surf"]))
+
+
+def shifted(metres: float) -> dict[str, Any]:
+    """The survey with its heights raised by ``metres``: nothing missing, the water on it or not."""
+    survey = copy.deepcopy(SEABED)
+    survey["profiles"] = [[None if v is None else round(v + metres * 10) for v in row] for row in survey["profiles"]]
+    return survey
+
+
+def test_a_survey_without_the_edge_of_the_water_is_not_said_unsurveyed() -> None:
+    """Socoa and Grand Crohot start under the water, a beach at low tide may end above it: the sea floor is surveyed there, without
+    a hatch, and "not surveyed" was false (review of 2026-12-27)."""
+    out = render(beach(seabed=shifted(-10)), floor_tests=[[1.6, 1.1], [1.6, 5]])
+    assert out["breaks"][0] == "nearer" and isinstance(out["breaks"][1], int)
+    words = text(out["surf"])
+    assert "Les vagues cassent plus près du bord que le fond mesuré." in words and "url(#h" not in out["surf"]
+    assert "bord de l’eau" not in words and "NaN" not in out["surf"] + out["plage"]
+    high = beach(seabed=shifted(-10))
+    for hour in high["forecast"]["hours"]:
+        hour["swell"]["height_m"] = 5
+    assert "Les vagues cassent dans environ 6,4 m d’eau. Le bord de l’eau n’est pas mesuré." in text(render(high)["surf"])
+    out = render(beach(seabed=shifted(10)), floor_tests=[[1.6, 1.1]])
+    assert out["breaks"] == ["dry"] and "À cette marée, l’eau est plus loin que le fond mesuré." in text(out["surf"])
+
+
+def test_the_edge_of_the_water_is_the_one_the_waves_reach() -> None:
+    """From the spot, as the app: at Pontaillac "370 m from the edge" crossed a point of rock of 7 m.
+    A survey that ends on land (Nauzan) said "the water is past the sea floor surveyed" over its water."""
+    def raised(start_m: int, stop_m: int, height: int) -> dict[str, Any]:
+        survey = copy.deepcopy(SEABED)
+        for row in survey["profiles"]:
+            row[(start_m + 100) // 5 : (stop_m + 100) // 5 + 1] = [height] * ((stop_m - start_m) // 5 + 1)
+        return survey
+
+    rock = text(render(beach(seabed=raised(150, 200, 70)))["surf"])  # +7 m from 150 to 200 m, past the water of the beach
+    assert "Les vagues cassent plus au large que des rochers ou un banc hors de l’eau, dans environ" in rock and "du bord ," not in rock
+    bar = text(render(beach(seabed=raised(150, 160, 20)))["surf"])  # 0.4 m out of the water: a bar, the edge stays at 70 m
+    assert "Les vagues cassent à environ 90 m du bord" in bar
+    # A rock off the beach (Miramar) and a hollow behind the dune (Petit Bec) leave the width of the sand as it is.
+    def sand(survey: dict[str, Any]) -> str:
+        found = re.search(r"(\d+) m de sable maintenant", text(render(beach(seabed=survey))["plage"]))
+        assert found
+        return found.group(1)
+
+    assert sand(SEABED) == sand(raised(150, 200, 70)) == sand(raised(-100, -90, 0))
+    # A wide gap before the water, then the bed under water and an end on land (La Palmyre): water is in the survey, never "past" it.
+    holed = raised(450, 500, 70)
+    for row in holed["profiles"]:
+        row[(5 + 100) // 5 : (90 + 100) // 5 + 1] = [None] * 18
+    assert render(beach(seabed=holed), floor_tests=[[1.6, 1.1]])["breaks"] == ["land"]
+    ends = render(beach(seabed=raised(450, 500, 70)), floor_tests=[[1.6, 1.1]])
+    assert ends["breaks"] == ["land"] and "bord de l’eau" in text(ends["surf"])
+    assert "inconnu, ce profil finit hors de l’eau." in text(ends["surf"]) and "plus loin que" not in text(ends["surf"])
+
+
+def test_the_sand_never_grows_with_the_tide_on_any_surveyed_beach() -> None:
+    """At low tide the water is behind the rocks of Pontaillac: they were taken for the dune, with 27 m of sand at low tide for 31 m at
+    high tide (review of 2026-12-27). No width is said there; the others keep theirs."""
+    survey = json.loads(gzip.decompress((Path(__file__).parents[1] / "app" / "data" / "surf-seabed-profiles.json.gz").read_bytes()))
+    tides = [i / 4 for i in range(-10, 11)]
+    result = subprocess.run(
+        ["node", "-e", WIDTHS, str(CARD_FILE)], input=json.dumps({"spots": survey["spots"], "profile": survey["profile"], "tides": tides}),
+        capture_output=True, text=True, encoding="utf-8", check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    widths = json.loads(result.stdout)
+    assert len(widths) == 140
+    for spot, row in widths.items():
+        said = [width for width in row if width is not None]
+        assert said == sorted(said, reverse=True), spot
+    pontaillac = dict(zip(tides, widths["royan-plage-de-pontaillac"], strict=True))
+    assert pontaillac[-1] is None and pontaillac[0] > pontaillac[1] > pontaillac[2] > 0
+    aix = dict(zip(tides, widths["ile-d-aix-plage-de-l-anse-de-la-croix"], strict=True))
+    assert aix[-2] > aix[2] > 0 and aix[2.5] is None  # at the highest tides, the moat of the fort
+
+
+def test_waves_that_break_past_the_survey_are_at_no_distance_across_rocks() -> None:
+    """At Chaucre "more than 270 m from the edge" crossed 2.5 m of rock out of the water (review of 2026-12-27)."""
+    def said(rock: bool) -> str:
+        survey = copy.deepcopy(SEABED)
+        if rock:
+            for row in survey["profiles"]:
+                row[(150 + 100) // 5 : (200 + 100) // 5 + 1] = [70] * 11
+        data = beach(seabed=survey)
+        for hour in data["forecast"]["hours"]:
+            hour["swell"]["height_m"] = 9.0
+        return text(render(data)["surf"])
+
+    assert "Les vagues cassent plus au large que le fond mesuré, à plus de" in said(rock=False)
+    assert "Les vagues cassent plus au large que le fond mesuré." in said(rock=True)
+
+
+def test_a_wide_gap_of_the_survey_is_not_taken_for_rocks_at_a_low_tide() -> None:
+    """No value counted as 0 m: under a tide of -1 m, a gap of the survey of Gatseau became "rocks out of the water"."""
+    holed = copy.deepcopy(SEABED)
+    # A slope of 2 %: at -2.3 m the water starts 215 m from the spot, the survey stops from 230 to 290 m, the waves break at 340 m.
+    holed["profiles"] = [[None if 66 <= i <= 78 else 40 - i for i in range(121)] for _ in range(5)]
+    for tide in (-2.3, -1.8):
+        words = text(render(beach(seabed=holed), floor_tests=[[tide, 2.0, True]])["breaks"][0])
+        assert "du bord" in words and "rochers" not in words, tide
+
+
+def test_what_the_section_names_is_inside_it_when_the_water_is_far_out() -> None:
+    """At low tide the edge of the water of Moliets was past the 260 m of the Beach tab, its name against the side with no mark; the
+    waves of Montalivet broke past the 400 m of the Surf tab (review of 2026-12-27)."""
+    flat = copy.deepcopy(SEABED)
+    # From the dune a slope of 1.4 %: the water at +1.6 m is 300 m from the spot, a wave of 2.4 m breaks past 400 m.
+    flat["profiles"] = [[round((8 - 0.0145 * (i * 5) - 0.6) * 10) for i in range(121)] for _ in range(5)]
+    data = beach(seabed=flat)
+    for hour in data["forecast"]["hours"]:
+        hour["swell"]["height_m"] = 1.6
+    out = render(data)
+    for tab in ("surf", "plage"):
+        svg = re.search(r'<svg class="cut" viewBox="0 0 ([\d.]+) .*?</svg>', out[tab])
+        assert svg, tab
+        width = float(svg.group(1))
+        edge = re.search(r'<circle cx="([\d.]+)" cy="[\d.]+" r="4.5"', svg.group(0))
+        assert edge and 0 < float(edge.group(1)) < width, tab
+        if tab == "surf":
+            waves = re.search(r'<path d="M([\d.]+) 21V[\d.]+" stroke="[^"]+" stroke-width="2" stroke-dasharray="4 3"', svg.group(0))
+            assert waves and float(edge.group(1)) < float(waves.group(1)) < width
+
+
+@pytest.mark.parametrize("width", [300, 480, 1144])
+def test_the_heights_of_the_section_are_five_times_its_distances_at_every_width(width: int) -> None:
+    """They were 21 times, a flat beach a cliff, and changed with the width of the card. Read from the sand drawn: 5 m of distance
+    and the height between two values of the survey."""
+    page = render(beach(), width=width)["surf"]
+    sand = re.search(r'<path d="M([-\d.]+) \d+ L([^"]+?) L[-\d.]+ \d+ Z" fill="#e6cf9c"/>', page)
+    assert sand
+    points = [tuple(map(float, p.split())) for p in sand.group(2).split(" L")]
+    heights = [v / 10 for v in SEABED["profiles"][2]]
+    across = (points[-1][0] - points[0][0]) / 600
+    up = (points[-1][1] - points[4][1]) / (heights[4] - heights[-1])
+    assert up / across == pytest.approx(5, rel=0.01)
+
+
+def test_the_detail_gives_the_distances_the_survey_and_the_five_profiles() -> None:
+    out = render(beach())
+    words = text(out["ride"])
+    assert "Le détail distance depuis le bord de l’eau" in words and "100 m 200 m 300 m 400 m 0" in words
+    assert "Les chiffres : la profondeur maintenant. Hauteurs grossies 5 fois, la même échelle pour toutes les plages." in words
+    assert "Levé de 2020-2022 : le sable bouge. Shom - IGN, 2025 (Litto3D, Licence Ouverte 2.0, pas pour la navigation)." in words
+    assert "Profils du fond levé 2020-2022" in words and "Fermer le détail ›" in words
+    assert 'aria-expanded="true"' in out["ride"] and 'aria-expanded="false"' in out["surf"]
 
 
 def test_the_tide_can_turn_during_the_selected_hour() -> None:
@@ -274,7 +494,7 @@ def test_the_long_words_of_the_sea_page_wrap_between_words_not_inside_them() -> 
     # And the names of the swell are at least their longest word wide: the value beside them took its whole width first and left
     # "Secondary" 60 px at 300 px, where `break-word` cut it all the same. Seen in Chromium at 300 px (the fit check of the demo
     # does not measure the Sea page that narrow yet).
-    assert ".bpr.free{grid-template-columns:10px minmax(min-content,1fr) auto}" in css
+    assert ".bpr.free{grid-template-columns:minmax(min-content,1fr) auto}" in css
 
 
 def test_the_hours_and_the_days_to_come_start_now_whatever_the_hour_chosen() -> None:
@@ -300,17 +520,17 @@ def test_the_years_of_the_survey_are_the_api_s() -> None:
     data = beach()
     data["seabed"]["survey"] = "2023 (April-May 2023)"
     out = render(data)
-    surf, plage = text(out["surf"]), text(out["plage"])
-    assert "Fond Sable levé 2023" in surf and "Profils du fond levé 2023" in surf and "COUPE · LEVÉ 2023" in surf
+    surf, plage = text(out["ride"]), text(out["plage"])
+    assert "Fond Sable levé 2023" in surf and "Profils du fond levé 2023" in surf and "Levé de 2023 : le sable bouge." in surf
     assert "Le fond est celui d’un levé de 2023 : une barre" in surf
-    assert "PLAGE EN COUPE · LEVÉ 2023" in plage and "Le sable est celui du profil levé en 2023. La marée" in plage
+    assert "La plage en coupe levé 2023" in plage and "Le sable est celui du profil levé en 2023. La marée" in plage
     assert "2020-2022" not in surf + plage
     del data["seabed"]["survey"]
     out = render(data)
-    surf, plage = text(out["surf"]), text(out["plage"])
-    assert "Fond Sable levé du fond" in surf and "COUPE DU FOND" in surf and "Le fond est celui d’un levé : une barre" in surf
+    surf, plage = text(out["ride"]), text(out["plage"])
+    assert "Fond Sable levé du fond" in surf and "Le sable bouge depuis le levé." in surf and "Le fond est celui d’un levé : une barre" in surf
     assert "Le sable est celui du profil levé. La marée" in plage and "2020-2022" not in surf + plage
-    assert "SECTION · SURVEY 2020-2022" in text(render(beach(), lang="en")["surf"])
+    assert "Survey of 2020-2022: the sand moves." in text(render(beach(), lang="en")["ride"])
 
 
 def test_without_a_survey_the_note_says_nothing_of_one() -> None:
@@ -401,7 +621,7 @@ def test_past_the_detail_of_the_hour_the_surf_tab_reads_the_swell_and_the_wind_o
     assert (row["wind_kmh"], row["gust_kmh"], row["wind_rel"]) == (4.4, 10.4, "cross-shore")
     words = text(render(data)["midSurf"])
     assert "Houle 2,1 m · 11 s NO · 22 kW/m" in words and "Vent 4 km/h rafales 10 · le long de la côte" in words
-    assert "Déferle à ≈ 200 m" in words and "Hauteur de la houle inconnue" not in words
+    assert "Les vagues cassent à environ" in words and "Hauteur de la houle inconnue" not in words
     assert "Le déferlement est une estimation, la note est calculée par Vigie" in words
 
 
@@ -412,7 +632,7 @@ def test_with_no_height_of_the_sea_at_all_the_note_says_nothing_of_the_breaking_
     row = chosen_past_the_detail(data)
     row["swell_m"] = row["waves_m"] = None
     words = text(render(data)["midSurf"])
-    assert "Coupe du fond" in words and "Hauteur de la houle inconnue : pas de déferlement estimé." in words
+    assert "La plage en coupe" in words and "Hauteur de la houle inconnue : pas de déferlement estimé." in words
     assert "déferlement est une estimation" not in words
     assert ("Le fond est celui d’un levé de 2020-2022 : une barre de sable bouge en quelques jours après une tempête. "
             "La note est calculée par Vigie : elle ne remplace pas les consignes de sécurité.") in words

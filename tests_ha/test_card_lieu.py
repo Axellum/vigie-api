@@ -22,6 +22,7 @@ import pytest
 
 from custom_components.vigie.card import CARD_FILE
 
+from .payloads import forest_fire
 from .test_card_season import text
 from .test_card_towns import run
 
@@ -156,6 +157,14 @@ def test_a_drought_not_read_is_not_said_where_it_is_known_or_does_not_concern_th
     for base in (_unread("biarritz", status="confirmed_none"), demo("chamonix"), abroad):
         for page in render(base)["by_tab"].values():
             assert "Sécheresse : inconnue" not in text(page) and "Vérifier sur VigiEau" not in text(page)
+
+
+@pytest.mark.parametrize("width", [374, 720])
+def test_a_forest_fire_danger_that_was_not_read_is_said_in_the_risks_tab_only(width: int) -> None:
+    base = copy.deepcopy(demo("biarritz"))
+    base["data"]["forest_fire"] = forest_fire(None, None, reference_time=None, status="unavailable")
+    said = [tab for tab, page in render(base, width=width)["by_tab"].items() if "Feux de forêt Non lu" in text(page)]
+    assert said == ["risks"]
 
 
 def test_the_page_stays_with_the_card_choosing_a_view_that_is_not_there() -> None:

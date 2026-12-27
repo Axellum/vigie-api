@@ -394,6 +394,21 @@ async def test_without_a_usable_image_the_answers_are_the_same_to_the_byte(servi
     assert under.current is not None and under.current.weather_code == 3  # a shower a kilometre away: never a clear sky
 
 
+async def test_the_rain_the_radar_sees_is_in_the_hour_in_progress_too(service: AggregatorService, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A dry forecast under a wet radar: the hour in progress is told as ``current`` is, the next ones stay (ADR 0127)."""
+
+    async def wet(*_: Any) -> RainNow:
+        return RainNow(image_utc=NOW, at_mm_h=2.0, near_mm_h=2.0, far_mm_h=2.0)
+
+    monkeypatch.setattr(aggregator_module, "measured_rain_now", wet)
+    full = await service.build_point_response(*PARIS, device_type=DeviceType.WEB, compact=False)
+    [high] = (await service.build_points_response([PARIS], elevations=[50])).places
+    assert full.current is not None and full.current.weather_code == 63 and high.current is not None and high.current.weather_code == 63
+    assert full.hourly is not None and [h.weather_code for h in full.hourly[:3]] == [63, 3, 3]
+    assert full.code_hourly is not None and full.code_hourly.code[:3] == [63, 3, 3]
+    assert [h.weather_code for h in high.hourly[:3]] == [63, 3, 3]
+
+
 async def test_by_night_an_overcast_forecast_is_served_to_the_byte(service: AggregatorService, monkeypatch: pytest.MonkeyPatch) -> None:
     before = await answers(service)
     service.cloud_image = Held(mask(0.0), seen(20000))

@@ -129,6 +129,11 @@ def test_what_a_town_shows_at_each_moment() -> None:
     for read, date in zip(later[5:], ("2026-11-30", "2026-12-01"), strict=True):
         assert (read["temp"], read["low"], read["rain"]) == (days[date]["tmax"], days[date]["tmin"], days[date]["rain_mm"])
     assert out["far"] is None  # past the days of the forecast
+    night = {"temp_c": 3.5, "time_utc": NOW, "whole": True}
+    place = next(p for p in POINTS["places"] if town_weather(p) == w)  # through what the integration keeps of the answer
+    told = town_weather({**place, "daily": [{**d, "night_low": night, "day_high": {**night, "temp_c": 8.5}} for d in place["daily"]]})
+    read = run("return townReadAt(i.w, { kind: 'day', days: 2 }, Math.floor(Date.now() / 1000));", {"w": told})
+    assert (read["temp"], read["low"]) == (8.5, 3.5)  # the low of the night and the high of the daylight, when given
     # the rain of 3 hours from the moment, the gust from 45 km/h, else the mean wind from 30
     assert out["wet"]["rain"] == pytest.approx(2.4) and out["windy"]["wind"] == 52 and out["windy"]["deg"] == 250
     # with the nowcast, as on the website (vigie-web `nowcastRainMm`): its dry hour (12 steps of 5 minutes from 15:45 UTC, to
@@ -161,8 +166,8 @@ def test_a_pill_its_drop_its_gust_and_its_width() -> None:
 
 def test_a_day_under_half_a_millimetre_is_dry_on_its_pill_and_in_the_sheet_as_on_the_strips() -> None:
     """The strips said "sec" under 0.5 mm, the sheet of the same town "0,3 mm" and its pill drew a drop from 0.2 mm."""
-    def of(mm: float) -> dict[str, Any]:
-        weather = {**BIARRITZ, "daily": [{**d, "rain_mm": mm} for d in BIARRITZ["daily"]]}
+    def of(mm: float | None, chance: int = 20) -> dict[str, Any]:
+        weather = {**BIARRITZ, "daily": [{**d, "rain_mm": mm, "rain_probability_pct": chance} for d in BIARRITZ["daily"]]}
         out = run("""
           const c = makeContext('fr', true, 480, { point: null }, { type: 'custom:vigie-card' });
           const r = townReadAt(i.w, { kind: 'day', days: 2 }, i.now_ms / 1000);
@@ -178,6 +183,8 @@ def test_a_day_under_half_a_millimetre_is_dry_on_its_pill_and_in_the_sheet_as_on
     assert 'class="rn"' in dry["hours"]  # the 3 hours of a moment keep their 0.2 mm
     today = f"Aujourd’hui {round(BIARRITZ['daily'][0]['tmax'])}° {round(BIARRITZ['daily'][0]['tmin'])}°"
     assert f"{today} sec" in dry["sheet"] and f"{today} 0,5 mm" in wet["sheet"]
+    likely, unknown = of(0.4, 98)["sheet"].replace("\u00a0", " "), of(None)["sheet"]
+    assert f"{today} 98 %" in likely and f"{today} sec" not in likely and f"{today} sec" not in unknown
 
 
 def test_the_sheet_of_a_town() -> None:

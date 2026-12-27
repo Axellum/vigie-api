@@ -1,0 +1,1 @@
+- The days of `/v1/points` tell `night_low` and `day_high` as those of `/v1/point` (ADR 0142): a town of the map says the same low as its own page.
