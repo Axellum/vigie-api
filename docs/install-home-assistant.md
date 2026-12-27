@@ -61,9 +61,9 @@ everything. **Vigie is not an official warning service**: follow the warnings of
    <img src="images/ha-guide-search-en.png" width="560" alt="The search for an integration: Vigie, with its eye icon">
 
 2. Everything is filled in, with the place of your home. For another place, move the pin or search for an address (that search
-   goes to OpenStreetMap). Then *Submit*.
+   goes to OpenStreetMap). Then *Submit*. *Advanced* is only for those who run their own instance of Vigie.
 
-   <img src="images/ha-guide-form-en.png" width="380" alt="The Watch a place form: the name, the address of the instance and the map with its pin">
+   <img src="images/ha-guide-form-en.png" width="380" alt="The Watch a place form: the name, the map with its pin, and Advanced, folded">
 
 3. The next box offers an area. Choose one, or *Skip and finish*.
 
@@ -159,7 +159,7 @@ To be safe, make a backup of Home Assistant before an update.
 
 - **« Vigie » is not in Add integration**: restart Home Assistant. By hand, also check
   `custom_components/vigie/manifest.json`: a `vigie` folder inside another `vigie` folder does not work.
-- **« The instance did not answer »**: check the address: `https://vigie.auxfilsdesidees.fr`. If it is your own instance,
+- **« The instance did not answer »**: check the address, under *Advanced*: `https://vigie.auxfilsdesidees.fr`. If it is your own instance,
   Home Assistant must be able to reach it.
 - **« not like a Vigie API (/v1/health) »**: the address answers, but it is not Vigie. Correct it.
 - **« This place is already watched on this instance »**: this place already has its entry. Choose another point.

@@ -1,0 +1,1 @@
+- Card: the band of the day page, the days of the beach, the towns of the map on a day to come and the sheet of a town say the low of the night and the high of the daylight (`night_low`, `day_high`), as the days of the home page: one day no longer has two lows.

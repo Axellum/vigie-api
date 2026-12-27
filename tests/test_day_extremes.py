@@ -117,3 +117,6 @@ async def test_the_answer_tells_those_of_its_hours(
         for extreme in (day.night_low, day.day_high):
             assert extreme is not None and served[extreme.time_utc] == extreme.temp_c
         assert day.night_low.time_utc < day.day_high.time_utc
+    # A town of a map (`/v1/points`) says the same.
+    town = (await service.build_points_response([(40.71, -74.01)], days=5)).places[0]
+    assert [(d.night_low, d.day_high) for d in town.daily] == [(d.night_low, d.day_high) for d in point.daily[:5]]

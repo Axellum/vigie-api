@@ -1,0 +1,22 @@
+{
+	"about": "What an hour and a day say of their rain, the one rule of the API, the site, the Android app and the Home Assistant card. sourceCode: the code of the weather provider; servedCode: the one the API serves (cloud cover 100 %). word: amount, raining (seen by the radar now), chance (it speaks alone), dry, null (nothing).",
+	"hours": [
+		{ "name": "drizzle without an amount", "sourceCode": 51, "servedCode": 3, "mm": 0.0, "chancePct": 8, "radarWet": false, "word": "dry" },
+		{ "name": "just under the bound", "sourceCode": 61, "servedCode": 3, "mm": 0.09, "chancePct": 49, "radarWet": false, "word": "dry" },
+		{ "name": "the radar sees rain in an hour forecast dry", "sourceCode": 3, "currentCode": 61, "servedCode": 61, "mm": 0.0, "chancePct": 18, "radarWet": true, "word": "raining" },
+		{ "name": "the radar sees the rain the forecast has", "sourceCode": 61, "currentCode": 61, "servedCode": 61, "mm": 0.4, "chancePct": 80, "radarWet": true, "word": "amount" },
+		{ "name": "no amount, one chance in two", "sourceCode": 51, "servedCode": 3, "mm": 0.0, "chancePct": 50, "radarWet": false, "word": "chance" },
+		{ "name": "an amount", "sourceCode": 51, "servedCode": 51, "mm": 0.1, "chancePct": 20, "radarWet": false, "word": "amount" },
+		{ "name": "the chance is not known", "sourceCode": 3, "servedCode": 3, "mm": 0.0, "chancePct": null, "radarWet": false, "word": "dry" },
+		{ "name": "the amount is not known", "sourceCode": 51, "servedCode": 51, "mm": null, "chancePct": 8, "radarWet": false, "word": null }
+	],
+	"days": [
+		{ "name": "no rain and 7 hours of sun", "sourceCode": 51, "servedCode": 3, "mm": 0.0, "chancePct": 20, "word": "dry" },
+		{ "name": "a few tenths, not likely", "sourceCode": 51, "servedCode": 3, "mm": 0.4, "chancePct": 49, "word": "dry" },
+		{ "name": "no amount, a high chance", "sourceCode": 51, "servedCode": 51, "mm": 0.4, "chancePct": 98, "word": "chance" },
+		{ "name": "one chance in two", "sourceCode": 61, "servedCode": 61, "mm": 0.3, "chancePct": 50, "word": "chance" },
+		{ "name": "an amount", "sourceCode": 61, "servedCode": 61, "mm": 0.5, "chancePct": 10, "word": "amount" },
+		{ "name": "the chance is not known", "sourceCode": 51, "servedCode": 3, "mm": 0.4, "chancePct": null, "word": "dry" },
+		{ "name": "the amount is not known", "sourceCode": 61, "servedCode": 61, "mm": null, "chancePct": 98, "word": null }
+	]
+}

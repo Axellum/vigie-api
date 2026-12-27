@@ -115,6 +115,8 @@ def test_every_state_and_event_type_the_code_can_produce_is_translated() -> None
     assert french["event"]["earthquake"]["state_attributes"]["event_type"]["state"][EVENT_NEW_EARTHQUAKE] == "Nouveau séisme"
     icons = load(COMPONENT / "icons.json")["entity"]
     assert set(icons["sensor"]["max_level"]["state"]) == set(MAX_LEVEL_STATES)
+    for platform, entities in english.items():  # an entity without its icon shows an eye
+        assert set(icons[platform]) == set(entities), platform
 
 
 @pytest.mark.parametrize("path", sorted(COMPONENT.rglob("*.py")) + sorted(COMPONENT.rglob("*.json")), ids=lambda p: p.name)

@@ -260,7 +260,8 @@ class ZoneDailyForecast(BaseModel):
         default=None,
         description="WMO weather code of the day: the most severe of its daytime hours, 8:00 to 20:00 local time (ADR 0127). A rain of "
         "the night alone is in `rain_mm` and in the hours, not in this code. When a daytime hour is unknown: the code "
-        "the source itself gives for the day, else null. From MET Norway, the only one to start at the present hour, that of the hours left",
+        "the source itself gives for the day, else null. From MET Norway, the only one to start at the present hour, that of the hours left. "
+        "Snow of air at 4 °C or more is told as rain (ADR 0136), and no rain is told on a dry day (ADR 0127)",
     )
     tmin: Optional[float] = Field(default=None, description="Minimum temperature (deg C)")
     tmax: Optional[float] = Field(default=None, description="Maximum temperature (deg C)")
@@ -278,7 +279,7 @@ class ZoneDailyForecast(BaseModel):
         "threshold, calculated from the model's radiation)",
     )
     snowfall_cm: Optional[float] = Field(
-        default=None, ge=0.0, description="Fresh snow of the day (cm), as the model gives it (Open-Meteo's snowfall sum)"
+        default=None, ge=0.0, description="Fresh snow of the day (cm), as the model gives it (Open-Meteo's snowfall sum); 0 when its hours of snow are all at 4 °C or more"
     )
 
 
@@ -337,6 +338,8 @@ class DailyForecast(ZoneDailyForecast):
         description="Highest temperature of the day from its sunrise to its sunset, worked out as `night_low` (ADR 0142); the key is left out "
         "when the day is over or one of its hours is unknown",
     )
+    #: Its code if it is dry (``app/collectors/dry_code.py``), from the very hours ``code`` comes from: it goes with the day, out of the answers.
+    _code_if_dry: Optional[int] = PrivateAttr(default=None)
 
     @model_serializer(mode="wrap")
     def _leave_out_what_is_unknown(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
@@ -405,7 +408,9 @@ class HourlyWeatherPoint(BaseModel):
         ge=0,
         le=99,
         description="WMO weather interpretation code of the hour that starts at `time_utc`: its precipitation is that hour's "
-        "(with Open-Meteo, its clouds and fog are the forecast at the end of the hour)",
+        "(with Open-Meteo, its clouds and fog are the forecast at the end of the hour). With Open-Meteo, a code of drizzle or rain beside less than "
+        "0.1 mm is given as that of the clouds; the hour in progress takes the code of `current` when it rains now (ADR 0127). "
+        "Snow of air at 4 °C or more is told as rain (ADR 0136)",
     )
     is_day: Optional[bool] = Field(default=None, description="True during local daylight, False at night, null when unknown")
     freezing_level_m: Optional[int] = Field(

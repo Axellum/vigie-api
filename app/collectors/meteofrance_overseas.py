@@ -30,6 +30,7 @@ from app.attribution import OPEN_METEO_WEATHER, credit_text, merge_credits
 from app.collectors.base import SELF_HOSTED_CONNECTION, BaseCollector
 from app.collectors.day_code import DAYTIME
 from app.collectors.day_winds import MIN_HOURS, summarise_day
+from app.collectors.dry_code import told_dry
 from app.collectors.grid import DEFAULT_FORECAST_GRID_DEG, coord_str, snap_to_grid
 from app.models.schemas import CurrentWeather, DailyForecast, HourlyWeatherPoint
 
@@ -184,32 +185,37 @@ def current_weather(raw: OverseasRaw, now_s: float) -> Optional[CurrentWeather]:
 def daily_forecasts(raw: OverseasRaw) -> list[DailyForecast]:
     """The local days whose 24 hours are all in the series: minimum and maximum temperature, rain total, maximum wind, its dominant direction and its strongest gust
     (``day_winds.py``) and the most severe weather code of the daytime (ADR 0127). The rain probability and the UV maximum are not the model's (``None``: the caller completes them).
-    The total of rain needs the 24 hours (a part of the day is not its total), the maximum wind ``MIN_HOURS`` of them, as the gust."""
-    # A step of the gateway is the hour that ENDS at its time (the rain and the gust are those of that hour; ``hourly_points`` relabels them
-    # by the start of the hour): it belongs to the local day of its middle, so a day is the steps from 01:00 to 24:00 (00:00 of the next day).
-    shift = timedelta(seconds=raw.utc_offset_s - 1800)
-    days: dict[str, list[OverseasHour]] = {}
-    for hour in raw.hours:
+    The total of rain needs the 24 hours (a part of the day is not its total), the maximum wind ``MIN_HOURS`` of them, as the gust.
+
+    The days are those of the hours served (:func:`hourly_points`, each named by its start, ADR 0080), 00:00 to 23:00: the temperature and the
+    wind of midnight belong to the day they open, the rain and the gust of the hour that ends at midnight to the day it closes."""
+    shift = timedelta(seconds=raw.utc_offset_s)
+    days: dict[str, list[HourlyWeatherPoint]] = {}
+    for hour in hourly_points(raw):
         local = datetime.fromtimestamp(hour.time_utc, tz=timezone.utc) + shift
         days.setdefault(local.date().isoformat(), []).append(hour)
     out: list[DailyForecast] = []
     for date, hours in sorted(days.items()):
         if len(hours) != 24:  # the steps are one per hour, de-duplicated by time: 24 of them are the 24 hours of the day
             continue
-        rains = [h.rain_mm for h in hours if h.rain_mm is not None]
+        temps = [h.temp_c for h in hours if h.temp_c is not None]  # all 24: a step without a temperature is refused
+        rains = [h.precipitation_mm for h in hours if h.precipitation_mm is not None]
         winds = [h.wind_kmh for h in hours if h.wind_kmh is not None]
-        codes = [c for c in (weather_code(h.rain_mm, h.cloud_pct) for h in hours[DAYTIME]) if c is not None]
-        wind_deg, gust_max = summarise_day((h.wind_kmh, h.gust_kmh, h.wind_deg) for h in hours)
+        codes = [h.weather_code for h in hours[DAYTIME] if h.weather_code is not None]
+        wind_deg, gust_max = summarise_day((h.wind_kmh, h.wind_gust_kmh, h.wind_deg) for h in hours)
         out.append(
-            DailyForecast(
-                date=date,
-                code=max(codes) if codes else None,
-                tmin=_round(min(h.temp_c for h in hours)),
-                tmax=_round(max(h.temp_c for h in hours)),
-                rain_mm=_round(sum(rains), 1) if len(rains) == 24 else None,
-                wind_max=_round(max(winds)) if len(winds) >= MIN_HOURS else None,
-                wind_deg=wind_deg,
-                gust_max=gust_max,
+            told_dry(
+                DailyForecast(
+                    date=date,
+                    code=max(codes) if codes else None,
+                    tmin=min(temps),
+                    tmax=max(temps),
+                    rain_mm=_round(sum(rains), 1) if len(rains) == 24 else None,
+                    wind_max=max(winds) if len(winds) >= MIN_HOURS else None,
+                    wind_deg=wind_deg,
+                    gust_max=gust_max,
+                ),
+                codes,
             )
         )
     return out

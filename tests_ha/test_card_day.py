@@ -334,6 +334,21 @@ def test_the_band_says_the_lowest_and_the_highest_of_the_hours_drawn() -> None:
     assert page.count('aria-pressed="true"') == 1
 
 
+def test_the_band_says_the_low_of_the_night_and_the_high_of_the_daylight_as_the_days_of_the_home_page() -> None:
+    """`night_low` and `day_high` (ADR 0142 of the API) once whole, whatever the 24 hours say; what is left of a night under way is not."""
+    point = answer()
+    for d, whole in ((0, False), (1, True), (2, True)):
+        at = MIDNIGHT + d * 86400
+        point["daily"][d] |= {"night_low": {"temp_c": 7.0, "time_utc": at + 6 * 3600, "whole": whole},
+                              "day_high": {"temp_c": 9.0, "time_utc": at + 14 * 3600, "whole": whole}}  # fmt: skip
+    out = day(point, "2026-12-23")
+    band = {d: text(b) for d, b in re.findall(r'data-day="([^"]+)"[^>]*>(.*?)</button>', out["page"])}
+    assert band["2026-12-22"] == "Auj. 20° 1°"
+    assert band["2026-12-23"].endswith("9° 7°") and band["2026-12-24"].endswith("9° 7°") and band["2026-12-25"].endswith("10° 5°")
+    # The sentence is that of the 24 hours drawn.
+    assert "de 5° à 10°" in sentence(out)
+
+
 def test_the_warnings_of_the_hour_keep_the_height_of_what_is_read() -> None:
     """The ribbon must not move away from the finger that slides on it."""
     iso = lambda h: f"2026-12-23T{h:02d}:00:00+01:00"  # noqa: E731

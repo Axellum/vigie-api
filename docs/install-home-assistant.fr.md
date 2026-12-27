@@ -63,9 +63,10 @@ retirer. **Vigie n'est pas un service d'alerte officiel** : suivez les vigilanc
    <img src="images/ha-guide-search-fr.png" width="560" alt="La recherche d'une intégration : Vigie, avec son icône en forme d'œil">
 
 2. Tout est déjà rempli, avec le lieu de votre maison. Pour un autre lieu, déplacez l'épingle ou cherchez une adresse
-   (cette recherche part chez OpenStreetMap). Puis *Valider*.
+   (cette recherche part chez OpenStreetMap). Puis *Valider*. *Avancé* ne sert qu'à ceux qui font tourner leur propre
+   instance de Vigie.
 
-   <img src="images/ha-guide-form-fr.png" width="380" alt="Le formulaire Surveiller un lieu : le nom, l'adresse de l'instance et la carte avec l'épingle">
+   <img src="images/ha-guide-form-fr.png" width="380" alt="Le formulaire Surveiller un lieu : le nom, la carte avec l'épingle, et Avancé, replié">
 
 3. La boîte suivante propose une pièce. Choisissez-la, ou *Ignorer et terminer*.
 
@@ -162,7 +163,7 @@ Pour être tranquille, faites une sauvegarde de Home Assistant avant une mise à
 
 - **« Vigie » n'est pas dans Ajouter une intégration** : redémarrez Home Assistant. À la main, vérifiez aussi
   `custom_components/vigie/manifest.json` : un dossier `vigie` dans un autre dossier `vigie` ne marche pas.
-- **« L'instance ne répond pas »** : l'adresse doit être `https://vigie.auxfilsdesidees.fr`. Si c'est votre propre instance,
+- **« L'instance ne répond pas »** : l'adresse, sous *Avancé*, doit être `https://vigie.auxfilsdesidees.fr`. Si c'est votre propre instance,
   Home Assistant doit pouvoir la joindre.
 - **« pas comme une API Vigie (/v1/health) »** : l'adresse répond, mais ce n'est pas Vigie. Corrigez-la.
 - **« Ce lieu est déjà surveillé sur cette instance »** : ce lieu a déjà son entrée. Choisissez un autre point.
