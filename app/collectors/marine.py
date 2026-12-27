@@ -53,6 +53,8 @@ SEA_MIN_C, SEA_MAX_C = -3.0, 45.0
 MAX_WAVE_M = 30.0
 MAX_PERIOD_S = 40.0
 MAX_CURRENT_KMH = 40.0
+# A hair under zero is a flat sea that an interpolation took below it: 0.
+UNDER_ZERO = -0.1
 
 # The unit each variable is read in. Open-Meteo states it in ``current_units`` ("undefined" beside a value it does not have).
 UNITS = {
@@ -113,9 +115,9 @@ def _sea_temperature(value: Any) -> Optional[float]:
 
 
 def _rounded(value: Any, digits: int, most: float) -> Optional[float]:
-    """Round a provider number, or ``None`` when missing or out of ``0..most``."""
+    """Round a provider number, or ``None`` when missing or out of ``0..most`` (``UNDER_ZERO`` and up reads as 0)."""
     number = optional_float(value)
-    return None if number is None or not 0.0 <= number <= most else round(number, digits)
+    return None if number is None or not UNDER_ZERO <= number <= most else round(max(0.0, number), digits)
 
 
 def _in_expected_units(current: Mapping[str, Any], units: Any) -> dict[str, Any]:
@@ -200,7 +202,8 @@ class OpenMeteoMarineCollector(BaseCollector[MarineConditions]):
             # not the answer of a place without sea, whose variables are there and null
             raise ValueError("Open-Meteo Marine response has none of the variables asked for")
 
-        if all(curr.get(name) is None for name in ("wave_height", "swell_wave_height", "ocean_current_velocity", "sea_surface_temperature")):
+        no_sea_state = all(curr.get(name) is None for name in ("wave_height", "swell_wave_height", "ocean_current_velocity"))
+        if no_sea_state and _sea_temperature(curr.get("sea_surface_temperature")) is None:
             raise NoMarineValueError("Open-Meteo Marine response has no marine value")
         now_utc = parse_iso_utc(curr.get("time"))  # in UTC: the request names no time zone
         if now_utc is not None and clock.wall() - now_utc > MAX_CURRENT_AGE_S:

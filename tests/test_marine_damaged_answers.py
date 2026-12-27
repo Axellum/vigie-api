@@ -66,6 +66,16 @@ def test_an_answer_whose_every_value_is_impossible_is_a_failure_and_not_an_inlan
     assert not isinstance(caught.value, NoMarineValueError)
 
 
+def test_an_impossible_temperature_alone_is_still_an_inland_place() -> None:
+    """A failure would count towards the circuit breaker, which every point shares."""
+    with pytest.raises(NoMarineValueError):
+        OpenMeteoMarineCollector.parse_response({"current": {"wave_height": None, "swell_wave_height": None, "sea_surface_temperature": -100}})
+
+
+def test_a_hair_under_zero_is_a_flat_sea() -> None:
+    assert OpenMeteoMarineCollector.parse_response(answer(wave_height=-0.02)).wave_height_m == 0.0
+
+
 @pytest.mark.parametrize(("age_h", "read"), [(0, True), (5, True), (48, False)])
 def test_the_now_of_an_old_answer_is_refused(age_h: int, read: bool) -> None:
     payload = answer(time=datetime.fromtimestamp(clock.wall() - age_h * 3600, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M"))
