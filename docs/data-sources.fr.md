@@ -10,13 +10,12 @@ tout changement d'usage (partage des données, usage commercial, service public)
 Comment une source est utilisée : chaque collecteur garde sa réponse en cache pendant un TTL, entoure les appels d'un
 disjoncteur (3 échecs l'ouvrent pour 60 s) et se rabat sur sa dernière valeur en cache quand c'est permis.
 Les requêtes simultanées pour la même clé partagent une seule requête amont. Les requêtes portent le
-`User-Agent` `vigie-api (<VIGIE_CONTACT>)` ; réglez `VIGIE_CONTACT` sur une adresse e-mail ou une URL (voir le
-README).
+`User-Agent` `vigie-api (<VIGIE_CONTACT>)` ; réglez `VIGIE_CONTACT` sur une adresse e-mail ou une URL (voir [`run.fr.md`](run.fr.md#configuration)).
 
 **Comment un TTL est choisi.** Il suit le rythme auquel la source change réellement, lu dans sa propre
 documentation (ou, à défaut, dans les en-têtes de cache qu'elle envoie, lus le 20/10/2026). Quand
 le rythme n'a pas pu être vérifié, l'ancien TTL est gardé et la ligne dit **non vérifié**. Une source
-relevée pour une position est aussi interrogée pour une maille de grille, et non pour le point exact (voir le README,
+relevée pour une position est aussi interrogée pour une maille de grille, et non pour le point exact (voir [`run.fr.md`](run.fr.md#configuration),
 `VIGIE_GRID_*_DEG`).
 
 ## Dangers
@@ -1201,7 +1200,7 @@ au plus 96 requêtes « maintenant » de la prévision (15 minutes) et 24 requ
 ces appels (marin et débit de rivière quand ils sont demandés) ; deux positions dans la même maille les partagent.
 Les flux de dangers ajoutent un appel par flux et par TTL (au plus 1 440 par jour pour USGS et EMSC, qui ont le
 TTL le plus court ; le planificateur seul les rafraîchit toutes les 90 s, 960 par jour ; les séismes ressentis d'EMSC, 300 s, au plus 288 par jour et environ 0,8 Mo, 2,8 ko chacun comme enregistré le 2026-12-01). `GET /v1/earthquakes` (les séismes près d'une position, lu par l'intégration Home Assistant à chaque relève) lit les mêmes flux derrière le même cache et l'historique dans SQLite : il n'ajoute aucun appel, quel que soit le nombre de clients, et n'interroge aucun fournisseur météo. Les sources de tempêtes et de tsunamis ajoutent un appel conditionnel par durée de cache : tsunami.gov 960 par jour depuis le planificateur (1 393 avec 1 000 clients ; toutes sauf la première en `304` de 239 octets) le NHC 240 (286) et le JTWC 138, plus un document par nouveau bulletin, un lot par nouvel avis et un texte par nouvel avis du JTWC (voir « Tempêtes et tsunamis »). Les vigilances officielles ajoutent un appel par flux MeteoAlarm toutes les 180 s, seulement pour les pays nécessaires
-(320 par jour et par flux quand le planificateur le garde frais ; aucun pour le NWS, dont la réponse est celle des dangers), et les services nationaux un appel par durée de cache qui leur est propre pour les pays nécessaires (DWD 480 par jour, surtout des `304` ; ECCC et MetService 240 ; Vigicrues 88 coups d'œil à une image et 4 lectures du flux un jour calme, 240 et 4 en cas de crue ; voir plus haut). Le README donne les appels
+(320 par jour et par flux quand le planificateur le garde frais ; aucun pour le NWS, dont la réponse est celle des dangers), et les services nationaux un appel par durée de cache qui leur est propre pour les pays nécessaires (DWD 480 par jour, surtout des `304` ; ECCC et MetService 240 ; Vigicrues 88 coups d'œil à une image et 4 lectures du flux un jour calme, 240 et 4 en cas de crue ; voir plus haut). [`run.fr.md`](run.fr.md#appels-aux-sources) donne les appels
 par jour mesurés par une simulation de 1 000 clients sur 50 points, avant et après les TTL, les grilles et le
 budget.
 

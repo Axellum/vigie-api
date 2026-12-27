@@ -16,7 +16,7 @@ compared with the hazards that have a position:
 home, for example) and anyone who can write one could make any text appear in everyone's hazards: the watched points are listed
 by ``/v1/watched-points`` and ``/v1/watched-points/status`` only (``watch.py``).
 
-**The radii are settings, not sourced facts** (``PlaceSettings``, the "near" variables of the README): nobody publishes
+**The radii are settings, not sourced facts** (``PlaceSettings``, the "near" variables of ``docs/run.md``): nobody publishes
 the distance at which an epicentre is "near" a fault, and the catalogues' positions are uncertain by several kilometres. They say
 how far this instance looks; ``docs/decisions/0008-sensitive-points.md`` gives the reasoning. The result never changes the
 severity of a hazard, and it is named in the ``derived`` list of the hazard.
@@ -89,7 +89,7 @@ class PlaceSettings:
 
     @classmethod
     def from_env(cls) -> "PlaceSettings":
-        """The settings that the README lists (distances, depth, count, limits); an unreadable value means the default."""
+        """The settings that docs/run.md lists (distances, depth, count, limits); an unreadable value means the default."""
         default = cls()
         return cls(
             fault_km=_number_from_env("VIGIE_NEAR_FAULT_KM", default.fault_km, 0.1, 100.0),

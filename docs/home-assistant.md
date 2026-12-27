@@ -10,7 +10,7 @@ instance relays from the national weather services. They can be late, incomplete
 national authorities, and do not let an automation be the only thing a decision rests on.
 
 The integration (`custom_components/vigie`) reads the official weather warnings of one place from an instance of this
-API (`GET /v1/vigilances`, see [the README](../README.md#official-weather-warnings)) and gives Home Assistant:
+API (`GET /v1/vigilances`, see [the API](api.md#official-weather-warnings)) and gives Home Assistant:
 
 - a **maximum level** sensor (`none`, `yellow`, `orange`, `red`) with the list of the warnings in its attributes;
 - a **warning active** binary sensor (yellow or above);
@@ -27,7 +27,7 @@ API (`GET /v1/vigilances`, see [the README](../README.md#official-weather-warnin
   card"](#the-dashboard-card), [ADR 0042](decisions/0042-home-assistant-weather-of-the-place-and-card.md)).
 
 It needs no screen, no key and no package beyond what Home Assistant ships. It does not issue anything: it reads the public
-instance, or one you run yourself ([README, "Run"](../README.md#run)).
+instance, or one you run yourself (["Run your own"](run.md#run)).
 
 If you prefer the weather integration you already use in Home Assistant (Météo-France, Open-Meteo, Met.no), untick the option:
 the entry then keeps the warnings and the earthquakes only.
@@ -787,8 +787,7 @@ not of Météo-France. A value the data do not give is not drawn.
 
 The integration is declared `cloud_polling`: by default it reads the public instance over the Internet, and polls it. A
 push comes on top only from an instance that runs its scheduler. `WS /v1/stream` of the API tells a client that follows a place when a warning
-for it appeared, went up or ended, **but only when the instance runs its scheduler** (`VIGIE_SCHEDULER=1`, see the
-README). So:
+for it appeared, went up or ended, **but only when the instance runs its scheduler** (`VIGIE_SCHEDULER=1`, see ["Configuration"](run.md#configuration)). So:
 
 - The integration asks `/v1/health`; if `scheduler.running` is true, it opens the stream, follows the place, and each
   `vigilance_push` for that place makes it **read `/v1/vigilances` again at once** (with your river radius). The push is a
@@ -800,7 +799,7 @@ README). So:
   opening it would make the instance build its whole snapshot for nothing).
 
 The cost for the instance is one cached read per entry and interval; the sources are asked as rarely as their own
-rhythm allows (see "Calls to the providers" in the README).
+rhythm allows (see ["Calls to the providers"](run.md#calls-to-the-providers)).
 
 The weather of the place has no push: it is read every 10 minutes. With its option ticked, one place costs the instance about
 144 reads of `/v1/point` a day, 288 of `/v1/rain/soon` where the rain is given by 5 minutes (a small answer, not cached by
