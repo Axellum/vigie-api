@@ -2577,15 +2577,20 @@ function dayCurve(c, list) {
     if (dip !== top) daily.push({ i: dip, top: false, day: j });  // a day of a single hour (the series ends with it): its figure once
   }
   // One low a night and one high a day (the owner, 2026-12-27: "a single low temperature a night"), at their hour, as the API tells
-  // them (ADR 0142): a night cold at 23:00 and colder at 3:00 was written twice. Never the first point, the temperature of now. They
-  // replace the peaks and dips and the two figures of each date; an API from before them keeps those.
-  const told = list.slice(0, k).flatMap((d) => [[d.night_low, false], [d.day_high, true]]).filter(([x]) => num(x?.temp_c) && num(x.time_utc));
-  if (told.length) {
-    const figures = [];
-    for (const [x, top] of told) {
-      const i = pts.findIndex((p) => p.t === x.time_utc);
-      if (i > 0) figures.push({ i, top, day: Math.floor((x.time_utc - start) / 86400) });
-    }
+  // them (ADR 0142): a night cold at 23:00 and colder at 3:00 was written twice. Never the temperature of now. They replace the peaks
+  // and dips and the two figures of each date; an API from before them keeps those. A day to come left without one (an unknown hour),
+  // or whose low comes before the curve starts (the sky style starts tomorrow), takes that of its own hours: the lowest before noon,
+  // the highest from 8:00 to 20:00. Both at the same hour (a day that only gets colder): the high alone.
+  if (list.some((d) => num(d.night_low?.time_utc) || num(d.day_high?.time_utc))) {
+    const figures = [], put = (i, top) => { if (i >= 0 && pts[i].t > c.now && !figures.some((f) => f.i === i)) figures.push({ i, top, day: Math.floor((pts[i].t - start) / 86400) }); };
+    const own = (a, b, top) => pts.reduce((m, p, i) => (p.t < a || p.t > b || (m >= 0 && (top ? p.v <= pts[m].v : p.v >= pts[m].v)) ? m : i), -1);
+    list.slice(0, k).forEach((d, j) => {
+      const a = start + j * 86400;
+      for (const [x, top, from, to] of [[d.day_high, true, 8, 20], [d.night_low, false, 0, 11]]) {
+        const i = num(x?.time_utc) ? pts.findIndex((p) => p.t === x.time_utc) : -1;
+        put(i < 0 && a > c.now ? own(a + from * 3600, a + to * 3600, top) : i, top);
+      }
+    });
     figures.sort((a, b) => a.i - b.i);
     turns.splice(0, turns.length, ...figures);
     daily.splice(0, daily.length, ...figures);

@@ -235,6 +235,38 @@ def test_a_night_cold_before_and_after_midnight_is_written_once(style: str) -> N
     assert all(a != b for a, b in zip(after, after[1:], strict=False)) and set(after) == {"0", "4", "9"}
 
 
+def shown(point: dict[str, Any], style: str) -> list[str]:
+    return [t for _, _, _, t in labels(days_block(home_of(point, style)))]
+
+
+def by_local_hour(temps: dict[int, float]) -> list[float]:
+    """12 °C at every hour but those told, by the local hour from the start of today."""
+    return [temps.get((START + 3600 * i - MIDNIGHT) // 3600, 12.0) for i in range(336)]
+
+
+@pytest.mark.parametrize("coldest", [21, 24])
+def test_the_sky_style_writes_the_low_of_tomorrow_when_the_night_is_coldest_before_midnight(coldest: int) -> None:
+    """It starts tomorrow at midnight: the low of 21:00 is not on it, that of midnight is its first point (made up)."""
+    values = by_local_hour({coldest: 2.0, 24 + 5: 3.0, 24 + 14: 15.0})
+    assert shown(told(with_series(values)), "sky")[:2] == ["3" if coldest == 21 else "2", "15"]
+
+
+@pytest.mark.parametrize("style", ["clouds", "sky"])
+def test_an_unknown_hour_leaves_no_day_without_its_figures(style: str) -> None:
+    point = told(with_series(by_local_hour({72 + 5: 3.0, 72 + 14: 19.0})))
+    point["daily"][3]["night_low"] = point["daily"][3]["day_high"] = None
+    texts = shown(point, style)
+    assert texts.count("3") == texts.count("19") == 1
+
+
+@pytest.mark.parametrize("style", ["clouds", "sky"])
+def test_a_low_and_a_high_at_the_same_hour_are_written_once(style: str) -> None:
+    """A cold front: colder at each hour from the night to the evening, so that 9:00 is both (made up)."""
+    point = told(with_series(by_local_hour({48 + h: 20.0 - h for h in range(24)})))
+    assert point["daily"][2]["night_low"]["time_utc"] == point["daily"][2]["day_high"]["time_utc"]
+    assert shown(point, style).count("11") == 1
+
+
 def test_the_figures_of_a_day_on_its_own_are_those_of_the_curve() -> None:
     """A day off the curve is written from its low and high: those of its night and its daylight, once both are whole."""
     point = told(LORIENT)
