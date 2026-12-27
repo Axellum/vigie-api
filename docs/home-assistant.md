@@ -56,9 +56,10 @@ Both install and update the folder `custom_components/vigie`; `hacs.json` at the
 
 **By hand**:
 
-1. Copy the folder `custom_components/vigie` of this repository into the `custom_components` folder of your Home
-   Assistant configuration (create `custom_components` if it does not exist). Home Assistant's configuration folder is the
-   one that holds `configuration.yaml`. The result is `custom_components/vigie/manifest.json`.
+1. Copy the folder `custom_components/vigie` of [the latest release](https://github.com/Axellum/vigie-api/releases/latest)
+   (*Source code (zip)*) into the `custom_components` folder of your Home Assistant configuration (create
+   `custom_components` if it does not exist). Home Assistant's configuration folder is the one that holds
+   `configuration.yaml`. The result is `custom_components/vigie/manifest.json`.
 2. **Restart Home Assistant** (a new custom integration is only found at start).
 
 Then: Settings, Devices & services, Add integration, "Vigie".

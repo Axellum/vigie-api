@@ -1,0 +1,1 @@
+- Home Assistant installation guide: says that the Marketplace and HACS ask for a free GitHub account (a copy by hand does not), that the Marketplace first shows a warning to tick, and that a copy by hand is taken from the latest release.
