@@ -19,6 +19,9 @@ All notable changes to this project are documented here. The format follows
   now follow what the satellite sees, then go back to the forecast over four hours. One image is read every 15 minutes for everyone. `VIGIE_CLOUD_IMAGE_SHADOW=1` only stores the difference, served to nobody.
 - **The lowest temperature of the next three days, learned on four models, in shadow, off by default** (`VIGIE_DAILY_MINIMUM_SHADOW=1`, ADR 0116): worked out
   four times a day at public stations and kept to be compared with what they measure. Nothing of it is shown or served.
+- **Natural disasters of a commune: `cell`** on `GET /v1/history/catnat`. A client that sends the node of its grid cell gets
+  `cell_communes`, the decrees of every commune a place of that cell can be in, and picks its own without sending the position (the page of
+  Saint-Malo gave those of Dinard).
 - Home Assistant card: one short line under now, "Fog measured 8 km away, at 07:36", only while the nearest usable ground station of Météo-France measures fog (metropolitan France, `measured_fog` of `GET /v1/point`). It is a measure at that station, not a forecast: the icon and the words of the weather do not change.
 - `measured_fog` in `GET /v1/point` (`compact=false`, metropolitan France): whether the nearest usable ground station of Météo-France measures fog now, with its distance, the visibility and the time of the measure. A measure at the station, not a forecast: the weather code does not follow it (ADR 0123).
 - **The temperature of the next 24 hours corrected by the stations around, in shadow, off by default** (`VIGIE_NEAR_STATIONS_SHADOW=1`, ADR 0126): worked out eight times a day at 150 public stations of France, whose
@@ -60,6 +63,13 @@ All notable changes to this project are documented here. The format follows
 - **The tide only where the beach faces the open sea**: a beach of France says whether it does (`exposure` of `GET /v1/beaches`: `open`,
   `sheltered`, or `null` when that is not sure), worked out from the shape of the coast. `GET /v1/beaches/tides` gives a tide to the `open`
   beaches only, so the maps no longer show the tide and the waves of the ocean on a marine lake, a lagoon or behind a reef.
+- **Fewer beaches of mainland France and Corsica are given the tide and the waves of the open sea**: the `open` beaches without a
+  bathing site beside them were looked at on aerial photographs too. 229 of them, behind a breakwater, in a narrow cove, at the
+  bottom of a bay or where it cannot be told, have no `exposure` any more; nor have 46 beaches near them, and 58 bathing sites
+  (ADR 0131).
+- **The tide and the waves are back at a few beaches**: 3 beaches and 4 bathing sites the shape of the coast says nothing sure of, at
+  Binic, Cap-d'Ail, Quiberon, Sainte-Marie-la-Mer and Sausset-les-Pins, are `open`: two readers, apart, both saw them face the open
+  sea on aerial photographs (ADR 0131).
 - **Call budgets**: one caller now gets at most a share of the budget of a provider asked place by place (`VIGIE_CALLER_SHARE`,
   0.2 by default; what an Open-Meteo instance of your own answers does not count). Past it, it gets what it would get with the budget
   used up: what the cache holds, the fallback source, or a value said missing. An instance without a proxy that sets
@@ -118,10 +128,17 @@ All notable changes to this project are documented here. The format follows
 - **Normals and records of a place**: `GET /v1/climate/normals` takes `elevation` and sets a temperature only against a station within
   200 m of that altitude (a day by the sea no longer beats the record of a station 1,000 m up); `GET /v1/point` gives the altitude of its
   temperatures, `forecast_elevation_m` (ADR 0027, amendment).
+- **The light of the drawn sky follows the clouds Meteosat sees** (`VIGIE_CLOUD_IMAGE=1`, ADR 0134): where the image added clouds, `sky_hourly.shortwave_wm2` kept the light of the forecast, and the sky stayed bright blue
+  behind an overcast icon. The radiation of `hourly` and of `/v1/points` is unchanged.
+- **Drought**: many places read at once no longer use up the budget of VigiEau so soon: the extra reads of the coast stop at half of
+  it and one caller gets 40 % at most. A coastal place whose ground cannot be read is not known, never "no restriction".
 - Drought of a grid cell of 0.05 degree (`cell`, the site) on the coast: when the node of the cell is in the water, `/v1/drought` and `/v1/point` read VigiEau on the
   ground of the cell and say so (`cell_part`), instead of "no restriction" for a town under restrictions (ADR 0092, amendment).
 - Drought of a grid cell of 0.01 degree (`cell`, the Android app) on the coast: when VigiEau's node is in no zone, `/v1/drought` and `/v1/point` read the nodes one
   step around it, on the ground first, and say so (`cell_part`), instead of "no restriction" for a town under restrictions (ADR 0092, amendment).
+- **Rivers and groundwater** (`GET /v1/water/levels`): when Hub'Eau gives the list of the wells near a place but not their levels, the note says that the
+  groundwater could not be read, instead of answering as for a place with no well. The same for the last 48 hours and the mean flow of
+  the month of the main river station.
 - Home Assistant card: when Home Assistant restarts or the connection to it is cut, a card of an open dashboard keeps what it showed for about 5 minutes and asks again after 5 seconds, then less and less often; one card out of two could go to « The data of Vigie do not answer for now » until the data came back.
 - Home Assistant card: the notice of EUMETSAT for the clouds seen by Meteosat is written with the other sources, under the pages whose weather used that image. The weather entity already carried it in its `attribution`.
 - Home Assistant card: the sheet of a town wrote the rain of the day from 0.1 mm and its pill on the map drew a drop from 0.2 mm
