@@ -1,0 +1,1 @@
+- Home Assistant card: the pressure says its trend ("rising", "steady", "falling") instead of "fair" or "rain", which could stand beside the opposite weather. The hours give the amount of rain and its chance on two lines. The gold of a day fades with its rain, from 2 mm to none at 10 mm. The moon is named beside its percentage where the card has the room.

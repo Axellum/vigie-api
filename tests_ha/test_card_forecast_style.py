@@ -89,7 +89,7 @@ def test_the_classic_style_draws_a_tile_for_each_hour_and_each_day_and_no_clouds
 
 def test_an_hour_says_its_time_its_temperature_its_rain_and_its_wind() -> None:
     """The first hour in the accent colour, its header the time of now (21 h 20 in France), the day's name at the first hour of a
-    day, the rain of the hour from 0.1 mm with a drop, else its chance from 10 %, nothing when dry; the gust from 40 km/h."""
+    day, the rain of the hour from 0.1 mm with a drop, under it its chance from 10 %, nothing when dry; the gust from 40 km/h."""
     point = copy.deepcopy(ANGOULEME)
     hours = point["hourly"]
     hours[1]["precipitation_mm"], hours[2]["precipitation_mm"] = 1.24, 0.0  # made up
@@ -104,6 +104,45 @@ def test_an_hour_says_its_time_its_temperature_its_rain_and_its_wind() -> None:
     assert h[3].startswith("Lun")  # midnight: the first hour of Monday 23
     english = tiles(home(point, {"forecast_style": "classic"}, lang="en"), "h")
     assert english[0].startswith("21:20") and "1.2" in english[1] and "gusts 65" in english[1] and english[3].startswith("Mon")
+
+
+@pytest.mark.parametrize("style", ["clouds", "classic"])
+def test_the_amounts_and_the_chances_of_the_hours_are_on_two_lines(style: str) -> None:
+    """"0,2 mm" beside "68 %" on one line had to be read twice (three reviews of 2026-12-27). An hour says both; a strip with one of
+    the two keeps one line and its height."""
+    def page(mm: float, chance: float | None) -> str:
+        point = copy.deepcopy(ANGOULEME)
+        point.pop("rain_hourly", None)
+        for hour in point["hourly"]:
+            hour["precipitation_mm"], hour["precipitation_probability_pct"] = 0.0, chance
+        point["hourly"][3]["precipitation_mm"] = mm
+        return home(point, {"forecast_style": style})
+
+    def height(html: str) -> int:
+        found = re.search(r'data-defil="h"><div class="cols" style="width:[\d.]+px;height:(\d+)px', html)
+        assert found
+        return int(found.group(1))
+
+    both, amounts, chances = page(0.6, 70), page(0.6, None), page(0.0, 70)
+    assert height(both) - height(amounts) in (13, 14)
+    if style == "classic":  # the clouds read the rain of the finest step too, which the recorded answer has
+        assert height(amounts) == height(chances)
+    strip = both[both.index('data-defil="h"'): both.index('data-defil="d"')]
+    assert "0,6" in strip and strip.count("70&nbsp;%") == len(tiles(page(0.6, 70), "h") if style == "classic" else re.findall("70&nbsp;%", strip)) > 10
+
+
+def test_the_gold_of_a_day_fades_with_its_rain() -> None:
+    """7 hours of sunshine with 36 mm looked like a fine day (2026-12-27): no gold from 10 mm, all of it up to 2; the hours stay said."""
+    def sunny(rain: float) -> str:
+        point = copy.deepcopy(ANGOULEME)
+        for day in point["daily"]:
+            day["sunshine_h"], day["rain_mm"] = 8, rain
+        page = home(point, {"forecast_style": "classic"})
+        assert "8 h" in tiles(page, "d")[2]
+        heads = page[page.index('data-defil="d"'):]
+        return "".join(re.findall(r"#[0-9A-Fa-f]{6}", heads[: heads.index('class="gr kl"')]))
+
+    assert sunny(0) == sunny(2) != sunny(6) != sunny(36) == sunny(10)
 
 
 def test_a_day_says_its_temperatures_its_rain_or_snow_and_its_wind() -> None:

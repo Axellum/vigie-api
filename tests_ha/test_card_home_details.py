@@ -398,7 +398,7 @@ def test_home_says_now_the_rain_of_the_hour_the_hours_and_the_days_without_credi
     out = render(ANGOULEME)
     home = text(out["home"])
     assert "Bruine faible" in home and "ressenti 8°" in home and "83 % très humide" in home
-    assert "1021 ↗ beau temps" in home and "Assez bon air" in home and "UV faible" in home
+    assert "1021 ↗ en hausse" in home and "Assez bon air" in home and "UV faible" in home
     assert "Rafales" not in home  # the gust to come left the home page with sketch A (2026-12-01); the days and Details say gusts
     assert "Pas de pluie dans l’heure" in home and "Prochaine pluie vers 22 h 20" in home  # AROME-PI from 22:15, after the dry hour
     assert "72 h · heure par heure" in home and "10 jours" in home and "Auj." in home  # "· max et min" left out under 352 px
