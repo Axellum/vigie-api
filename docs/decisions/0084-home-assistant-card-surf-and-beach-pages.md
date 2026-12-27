@@ -37,6 +37,10 @@ the sea floor for 145 spots of Nouvelle-Aquitaine, but no endpoint served it and
 5. **Never filled in.** A point of the profile without a value stays without one: the section is cut there, a breaking point is
    not drawn across a gap, and a profile that is more than half empty is not drawn at all (the page then says there is no survey for this
    beach and keeps the rest). Outside the 145 spots, nothing is drawn in its place.
+   *Changed on 2026-12-27, the drawing the owner chose for the app and the card*: a gap of 50 m at most is joined by a straight line,
+   dashed, pale and said "not surveyed" when touched, and the breaking point is looked for across it. Hiding known values, such a line
+   is within 0.8 m of the survey nine times in ten (1.5 m over 100 m). A wider gap and what is past the survey stay unknown and are
+   hatched. The heights are drawn 5 times larger than the distances for every beach, and the distances start at the edge of the water.
 6. **Dated.** The survey is of 2020-2022 and a sand bar moves in days: the pages say "levé 2020-2022" on the drawing and in a note, and
    that neither the breaking point nor the note of Vigie replaces safety advice.
 

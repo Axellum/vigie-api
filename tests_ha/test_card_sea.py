@@ -299,7 +299,7 @@ def test_what_the_sea_is_made_of_stands_in_for_the_activities_on_a_phone() -> No
     assert "Activités dans les 24 h" not in words and "D’où viennent les vagues Activités ›" in words
     assert "Houle 1,1 m de NO, toutes les 9 s" in words and "Houle longue 0,5 m de NO, toutes les 17 s" in words
     assert "Vagues du vent presque rien Trait blanc :" in words and "–" not in words  # its words say it, no dash
-    assert "Trait blanc : la plage · une vague isolée peut atteindre 2,3 m" in words
+    assert "Trait blanc : la plage · une vague peut atteindre 2,3 m" in words
     # The two swells, each turned to where it comes from as in the round of the Surf tab; the wind sea is next to nothing.
     hour = next(h for h in beach()["forecast"]["hours"] if h["time_utc"] >= NOW - NOW % 3600)
     arrows = re.findall(r'<g class="onde" transform="rotate\(([\d.]+) 60 60\)"', page)
@@ -324,6 +324,10 @@ def test_the_parts_of_the_sea_with_a_wind_sea_and_without_the_secondary_swell() 
     hour["wind_wave_height_m"], hour["wind"]["from_deg"] = 0.6, 315
     page = render(answer, extra={"seaParts": True})["page"]
     assert "Vagues du vent 0,6 m de NO, vent d’ici" in text(page)
+    # Side by side, and as thick as they are high.
+    drawn = re.findall(r'class="onde".*?stroke-width="([\d.]+)".*?<path d="M(\d+) ', page)
+    assert [x for _, x in drawn] == ["60", "45", "75"]
+    assert float(drawn[0][0]) > float(drawn[2][0]) > float(drawn[1][0])  # 1.1 m, 0.6 m of wind sea, 0.5 m
     assert page.count('class="onde"') == 3 and page.count('stroke-dasharray="4 4"/>') == 1  # the wind sea dashed
     for h in answer["forecast"]["hours"]:
         h.pop("secondary_swell", None)

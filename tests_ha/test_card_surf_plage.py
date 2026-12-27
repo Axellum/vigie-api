@@ -128,7 +128,7 @@ def test_the_surf_page_gives_the_round_the_section_the_profile_and_what_comes() 
     assert "Marée +1,6 m montante · pleine mer 18 h 25" in words and "Fond Sable levé 2020-2022" in words
     # The section, with the breaking point worked out from the swell and the tide, and what the profile says.
     # The distances are from the edge of the water (70 m from the spot at this tide), the depths under the water of now.
-    assert "La plage en coupe estimation" in words and "bord de l’eau les vagues cassent" in words
+    assert "La plage en coupe estimation" in words and "les vagues cassent bord de l’eau" in words
     assert "Les vagues cassent à environ 15 m du bord , dans 1,5 m d’eau. Hauteurs grossies 5 fois. Voir le détail ›" in words
     assert "Profils du fond" not in words and "spot" not in words
     assert "Pente du haut de plage 2,2 %" in words
@@ -229,9 +229,50 @@ def test_a_wide_gap_of_the_survey_is_hatched_and_never_said_too_shallow() -> Non
     for hour in high["forecast"]["hours"]:
         hour["swell"]["height_m"] = 9
     assert "Les vagues cassent plus au large que le fond mesuré." in text(render(high)["surf"])
-    # The survey starts under the water: the edge of the water is not known, so no distance from it.
-    out = render(beach(seabed=holed(-100, 95)), floor_tests=[[1.6, 1.1]])
-    assert out["breaks"] == ["unknown"] and "bord de l’eau" not in text(out["surf"]) and "NaN" not in out["surf"]
+
+
+def shifted(metres: float) -> dict[str, Any]:
+    """The survey with its heights raised by ``metres``: nothing missing, the water on it or not."""
+    survey = copy.deepcopy(SEABED)
+    survey["profiles"] = [[None if v is None else round(v + metres * 10) for v in row] for row in survey["profiles"]]
+    return survey
+
+
+def test_a_survey_without_the_edge_of_the_water_is_not_said_unsurveyed() -> None:
+    """Socoa and Grand Crohot start under the water, a beach at low tide may end above it: the sea floor is surveyed there, without
+    a hatch, and "not surveyed" was false (review of 2026-12-27)."""
+    out = render(beach(seabed=shifted(-10)), floor_tests=[[1.6, 1.1], [1.6, 5]])
+    assert out["breaks"][0] == "nearer" and isinstance(out["breaks"][1], int)
+    words = text(out["surf"])
+    assert "Les vagues cassent plus près du bord que le fond mesuré." in words and "url(#h" not in out["surf"]
+    assert "bord de l’eau" not in words and "NaN" not in out["surf"] + out["plage"]
+    high = beach(seabed=shifted(-10))
+    for hour in high["forecast"]["hours"]:
+        hour["swell"]["height_m"] = 5
+    assert "Les vagues cassent dans 6,4 m d’eau. Le bord de l’eau n’est pas sur ce profil." in text(render(high)["surf"])
+    out = render(beach(seabed=shifted(10)), floor_tests=[[1.6, 1.1]])
+    assert out["breaks"] == ["dry"] and "À cette marée, l’eau est plus loin que le fond mesuré." in text(out["surf"])
+
+
+def test_what_the_section_names_is_inside_it_when_the_water_is_far_out() -> None:
+    """At low tide the edge of the water of Moliets was past the 260 m of the Beach tab, its name against the side with no mark; the
+    waves of Montalivet broke past the 400 m of the Surf tab (review of 2026-12-27)."""
+    flat = copy.deepcopy(SEABED)
+    # From the dune a slope of 1.4 %: the water at +1.6 m is 300 m from the spot, a wave of 2.4 m breaks past 400 m.
+    flat["profiles"] = [[round((8 - 0.0145 * (i * 5) - 0.6) * 10) for i in range(121)] for _ in range(5)]
+    data = beach(seabed=flat)
+    for hour in data["forecast"]["hours"]:
+        hour["swell"]["height_m"] = 1.6
+    out = render(data)
+    for tab in ("surf", "plage"):
+        svg = re.search(r'<svg class="cut" viewBox="0 0 ([\d.]+) .*?</svg>', out[tab])
+        assert svg, tab
+        width = float(svg.group(1))
+        edge = re.search(r'<circle cx="([\d.]+)" cy="[\d.]+" r="4.5"', svg.group(0))
+        assert edge and 0 < float(edge.group(1)) < width, tab
+        if tab == "surf":
+            waves = re.search(r'<path d="M([\d.]+) 21V[\d.]+" stroke="[^"]+" stroke-width="2" stroke-dasharray="4 3"', svg.group(0))
+            assert waves and float(edge.group(1)) < float(waves.group(1)) < width
 
 
 @pytest.mark.parametrize("width", [300, 480, 1144])

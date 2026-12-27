@@ -757,7 +757,8 @@ source et sa page officielle :
 Les couleurs suivent les niveaux propres à chaque source ; aucune n'est un niveau de vigilance officiel.
 
 Les anciennes pages `surf` et `plage` sont regroupées sous `sea`. Une carte qui démarrait sur `surf` ouvre encore Surf.
-Les coupes Litto3D (2020-2022) laissent les données manquantes en blanc. Le calcul du déferlement et de la largeur de sable
+Les coupes Litto3D (2020-2022) ont des hauteurs grossies 5 fois, la même échelle pour toutes les plages. Un trou de 50 m au plus est
+relié en pointillé et dit « non mesuré » au toucher ; le reste du fond non mesuré est hachuré. Le calcul du déferlement et de la largeur de sable
 suppose que le niveau moyen du modèle coïncide avec l’altitude zéro IGN69. Les bancs de sable évoluent. Ces estimations
 ne conviennent ni à la navigation ni à une décision de sécurité.
 
