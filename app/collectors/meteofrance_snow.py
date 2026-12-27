@@ -28,7 +28,7 @@ from typing import Any, Optional
 import httpx
 
 from app import clock
-from app.collectors.base import BaseCollector, CacheEntry, Collected, parse_iso_utc, optional_float
+from app.collectors.base import BaseCollector, CacheEntry, Collected, optional_float, parse_iso_utc
 
 MODEL_PROVIDER_ID = "meteofrance_snow_model"
 NIVO_PROVIDER_ID = "meteofrance_nivo"
