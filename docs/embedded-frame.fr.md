@@ -339,7 +339,7 @@ CRIT|surf|wind|18.7|km/h|offshore|good|2|2
 CRIT|surf|tide|-2.0|m||||2
 ACT|kite|1|possible|wind.a_bit_light|1793199600|1793206800|PXXXXPPXPXXXXXXXXXXXXXXX|111111110000000000000111|1793199600||
 CRIT|kite|wind|11.9|kn|a_bit_light|possible||
-CRIT|kite|gust_gap|0.0|kn|steady|good||
+CRIT|kite|gust_gap|0.8|kn|steady|good||
 CRIT|kite|wind_direction|350.0|deg|cross_shore|good||
 ACT|boat|1|possible|sea_height.moderate|1793257200|1793268000|XXXXXXXXXXXXXXXXPPPPPPPP|111111110000000000000111|1793257200||
 CRIT|boat|wind_force|2.0|Beaufort|up_to_moderate|good||

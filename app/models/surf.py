@@ -103,7 +103,9 @@ class Swell(BaseModel):
 
 class SurfWind(BaseModel):
     speed_kmh: Optional[float] = None
-    gust_kmh: Optional[float] = None
+    gust_kmh: Optional[float] = Field(
+        default=None, description="Strongest gust of the hour that starts at the `time_utc` of the hour, as in the hours of `/v1/point`"
+    )
     from_deg: Optional[int] = None
     relative: Optional[Literal["offshore", "cross-shore", "onshore"]] = Field(
         default=None, description="Ours: from the land side within 45 degrees, from the sea side within 45 degrees, or across"
