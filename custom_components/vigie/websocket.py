@@ -770,7 +770,6 @@ async def ws_card_data(hass: HomeAssistant, connection: websocket_api.ActiveConn
         connection.send_error(msg["id"], "weather_off", "The option Weather and card of this entry is unticked")
         return
     language = hass.config.language
-    warnings = runtime.coordinator.data
     data = weather.data
 
     spot_id = msg.get("spot")
@@ -785,6 +784,9 @@ async def ws_card_data(hass: HomeAssistant, connection: websocket_api.ActiveConn
         if spot is not None:
             activities = await weather.async_activities(spot["id"])
 
+    # Taken with the time it was read, once nothing is waited for any more: an answer read meanwhile does not lend its age to the
+    # one before.
+    warnings = _warnings(runtime.coordinator.data, runtime.coordinator.read_utc, language)
     connection.send_result(
         msg["id"],
         {
@@ -802,7 +804,7 @@ async def ws_card_data(hass: HomeAssistant, connection: websocket_api.ActiveConn
             "climate_recent": data.climate_recent if data is not None else None,
             "sargassum_gases": data.sargassum_gases if data is not None else None,
             "eclipse": data.eclipse if data is not None else None,
-            "warnings": _warnings(warnings, runtime.coordinator.read_utc, language),
+            "warnings": warnings,
             "earthquakes": _quakes(entry),
             "spot": spot,
             "activities": activities,
