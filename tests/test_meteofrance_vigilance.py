@@ -314,7 +314,7 @@ async def test_an_orange_of_tomorrow_is_pushed_once_and_at_once(upstream: Upstre
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         service = make_service(upstream, national=True)
         service.meteofrance = MeteoFranceVigilanceCollector(SAMPLE_KEY, http_client=client)
-        rouen = FollowedPoint(key="rouen", lat=49.4431, lon=1.0993, label={}, audience="followers")
+        rouen = FollowedPoint(key="rouen", lat=49.44, lon=1.1, label={}, audience="followers")
         assert await service.poll_changes([rouen]) == []
         maps.append(recorded)
         sim_clock.advance(181)

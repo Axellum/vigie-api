@@ -1644,18 +1644,19 @@ function sortedWarnings(c) {
   return list.filter((v) => LEVEL_RANK[v.level]).sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level] || String(a.onset || '').localeCompare(String(b.onset || '')));
 }
 const isoTs = (s) => { const v = Date.parse(s); return Number.isFinite(v) ? Math.floor(v / 1000) : null; };
-// One group per phenomenon: the highest level, the earliest start and the latest end.
+// One group per phenomenon: its highest level, with the earliest start and the latest end of that level alone (an orange of tomorrow
+// does not start with the yellow of today). The strongest come first (`sortedWarnings`).
 function warningGroups(c) {
   const groups = new Map();
   for (const v of sortedWarnings(c)) {
     const key = v.phenomenon || 'other';
     const g = groups.get(key) || { phenomenon: key, level: v.level, onset: null, expires: null, open: false, items: [] };
     g.items.push(v);
-    if (LEVEL_RANK[v.level] > LEVEL_RANK[g.level]) g.level = v.level;
+    groups.set(key, g);
+    if (v.level !== g.level) continue;
     const on = isoTs(v.onset), ex = isoTs(v.expires);
     if (on !== null && (g.onset === null || on < g.onset)) g.onset = on;
     if (ex === null) g.open = true; else if (g.expires === null || ex > g.expires) g.expires = ex;
-    groups.set(key, g);
   }
   return [...groups.values()].sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level]);
 }
@@ -1779,7 +1780,7 @@ function warningPill(c, fs, g, inline) {
   }
   const top = groups[0], col = c.P[LEVEL_COLOUR[top.level]];
   const more = groups.length > 1 ? ` <span class="plus" style="background:${alpha(col, 0.25)};color:${col}">+${groups.length - 1}</span>` : '';
-  const when = top.onset !== null && top.onset > c.now ? c.t('from', { t: c.hm(top.onset) }) : top.expires !== null && !top.open ? c.t('until', { t: c.hm(top.expires) }) : '';
+  const when = top.onset !== null && top.onset > c.now ? c.t('from', { t: dayWord(c, top.onset, true) }) : top.expires !== null && !top.open ? c.t('until', { t: c.hm(top.expires) }) : '';
   const det = when ? (inline ? ` <span class="det" style="font-size:${fs - 1}px">· ${when}</span>` : `<small>${when}</small>`) : '';
   return `<button class="puce"${go} style="font-size:${fs}px;background:${alpha(col, 0.2)};border-color:${alpha(col, 0.65)}">${glyph(PHENOMENON_GLYPH[top.phenomenon] || 'danger', g, col, 2.2)}<span class="tx">${esc(PHENOMENON[c.lang][top.phenomenon] || top.phenomenon)} · ${inSentence(c.lang, c.t(`level_${top.level}`))}${more}${det}</span></button>`;
 }
