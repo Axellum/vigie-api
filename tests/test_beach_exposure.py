@@ -112,6 +112,15 @@ def test_a_beach_seen_calm_on_the_photographs_has_no_answer(monkeypatch: pytest.
     assert [b.get("exposure") for b in found] == [None, "open"]
 
 
+def test_a_beach_two_readers_saw_open_is_open_when_the_rule_says_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    source, ref = min(build.OPEN_ON_THE_PHOTOGRAPH).split(":")
+    for rule, expected in ((None, ["open", None]), ("sheltered", ["sheltered", "sheltered"])):
+        monkeypatch.setattr(build, "exposures", lambda places, coast, reefs, rule=rule: [rule] * len(places))
+        found = [{"at": (45.0, 0.1), "water": "sea", "source": source, "ref": r} for r in (ref, "another")]
+        build.set_exposures(found, [], [])
+        assert [b.get("exposure") for b in found] == expected
+
+
 def _of(name: str, box: tuple[float, float, float, float]) -> set[Optional[str]]:
     south, west, north, east = box
     found = [e.beach for e in beaches.beach_entries() if e.beach.name == name]
@@ -147,6 +156,8 @@ def test_the_beaches_seen_calm_on_the_photographs_are_in_the_catalogue_without_a
         f"{e.beach.source}:{e.beach.ref}": e.beach for e in beaches.beach_entries() if e.beach.country == beaches.FRANCE
     }
     assert {seen[key].exposure for key in build.CALM_ON_THE_PHOTOGRAPH} == {None}
+    assert {seen[key].exposure for key in build.OPEN_ON_THE_PHOTOGRAPH} == {"open"}
+    assert not build.CALM_ON_THE_PHOTOGRAPH & build.OPEN_ON_THE_PHOTOGRAPH
 
 
 def test_only_a_beach_of_france_by_the_sea_has_an_exposure_and_most_do() -> None:
