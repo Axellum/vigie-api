@@ -2,12 +2,14 @@ blueprint:
   name: "Vigie: awning before the gusts · store avant les rafales"
   description: >-
     Acts when the strongest gust forecast for the next 6 hours reaches your limit. It is a forecast for the area, not a measure: a gust
-    can come without being forecast. Keep the wind sensor of the awning if it has one, and never count on this alone.
+    can come without being forecast. Keep the wind sensor of the awning if it has one, and never count on this alone. While the gust stays over the limit, it looks
+    again every 10 minutes, so an awning put out later is seen too.
 
 
     Agit quand la plus forte rafale prévue dans les 6 prochaines heures atteint votre limite. C'est une prévision pour le secteur, pas
     une mesure : une rafale peut arriver sans être prévue. Gardez le capteur de vent du store s'il en a un, et ne comptez jamais sur
-    cette seule automatisation.
+    cette seule automatisation. Tant que la rafale dépasse la limite, elle regarde de nouveau toutes les 10 minutes : un store sorti
+    plus tard est vu aussi.
   domain: automation
   author: Vigie
   homeassistant:
@@ -35,10 +37,19 @@ blueprint:
           step: 5
     only_if:
       name: "Only if · Seulement si"
-      description: "For example the awning is out. · Par exemple le store est déployé."
+      description: "Best filled in: the awning is out. · À remplir de préférence : le store est déployé."
       default: []
       selector:
         condition: {}
+    wait:
+      name: "Wait before acting again · Attendre avant de recommencer"
+      default: 60
+      selector:
+        number:
+          min: 10
+          max: 720
+          step: 10
+          unit_of_measurement: min
     actions:
       name: "What to do · Que faire"
       description: >-
@@ -49,6 +60,8 @@ blueprint:
 
 variables:
   gust: !input gust
+  limit: !input limit
+  wait: !input wait
   gust_speed: "{{ states(gust) | float(0) | round(0) }}"
 
 trigger_variables:
@@ -58,8 +71,17 @@ trigger_variables:
 triggers:
   - trigger: template
     value_template: "{{ states(gust) | float(-1) >= limit }}"
+  - trigger: time_pattern
+    minutes: "/10"
 
-conditions: !input only_if
+conditions:
+  - condition: template
+    value_template: >-
+      {% set last = this.attributes.last_triggered if this is defined and this else none %}
+      {{ states(gust) | float(-1) >= limit
+         and (last is none or (now() - as_datetime(last)).total_seconds() >= wait * 60) }}
+  - condition: and
+    conditions: !input only_if
 
 actions: !input actions
 

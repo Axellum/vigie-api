@@ -560,7 +560,7 @@ notification, a cover, a valve). They ship with the integration's files but are 
 | **Orange or red warning** | Acts when an official warning appears at the place or goes up, at the levels you choose. | [![Import: Orange or red warning](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FAxellum%2Fvigie-api%2Fblob%2Fmain%2Fcustom_components%2Fvigie%2Fblueprints%2Fautomation%2Forange_or_red_warning.yaml) |
 | **Watering unless it rains** | At the time you choose, waters only if too little rain is forecast for the next hours. It does not know the rain that has fallen. | [![Import: Watering unless it rains](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FAxellum%2Fvigie-api%2Fblob%2Fmain%2Fcustom_components%2Fvigie%2Fblueprints%2Fautomation%2Fwatering_unless_rain.yaml) |
 
-None of them is a safety device: a forecast can be wrong, the instance can be down, and then nothing happens.
+None of them is a safety device: a forecast can be wrong, and when the instance is down nothing is said (the garden is watered).
 
 ## The dashboard card
 

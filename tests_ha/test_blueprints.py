@@ -122,6 +122,42 @@ async def test_the_awning_goes_in_when_the_gust_reaches_the_limit(hass: HomeAssi
     await show(hass, "sensor.gust", "50.0")
     await show(hass, "sensor.gust", "64.0")
     assert [call.data["text"] for call in calls] == [50]  # said when it goes over, not at each read
+    await show(hass, "sensor.gust", "unavailable")
+    await show(hass, "sensor.gust", "64.0")
+    assert len(calls) == 1  # nor after a cut
+
+
+async def test_an_awning_put_out_under_a_gust_already_forecast_is_seen(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    await show(hass, "cover.awning", "closed")
+    await show(hass, "sensor.gust", "20")
+    out = [{"condition": "state", "entity_id": "cover.awning", "state": "open"}]
+    calls = await set_up(hass, "awning_before_gusts", gust="sensor.gust", limit=50, only_if=out, actions=note("in"))
+    await show(hass, "sensor.gust", "80")
+    await later(hass, freezer, minutes=10)
+    assert calls == []
+    await show(hass, "cover.awning", "open")
+    await later(hass, freezer, minutes=10)
+    assert len(calls) == 1
+    await later(hass, freezer, minutes=10)
+    assert len(calls) == 1  # an hour between two
+    await later(hass, freezer, minutes=60)
+    assert len(calls) == 2
+    await show(hass, "sensor.gust", "20")
+    await later(hass, freezer, minutes=70)
+    assert len(calls) == 2
+
+
+async def test_laundry_put_out_when_the_rain_is_near_is_seen_and_not_once_it_rains(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    await show(hass, "input_boolean.laundry", "off")
+    await show(hass, "sensor.rain", "unknown")
+    outside = [{"condition": "state", "entity_id": "input_boolean.laundry", "state": "on"}]
+    calls = await set_up(hass, "laundry_before_rain", next_rain="sensor.rain", only_if=outside, actions=note("rain"))
+    await show(hass, "sensor.rain", (NOW + timedelta(minutes=25)).isoformat())
+    await show(hass, "input_boolean.laundry", "on")
+    await later(hass, freezer, minutes=5)
+    assert len(calls) == 1
+    await later(hass, freezer, hours=3)  # it has been raining for a while
+    assert len(calls) == 1
 
 
 async def test_the_warning_is_said_when_it_comes_or_goes_up_and_not_again_after_a_cut(
@@ -157,8 +193,9 @@ async def test_the_warning_is_said_when_it_comes_or_goes_up_and_not_again_after_
     [
         ([0.5] * 48, "skipped 12.0"),
         ([0.1] * 48, "watered"),
-        ([1.0] * 10, "watered"),  # the forecast stops before: not known
-        ([1.0, None] * 24, "watered"),
+        ([1.0] * 10, "skipped 10.0"),  # the forecast stops before, but enough rain is already sure
+        ([0.4] * 10, "watered"),
+        ([0.3, None] * 24, "watered"),  # a hole adds no rain
         (None, "watered"),  # the read fails
     ],
 )
@@ -180,3 +217,16 @@ async def test_the_watering_is_skipped_only_for_a_rain_that_is_known(
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert [call.data["text"] for call in calls] == [done]
+
+
+async def test_the_watering_counts_in_millimetres_when_the_weather_is_in_inches(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    async def forecasts(call: ServiceCall) -> dict[str, Any]:
+        return {"weather.place": {"forecast": [{"precipitation": 0.04}] * 24}}
+
+    hass.states.async_set("weather.place", "rainy", {"precipitation_unit": "in"})
+    calls = await set_up(hass, "watering_unless_rain", weather="weather.place", at="14:00:00", water=note("watered"), skipped=note("skipped {{ rain }}"))
+    hass.services.async_register("weather", "get_forecasts", forecasts, supports_response=SupportsResponse.ONLY)
+    freezer.move_to(dt_util.now().replace(hour=14, minute=0, second=0) + timedelta(days=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert [call.data["text"] for call in calls] == ["skipped 24.4"]

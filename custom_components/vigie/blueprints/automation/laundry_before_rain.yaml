@@ -50,6 +50,7 @@ blueprint:
 
 variables:
   next_rain: !input next_rain
+  minutes: !input minutes
 
 trigger_variables:
   next_rain: !input next_rain
@@ -60,8 +61,16 @@ triggers:
     value_template: >-
       {% set at = as_datetime(states(next_rain), none) %}
       {{ at is not none and (at - now()).total_seconds() <= minutes * 60 }}
+  # Laundry put out when the rain is already near: seen too, as long as the rain has not started.
+  - trigger: time_pattern
+    minutes: "/5"
+    id: again
 
 conditions:
+  - condition: template
+    value_template: >-
+      {% set at = as_datetime(states(next_rain), none) %}
+      {{ trigger.id != 'again' or (at is not none and 0 < (at - now()).total_seconds() <= minutes * 60) }}
   - condition: template
     value_template: >-
       {% set last = this.attributes.last_triggered if this is defined and this else none %}

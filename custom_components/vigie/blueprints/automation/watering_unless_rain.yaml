@@ -1,12 +1,12 @@
 blueprint:
   name: "Vigie: watering unless it rains · arrosage sauf pluie"
   description: >-
-    At the time you choose, adds up the rain forecast for the next hours and waters only if there is too little. When the forecast is not
-    known, it waters. It does not know the rain that has already fallen.
+    At the time you choose, adds up the rain forecast for the next hours and waters only if there is too little. Hours the
+    forecast does not give count for no rain: without a forecast, it waters. It does not know the rain that has already fallen.
 
 
-    À l'heure choisie, additionne la pluie prévue dans les prochaines heures et n'arrose que s'il y en a trop peu. Si la prévision n'est
-    pas connue, il arrose. Il ne connaît pas la pluie déjà tombée.
+    À l'heure choisie, additionne la pluie prévue dans les prochaines heures et n'arrose que s'il y en a trop peu. Les heures
+    que la prévision ne donne pas comptent pour zéro : sans prévision, il arrose. Il ne connaît pas la pluie déjà tombée.
   domain: automation
   author: Vigie
   homeassistant:
@@ -36,13 +36,14 @@ blueprint:
           unit_of_measurement: h
     enough:
       name: "Enough rain · Pluie suffisante"
-      description: "In the unit of your weather, millimetres for most. · Dans l'unité de votre météo, en général le millimètre."
+      description: "In millimetres, whatever the unit of your weather. · En millimètres, quelle que soit l'unité de votre météo."
       default: 5
       selector:
         number:
           min: 0.5
           max: 50
           step: 0.5
+          unit_of_measurement: mm
     only_if:
       name: "Only if · Seulement si"
       description: "For example the season, or the days. · Par exemple la saison, ou les jours."
@@ -56,7 +57,7 @@ blueprint:
     skipped:
       name: "When it is skipped · Quand il est sauté"
       description: >-
-        Optional. The variable rain holds the rain forecast. · Facultatif. La variable rain donne la pluie prévue.
+        Optional. The variable rain holds the rain forecast, in mm. · Facultatif. La variable rain donne la pluie prévue, en mm.
       default: []
       selector:
         action: {}
@@ -81,18 +82,17 @@ actions:
     response_variable: answer
     continue_on_error: true
   - variables:
-      # none unless every hour to look at is there with its rain: a hole is not a dry hour
+      # The rain that is known: hours missing from the forecast add none, so the garden is watered unless enough rain is sure.
       rain: >-
         {% set all = ((answer | default({}, true)).get(weather) or {}).get('forecast') or [] %}
-        {% set ns = namespace(sum=0, known=0) %}
+        {% set ns = namespace(sum=0) %}
         {% for h in all[:hours | int] if h.precipitation is number %}
           {% set ns.sum = ns.sum + h.precipitation %}
-          {% set ns.known = ns.known + 1 %}
         {% endfor %}
-        {{ ns.sum | round(1) if ns.known == hours | int else none }}
+        {{ (ns.sum * (25.4 if state_attr(weather, 'precipitation_unit') == 'in' else 1)) | round(1) }}
   - if:
       - condition: template
-        value_template: "{{ rain is number and rain >= enough }}"
+        value_template: "{{ rain >= enough }}"
     then: !input skipped
     else: !input water
 

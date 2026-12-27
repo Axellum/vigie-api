@@ -571,7 +571,7 @@ qu'elles font (une notification, un volet, une vanne). Elles sont livrées avec 
 | **Vigilance orange ou rouge** | Agit quand une vigilance officielle apparaît sur le lieu ou s'aggrave, aux niveaux choisis. | [![Importer : Vigilance orange ou rouge](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FAxellum%2Fvigie-api%2Fblob%2Fmain%2Fcustom_components%2Fvigie%2Fblueprints%2Fautomation%2Forange_or_red_warning.yaml) |
 | **Arrosage sauf pluie** | À l'heure choisie, n'arrose que si trop peu de pluie est prévue dans les prochaines heures. Il ne connaît pas la pluie déjà tombée. | [![Importer : Arrosage sauf pluie](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FAxellum%2Fvigie-api%2Fblob%2Fmain%2Fcustom_components%2Fvigie%2Fblueprints%2Fautomation%2Fwatering_unless_rain.yaml) |
 
-Aucune n'est un dispositif de sécurité : une prévision peut se tromper, l'instance peut être en panne, et rien ne se passe alors.
+Aucune n'est un dispositif de sécurité : une prévision peut se tromper, et quand l'instance est en panne rien n'est dit (le jardin, lui, est arrosé).
 
 ## La carte du tableau de bord
 
