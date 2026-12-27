@@ -150,28 +150,20 @@ def test_a_page_short_of_room_gives_back_the_line_of_the_chances_and_keeps_those
     assert 10 < tight < roomy == short  # the gaps and the curves first
 
 
-def test_the_gold_of_a_day_fades_with_its_rain() -> None:
-    """7 hours of sunshine with 36 mm looked like a fine day (2026-12-27): no gold from 10 mm, all of it up to 2; the hours stay said."""
-    def sunny(rain: float) -> str:
+def test_the_gold_of_a_day_is_its_sunshine_alone_never_its_rain() -> None:
+    """The owner's choice (2026-12-27): 8 hours of sunshine give the same gold with 36 mm as with none, in the three styles."""
+    def heads(rain: float, style: str) -> list[str]:
         point = copy.deepcopy(ANGOULEME)
         for day in point["daily"]:
             day["sunshine_h"], day["rain_mm"] = 8, rain
-        page = home(point, {"forecast_style": "classic"})
-        assert "8 h" in tiles(page, "d")[2]
-        heads = page[page.index('data-defil="d"'):]
-        return "".join(re.findall(r"#[0-9A-Fa-f]{6}", heads[: heads.index('class="gr kl"')]))
+        page = home(point, {"forecast_style": style})
+        strip = page[page.index('data-defil="d"'):]
+        if style == "sky":
+            return re.findall(r'<rect x="[\d.]+" y="0" width="[\d.]+" height="\d+" rx="8" fill="(#[0-9a-fA-F]{6})"/>', strip)
+        return re.findall(r"#[0-9A-Fa-f]{6}", strip[: strip.index('class="gr kl"')])
 
-    assert sunny(0) == sunny(2) != sunny(6) != sunny(36) == sunny(10)
-
-    def sky(rain: float) -> list[str]:
-        """The glass of the headers of the days in the drawn sky."""
-        point = copy.deepcopy(ANGOULEME)
-        for day in point["daily"]:
-            day["sunshine_h"], day["rain_mm"] = 8, rain
-        page = home(point, {"forecast_style": "sky"})
-        return re.findall(r'<rect x="[\d.]+" y="0" width="[\d.]+" height="\d+" rx="8" fill="(#[0-9a-fA-F]{6})"/>', page[page.index('data-defil="d"'):])
-
-    assert len(sky(0)) > 5 and sky(0) == sky(2) != sky(10) == sky(36) and len(set(sky(36))) == 1
+    for style in ("clouds", "classic", "sky"):
+        assert len(heads(0, style)) > 5 and heads(0, style) == heads(36, style), style
 
 
 def test_a_day_says_its_temperatures_its_rain_or_snow_and_its_wind() -> None:

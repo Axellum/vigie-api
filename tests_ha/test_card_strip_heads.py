@@ -84,10 +84,7 @@ def test_the_top_of_a_tile_of_the_days_of_the_clouds_style_is_the_gold_its_colum
     stops at 38 and 100 %): on a sunny day of the dark theme 0.54 at the top, not the 0.62 of the top of the column, which the line of
     sunshine of the dark theme could not read on, even white (2026-12-20). The paint of the column at its top is found again from
     its slope between the foot of the line and 38 %."""
-    point = sunny()
-    for day in point["daily"]:
-        day["rain_mm"] = 0  # the gold fades with the rain
-    part = strip(home(point, {"forecast_style": "clouds"}, dark=dark), "d")
+    part = strip(home(sunny(), {"forecast_style": "clouds"}, dark=dark), "d")
     body = re.search(r'<div class="pv-b" style="top:([\d.]+)px', part)
     assert body, part[:200]
     shift = float(body.group(1))

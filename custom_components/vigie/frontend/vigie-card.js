@@ -2760,7 +2760,7 @@ function dayFacts(c, list) {
     // `gust_max` of the answer, worked out by the API from its 14 days of hours): the same rule, no gust that is not above the wind.
     const gusts = vals(hrs, 'wind_gust_kmh'), gust = whole ? (gusts.length ? Math.max(...gusts) : null) : (num(d.gust_max) ? d.gust_max : null);
     const light = num(d.sunshine_h) ? daylightHours(c, d.date) : null, share = light > 0 ? clamp(d.sunshine_h / light, 0, 1) : null;
-    return { sun: goldOf(d, share ?? sunOfHours(hrs.filter((h) => h.is_day === true)) ?? sunOfCode(d.code)), gust: num(gust) && !(num(d.wind_max) && gust <= d.wind_max) ? gust : null, deg: whole ? windFrom(hrs) : (num(d.wind_deg) ? d.wind_deg : null) };
+    return { sun: share ?? sunOfHours(hrs.filter((h) => h.is_day === true)) ?? sunOfCode(d.code), gust: num(gust) && !(num(d.wind_max) && gust <= d.wind_max) ? gust : null, deg: whole ? windFrom(hrs) : (num(d.wind_deg) ? d.wind_deg : null) };
   });
 }
 // Where the line of sunshine of a day of the clouds style is written down the body of its column, the icons at full size: under
@@ -2848,7 +2848,7 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   });
   let s = opensDay(c, 'd', c.t(level ? 'days_title_short' : 'days_title', { n }), rainScale(c, level >= 2)) + `<div class="defil"${stripCols(c, list.map((d) => d.date), cw)} data-defil="d"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
     list.map((d, i) => stripTile(cw * i, cw, hh, Hb, glowCss(paints[i]), 10)).join('') + stripRing(c, cw, H, 11);
-  s += stripHeads(c, n, cw, hh, list.map((d) => goldOf(d, dayShare(c, d))), list.map((d, i) => `${i === 0 ? c.t('today_short') : tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}${stormOfDay(c, d.date) ? boltInline(13, stormColour(P, stormOfDay(c, d.date))) : ''}`),
+  s += stripHeads(c, n, cw, hh, list.map((d) => dayShare(c, d)), list.map((d, i) => `${i === 0 ? c.t('today_short') : tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}${stormOfDay(c, d.date) ? boltInline(13, stormColour(P, stormOfDay(c, d.date))) : ''}`),
     list.map((d, i) => (i === 0 && !c.dark ? P.accent : stripHeadInk(c))));
   // The line of sunshine of a day, in the colour of its step (the text's under the first, the faintest for none) made to read on
   // the paint of its column there (`SUN_LINE`) and on the top of a night where it reaches it. "0 h" in the faintest read at 3.3:1
@@ -2940,9 +2940,6 @@ function hourSuns(c, list) {
   return list.map((x) => (M ? hourSun(M, x.ts) : x.day ? x.sun : 0));
 }
 const dayShare = (c, d) => { const light = num(d.sunshine_h) ? daylightHours(c, d.date) : null; return light > 0 ? clamp(d.sunshine_h / light, 0, 1) : null; };
-// The gold of a day fades with its rain, from 2 mm to none at 10: 7 hours of sunshine with 36 mm looked like a fine day (2026-12-27).
-// Its hours of sunshine stay written.
-const goldOf = (d, share) => (num(share) && num(d.rain_mm) ? share * (1 - clamp((d.rain_mm - 2) / 8, 0, 1)) : share);
 // The labels of the headers of the hours: the time of now, the name of a new day, else the hour.
 const hourHeads = (c, list) => list.map((x, i) => (i === 0 ? c.hm(Math.max(c.now, x.ts)) : i > 0 && c.dayKey(x.ts) !== c.dayKey(list[i - 1].ts) ? c.dayName(c.dayKey(x.ts)) : c.hourOnly(x.ts)));
 // White on the glass and the gold of the dark theme (`SKY.sunGlass` dark enough for it: 4.85:1 at the most gold), the time of now
@@ -3063,7 +3060,7 @@ function daysClassic(c, w, nMax, cut = 0, rest = 0) {
   const base = (hasG ? 214 : 200) + (hasUv ? 16 : 0) - (WZ ? 18 : 0), H0 = Math.max(base - 52, base - over), H = H0 + RZ + WZ;
   let s = opensDay(c, 'd', c.t(w < 352 ? 'days_title_short' : 'days_title', { n })) + `<div class="defil"${stripCols(c, list.map((d) => d.date), cw)} data-defil="d"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
     list.map((d, i) => stripTile(cw * i, cw, hh, H - hh, tileBg(P, true), 12)).join('') + stripRing(c, cw, H, 13);
-  s += stripHeads(c, n, cw, hh, list.map((d) => goldOf(d, dayShare(c, d))), list.map((d, i) => {
+  s += stripHeads(c, n, cw, hh, list.map((d) => dayShare(c, d)), list.map((d, i) => {
     const lv = stormOfDay(c, d.date);
     return `${i === 0 ? c.t('today_short') : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}${lv ? boltInline(13, stormColour(P, lv)) : ''}`;
   }), list.map((d, i) => (i === 0 && !c.dark ? P.accent : stripHeadInk(c))));
@@ -3972,7 +3969,7 @@ function daysSky(c, w, nMax, cut = 0, rest = 0) {
   });
   let svg = skyPaint(c, M, { id, t0: start, pps, wa, top: hh, hs, g, clip, rain: steps, sun: { base, h: band, refs: true }, bottom: H, under: skyRainUnder(c, c.skyRain === 'columns' ? byThree(shown, start) : shown, xOf, base, band - 6, `${id}u`, 2), fall: falls.s ? `<g mask="url(#${id}fm)">${falls.s}</g>` : '' });
   if (rib) svg += list.map((d, i) => `<rect x="${r1(cw * i + 2)}" y="${r1(base + 6)}" width="${r1(cw - 4)}" height="7" fill="#1B2537"/>`).join('') + `<g clip-path="url(#${id}k)">${rainRibbon(shown, xOf, base + 6, 7)}</g>`;
-  const share = list.map((d) => { const light = num(d.sunshine_h) ? daylightHours(c, d.date) : null; return goldOf(d, light > 0 ? clamp(d.sunshine_h / light, 0, 1) : null); });
+  const share = list.map((d) => { const light = num(d.sunshine_h) ? daylightHours(c, d.date) : null; return light > 0 ? clamp(d.sunshine_h / light, 0, 1) : null; });
   svg += list.map((d, i) => `<rect x="${r1(cw * i + 2)}" y="0" width="${r1(cw - 4)}" height="${hh - 4}" rx="8" fill="${headGlass(share[i])}"/>`).join('');
   const wind = skyWind(c, list.map((d, i) => ({ v: d.wind_max, g: info[i].gust, deg: info[i].deg, day: true })), (i) => cw * i, () => cw, yWind, (i) => cw * (i + 0.5));
   svg += wind.svg;
