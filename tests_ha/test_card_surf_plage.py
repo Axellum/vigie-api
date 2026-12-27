@@ -132,7 +132,7 @@ def test_the_surf_page_gives_the_round_the_section_the_profile_and_what_comes() 
     assert "Les vagues cassent à environ 15 m du bord , dans 1,5 m d’eau. Hauteurs grossies 5 fois. Voir le détail ›" in words
     assert "Profils du fond" not in words and "spot" not in words
     assert "Pente du haut de plage 2,2 %" in words
-    assert re.search(r"Trait de côte \(0 m IGN69\) à \d+ m du bord ", words) and re.search(r"Barre de sable 0,5 m, crête à \d+ m du trait de côte", words)
+    assert re.search(r"Trait de côte \(0 m IGN69\) à \d+ m du bord ", words) and re.search(r"Barre de sable 0,5 m Profondeur", words)
     assert "Profondeur à 300 m du bord 6,8 m" in words
     # The hours and the days to come: a bar an hour (the tide as a line), the best hour, then day by day.
     assert "Les prochaines heures houle, note de Vigie, marée" in words and "Meilleur : Sam 9 h" in words
@@ -257,7 +257,8 @@ def test_a_survey_without_the_edge_of_the_water_is_not_said_unsurveyed() -> None
 
 
 def test_the_edge_of_the_water_is_the_one_the_waves_reach() -> None:
-    """From the spot, as the app: at Pontaillac "370 m from the edge" crossed a point of rock of 7 m. A survey that ends on land (Nauzan) said "the water is past the sea floor surveyed" over its water."""
+    """From the spot, as the app: at Pontaillac "370 m from the edge" crossed a point of rock of 7 m.
+    A survey that ends on land (Nauzan) said "the water is past the sea floor surveyed" over its water."""
     def raised(start_m: int, stop_m: int, height: int) -> dict[str, Any]:
         survey = copy.deepcopy(SEABED)
         for row in survey["profiles"]:
@@ -275,6 +276,11 @@ def test_the_edge_of_the_water_is_the_one_the_waves_reach() -> None:
         return found.group(1)
 
     assert sand(SEABED) == sand(raised(150, 200, 70)) == sand(raised(-100, -90, 0))
+    # A wide gap before the water, then the bed under water and an end on land (La Palmyre): water is in the survey, never "past" it.
+    holed = raised(450, 500, 70)
+    for row in holed["profiles"]:
+        row[(5 + 100) // 5 : (90 + 100) // 5 + 1] = [None] * 18
+    assert render(beach(seabed=holed), floor_tests=[[1.6, 1.1]])["breaks"] == ["land"]
     ends = render(beach(seabed=raised(450, 500, 70)), floor_tests=[[1.6, 1.1]])
     assert ends["breaks"] == ["land"] and "bord de l’eau" in text(ends["surf"])
     assert "inconnu, ce profil finit hors de l’eau." in text(ends["surf"]) and "plus loin que" not in text(ends["surf"])
