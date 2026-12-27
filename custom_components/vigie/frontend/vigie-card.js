@@ -4914,7 +4914,11 @@ function comingRain(c, end) {
     if (s.wet) { wet = s; break; }
     known = s.to;
   }
-  if (!wet) return known >= end ? c.t('day_dry12') : '';
+  if (!wet && known < end) return '';
+  // Never dry under a sky of drizzle, rain or snow (WMO 51 and over) whose amount is written 0: that sky is said.
+  const code = c.point?.current?.weather_code, falls = precipCode(code) ? skyWord(c, code) : '';
+  if (falls && !(wet?.from <= c.now)) return falls;
+  if (!wet) return c.t('day_dry12');
   if (wet.from > c.now) return c.t('day_dry_to', { t: c.hm(wet.from) });
   return c.t(snowy(c.now) ? 'snow_now' : num(wet.r) && wet.r < 1 ? 'day_drops' : 'rain_now'); // no radar here: the hour or the quarter hour alone
 }

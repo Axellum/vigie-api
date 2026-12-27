@@ -1,5 +1,5 @@
 {
-	"about": "The sentence of the next 12 hours, one set of cases for the site, the Android app and the Home Assistant card. Every hour from 10 h to 23 h has 0 mm and the weather code 3, but those of wetHours (hour: [mm in the hour, WMO code]) and those of unknownHours, whose rain is null. A quarter hour is dated by its end, as the API gives it. radar: twelve steps of 5 minutes from now, mm/h, read just now, with no rain of now measured apart. fact.until null: the twelve hours are dry. fr: the words of the site and of the card (null: no sentence); the app says the same fact, with how strong the rain of now is and until when.",
+	"about": "The sentence of the next 12 hours, one set of cases for the site, the Android app and the Home Assistant card. Every hour from 10 h to 23 h has 0 mm and the weather code 3, but those of wetHours (hour: [mm in the hour, WMO code]) and those of unknownHours, whose rain is null. A quarter hour is dated by its end, as the API gives it. radar: twelve steps of 5 minutes from now, mm/h, read just now, with no rain of now measured apart. fact.until null: the twelve hours are dry. fact.kind sky: the weather of now in the words of each. fr: the words of the site and of the card (null: no sentence); the app says the same fact, with how strong the rain of now is and until when.",
 	"utcOffsetS": 3600,
 	"firstHour": 1795424400,
 	"hours": 14,
@@ -451,6 +451,21 @@
 				}
 			],
 			"wetHours": {}
+		},
+		{
+			"name": "a sky of drizzle whose amount is written 0: never dry",
+			"now": 1795424400,
+			"fact": {
+				"kind": "sky"
+			},
+			"fr": "Bruine faible.",
+			"currentCode": 51,
+			"wetHours": {
+				"10": [
+					0,
+					51
+				]
+			}
 		}
 	],
 	"windOfTheDay": [
