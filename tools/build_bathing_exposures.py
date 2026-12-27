@@ -34,16 +34,20 @@ OUTPUT = Path(__file__).resolve().parents[1] / "app" / "data" / "bathing-exposur
 # `open` was looked at (December 2026).
 CALM_ON_THE_PHOTOGRAPH = {
     "06029/131",  # Bijou, Cannes
+    "06029/133",  # Moure Rouge
     "06079/150",  # Chateau, Mandelieu-la-Napoule
     "06079/152",  # Fuon Marina, Mandelieu-La Napoule
     "13021/405",  # Plage Fernandel, Carry-le-Rouet
+    "13039/423",  # Cavaou
     "13055/442",  # Le Fortin (Site de Corbieres), Marseille
     "13056/454",  # Les Laurons, Martigues
     "13056/455",  # Carro, Martigues
+    "13096/473",  # Brise de Mer
     "17094/563",  # Plage des Boucholeurs, Châtelaillon-Plage
     "17190/577",  # La Plage, L'Houmeau
     "17225/582",  # Plage de la Palmyre, Les Mathes
     "17225/583",  # Plage des Pins du Cordouan, Les Mathes
+    "17333/613",  # Plage de la Conche Sud
     "17452/638",  # Plage de l'Embellie, La Tremblade
     "22054/704",  # Les Montiers, Erquy
     "22162/734",  # Cruckin, Paimpol
@@ -54,6 +58,7 @@ CALM_ON_THE_PHOTOGRAPH = {
     "22218/777",  # Gouermel, Plougrescant
     "22218/780",  # Pors Scaff, Plougrescant
     "22325/805",  # La Piscine, Saint-Quay-Portrieux
+    "29021/934",  # Garo
     "29058/999",  # Glenan-Bananec, Fouesnant
     "29101/1038",  # Brouennou, Landéda
     "29109/1046",  # Penfoul, Landunvez
@@ -64,18 +69,28 @@ CALM_ON_THE_PHOTOGRAPH = {
     "2A215/1265",  # Plage Canicciola, Pianottoli-Caldarello
     "2A362/1312",  # Pinarello, Zonza
     "2A362/1318",  # La Pinede, Zonza
+    "33529/1572",  # La Salie Nord
     "34003/1584",  # Le Lagon, Agde
+    "34003/1587",  # Les Battus
+    "34003/1588",  # Petite Roche
+    "34192/1640",  # Rive Droite - l'Albatros
+    "44012/1899",  # Face Av. Louis Gautier
     "44012/1902",  # Plan d'Eau Maurice Giros, La Bernerie-en-Retz
     "44154/1958",  # Plage des Poilus, Saint-Brevin-les-Pins
     "44154/1959",  # Plage des Pins, Saint-Brevin-les-Pins
     "50433/2141",  # Anse de Jonville, Réville
+    "50496/2149",  # Face au Cd 241
+    "56069/2221",  # Locmaria
+    "56234/2306",  # Penthievre Baie
     "56240/2309",  # Banastere, Sarzeau
     "83009/2766",  # Anse de Renecros, Bandol
     "83009/2767",  # Plage Centrale, Bandol
     "83061/2794",  # La Galiote, Fréjus
     "83123/2911",  # Plage Centre Ville, Sanary-sur-Mer
     "83129/2929",  # Plage de la Coudouliere, Six-Fours-les-Plages
+    "85113/2996",  # Ker Chalon Droite
     "85194/3018",  # Plan d'Eau Dombret, Les Sables-d'Olonne
+    "85294/3047",  # Flandres Dunkerque
     "97102/3121",  # Petite Chapelle, Anse-Bertrand
     "97107/3127",  # Roseau, Capesterre-Belle-Eau
     "97108/3129",  # Bernard, Capesterre-de-Marie-Galante

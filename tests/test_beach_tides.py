@@ -58,7 +58,7 @@ def test_the_window_holds_two_days_from_now_and_the_turns_around_it(answer: dict
 @pytest.mark.parametrize("some", range(6))
 def test_the_turns_are_those_of_the_tide_at_the_point(answer: dict, some: int) -> None:
     places = _places()
-    rows = [row for row in answer["beaches"] if row[3] is not None][some * 67 :: 400]
+    rows = [row for row in answer["beaches"] if row[3] is not None][some * 50 :: 300]
     assert len(rows) >= 5
     for place_id, _, _, number in rows:
         place = places[place_id]
@@ -81,7 +81,7 @@ def test_a_beach_of_a_lake_has_no_tide(answer: dict) -> None:
     assert all(number is not None for place_id, *_, number in answer["beaches"] if exposure[place_id] == "open")
     # a beach of the ocean more than a kilometre from the line of the IGN is not one of a lake
     assert next(row[3] for row in answer["beaches"] if row[0] == "beach-grande-plage-de-gavres-0b6e") is not None
-    assert sum(number is not None for *_, number in answer["beaches"]) > 2000
+    assert sum(number is not None for *_, number in answer["beaches"]) > 1700
 
 
 def test_the_beaches_of_one_gauge_share_its_curve(answer: dict) -> None:

@@ -81,6 +81,11 @@ def test_a_beach_at_a_site_seen_in_calm_water_is_not_called_open() -> None:
     assert found == ANOTHER_WATER
 
 
+def test_a_site_at_the_bottom_of_a_horseshoe_bay_is_not_called_open() -> None:
+    # the last place of its bay still `open` when the others, 460 m away, had been taken out
+    assert by_ref()["29021/934"].name == "Garo" and by_ref()["29021/934"].exposure is None
+
+
 def test_a_site_never_contradicts_the_beach_beside_it() -> None:
     calm = {e.beach.id for e in beaches.beach_entries() if f"{e.beach.source}:{e.beach.ref}" in CALM_BEACHES}
     sites = tool.every_site()

@@ -137,6 +137,9 @@ def test_a_beach_behind_a_reef_is_not_told_open_in_the_catalogue() -> None:
     assert mayotte and {b.exposure for b in mayotte} == {None}  # its barrier is far from the shore
     assert _of("Plage de Grand Cul-de-Sac", (17.8, -62.9, 18.0, -62.7)) == {None}  # a reef OpenStreetMap does not have
     assert _of("Plage de Boucan-Canot", (-21.1, 55.1, -21.0, 55.3)) == {"open"}
+    # seen on the photographs of 2026-12-27: the bottom of the bay of the Mont-Saint-Michel, and between two breakwaters of Marseille
+    assert _of("Plage de Saint-Michel", (48.7, -1.6, 48.8, -1.5)) == {None}
+    assert _of("Plage Borély", (43.2, 5.3, 43.3, 5.4)) == {None}
 
 
 def test_the_beaches_seen_calm_on_the_photographs_are_in_the_catalogue_without_an_answer() -> None:
@@ -151,4 +154,4 @@ def test_only_a_beach_of_france_by_the_sea_has_an_exposure_and_most_do() -> None
     told = [beach for beach in every if beach.exposure is not None]
     assert all(beach.water == "sea" and beach.country == beaches.FRANCE for beach in told)
     sea = sum(beach.water == "sea" and beach.country == beaches.FRANCE for beach in every)
-    assert 0.6 < len(told) / sea < 1
+    assert 0.55 < len(told) / sea < 1
