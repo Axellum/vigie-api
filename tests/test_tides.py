@@ -16,7 +16,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import clock
-from app.attribution import CREDITS
+from app.attribution import CREDITS, TIDES_CALIBRATED, credit_text
 from app.main import app
 from app.services import tides
 from app.services.tide_correction import Anomaly, Correction, stations
@@ -247,7 +247,30 @@ def test_the_tide_along_a_coast(client: TestClient) -> None:
         properties = feature["properties"]
         assert properties["trend"] in ("rising", "falling")
         assert properties["next_high"]["time_utc"] > NOW and properties["next_high"]["range_m"] is not None
-    assert body["metadata"]["attribution"] == CREDITS["fes2022b"].text
+    assert body["metadata"]["attribution"] == credit_text(*TIDES_CALIBRATED) and body["metadata"]["model"] == "FES2022b + REFMAR"
+
+
+@pytest.mark.parametrize(
+    ("bbox", "gauges"),
+    [("-5,48,-4,48.6", True), ("-3,48.4,-1.4,49", True), ("-1.8,45.6,-0.9,46.4", True), ("-61.3,14.3,-60.7,14.9", False)],
+)
+def test_the_coast_and_the_point_tell_the_same_tide(client: TestClient, bbox: str, gauges: bool) -> None:
+    """The map of the coast and ``GET /v1/tides`` at each of its points: the same height now and the same next high and low waters. Near a
+    REFMAR gauge the point had the gauge's tide and the map the model's, up to a metre apart. Away from the gauges the point is
+    interpolated between cells and the map is not: 2 cm."""
+    body = client.get("/v1/tides/coast", params={"bbox": bbox, "limit": 1000}).json()
+    covered = 0
+    for feature in body["features"][:60]:
+        there = feature["properties"]
+        answer = tides.tides_at(there["lat"], there["lon"], NOW, 1, 60, body["metadata"]["generated_utc"])
+        covered += "REFMAR" in answer.model
+        place = (there["lat"], there["lon"])
+        assert there["height_m"] == pytest.approx(answer.now.height_m, abs=0.021), place
+        for name in ("next_high", "next_low"):
+            of_point = getattr(answer.now, name)
+            assert there[name]["time_utc"] == pytest.approx(of_point.time_utc, abs=120), (place, name)
+            assert there[name]["height_m"] == pytest.approx(of_point.height_m, abs=0.021), (place, name)
+    assert (covered > 0) is gauges and ("REFMAR" in body["metadata"]["model"]) is gauges
 
 
 def test_the_coast_across_the_antimeridian_and_a_bad_box(client: TestClient) -> None:

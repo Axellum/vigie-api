@@ -759,7 +759,8 @@ def _date(mjd: float) -> str:
 def coastal_tides(
     south: float, north: float, lon_ranges: tuple[tuple[int, int], ...], asked: tuple[float, float, float, float], now_unix: float, limit: int
 ) -> CoastalTides:
-    """The tide now at the model cells next to the coast inside a box (``lon_ranges`` in 1e-5 degrees, as ``parse_bbox`` gives
+    """The tide now at the model cells next to the coast inside a box, from the constants of the REFMAR gauge that covers the cell where
+    there is one, as ``tides_at`` (``lon_ranges`` in 1e-5 degrees, as ``parse_bbox`` gives
     them), at most ``limit`` of them, thinned on a grid. The answer is the same for five minutes."""
     bucket = int(now_unix // (COAST_STEP_MINUTES * 60)) * COAST_STEP_MINUTES * 60
     return _coastal_tides(south, north, lon_ranges, asked, bucket, limit)
@@ -793,6 +794,17 @@ def _coastal_tides(
     back = 13 * 60 // COAST_STEP_MINUTES
     times = now + np.arange(-back * COAST_STEP_MINUTES, COAST_HOURS * 60 + 1, COAST_STEP_MINUTES) * MINUTE
     curves = tide_model.heights(tide_model.constants_at(positions[chosen]), times) if len(chosen) else np.zeros((0, len(times)))
+    # A point a gauge covers has the tide of that gauge, as ``tides_at`` gives it there: the map and the page of a place say the same.
+    of_gauge: dict[str, np.ndarray] = {}
+    with shared_oscillations():
+        for i, index in enumerate(chosen):
+            gauge = harmonic_station_for(float(lats[index]), float(lons[index]))
+            if gauge is None:
+                continue
+            if gauge.station_id not in of_gauge:
+                indices = tide_model.constituent_indices(gauge.constituents)
+                of_gauge[gauge.station_id] = tide_model.harmonic_heights(indices, gauge.constants, times)
+            curves[i] = of_gauge[gauge.station_id]
     features = []
     for index, curve in zip(chosen, curves, strict=True):
         height, trend, next_high, next_low = _now(now, curve[back : back + 2], find_extremes(times, curve))
@@ -800,7 +812,8 @@ def _coastal_tides(
         properties = CoastalTideProperties(lat=lat, lon=lon, height_m=round(height, 2), trend=trend, next_high=next_high, next_low=next_low)
         features.append(CoastalTideFeature(geometry={"type": "Point", "coordinates": [lon, lat]}, properties=properties))
     metadata = CoastalTidesMetadata(
-        generated_utc=now_unix, model=tide_model.model, bbox=list(asked), spacing_deg=spacing, count=len(features),
-        attribution=credit_text(*TIDES),
+        generated_utc=now_unix, model=f"{tide_model.model} + REFMAR" if of_gauge else tide_model.model,
+        bbox=list(asked), spacing_deg=spacing, count=len(features),
+        attribution=credit_text(*(TIDES_CALIBRATED if of_gauge else TIDES)),
     )  # fmt: skip
     return CoastalTides(features=features, metadata=metadata)

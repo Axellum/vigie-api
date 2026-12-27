@@ -94,3 +94,12 @@ The review of #428 (read against the REFMAR records of 14 to 21 December and aga
 
 - **FES2022b**: [AVISO License Agreement, Issue 20, August 2026](https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf). Section 2.1: reproduce and share the material "in whole or in part" and adapted material, for any purpose, commercial included. Section 3.1: credit, citation, link to the licence, mention of the changes. Section 3.2: the only restriction is on sharing the *original, unmodified* material "through any operational platform intended for onward mass distribution" without CNES; it does not restrict adapted material. Section 3.3 and annex A: the non-commercial note concerns the *currents* of FES, not its heights. `tides-fes2022b.npz` keeps ring cells, 34 constituents, rounded to the millimetre and delta-encoded: it is adapted material, and its credit says so ("rounded by Vigie"). Public in the repository: allowed under these conditions; the link to the licence is in `app/data/README.md` and `sources.d/fes2022b.md`.
 - **REFMAR**: the metadata records of the SHOM give the Licence Ouverte 2.0 (Etalab), citation "REFMAR" with the DOI of the network (`10.17183/REFMAR#RONIM`, `#PARTENAIRES`), for the RONIM gauges and the partner gauges alike. Of the 64 bundled stations, 22 carry a name of Vigicrues, HAROPA or a port: the record of the partners says the same licence and no other term; the licence of the partners themselves, beyond that record, is not verified.
+
+## Amendment of 2026-12-27: the coast map takes the gauges too
+
+`GET /v1/tides/coast` read the FES2022b cell alone, and `GET /v1/tides` the gauge that covers the point: the same place had two tides. Over
+the 496 cells of metropolitan France that a gauge covers, compared every minute for two days, the greatest gap of a cell was 34 cm at the
+median, 60 cm for one cell in ten and 1.01 m at most; the next high water was 8 minutes apart at the median, 31 for one in ten. A cell that
+a gauge covers now has the tide of that gauge on the map as well (same rule, `harmonic_station_for`), and the credit of the map names REFMAR
+when one did. Elsewhere the map keeps the cell itself where `/v1/tides` interpolates between cells: 2 cm at most over 346 points.
+This makes the two answers agree; it measures nothing new about which tide is closer to the sea.
