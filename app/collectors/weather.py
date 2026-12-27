@@ -497,6 +497,10 @@ MET_NORWAY_UNITS = {
 }
 
 
+# An answer whose current weather is older than this is not the weather of now (ours: the sources give a time of the last hour).
+CURRENT_MAX_AGE_S = 6 * 3600
+
+
 def _check_units(units: Any, expected: dict[str, str]) -> None:
     """Raise ``ValueError`` when ``units`` names another unit than the one a value is read in. A unit not given is not judged, nor is
     ``undefined``, Open-Meteo's word for a variable the model asked does not have."""
@@ -551,6 +555,20 @@ def _metno_wind_kmh(value: Any) -> Optional[float]:
     """A wind of MET Norway (m/s) in km/h, one decimal, or ``None`` when it is missing or cannot be true."""
     number = _within(value, -ROUNDING, MAX_WIND_KMH / 3.6)
     return None if number is None else round(max(0.0, number) * 3.6, 1)
+
+
+def _refuse_old_current(epoch: Optional[int]) -> None:
+    """Raise ``ValueError`` when the time a source gives to its current weather is hours ago; a time not given is not judged."""
+    if epoch is not None and clock.wall() - epoch > CURRENT_MAX_AGE_S:
+        raise ValueError("the current weather of the answer is too old")
+
+
+def refuse_old_open_meteo(payload: dict[str, Any]) -> None:
+    """``_refuse_old_current`` for an Open-Meteo answer that just came: a server or a proxy may replay an old one. The current weather
+    is served without its time; the days and the hours carry theirs, and are not judged here."""
+    current = payload.get("current")
+    if isinstance(current, dict):
+        _refuse_old_current(_parse_local_or_utc_epoch(current.get("time"), optional_float(payload.get("utc_offset_seconds"))))
 
 
 def _sunshine_hours(seconds: Any) -> Optional[float]:
@@ -1159,6 +1177,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         )
         resp.raise_for_status()
         payload = resp.json()
+        refuse_old_open_meteo(payload)
         if part == "daily":
             return self.parse_daily(payload)
         if part == "hourly":
@@ -1592,8 +1611,11 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
         resp.raise_for_status()
 
         last_modified = resp.headers.get("Last-Modified")
+        payload = resp.json()
+        series = (payload.get("properties") or {}).get("timeseries") or [{}]
+        _refuse_old_current(_parse_local_or_utc_epoch(series[0].get("time"), None))  # the first time is the hour in progress
         return Collected(
-            self.parse_response(resp.json(), utc_offset_s=kwargs.get("utc_offset_s")),
+            self.parse_response(payload, utc_offset_s=kwargs.get("utc_offset_s")),
             fresh_for_s=lifetime,
             validators={"Last-Modified": last_modified} if last_modified else None,
         )
