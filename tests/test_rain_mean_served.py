@@ -87,13 +87,17 @@ class World:
         self.holes: set[tuple[str, int]] = set()  # (model, day)
         self.frozen: set[tuple[str, int, int]] = set()  # (model, day, hour)
         self.thunder: set[tuple[int, int]] = set()  # (day, hour) of the served models
+        self.drizzle: set[tuple[int, int]] = set()  # (day, hour) of the served models: a code of drizzle, whatever the amount
         self.gateway = Provider(answer=self._gateway)
         self.open_meteo = Provider(answer=self._open_meteo)
 
     def _with_thunder(self, payload: dict[str, Any], labels: range, name: str = "weather_code") -> None:
         for i, t in enumerate(labels):
-            if ((t - 3600 - MIDNIGHT) // 86400, (t - 3600 - MIDNIGHT) % 86400 // 3600) in self.thunder:
+            hour = ((t - 3600 - MIDNIGHT) // 86400, (t - 3600 - MIDNIGHT) % 86400 // 3600)
+            if hour in self.thunder:
                 payload[name][i] = 95
+            elif hour in self.drizzle:
+                payload[name][i] = 51
 
     def _gateway(self, request: httpx.Request) -> httpx.Response:
         params = request.url.params
@@ -345,6 +349,15 @@ async def test_a_rain_taken_away_on_the_fifth_day_leaves_the_clouds_of_its_hour(
         assert hours_of(point, day, "code_hourly", "code")[9] == 2 and point.daily[day].code == 2
 
 
+async def test_a_drizzle_without_an_amount_is_not_told(switched_on: SimClock, tmp_path: Path) -> None:
+    world = World()
+    world.drizzle = {(2, 14), (4, 14)}  # a day of the hours of Météo-France, a day of the later ones
+    point = await point_of(world, tmp_path)
+    for day in (2, 4):
+        assert hours_of(point, day)[14] == 0.0 and hours_of(point, day, "code_hourly", "code")[14] == 2
+        assert point.daily[day].code == 2
+
+
 async def test_the_third_day_is_whole_just_after_midnight(switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The days read before midnight are kept up to an hour: the last hour of what is then the third day must be in them."""
     late, both = at((4, 23, 6.0)), at((4, 23, 6.0), (4, 9, 0.3))
@@ -527,3 +540,47 @@ async def test_the_code_of_every_day_is_that_of_its_daytime(switched_on: SimCloc
         days = point.daily[1:9]
         assert days and all(day.rain_mm == 4.0 for day in days)
         assert {day.code >= 51 for day in days} == {rainy}
+
+
+@pytest.mark.parametrize("mean", ["1", "0"])
+async def test_a_day_said_dry_has_one_code_without_rain_in_every_answer(
+    switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mean: str
+) -> None:
+    """ADR 0127: 0.2 mm and less than one chance in two. Its code is that of its other hours, in the days of Météo-France and in the later ones."""
+    monkeypatch.setenv("VIGIE_RAIN_MEAN", mean)
+    seen = at(*((day, 14, 0.2) for day in (1, 2, 4, 7)))
+    for share, expected in ((49, False), (50, True)):
+        def make(share: int = share) -> World:
+            world = World(served=seen, best=seen, ecmwf_ifs=seen, ncep_gfs013=seen, dwd_icon_eu=seen)
+            world.share = share
+            return world
+
+        full, compact = await point_of(make(), tmp_path), await point_of(make(), tmp_path, compact=True)
+        several = (await make().service(tmp_path).build_points_response([LYON], hours=72, days=14)).places[0]
+        for day in (1, 2, 4, 7):
+            told = [answer.daily[day] for answer in (full, compact, several) if len(answer.daily) > day]
+            assert len({(d.date, d.rain_mm, d.rain_probability_pct, d.code) for d in told}) == 1 and told[0].rain_probability_pct == share
+            assert told[0].rain_mm == 0.2 or mean == "1"  # the mean may take so little away
+            assert (told[0].code >= 51) == (expected and told[0].rain_mm == 0.2)
+            assert told[0].code >= 51 or told[0].code == 2
+
+
+async def test_the_code_of_a_dry_day_follows_the_hours_the_mean_changes(
+    switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nine small rains under an overcast sky go: the day is overcast as its hours, not nearly clear as the other ones were."""
+
+    plain = block
+
+    def drawn(rain: Rain, labels: range) -> dict[str, Any]:
+        mm = amounts(rain, labels)
+        return {**plain(rain, labels), "weather_code": [61 if x else 1 for x in mm], "cloud_cover": [100 if x else 30 for x in mm]}
+
+    monkeypatch.setitem(globals(), "block", drawn)
+    small = at(*((1, hour, 0.2) for hour in (8, 9, 10, 11, 13, 15, 16, 17, 18, 19)))
+    others = at((1, 13, 1.0))
+    world = World(served=small, best=small, ecmwf_ifs=others, ncep_gfs013=others, dwd_icon_eu=others)
+    world.share = 40
+    for compact in (False, True):
+        day = (await point_of(world, tmp_path, compact=compact)).daily[1]
+        assert day.rain_mm < 0.5 and day.code == 3

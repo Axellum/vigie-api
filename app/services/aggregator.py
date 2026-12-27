@@ -76,6 +76,7 @@ from app.collectors.coops_tides import CoopsTidesCollector
 from app.collectors.day_extremes import with_day_extremes
 from app.collectors.day_winds import with_day_winds
 from app.collectors.disasters import GDACSCollector, NOAANWSCollector
+from app.collectors.dry_code import with_dry_days
 from app.collectors.dwd import DWDCollector
 from app.collectors.eccc import ECCCCollector
 from app.collectors.eclipse_clouds import EclipseCloudsCollector
@@ -655,6 +656,22 @@ def _with_measured_rain(
     if code == current.weather_code:
         return current
     return current.model_copy(update={"weather_code": code, "model_weather_code": current.weather_code})
+
+
+def _with_rain_in_progress(
+    bundle: dict[str, Any], current: Optional[CurrentWeather], rain: RainNowcast, now_s: float
+) -> dict[str, Any]:
+    """The bundle with the hour in progress told rainy when it rains now: its code is then the one of ``current``. The forecast can have
+    that hour dry, and a client that draws it would show clouds beside "it rains" (ADR 0127). The bundle, which the caches share, is
+    never changed: a copy is, or the very same object when there is nothing to change."""
+    code = None if current is None else current.weather_code
+    if not rain.wet_now or code is None or code < 51:
+        return bundle
+    first = int(now_s // 3600) * 3600
+    hours = bundle.get("hourly_all") or []
+    if not any(hour.time_utc == first and hour.weather_code is not None and hour.weather_code < 51 for hour in hours):
+        return bundle
+    return {**bundle, "hourly_all": [h.model_copy(update={"weather_code": code}) if h.time_utc == first else h for h in hours]}
 
 
 def _rain_steps_of(weather_bundle: Optional[Mapping[str, Any]], radar_meta: Mapping[str, Any]) -> RainNowcast:
@@ -1849,7 +1866,7 @@ class AggregatorService:
             forecast_grid_deg=forecast_grid_deg,
         )
         if bundle is not None:
-            bundle = _without_what_is_over(bundle, utc_offset_s, clock.wall())
+            bundle = with_dry_days(_without_what_is_over(bundle, utc_offset_s, clock.wall()))
         bundle = await self._with_piaf_rain(bundle, lat, lon)
         return (await self._with_radar_half_hour(bundle, lat, lon) if half_hour else bundle), fallback_used
 
@@ -3361,6 +3378,7 @@ class AggregatorService:
                 current_weather, rain_now, forecast_step_now(rain_nowcast.start_utc, rain_nowcast.rate_5m_mm_h, now_s)
             )
         if weather_bundle:
+            weather_bundle = _with_rain_in_progress(weather_bundle, current_weather, rain_nowcast, now_s)
             weather_bundle, current_weather = self._with_cloud_image(lat, lon, now_s, weather_bundle, current_weather, rain_nowcast, rain_now, 0 if compact else None)
         hourly_points = None
         medium_hourly = None
@@ -3602,6 +3620,7 @@ class AggregatorService:
                     current = _with_measured_rain(
                         current, rain_now, forecast_step_now(nowcast.start_utc, nowcast.rate_5m_mm_h, now_wall)
                     )
+                bundle = _with_rain_in_progress(bundle, current, nowcast, now_wall)
                 bundle, current = self._with_cloud_image(lat, lon, now_wall, bundle, current, nowcast, rain_now, hours)
             forecast, _ = (
                 split_hourly_series(list(bundle["hourly_all"]), reference_utc=now_s) if bundle.get("hourly_all") else (None, None)
