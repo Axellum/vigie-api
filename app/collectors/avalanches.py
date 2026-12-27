@@ -282,11 +282,15 @@ def _parse_bulletin_dict(
     return bulletin.model_copy(update={"is_expired": _is_over(bulletin, now_utc)})
 
 
-def _refuse_undated(bulletins: Sequence[AvalancheBulletin]) -> None:
-    """Raise when no bulletin of the answer has a date: the dates have changed their name, and nothing says that a level is of today.
-    One undated bulletin among dated ones is kept: left out, its regions would read "no bulletin in force"."""
-    if bulletins and all(b.valid_from is None and b.valid_until is None and b.publication_time is None for b in bulletins):
+def _without_old_undated(bulletins: list[AvalancheBulletin], now_utc: datetime) -> list[AvalancheBulletin]:
+    """The bulletins of one answer without those that have no date, when nothing says that they are of today.
+
+    Raises when none has a date: the dates have changed their name. When some have one, those without are taken for as old as their
+    neighbours: kept while one of these holds (left out, their regions would read "no bulletin in force"), left out once all have ended."""
+    dated = [b for b in bulletins if b.valid_from or b.valid_until or b.publication_time]
+    if bulletins and not dated:
         raise ValueError("no bulletin has a date that can be read")
+    return dated if all(_is_over(b, now_utc) for b in dated) else bulletins
 
 
 def _bulletin_subdivision(bulletin: AvalancheBulletin) -> Optional[str]:
@@ -490,8 +494,8 @@ def parse_slf_geojson(payload: dict[str, Any], now_utc: datetime) -> SLFFeed:
             continue
         features.append(_SLFFeature(bulletin=bulletin, geom=geom, prep=prep(geom)))
 
-    _refuse_undated([f.bulletin for f in features])
-    return _slf_feed(features, now_utc)
+    kept = {b.bulletin_id for b in _without_old_undated([f.bulletin for f in features], now_utc)}
+    return _slf_feed([f for f in features if f.bulletin.bulletin_id in kept], now_utc)
 
 
 def _slf_feed(features: list[_SLFFeature], fetched_utc: datetime) -> SLFFeed:
@@ -552,10 +556,11 @@ def parse_euregio_json(
         if bulletin is None:
             continue
         bulletins.append(bulletin)
+
+    bulletins = _without_old_undated(bulletins, now_utc)
+    for bulletin in bulletins:
         for region in bulletin.regions:
             by_region_mut.setdefault(region.region_id, []).append(bulletin)
-
-    _refuse_undated(bulletins)
     by_region = {rid: tuple(items) for rid, items in by_region_mut.items()}
     return EuregioFeed(bulletins=tuple(bulletins), by_region=by_region, fetched_utc=now_utc)
 

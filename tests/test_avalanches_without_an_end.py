@@ -12,6 +12,7 @@ import httpx
 import pytest
 
 from app.collectors.avalanches import is_bulletin_active, parse_euregio_json, parse_slf_geojson, refresh_expiry_flags
+from app.collectors.base import CollectorUnavailableError
 from app.collectors.meteofrance_bra import MeteoFranceBRACollector, parse_bra_xml
 from tests.helpers import SimClock, make_service
 
@@ -72,11 +73,23 @@ def test_a_caaml_answer_with_no_date_at_all_is_refused() -> None:
         parse_euregio_json(euregio, WRITTEN)
 
 
-def test_one_undated_bulletin_does_not_take_the_others_down() -> None:
+def test_one_undated_bulletin_holds_as_long_as_its_neighbours() -> None:
     slf = json.loads((FIXTURES / "slf_caaml_en.geojson").read_text(encoding="utf-8"))
-    count = len(parse_slf_geojson(slf, WRITTEN).features)
+    whole = parse_slf_geojson(slf, WRITTEN)
+    count, ends = len(whole.features), [f.bulletin.valid_until for f in whole.features if f.bulletin.valid_until is not None]
     undated(slf["features"][0]["properties"])
-    assert len(parse_slf_geojson(slf, WRITTEN).features) == count > 1
+    in_time, late = min(ends) - timedelta(hours=1), max(ends) + timedelta(days=41)
+    read = [f.bulletin for f in parse_slf_geojson(slf, in_time).features]
+    assert len(read) == count > 1 and is_bulletin_active(read[0], in_time)
+    assert not any(is_bulletin_active(f.bulletin, late) for f in parse_slf_geojson(slf, late).features)
+
+
+def test_one_undated_bulletin_of_the_euregio_ends_with_its_neighbours() -> None:
+    euregio = json.loads((FIXTURES / "euregio_winter_caaml_en.json").read_text(encoding="utf-8"))
+    undated(euregio["bulletins"][0])
+    feed = parse_euregio_json(euregio, WRITTEN + timedelta(days=400))
+    assert not any(is_bulletin_active(b, WRITTEN + timedelta(days=400)) for b in feed.bulletins)
+    assert not any(is_bulletin_active(b, WRITTEN + timedelta(days=400)) for items in feed.by_region.values() for b in items)
 
 
 def test_the_publication_stands_for_a_missing_start() -> None:
@@ -95,3 +108,39 @@ async def test_the_point_does_not_show_the_level_of_an_old_bulletin(tmp_path: Pa
     assert summary is None or (summary.max_danger_level is None and summary.status != "active")
     answer = await service.get_avalanches(lat=CHAMONIX[0], lon=CHAMONIX[1])
     assert answer.max_danger_level is None and answer.bulletins == []
+
+
+async def test_a_massif_that_cannot_be_read_does_not_cut_the_others(sim_clock: SimClock) -> None:
+    sim_clock.now = WRITTEN.timestamp() - SimClock.EPOCH
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.params["id-massif"])
+        spoiled = re.sub(rb' DATEBULLETIN="[^"]*"', b' DATEBULLETIN="16/11/2026"', FIXTURE)
+        return httpx.Response(200, content=spoiled if asked[-1] == "3" else FIXTURE)
+
+    collector = MeteoFranceBRACollector("mf_bra_token_1234567890abcdef==", http_client=httpx.AsyncClient(transport=httpx.MockTransport(answer)))
+    for _ in range(30):  # half an hour, asked every minute
+        with pytest.raises(CollectorUnavailableError):
+            await collector.fetch_massif(3)
+        sim_clock.advance(60)
+    assert asked.count("3") == 2
+    assert (await collector.fetch_massif(10)).value.bulletin is not None
+
+
+async def test_the_bulletin_held_serves_while_the_new_one_cannot_be_read(sim_clock: SimClock) -> None:
+    sim_clock.now = WRITTEN.timestamp() - SimClock.EPOCH
+    content = [FIXTURE]
+    http = httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(200, content=content[0])))
+    collector = MeteoFranceBRACollector("mf_bra_token_1234567890abcdef==", http_client=http)
+    first = (await collector.fetch_massif(3)).value.bulletin
+    content[0] = re.sub(rb' DATEBULLETIN="[^"]*"', b"", FIXTURE)
+    sim_clock.advance(3600)
+    for _ in range(3):
+        held = await collector.fetch_massif(3)
+        assert held.stale and held.value.bulletin == first
+
+
+def test_an_empty_shell_without_a_danger_is_no_bulletin() -> None:
+    shell = b'<BULLETINS_NEIGE_AVALANCHE ID="3"><CARTOUCHERISQUE><RISQUE RISQUEMAXI="" RISQUE1=""/></CARTOUCHERISQUE></BULLETINS_NEIGE_AVALANCHE>'
+    assert parse_bra_xml(shell, WRITTEN) is None

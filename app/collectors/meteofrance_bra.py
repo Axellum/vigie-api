@@ -59,6 +59,7 @@ BRA_ATTRIBUTION = (
 KEY_ENV = "VIGIE_METEOFRANCE_API_KEY"
 BRA_MASSIFS_PATH = Path(__file__).resolve().parent.parent / "data" / "meteofrance-bra-massifs.geojson.gz"
 BRA_TTL_SECONDS = 1800
+UNREADABLE_RETRY_S = 15 * 60.0  # a massif whose bulletin cannot be read is asked again this long after (ours)
 REGION_PREFIX = "FR-BRA-"
 _BOUNDARY_TOLERANCE_DEG = 0.005
 _KEY_SHAPE = re.compile(r"^[A-Za-z0-9._\-+/=]{16,}$")
@@ -264,9 +265,14 @@ def _join(*parts: Optional[str]) -> Optional[str]:
     return "\n\n".join(kept) if kept else None
 
 
+class UnreadableBulletin(ValueError):
+    """A massif's bulletin is there, and cannot be placed or dated: the other massifs are not concerned."""
+
+
 def parse_bra_xml(data: bytes, now_utc: datetime, *, region_name: Optional[str] = None) -> Optional[AvalancheBulletin]:
     """Normalise one ``BULLETINS_NEIGE_AVALANCHE`` document. ``None`` when there is no usable bulletin (empty answer, no massif
-    code or no date); raises ``ValueError`` when the document is not a BRA at all."""
+    code or no date, and no danger); raises ``ValueError`` when the document is not a BRA at all, ``UnreadableBulletin`` when it is one
+    that gives a danger without its place or its date."""
     if not data or not data.strip():
         return None
     if b"<!DOCTYPE" in data or b"<!ENTITY" in data:
@@ -281,12 +287,13 @@ def parse_bra_xml(data: bytes, now_utc: datetime, *, region_name: Optional[str] 
     code = (root.get("ID") or "").strip()
     written_raw = (root.get("DATEBULLETIN") or "").strip()
     if not code.isdigit() or not written_raw:
-        if root.find("CARTOUCHERISQUE/RISQUE") is not None:  # a danger is there, but not where or when: no "no bulletin"
-            raise ValueError("BRA answer has a danger and no massif code or no date")
+        danger = root.find("CARTOUCHERISQUE/RISQUE")
+        if danger is not None and _ratings(danger):  # a danger is there, but not where or when: no "no bulletin"
+            raise UnreadableBulletin("BRA answer has a danger and no massif code or no date")
         return None
     valid_from = _parse_paris(written_raw)
     if valid_from is None:  # a bulletin is there, but not when: no "no bulletin"
-        raise ValueError(f"BRA date {written_raw[:40]!r} cannot be read")
+        raise UnreadableBulletin(f"BRA date {written_raw[:40]!r} cannot be read")
     # The two ends are the same in the recorded bulletins: one stands for the other when it is missing or cannot be read.
     valid_until = _parse_paris(root.get("DATEVALIDITE")) or _parse_paris(root.get("DATEECHEANCE"))
 
@@ -346,7 +353,10 @@ class BRAMassifBulletin:
 
 
 class MeteoFranceBRACollector(BaseCollector[BRAMassifBulletin]):
-    """Cached collector of the Météo-France BRA of one massif (one cache entry and one circuit per massif)."""
+    """Cached collector of the Météo-France BRA of one massif (one cache entry per massif, one circuit for the service).
+
+    A bulletin that cannot be read (``UnreadableBulletin``) is an answer of the service: it does not count towards the circuit, which
+    would cut the other massifs. Its massif alone waits ``UNREADABLE_RETRY_S`` before it is asked again, and its last one held serves."""
 
     def __init__(self, api_key: str, http_client: Optional[httpx.AsyncClient] = None) -> None:
         super().__init__(
@@ -359,7 +369,20 @@ class MeteoFranceBRACollector(BaseCollector[BRAMassifBulletin]):
             connection=METEO_FRANCE_PORTAL_CONNECTION,
         )
         self._key = api_key
+        self._unreadable_since: dict[str, float] = {}  # massif's cache key -> when its bulletin could not be read
         self.secrets = (api_key,)
+
+    def _record_failure(self, error_msg: str, cache_key: str = "global") -> None:
+        if cache_key in self._unreadable_since:
+            self.last_error = self.public_error(error_msg)
+        else:
+            super()._record_failure(error_msg, cache_key)
+
+    def _can_attempt_network(self, cache_key: str = "global") -> bool:
+        since = self._unreadable_since.get(cache_key)
+        if since is not None and clock.monotonic() - since < UNREADABLE_RETRY_S:
+            return False
+        return super()._can_attempt_network(cache_key)
 
     async def fetch_massif(self, code: int, allow_stale_on_error: bool = True):  # type: ignore[no-untyped-def]
         """The bulletin of massif ``code`` (cached ``BRA_TTL_SECONDS``)."""
@@ -367,6 +390,7 @@ class MeteoFranceBRACollector(BaseCollector[BRAMassifBulletin]):
 
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> BRAMassifBulletin:
         code = int(kwargs["code"])
+        self._unreadable_since.pop(f"massif:{code}", None)
         now_utc = datetime.fromtimestamp(clock.wall(), tz=timezone.utc)
         resp = await self._get(
             client,
@@ -379,5 +403,9 @@ class MeteoFranceBRACollector(BaseCollector[BRAMassifBulletin]):
         resp.raise_for_status()
         if not resp.content.strip():  # not the 404 of a massif without a bulletin: nothing says that there is none
             raise ValueError("BRA answer is empty")
-        bulletin = await clock.run_blocking(parse_bra_xml, resp.content, now_utc)
+        try:
+            bulletin = await clock.run_blocking(parse_bra_xml, resp.content, now_utc)
+        except UnreadableBulletin:
+            self._unreadable_since[f"massif:{code}"] = clock.monotonic()
+            raise
         return BRAMassifBulletin(code, bulletin, now_utc)
