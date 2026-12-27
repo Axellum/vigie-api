@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import gc
 import platform
 import re
+from collections.abc import Iterator
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -493,7 +495,17 @@ async def test_sqlite_metrics_and_archive_ttl_cache(world: World, sim_clock: Sim
     assert _sample_value(samples, "vigie_api_sqlite_vigilance_archive_rows") == 0.0
 
 
-def test_the_memory_gauges_tell_live_blocks_and_the_allocator(world: World) -> None:
+@pytest.fixture
+def no_garbage_collected() -> Iterator[None]:
+    """What the tests before left in cycles is freed now, and nothing of it during the test: 10 MB freed between two readings of
+    the memory would be taken off what the test itself keeps."""
+    gc.collect()
+    gc.disable()
+    yield
+    gc.enable()
+
+
+def test_the_memory_gauges_tell_live_blocks_and_the_allocator(world: World, no_garbage_collected: None) -> None:
     samples = _parse_samples(world.client.get("/internal/metrics").text)
     assert _sample_value(samples, "vigie_api_python_live_blocks") > 100_000
     if platform.libc_ver()[0] == "glibc":
