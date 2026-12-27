@@ -62,7 +62,9 @@ async def test_across_the_border_an_outage_names_the_part_of_the_cell_it_is_abou
     assert drought.cell_part is not None and drought.cell_part.country == "FR"
 
 
-async def test_an_error_that_is_not_an_outage_is_said_too(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_an_error_that_is_not_an_outage_is_said_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     service = make_service(tmp_path / "broken.db", vigieau=VigiEauCollector(http_client=_down().client()))
 
     async def broken(*args: object, **kwargs: object) -> None:
@@ -71,3 +73,27 @@ async def test_an_error_that_is_not_an_outage_is_said_too(tmp_path: Path, monkey
     monkeypatch.setattr(service.vigieau, "fetch_point", broken)
     drought = await service.get_drought_safe(*LYON)
     assert drought is not None and drought.status == "unavailable"
+    assert "ReadTimeout" in caplog.text and str(LYON[0]) not in caplog.text
+
+
+async def test_an_outage_is_not_logged_as_a_fault_of_ours(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    service = make_service(tmp_path / "quiet.db", vigieau=VigiEauCollector(http_client=_down().client()))
+    await service.get_drought_safe(*LYON)
+    assert "The drought of a point could not be read" not in caplog.text
+
+
+async def test_the_margin_of_the_borders_answers_as_france(tmp_path: Path) -> None:
+    """Monaco is within the margin VigiEau is asked for, with or without an outage."""
+    service = make_service(tmp_path / "margin.db", vigieau=VigiEauCollector(http_client=_down().client()))
+    drought = await service.get_drought_safe(43.75, 7.4)
+    assert drought is not None and drought.status == "unavailable" and drought.cell_part is None
+
+
+async def test_a_node_abroad_searches_its_cell_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The search of the covered part of a cell is the cost of a point abroad: an answer that needs no fallback pays for it once."""
+    service = make_service(tmp_path / "once.db", vigieau=VigiEauCollector(http_client=_down().client()))
+    calls = []
+    search = service.drought_cell_nodes
+    monkeypatch.setattr(service, "drought_cell_nodes", lambda *a, **k: calls.append(a) or search(*a, **k))
+    assert await service.get_drought_safe(*BRUSSELS_NODE, CELL) is None
+    assert len(calls) == 1

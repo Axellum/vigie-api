@@ -2372,14 +2372,15 @@ class AggregatorService:
     async def get_drought_safe(self, lat: float, lon: float, cell: Optional[float] = None) -> Optional[DroughtStatus]:
         """The compact drought block of ``/v1/point``: VigiEau's at the position inside its territories; with ``cell``, for a node outside
         them whose cell reaches into one, or for the node of a cell of the coast in no zone, VigiEau's in that part of the cell
-        (``cell_part``, ADR 0092); else none. What cannot be read is said (``unavailable``), never left out as outside France."""
+        (``cell_part``, ADR 0092); else none. An outage or a spent budget is said (``unavailable``), never left out as outside France."""
         if not self.is_in_vigieau_coverage(lat, lon):
             if cell is None:
                 return None
-            parts = self.drought_cell_nodes(lat, lon, cell)
             try:
                 found = await self._drought_of_cell_part(lat, lon, cell)
-            except Exception:
+            except Exception as exc:
+                self._log_unread_drought(exc)
+                parts = self.drought_cell_nodes(lat, lon, cell)  # only here: every node abroad would pay for it twice
                 return unread_point_status().model_copy(update={"cell_part": parts[0]}) if parts else None
             if found is None:
                 return None
@@ -2387,10 +2388,17 @@ class AggregatorService:
             return point_status_of(fetched).model_copy(update={"cell_part": part})
         try:
             coast_part, fetched = await self._drought_at_node(lat, lon, cell)
-        except Exception:
+        except Exception as exc:
+            self._log_unread_drought(exc)
             return unread_point_status()
         status = point_status_of(fetched)
         return status if coast_part is None else status.model_copy(update={"cell_part": coast_part})
+
+    @staticmethod
+    def _log_unread_drought(exc: Exception) -> None:
+        """An outage is counted by its collector; anything else is a fault of ours, said in the log by its kind only (no position)."""
+        if not isinstance(exc, CollectorUnavailableError):
+            log.warning("The drought of a point could not be read: %s", type(exc).__name__)
 
     def _on_land(self, lat: float, lon: float) -> bool:
         """Whether the bundled borders hold the position itself, without the margins of ``countries_for_point``. Offline."""
