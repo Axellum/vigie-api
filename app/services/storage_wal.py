@@ -15,6 +15,7 @@ Provides:
 6. The **hourly history of each source** behind ``/v1/providers/{provider_id}/history`` and ``/v1/providers/month``
    (``provider_hours``: reads, failures, outages, requests and the last error of each hour): see
    ``app/services/provider_history.py``.
+   What each call budget spent in its last day, minute by minute (``provider_budgets``), for a restart: ``app/services/budget_memory.py``.
 
 The database file is ``VIGIE_DB_PATH`` when set, otherwise ``vigie.db`` at the repository
 root (git-ignored). A ``vigie_mondiale.db`` left by an earlier layout is reused when present.
@@ -398,6 +399,11 @@ class SQLiteWALStorage:
                     last_error TEXT,
                     last_error_utc INTEGER,
                     PRIMARY KEY (provider_id, hour_utc)
+                ) WITHOUT ROWID;
+
+                CREATE TABLE IF NOT EXISTS provider_budgets (
+                    quota_group TEXT NOT NULL PRIMARY KEY,
+                    spent TEXT NOT NULL
                 ) WITHOUT ROWID;
                 """
             )
@@ -1085,6 +1091,21 @@ class SQLiteWALStorage:
             removed = conn.execute("DELETE FROM provider_hours WHERE hour_utc < ?", (before_utc,)).rowcount
             conn.commit()
         return int(removed)
+
+    # ------------------------------------------------------------------ what each call budget spent, for a restart (ADR 0138)
+
+    def write_provider_budgets(self, rows: Iterable[tuple[str, str]]) -> None:
+        """Replace what each budget spent: ``(quota group, minutes and weights as JSON)``."""
+        with self._session() as conn:
+            conn.executemany(
+                "INSERT INTO provider_budgets (quota_group, spent) VALUES (?, ?) ON CONFLICT(quota_group) DO UPDATE SET spent = excluded.spent",
+                list(rows),
+            )
+            conn.commit()
+
+    def read_provider_budgets(self) -> list[tuple[str, str]]:
+        with self._session() as conn:
+            return [(str(group), str(spent)) for group, spent in conn.execute("SELECT quota_group, spent FROM provider_budgets")]
 
 
 # The columns of an hour of a source, in the order ``add_provider_hours`` takes them and ``provider_hours`` gives them.

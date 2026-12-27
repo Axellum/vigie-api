@@ -11,6 +11,8 @@ The quotas are declared in ``QUOTAS``, the only place, each with the page it com
 applies one quota to its four APIs (forecast, air quality, river discharge, marine), so those four
 collectors share one budget (``share_budgets``).
 
+What a budget spent is kept across a restart (``app/services/budget_memory.py``, ADR 0138): the provider goes on counting.
+
 ``VIGIE_BUDGET_FRACTION`` (default 0.9) is the part of each published limit the budget lets through. It
 keeps a margin for what the API cannot see: another program on the same IP address, the redirects, the
 difference between this count and the provider's.
@@ -419,6 +421,17 @@ class UsageWindow:
                 self._weight -= weight
                 return
 
+    def items(self, now: float) -> list[tuple[float, float]]:
+        """The time and the weight of each call of the window, oldest first."""
+        self.prune(now)
+        return list(self._items)
+
+    def put_back(self, items: Iterable[tuple[float, float]], now: float) -> None:
+        """Count again calls made before the first of this window (``items``: oldest first)."""
+        before = [item for item in items if item[0] > now - self.seconds]
+        self._items.extendleft(reversed(before))
+        self._weight += sum(weight for _, weight in before)
+
     def weight(self, now: float) -> float:
         self.prune(now)
         return round(max(0.0, self._weight), 4)
@@ -558,6 +571,16 @@ class CallBudget:
         for _, window in self._windows:
             window.add(now, weight)
         return True
+
+    def spent(self, now: float) -> list[tuple[float, float]]:
+        """The time and the weight of each request of the longest window, oldest first (kept for a restart, ADR 0138)."""
+        longest = max((window for _, window in self._windows), key=lambda window: window.seconds, default=None)
+        return [] if longest is None else longest.items(now)
+
+    def restore(self, items: list[tuple[float, float]], now: float) -> None:
+        """Count again what was spent before a restart (``items``: oldest first, all before the first request of this process)."""
+        for _, window in self._windows:
+            window.put_back(items, now)
 
     def is_exhausted(self, now: float) -> bool:
         """True when a request of weight 1 would not fit."""
