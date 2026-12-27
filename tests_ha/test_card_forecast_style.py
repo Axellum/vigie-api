@@ -32,11 +32,12 @@ ANGOULEME = recorded("point_angouleme_2026-11-22.json")
 SOURCE = CARD_FILE.read_text(encoding="utf-8")
 
 
-def home(point: dict[str, Any] = ANGOULEME, config: dict[str, Any] | None = None, *, lang: str = "fr", width: int = 412, squeeze: int = 0) -> str:
+def home(point: dict[str, Any] = ANGOULEME, config: dict[str, Any] | None = None, *, lang: str = "fr", width: int = 412, squeeze: int = 0,
+         ctx: dict[str, Any] | None = None) -> str:
     data = {"point": point, "forest_fire": None, "warnings": None, "earthquakes": None, "tides": None, "normals": None}
     result = subprocess.run(
         ["node", str(HARNESS), str(CARD_FILE)],
-        input=json.dumps({"lang": lang, "width": width, "now_ms": EVENING * 1000, "data": data, "config": config or {}, "squeeze": squeeze}),
+        input=json.dumps({"lang": lang, "width": width, "now_ms": EVENING * 1000, "data": data, "config": config or {}, "squeeze": squeeze, "ctx": ctx}),
         capture_output=True, text=True, encoding="utf-8", check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -142,11 +143,11 @@ def test_a_page_short_of_room_gives_back_the_line_of_the_chances_and_keeps_those
         hour["precipitation_mm"], hour["precipitation_probability_pct"] = 0.6 if i % 2 else 0.0, 70
 
     def hours(squeeze: int) -> str:
-        page = home(point, {"forecast_style": style}, squeeze=squeeze)
+        page = home(point, {"forecast_style": style}, squeeze=squeeze, ctx={"snugFrom": 60})
         return page[page.index('data-defil="h"'): page.index('data-defil="d"')]
 
-    roomy, tight = hours(0).count("70&nbsp;%"), hours(100).count("70&nbsp;%")
-    assert 10 < tight < roomy
+    roomy, short, tight = (hours(squeeze).count("70&nbsp;%") for squeeze in (0, 100, 260))
+    assert 10 < tight < roomy == short  # the gaps and the curves first
 
 
 def test_the_gold_of_a_day_fades_with_its_rain() -> None:

@@ -4759,10 +4759,10 @@ function pageHome(c) {
   const give = sH === 'clouds' && hoursOn ? Math.min(18, Math.max(0, deep - closer * gaps - flat)) : sun;
   const H = { clouds: hoursBlock, classic: hoursClassic, sky: hoursSky }[sH] || hoursBlock, D = { clouds: daysBlock, classic: daysClassic, sky: daysSky }[sD] || daysBlock;
   const hours = hoursOn ? H(c, W, cutH, give) : '', strip = daysOn ? D(c, W, dayCols(W), cutD + flat, rest) : '';
-  // The chances of rain on their own line are the first thing given back past the curves: drawn again without it, on the room that
-  // was missing then.
-  if (rest > 0 && c.twoLines && !c.oneLine) {
-    c.oneLine = c.twoLines; delete c.lineFrom; delete c.snugFrom;
+  // Once the gaps and the curves have given all they have, the chances of rain leave their own line, before the band of the sky does
+  // and before the curve of the hours: drawn again on the room that was missing without that line.
+  if (deep - closer * gaps - flat > 0 && c.twoLines && !c.oneLine) {
+    c.oneLine = c.twoLines;
     return pageHome(c);
   }
   // The line of a measured fog on the fullest page (snow in the hour and the pill of the avalanches, 4 to 20 px over, 2026-12-25), and
