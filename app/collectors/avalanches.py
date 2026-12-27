@@ -31,7 +31,7 @@ import html
 import json
 import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, ClassVar, Optional, Sequence
@@ -238,8 +238,6 @@ def _parse_bulletin_dict(
     vt = props.get("validTime") if isinstance(props.get("validTime"), dict) else {}
     valid_from = _parse_dt(vt.get("startTime"))
     valid_until = _parse_dt(vt.get("endTime"))
-    is_expired = valid_until is not None and now_utc > valid_until
-
     ratings, max_level, max_label, _ = _parse_danger_ratings(props.get("dangerRatings"))
     problems = _parse_problems(props.get("avalancheProblems"))
 
@@ -259,7 +257,7 @@ def _parse_bulletin_dict(
     activity = props.get("avalancheActivity") if isinstance(props.get("avalancheActivity"), dict) else {}
     snowpack = props.get("snowpackStructure") if isinstance(props.get("snowpackStructure"), dict) else {}
 
-    return AvalancheBulletin(
+    bulletin = AvalancheBulletin(
         bulletin_id=bulletin_id.strip(),
         source=source,
         lang=props.get("lang") if isinstance(props.get("lang"), str) else None,
@@ -268,7 +266,6 @@ def _parse_bulletin_dict(
         valid_until=valid_until,
         next_update=_parse_dt(props.get("nextUpdate")),
         unscheduled=bool(props.get("unscheduled")),
-        is_expired=is_expired,
         max_danger_level=max_level,
         max_danger_label=max_label,
         regions=regions,
@@ -282,6 +279,20 @@ def _parse_bulletin_dict(
         bulletin_url=bulletin_url,
         attribution=attribution,
     )
+    return bulletin.model_copy(update={"is_expired": _end_of(bulletin) is not None and _is_over(bulletin, now_utc)})
+
+
+def _bound_undated(bulletins: Sequence[AvalancheBulletin]) -> None:
+    """Give the bulletins of one answer that have no date the latest end of their neighbours, for ``_is_over`` only: left out at once,
+    their regions would read "no bulletin in force"; without a limit, they would hold for ever.
+
+    Raises when no bulletin has a date: the dates have changed their name, and nothing says that a level is of today."""
+    ends = [end for end in map(_end_of, bulletins) if end is not None]
+    if bulletins and not ends:
+        raise ValueError("no bulletin has a date that can be read")
+    for bulletin in bulletins:
+        if _end_of(bulletin) is None:
+            bulletin.hold_until(max(ends))
 
 
 def _bulletin_subdivision(bulletin: AvalancheBulletin) -> Optional[str]:
@@ -291,9 +302,28 @@ def _bulletin_subdivision(bulletin: AvalancheBulletin) -> Optional[str]:
     return next(iter(subs)) if len(subs) == 1 else None
 
 
+# A bulletin whose end is missing or cannot be read is in force for this long after it begins (or after its publication), ours: the
+# services publish one a day, and the recorded ones of Météo-France last 26 hours. Past it, nothing says that it still holds.
+NO_END_VALID_FOR = timedelta(hours=26)
+
+
+def _end_of(bulletin: AvalancheBulletin) -> Optional[datetime]:
+    """The bulletin's own end or, without one, ``NO_END_VALID_FOR`` after it begins; ``None`` when it has no date at all."""
+    if bulletin.valid_until is not None:
+        return bulletin.valid_until
+    begins = bulletin.valid_from or bulletin.publication_time
+    return None if begins is None else begins + NO_END_VALID_FOR
+
+
+def _is_over(bulletin: AvalancheBulletin, now_utc: datetime) -> bool:
+    """Whether the bulletin has ended (``_end_of``, else the end of its neighbours). Nothing says that one without either still holds."""
+    end = _end_of(bulletin) or bulletin.held_until
+    return end is None or now_utc > end
+
+
 def is_bulletin_active(bulletin: AvalancheBulletin, now_utc: datetime) -> bool:
-    """Return True only when ``now_utc`` falls inside the bulletin's validity window."""
-    if bulletin.valid_until is not None and now_utc > bulletin.valid_until:
+    """Return True only when ``now_utc`` falls inside the bulletin's validity window (``NO_END_VALID_FOR`` when it has no end)."""
+    if _is_over(bulletin, now_utc):
         return False
     if bulletin.valid_from is not None and now_utc < bulletin.valid_from:
         return False
@@ -304,8 +334,7 @@ def refresh_expiry_flags(bulletins: Sequence[AvalancheBulletin], now_utc: dateti
     """Return copies with ``is_expired`` recomputed against the caller's ``now_utc``."""
     updated: list[AvalancheBulletin] = []
     for b in bulletins:
-        expired = b.valid_until is not None and now_utc > b.valid_until
-        updated.append(b.model_copy(update={"is_expired": expired}))
+        updated.append(b.model_copy(update={"is_expired": _is_over(b, now_utc)}))
     return updated
 
 
@@ -473,6 +502,7 @@ def parse_slf_geojson(payload: dict[str, Any], now_utc: datetime) -> SLFFeed:
             continue
         features.append(_SLFFeature(bulletin=bulletin, geom=geom, prep=prep(geom)))
 
+    _bound_undated([f.bulletin for f in features])
     return _slf_feed(features, now_utc)
 
 
@@ -537,6 +567,7 @@ def parse_euregio_json(
         for region in bulletin.regions:
             by_region_mut.setdefault(region.region_id, []).append(bulletin)
 
+    _bound_undated(bulletins)
     by_region = {rid: tuple(items) for rid, items in by_region_mut.items()}
     return EuregioFeed(bulletins=tuple(bulletins), by_region=by_region, fetched_utc=now_utc)
 
