@@ -55,9 +55,12 @@ a total of 0.0 mm and 7 hours of sun.
 1. An hour under 0.1 mm whose code tells drizzle or rain (51 to 55, 61 to 65, 80 to 82) takes the code of the clouds at its end, at the
    limits of Open-Meteo, overcast when they are unknown (`app/collectors/dry_code.py`). An unknown amount changes nothing.
 2. The code of a day is taken from those hours. Where the hours come without their rain (Open-Meteo's daily part: one more variable would
-   raise the weight of the request), a day whose total is under 0.1 mm has only dry hours; a wetter day keeps the codes as they come.
-3. Snow, freezing rain, fog and thunder keep their code. No amount changes.
-4. When it rains now (`rain_nowcast.wet_now`), the hour in progress takes the code of `current` if its own is dry. The same day, on the
+   raise the weight of the request), a day whose total is under 0.1 mm has only dry hours; a wetter day keeps the codes as they come, but for point 3.
+3. A day said dry never draws rain: under 0.5 mm in all, with less than one chance in two of rain (or a chance that is not known), a code
+   of drizzle or rain becomes the most severe sky without rain of its daytime. The clients write "dry" by the same two bounds. The owner
+   chose this rule on 2026-12-27, before and after in hand.
+4. Snow, freezing rain, fog and thunder keep their code. No amount changes.
+5. When it rains now (`rain_nowcast.wet_now`), the hour in progress takes the code of `current` if its own is dry. The same day, on the
    coast of the Landes, the radar saw rain in an hour forecast at 0.0 mm: there the amount was the wrong one, and it stays so.
    The code of the day does not follow the rain of now either.
 

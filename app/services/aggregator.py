@@ -76,6 +76,7 @@ from app.collectors.coops_tides import CoopsTidesCollector
 from app.collectors.day_extremes import with_day_extremes
 from app.collectors.day_winds import with_day_winds
 from app.collectors.disasters import GDACSCollector, NOAANWSCollector
+from app.collectors.dry_code import with_dry_days
 from app.collectors.dwd import DWDCollector
 from app.collectors.eccc import ECCCCollector
 from app.collectors.eclipse_clouds import EclipseCloudsCollector
@@ -1865,7 +1866,7 @@ class AggregatorService:
             forecast_grid_deg=forecast_grid_deg,
         )
         if bundle is not None:
-            bundle = _without_what_is_over(bundle, utc_offset_s, clock.wall())
+            bundle = with_dry_days(_without_what_is_over(bundle, utc_offset_s, clock.wall()))
         bundle = await self._with_piaf_rain(bundle, lat, lon)
         return (await self._with_radar_half_hour(bundle, lat, lon) if half_hour else bundle), fallback_used
 

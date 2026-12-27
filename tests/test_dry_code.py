@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any, Optional
 
 import pytest
 
-from app.collectors.dry_code import code_of
+from app.collectors.dry_code import code_of, with_dry_days
 from app.collectors.weather import OpenMeteoCollector
-from app.models.schemas import CurrentWeather, HourlyWeatherPoint, RainNowcast
+from app.models.schemas import CurrentWeather, DailyForecast, HourlyWeatherPoint, RainNowcast
 from app.services.aggregator import _with_rain_in_progress
 
 DAY = "2026-12-27"
+#: The cases shared with the website, the Android app and the card, which read the word there (``e2e/fixtures/rain-word.json`` of vigie-web).
+CASES = json.loads((Path(__file__).parent / "fixtures" / "rain-word.json").read_text(encoding="utf-8"))
 TIMES = [(datetime.fromisoformat(DAY) + timedelta(hours=i)).strftime("%Y-%m-%dT%H:%M") for i in range(25)]
 
 
@@ -92,3 +96,48 @@ def test_the_hour_in_progress_is_rainy_when_it_rains_now(wet: Optional[bool], no
     out = _with_rain_in_progress(bundle, CurrentWeather(weather_code=now_code), RainNowcast(wet_now=wet), hours[1].time_utc + 2400)
     assert [h.weather_code for h in out["hourly_all"]] == [hour_code, expected, hour_code]
     assert [h.weather_code for h in hours] == [hour_code] * 3  # the caches keep theirs
+
+
+@pytest.mark.parametrize(
+    ("code", "mm", "chance", "expected"),
+    [
+        (51, 0.4, 49, 2),
+        (61, 0.4, None, 2),
+        (51, 0.4, 50, 51),  # one chance in two: the clients do not say it dry
+        (51, 0.5, 10, 51),
+        (51, None, 10, 51),
+        (71, 0.4, 10, 71),
+        (95, 0.0, 0, 95),
+    ],
+)
+def test_a_day_said_dry_draws_no_rain(code: int, mm: Optional[float], chance: Optional[int], expected: int) -> None:
+    midnight = int(datetime.fromisoformat(DAY + "T00:00:00+01:00").timestamp())
+    hours = [HourlyWeatherPoint(time_utc=midnight + 3600 * h, weather_code=3 if h < 8 else 51 if h == 14 else 2 if h == 15 else 1) for h in range(24)]
+    day = DailyForecast(date=DAY, code=code, rain_mm=mm, rain_probability_pct=chance)
+    bundle = {"utc_offset_s": 3600, "daily_10d": [day], "hourly_all": hours}
+    assert with_dry_days(bundle)["daily_10d"][0].code == expected
+    assert day.code == code  # the caches keep theirs
+    assert with_dry_days({**bundle, "hourly_all": [], "code_hours": [(p.time_utc, p.weather_code) for p in hours]})["daily_10d"][0].code == expected
+    assert with_dry_days({**bundle, "hourly_all": []})["daily_10d"][0].code == (3 if expected == 2 else expected)
+
+
+@pytest.mark.parametrize("case", CASES["hours"], ids=lambda case: case["name"])
+def test_an_hour_of_the_shared_cases_is_served_with_its_sky(case: dict[str, Any]) -> None:
+    hour = HourlyWeatherPoint(time_utc=0, weather_code=code_of(case["sourceCode"], case["mm"], 100))
+    current = CurrentWeather(temp_c=8.0, weather_code=case.get("currentCode", 3))
+    rain = RainNowcast(mm_per_step=[], rain_expected_60m=case["radarWet"], wet_now=case["radarWet"])
+    served = _with_rain_in_progress({"hourly_all": [hour]}, current, rain, 60.0)["hourly_all"][0].weather_code
+    assert served == case["servedCode"]
+    if case["word"] in ("dry", "chance"):
+        assert served < 51
+    if case["word"] in ("amount", "raining"):
+        assert served >= 51
+
+
+@pytest.mark.parametrize("case", CASES["days"], ids=lambda case: case["name"])
+def test_a_day_of_the_shared_cases_is_served_with_its_sky(case: dict[str, Any]) -> None:
+    day = DailyForecast(date=DAY, code=case["sourceCode"], rain_mm=case["mm"], rain_probability_pct=case["chancePct"])
+    served = with_dry_days({"daily_10d": [day]})["daily_10d"][0].code
+    assert served == case["servedCode"]
+    if case["word"] == "dry":
+        assert served < 51
