@@ -55,7 +55,7 @@ from app.collectors.base import (
 )
 from app.collectors.day_code import daytime_codes, is_daytime
 from app.collectors.day_winds import summarise_days
-from app.collectors.dry_code import SEEN_MM, code_of, codes_of_block, skies_of_block, skies_of_points
+from app.collectors.dry_code import SEEN_MM, code_of, codes_of_block, daytime_of_block, told_dry
 from app.collectors.grid import (
     DEFAULT_FORECAST_GRID_DEG,
     coord_str,
@@ -1197,7 +1197,6 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             "rain_next_60m": now["rain_next_60m"],
             "rain_next_60m_start_utc": now.get("rain_next_60m_start_utc"),
             "daily_10d": daily["daily_10d"],
-            "dry_skies": daily.get("dry_skies", {}),
             "hourly_cloud_cover": daily.get("hourly_cloud_cover", []),
             "node_elevation_m": daily.get("node_elevation_m"),
         }
@@ -1278,11 +1277,11 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         # Where the hours come without their rain, a day whose total is dry has none in any of them (``dry_code.py``).
         dry_days = {str(day) for day, mm in zip(times, rains, strict=False) if (total := _within(mm, -ROUNDING, SEEN_MM)) is not None and total < SEEN_MM}
         daytime: dict[str, int] = {}
-        skies: dict[str, int] = {}
+        in_daytime: dict[str, list[int]] = {}
         if isinstance(hourly, dict):
             stamps = hourly.get("time") or []
             hour_codes = codes_of_block(hourly, [str(stamp)[:10] in dry_days for stamp in stamps])
-            daytime, skies = daytime_codes(stamps, hour_codes), skies_of_block(stamps, hour_codes)
+            daytime, in_daytime = daytime_codes(stamps, hour_codes), daytime_of_block(stamps, hour_codes)
         probs = daily.get("precipitation_probability_max") or []
         winds = daily.get("wind_speed_10m_max") or []
         uvs = daily.get("uv_index_max") or []
@@ -1299,18 +1298,21 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             except ValueError:
                 continue
             daily_forecasts.append(
-                DailyForecast(
-                    date=day_iso,
-                    # The most severe of the 24 hours, when the source gives it, stands in for a day whose daytime is not all known.
-                    code=daytime.get(day_iso, code_of(_wmo_code(at(codes, idx)), 0.0 if day_str in dry_days else None, None)),
-                    tmin=_temperature(at(tmins, idx)),
-                    tmax=_temperature(at(tmaxs, idx)),
-                    rain_mm=_amount(at(rains, idx), MAX_DAILY_RAIN_MM),
-                    rain_probability_pct=_percent(at(probs, idx)),
-                    wind_max=_amount(at(winds, idx), MAX_WIND_KMH),
-                    uv_max=_amount(at(uvs, idx), MAX_UV_INDEX),
-                    sunshine_h=_sunshine_hours(at(suns, idx)),
-                    snowfall_cm=_amount(at(snows, idx), MAX_DAILY_SNOW_CM),
+                told_dry(
+                    DailyForecast(
+                        date=day_iso,
+                        # The most severe of the 24 hours, when the source gives it, stands in for a day whose daytime is not all known.
+                        code=daytime.get(day_iso, code_of(_wmo_code(at(codes, idx)), 0.0 if day_str in dry_days else None, None)),
+                        tmin=_temperature(at(tmins, idx)),
+                        tmax=_temperature(at(tmaxs, idx)),
+                        rain_mm=_amount(at(rains, idx), MAX_DAILY_RAIN_MM),
+                        rain_probability_pct=_percent(at(probs, idx)),
+                        wind_max=_amount(at(winds, idx), MAX_WIND_KMH),
+                        uv_max=_amount(at(uvs, idx), MAX_UV_INDEX),
+                        sunshine_h=_sunshine_hours(at(suns, idx)),
+                        snowfall_cm=_amount(at(snows, idx), MAX_DAILY_SNOW_CM),
+                    ),
+                    in_daytime.get(day_iso, []),
                 )
             )
         if not daily_forecasts:
@@ -1320,7 +1322,6 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         return {
             "utc_offset_s": None if utc_offset is None else int(utc_offset),
             "daily_10d": daily_forecasts,
-            "dry_skies": skies,
             # The altitude of the temperatures of the days (``forecast_elevation_m`` of ``/v1/point``): kept here too, the hours may fail.
             "node_elevation_m": optional_float(payload.get("elevation")),
             "hourly_cloud_cover": OpenMeteoCollector.parse_hourly_clouds(payload),
@@ -1735,16 +1736,19 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
         daily_forecasts: list[DailyForecast] = []
         for day_key, vals in list(by_day.items())[: max(0, days)]:
             daily_forecasts.append(
-                DailyForecast(
-                    date=day_key,
-                    # The most severe symbol of the daytime (ADR 0127; WMO codes grow with severity), else of what is left of the day.
-                    code=max(vals["day_codes"] or vals["codes"], default=None),
-                    tmin=round(min(vals["temps"]), 1) if vals["temps"] and "temps" not in vals["impossible"] else None,
-                    tmax=round(max(vals["temps"]), 1) if vals["temps"] and "temps" not in vals["impossible"] else None,
-                    rain_mm=None if vals["rain"] is None or "rain" in vals["impossible"] else round(vals["rain"], 1),
-                    rain_probability_pct=None,
-                    wind_max=round(max(vals["winds"]), 1) if vals["winds"] and "winds" not in vals["impossible"] else None,
-                    uv_max=None,
+                told_dry(
+                    DailyForecast(
+                        date=day_key,
+                        # The most severe symbol of the daytime (ADR 0127; WMO codes grow with severity), else of what is left of the day.
+                        code=max(vals["day_codes"] or vals["codes"], default=None),
+                        tmin=round(min(vals["temps"]), 1) if vals["temps"] and "temps" not in vals["impossible"] else None,
+                        tmax=round(max(vals["temps"]), 1) if vals["temps"] and "temps" not in vals["impossible"] else None,
+                        rain_mm=None if vals["rain"] is None or "rain" in vals["impossible"] else round(vals["rain"], 1),
+                        rain_probability_pct=None,
+                        wind_max=round(max(vals["winds"]), 1) if vals["winds"] and "winds" not in vals["impossible"] else None,
+                        uv_max=None,
+                    ),
+                    vals["day_codes"] or vals["codes"],
                 )
             )
 
@@ -1756,7 +1760,6 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
             "rain_next_60m": None,
             "rain_next_60m_start_utc": None,
             "daily_10d": daily_forecasts,
-            "dry_skies": skies_of_points(hourly_points, utc_offset_s or 0),
             "hourly_cloud_cover": clouds,
             "hourly_all": hourly_points,
         }

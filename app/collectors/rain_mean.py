@@ -29,7 +29,7 @@ from typing import Any, Optional
 from app import clock
 from app.attribution import credit_text, merge_credits
 from app.collectors.day_code import DAYTIME
-from app.collectors.dry_code import RAIN_CODES, code_of
+from app.collectors.dry_code import RAIN_CODES, code_of, told_dry
 from app.collectors.grid import coord_str
 from app.collectors.meteofrance_overseas import weather_code
 from app.collectors.rain_chance import CellReader, RainChance
@@ -262,7 +262,8 @@ def with_mean_rain(
         # hour would be counted twice, or lost, between a day that changed and its neighbour.
         rain = [round(mm, 2) for mm in rain]
         told.update(zip(hours, zip(rain, new_codes, strict=True), strict=True))
-        days[place] = day.model_copy(update={"rain_mm": round(sum(rain), 1), "code": max(new_codes[DAYTIME])})
+        again = day.model_copy(update={"rain_mm": round(sum(rain), 1), "code": max(new_codes[DAYTIME])})
+        days[place] = told_dry(again, new_codes[DAYTIME])
         changed = changed or days[place] != day or rain != known_served or any(t not in own for t in hours)
     if not changed:
         return bundle

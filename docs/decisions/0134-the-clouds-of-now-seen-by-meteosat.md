@@ -85,7 +85,7 @@ The forecast compared is ARPEGE, read as it was published then. The stations are
    (by country), nothing changes.
 5. **The icon and the cover move together.** The code of a sky without rain nor fog (0 to 3) is worked out again from the new cover at the limits its source uses
    (20, 50 and 80 %). A code of rain, snow, thunderstorm or fog is never touched, nor the cover at the start and at the end of its hour: no clear sky under a shower.
-   Since 2026-12-27, a code of drizzle or rain beside less than 0.1 mm is already that of the clouds here (ADR 0127): such an hour follows the image as any dry one.
+   Since 2026-12-27, a code of drizzle or rain beside less than 0.1 mm is already that of the clouds here (ADR 0127): such an hour follows the image when its amount is 0, as any dry one.
 6. **What changes**: `current.weather_code`, and for the hours up to four ahead `cloud_cover_pct`, `weather_code` and the clouds by level (`hourly`, `sky_hourly`, `code_hourly`) of
    `/v1/point`, and the same fields of the places of `/v1/points` asked at an altitude, the only ones whose rain is read on the radar. No field is added. The credit of EUMETSAT is in
    `weather_attribution` (`attribution` of `/v1/points`) when the image changed something, and only then.

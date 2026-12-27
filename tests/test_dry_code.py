@@ -9,7 +9,7 @@ from typing import Any, Optional
 
 import pytest
 
-from app.collectors.dry_code import code_of, skies_of_block, skies_of_points, with_dry_days
+from app.collectors.dry_code import code_of, daytime_of_block, told_dry, with_dry_days
 from app.collectors.weather import OpenMeteoCollector
 from app.models.schemas import CurrentWeather, DailyForecast, HourlyWeatherPoint, RainNowcast
 from app.services.aggregator import _with_rain_in_progress
@@ -111,16 +111,23 @@ def test_the_hour_in_progress_is_rainy_when_it_rains_now(wet: Optional[bool], no
     ],
 )
 def test_a_day_said_dry_draws_no_rain(code: int, mm: Optional[float], chance: Optional[int], expected: int) -> None:
-    midnight = int(datetime.fromisoformat(DAY + "T00:00:00+01:00").timestamp())
-    hours = [HourlyWeatherPoint(time_utc=midnight + 3600 * h, weather_code=3 if h < 8 else 51 if h == 14 else 2 if h == 15 else 1) for h in range(24)]
-    day = DailyForecast(date=DAY, code=code, rain_mm=mm, rain_probability_pct=chance)
-    bundle = {"daily_10d": [day], "dry_skies": skies_of_points(hours, 3600)}
-    assert with_dry_days(bundle)["daily_10d"][0].code == expected
+    day = told_dry(DailyForecast(date=DAY, code=code, rain_mm=mm, rain_probability_pct=chance), [1, 51, 2, None, 1])
+    assert with_dry_days({"daily_10d": [day]})["daily_10d"][0].code == expected
     assert day.code == code  # the caches keep theirs
-    ends = [(datetime.fromisoformat(DAY) + timedelta(hours=h + 1)).strftime("%Y-%m-%dT%H:%M") for h in range(24)]
-    assert skies_of_block(ends, [p.weather_code for p in hours]) == bundle["dry_skies"]
-    without = with_dry_days({"daily_10d": [day], "hourly_all": hours, "utc_offset_s": 3600})  # the hours are not in every answer
-    assert without["daily_10d"][0].code == (3 if expected == 2 else expected)
+    assert "_code_if_dry" not in day.model_dump()
+    bare = DailyForecast(date=DAY, code=code, rain_mm=mm, rain_probability_pct=chance)
+    assert with_dry_days({"daily_10d": [bare]})["daily_10d"][0].code == (3 if expected == 2 else expected)
+
+
+@pytest.mark.parametrize(("codes", "expected"), [([1, 56, 61], 56), ([3, 66, 80], 66), ([71, 80, 2], 71), ([45, 51], 45), ([61, 61], 3)])
+def test_freezing_rain_and_snow_stay_under_a_rain_said_more_severe(codes: list[int], expected: int) -> None:
+    day = told_dry(DailyForecast(date=DAY, code=max(codes), rain_mm=0.4, rain_probability_pct=40), codes)
+    assert with_dry_days({"daily_10d": [day]})["daily_10d"][0].code == expected
+
+
+def test_the_daytime_of_a_block_is_read_by_the_start_of_the_hours() -> None:
+    codes = [99] * 9 + [1, 2] + [None] * 9 + [51] + [99] * 4  # 0:00 to 24:00, each the hour that ends there: 8:00 to 20:00 is 9 to 20
+    assert daytime_of_block(TIMES, codes) == {DAY: [1, 2, 51]}
 
 
 @pytest.mark.parametrize("case", CASES["hours"], ids=lambda case: case["name"])

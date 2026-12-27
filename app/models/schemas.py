@@ -337,6 +337,8 @@ class DailyForecast(ZoneDailyForecast):
         description="Highest temperature of the day from its sunrise to its sunset, worked out as `night_low` (ADR 0142); the key is left out "
         "when the day is over or one of its hours is unknown",
     )
+    #: Its code if it is dry (``app/collectors/dry_code.py``), from the very hours ``code`` comes from: it goes with the day, out of the answers.
+    _code_if_dry: Optional[int] = PrivateAttr(default=None)
 
     @model_serializer(mode="wrap")
     def _leave_out_what_is_unknown(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's

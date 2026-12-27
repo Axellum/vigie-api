@@ -30,7 +30,7 @@ from app.attribution import OPEN_METEO_WEATHER, credit_text, merge_credits
 from app.collectors.base import SELF_HOSTED_CONNECTION, BaseCollector
 from app.collectors.day_code import DAYTIME
 from app.collectors.day_winds import MIN_HOURS, summarise_day
-from app.collectors.dry_code import skies_of_points
+from app.collectors.dry_code import told_dry
 from app.collectors.grid import DEFAULT_FORECAST_GRID_DEG, coord_str, snap_to_grid
 from app.models.schemas import CurrentWeather, DailyForecast, HourlyWeatherPoint
 
@@ -202,15 +202,18 @@ def daily_forecasts(raw: OverseasRaw) -> list[DailyForecast]:
         codes = [c for c in (weather_code(h.rain_mm, h.cloud_pct) for h in hours[DAYTIME]) if c is not None]
         wind_deg, gust_max = summarise_day((h.wind_kmh, h.gust_kmh, h.wind_deg) for h in hours)
         out.append(
-            DailyForecast(
-                date=date,
-                code=max(codes) if codes else None,
-                tmin=_round(min(h.temp_c for h in hours)),
-                tmax=_round(max(h.temp_c for h in hours)),
-                rain_mm=_round(sum(rains), 1) if len(rains) == 24 else None,
-                wind_max=_round(max(winds)) if len(winds) >= MIN_HOURS else None,
-                wind_deg=wind_deg,
-                gust_max=gust_max,
+            told_dry(
+                DailyForecast(
+                    date=date,
+                    code=max(codes) if codes else None,
+                    tmin=_round(min(h.temp_c for h in hours)),
+                    tmax=_round(max(h.temp_c for h in hours)),
+                    rain_mm=_round(sum(rains), 1) if len(rains) == 24 else None,
+                    wind_max=_round(max(winds)) if len(winds) >= MIN_HOURS else None,
+                    wind_deg=wind_deg,
+                    gust_max=gust_max,
+                ),
+                codes,
             )
         )
     return out
@@ -257,7 +260,6 @@ def merge_overseas_bundle(raw: OverseasRaw, public_daily: Optional[Mapping[str, 
         "rain_next_60m": None,
         "rain_next_60m_start_utc": None,
         "daily_10d": [days[date] for date in sorted(days)],
-        "dry_skies": {**((public_daily or {}).get("dry_skies") or {}), **skies_of_points(hourly_points(raw), raw.utc_offset_s)},
         "hourly_cloud_cover": list((public_daily or {}).get("hourly_cloud_cover", [])),
         "hourly_all": hourly_points(raw),
     }

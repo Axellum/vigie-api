@@ -57,7 +57,7 @@ a total of 0.0 mm and 7 hours of sun.
 2. The code of a day is taken from those hours. Where the hours come without their rain (Open-Meteo's daily part: one more variable would
    raise the weight of the request), a day whose total is under 0.1 mm has only dry hours; a wetter day keeps the codes as they come, but for point 3.
 3. A day said dry never draws rain: under 0.5 mm in all, with less than one chance in two of rain (or a chance that is not known), a code
-   of drizzle or rain becomes the most severe sky without rain of its daytime. The clients write "dry" by the same two bounds. The owner
+   of drizzle or rain becomes the most severe code of its daytime but those (snow and freezing rain stay). The clients write "dry" by the same two bounds. The owner
    chose this rule on 2026-12-27, before and after in hand.
 4. Snow, freezing rain, fog and thunder keep their code. No amount changes.
 5. When it rains now (`rain_nowcast.wet_now`), the hour in progress takes the code of `current` if its own is dry. The same day, on the
@@ -66,4 +66,4 @@ a total of 0.0 mm and 7 hours of sun.
 
 A drizzle of less than 0.1 mm in the hour is no longer drawn: small rains may be missed, on purpose. A day made of such hours alone can
 have a dry icon beside a total. Not covered: `current` (its amount may cover 15 minutes only, too short to call it dry), the towns of the
-map, and MET Norway when it stands in.
+map, and the hours of MET Norway when it stands in (its days follow point 3).

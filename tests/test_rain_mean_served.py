@@ -540,3 +540,26 @@ async def test_the_code_of_every_day_is_that_of_its_daytime(switched_on: SimCloc
         days = point.daily[1:9]
         assert days and all(day.rain_mm == 4.0 for day in days)
         assert {day.code >= 51 for day in days} == {rainy}
+
+
+@pytest.mark.parametrize("mean", ["1", "0"])
+async def test_a_day_said_dry_has_one_code_without_rain_in_every_answer(
+    switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mean: str
+) -> None:
+    """ADR 0127: 0.2 mm and less than one chance in two. Its code is that of its other hours, in the days of Météo-France and in the later ones."""
+    monkeypatch.setenv("VIGIE_RAIN_MEAN", mean)
+    seen = at(*((day, 14, 0.2) for day in (1, 2, 4, 7)))
+    for share, expected in ((49, False), (50, True)):
+        def make(share: int = share) -> World:
+            world = World(served=seen, best=seen, ecmwf_ifs=seen, ncep_gfs013=seen, dwd_icon_eu=seen)
+            world.share = share
+            return world
+
+        full, compact = await point_of(make(), tmp_path), await point_of(make(), tmp_path, compact=True)
+        several = (await make().service(tmp_path).build_points_response([LYON], hours=72, days=14)).places[0]
+        for day in (1, 2, 4, 7):
+            told = [answer.daily[day] for answer in (full, compact, several) if len(answer.daily) > day]
+            assert len({(d.date, d.rain_mm, d.rain_probability_pct, d.code) for d in told}) == 1 and told[0].rain_probability_pct == share
+            assert told[0].rain_mm == 0.2 or (mean == "1" and day > 2)  # the mean may take away so little on the later days
+            assert (told[0].code >= 51) == (expected and told[0].rain_mm == 0.2)
+            assert told[0].code >= 51 or told[0].code == 2
