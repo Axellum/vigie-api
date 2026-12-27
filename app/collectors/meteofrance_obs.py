@@ -55,6 +55,14 @@ TTL_SECONDS = 360
 SAME_ROW_GAP_S = 3 * 3600
 # A measure dated further ahead than this comes from a wrong clock: kept, it would hide the station until that time.
 MAX_AHEAD_S = 5 * 60
+
+# What a ground station can measure, ours and wide: past it a number is a fault of the station or another way to write a gap. The
+# strongest gust measured is 408 km/h, the temperatures go from -89 to 57 °C and the highest pressure is about 1085 hPa (World
+# Meteorological Organization). ``station_networks.py`` holds the stations of the other countries to the same.
+MAX_WIND_KMH = 450.0
+MIN_AIR_C, MAX_AIR_C = -95.0, 65.0
+MAX_PRESSURE_HPA = 1100.0
+
 log = logging.getLogger(__name__)
 _KEY_SHAPE = re.compile(r"^[A-Za-z0-9._\-+/=]{16,}$")
 
@@ -199,7 +207,7 @@ def parse_latest(payload: Any) -> Readings:
         station_id = raw_id.zfill(8)
         measured_utc = _parse_iso_utc(row.get("validity_time"))
         ff_ms = optional_float(row.get("ff"))
-        if measured_utc is None or ff_ms is None or ff_ms < 0:
+        if measured_utc is None or ff_ms is None or not 0 <= ff_ms * 3.6 <= MAX_WIND_KMH:
             continue
         wind_speed_kmh = round(ff_ms * 3.6, 1)
         gust_ms = optional_float(row.get("raf10"))
@@ -207,22 +215,22 @@ def parse_latest(payload: Any) -> Readings:
             gust_ms = optional_float(row.get("fxi10"))
         if gust_ms is None:
             gust_ms = optional_float(row.get("fxy"))
-        wind_gust_kmh = round(gust_ms * 3.6, 1) if gust_ms is not None and gust_ms >= 0 else None
+        wind_gust_kmh = round(gust_ms * 3.6, 1) if gust_ms is not None and 0 <= gust_ms * 3.6 <= MAX_WIND_KMH else None
 
         dd_raw = optional_float(row.get("dd"))
-        if dd_raw is None or (ff_ms == 0 and dd_raw == 0):
+        if dd_raw is None or not 0 <= dd_raw <= 360 or (ff_ms == 0 and dd_raw == 0):
             wind_from_deg: Optional[int] = None
         else:
             wind_from_deg = int(round(dd_raw)) % 360
 
         temp_k = optional_float(row.get("t"))
-        air_temp_c = round(temp_k - 273.15, 1) if temp_k is not None and temp_k > 150.0 else None
+        air_temp_c = round(temp_k - 273.15, 1) if temp_k is not None and MIN_AIR_C <= temp_k - 273.15 <= MAX_AIR_C else None
 
         hum_raw = optional_float(row.get("u"))
         humidity_pct = int(round(hum_raw)) if hum_raw is not None and 0.0 <= hum_raw <= 100.0 else None
 
         pmer_pa = optional_float(row.get("pmer"))
-        pressure_hpa = round(pmer_pa / 100.0, 1) if pmer_pa is not None and pmer_pa > 80000.0 else None
+        pressure_hpa = round(pmer_pa / 100.0, 1) if pmer_pa is not None and 80000.0 < pmer_pa <= MAX_PRESSURE_HPA * 100 else None
 
         rr_mm = optional_float(row.get("rr_per"))
         precip_6m_mm = round(rr_mm, 1) if rr_mm is not None and rr_mm >= 0.0 else None

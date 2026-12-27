@@ -43,7 +43,9 @@ from app.collectors.station_networks import (
     direction,
     kmh,
     position,
+    pressure,
     station_id,
+    temperature,
 )
 
 CURRENT_URL = "https://data.geo.admin.ch/ch.meteoschweiz.messwerte-aktuell/VQHA80.csv"
@@ -112,8 +114,6 @@ def parse_current(text: str, places: dict[str, Place]) -> Readings:
         if place is None or measured is None or speed is None:
             continue
         humidity = _number(row.get("ure200s0"))
-        temp = _number(row.get("tre200s0"))
-        pressure = _number(row.get("pp0qffs0"))
         sid = station_id(NETWORK.country, code)
         readings[sid] = StationReading(
             station_id=sid,
@@ -121,9 +121,9 @@ def parse_current(text: str, places: dict[str, Place]) -> Readings:
             wind_speed_kmh=speed,
             wind_gust_kmh=kmh(_number(row.get("fu3010z1"))),
             wind_from_deg=direction(_number(row.get("dkl010z0")), speed),
-            air_temp_c=None if temp is None else round(temp, 1),
+            air_temp_c=temperature(_number(row.get("tre200s0"))),
             humidity_pct=int(round(humidity)) if humidity is not None and 0 <= humidity <= 100 else None,
-            pressure_hpa=round(pressure, 1) if pressure is not None and pressure > 800 else None,
+            pressure_hpa=pressure(_number(row.get("pp0qffs0"))),
             precip_6m_mm=None,  # the file has a 10-minute total, not a 6-minute one
             lat=place.lat,
             lon=place.lon,
