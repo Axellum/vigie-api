@@ -5,11 +5,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import timedelta
+from time import sleep
 from typing import Any
 
 import aiohttp
 import pytest
 from freezegun.api import FrozenDateTimeFactory
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
@@ -122,6 +124,63 @@ async def test_a_warning_pushed_during_the_wait_is_read_as_soon_as_it_is_over(
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert hass.states.get("sensor.vigie_test_maximum_level").state == "red"
+
+
+async def until(hass: HomeAssistant, condition: Callable[[], bool]) -> None:
+    """Home Assistant reads again in a background task, which ``async_block_till_done`` does not wait for (and the stream never ends)."""
+    for _ in range(300):
+        if condition():
+            return
+        await hass.async_add_executor_job(sleep, 0.01)  # the clock of the loop is frozen
+    pytest.fail("still not there after 3 s")
+
+
+@pytest.mark.parametrize(("path", "entity", "reads"), [("vigilances", "sensor.vigie_test_maximum_level", "coordinator"), ("point", "weather.vigie_test", "weather")])
+async def test_a_short_cut_does_not_leave_the_entities_unavailable_for_a_whole_round(
+    hass: HomeAssistant,
+    mock_instance: Callable[..., None],
+    mock_entry: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+    path: str,
+    entity: str,
+    reads: str,
+) -> None:
+    """The server restarts while an installation reads it: read again about a minute later, not 5 or 10 minutes later."""
+    mock_instance(response([]))
+    await setup_entry(hass, mock_entry)
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{URL}/v1/{path}", exc=aiohttp.ServerDisconnectedError())
+    await getattr(mock_entry.runtime_data, reads).async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(entity).state == "unavailable"
+    mock_instance(response([]))
+    freezer.tick(100)
+    async_fire_time_changed(hass)
+    await until(hass, lambda: hass.states.get(entity).state != "unavailable")
+
+
+def test_a_cut_that_lasts_is_asked_less_and_less_often_then_at_the_interval(clock: Clock) -> None:
+    retry, cut = api.CutRetry(), VigieConnectionError("away")
+    ten = timedelta(minutes=10)
+    assert [retry.wait_s(cut, ten) for _ in range(5)] == [75, 150, 300, None, None]
+    retry.answered()
+    assert retry.wait_s(cut, ten) == 75
+    assert api.CutRetry().wait_s(cut, timedelta(minutes=1)) is None  # an interval already as short
+    assert api.CutRetry().wait_s(VigieRateLimitedError("", 60), ten) == 61  # what the instance asked, as before
+    assert api.CutRetry().wait_s(api.VigieResponseError("not a Vigie API"), ten) is None
+
+
+async def test_the_setup_of_an_entry_keeps_the_quicker_retry_of_home_assistant(
+    hass: HomeAssistant, mock_instance: Callable[..., None], mock_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    mock_instance(status=500)
+    await setup_entry(hass, mock_entry)
+    assert mock_entry.state is ConfigEntryState.SETUP_RETRY
+    mock_instance(response([]))
+    freezer.tick(10)
+    async_fire_time_changed(hass)
+    await until(hass, lambda: mock_entry.state is ConfigEntryState.LOADED)
 
 
 async def test_an_image_is_left_alone_too_and_a_tile_that_failed_does_not_pause_the_radar(

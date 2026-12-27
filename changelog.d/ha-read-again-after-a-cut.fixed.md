@@ -1,0 +1,1 @@
+- Home Assistant integration: after a cut of a few seconds (the instance restarting, a line down), the warnings, the earthquakes and the weather are read again about a minute later, then less and less often; their entities stayed unavailable for 5 to 10 minutes. A server that asks to wait (429, 503) is still obeyed.

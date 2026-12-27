@@ -43,7 +43,7 @@ from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 from homeassistant.helpers.event import async_track_utc_time_change
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import VigieClient, VigieError, VigieNotFoundError, later, update_wait_s
+from .api import CutRetry, VigieClient, VigieError, VigieNotFoundError, later
 from .const import (
     ACTIVITIES_KEEP,
     ACTIVITIES_REFRESH,
@@ -1279,6 +1279,7 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, client: VigieClient) -> None:
         super().__init__(hass, _LOGGER, config_entry=entry, name=f"{DOMAIN} {entry.title} weather", update_interval=WEATHER_INTERVAL)
         self.client = client
+        self._cut = CutRetry()
         self.latitude: float = entry.data[CONF_LATITUDE]
         self.longitude: float = entry.data[CONF_LONGITUDE]
         self._kept = Kept(hass, cache_key(entry.entry_id))
@@ -1409,10 +1410,11 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
             return_exceptions=True,
         )
         if isinstance(point_read, VigieError):
-            raise UpdateFailed(str(point_read), retry_after=update_wait_s(point_read)) from point_read
+            raise UpdateFailed(str(point_read), retry_after=self._cut.wait_s(point_read, self.update_interval)) from point_read
         point = point_read
         if isinstance(point, BaseException):
             raise point
+        self._cut.answered()
         if not isinstance(point, dict) or not isinstance(point.get("daily"), list):
             raise UpdateFailed("Unreadable answer: not an answer of /v1/point")
         for read in (tides, normals, eclipse):

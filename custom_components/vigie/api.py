@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 import re
 import time
+from datetime import timedelta
 from typing import Any
 from urllib.parse import quote
 
@@ -12,6 +13,7 @@ import aiohttp
 from yarl import URL
 
 from .const import (
+    CUT_RETRY_MIN_S,
     EARTHQUAKES_TIMEOUT_S,
     HEALTH_TIMEOUT_S,
     IMAGE_MAX_BYTES,
@@ -138,6 +140,27 @@ def update_wait_s(err: VigieError) -> float | None:
     still hold that read back. Even when it is shorter than the interval: a warning pushed meanwhile was held back too, and must not
     wait for the next round. ``None`` when nothing was asked: the interval."""
     return None if err.retry_after_s is None else max(RETRY_AFTER_MIN_S, err.retry_after_s + 1)
+
+
+class CutRetry:
+    """When a coordinator reads again after a failure: as long as the instance asked (``update_wait_s``), or, when it did not answer
+    at all, sooner than the interval at first (``CUT_RETRY_MIN_S``, then twice as long each time, each installation at its own moment)."""
+
+    def __init__(self) -> None:
+        self._cuts = 0
+
+    def answered(self) -> None:
+        """An answer came: the next cut starts again from the shortest wait."""
+        self._cuts = 0
+
+    def wait_s(self, err: VigieError, interval: timedelta | None) -> float | None:
+        """The seconds to the next read after ``err``; ``None``: the interval."""
+        asked = update_wait_s(err)
+        if asked is not None or interval is None or not isinstance(err, VigieConnectionError):
+            return asked
+        wait = later(CUT_RETRY_MIN_S * 2 ** min(self._cuts, 10))
+        self._cuts += 1
+        return wait if wait < interval.total_seconds() else None
 
 
 def normalize_url(raw: str) -> str:
