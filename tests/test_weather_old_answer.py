@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
+import httpx
 import pytest
 
 from app.collectors.base import CollectorUnavailableError
@@ -50,3 +51,16 @@ async def test_the_current_weather_of_an_old_answer_is_refused(source: str, age_
     sim_clock.now = READ_AT + age_h * HOUR - SimClock.EPOCH
     with pytest.raises(CollectorUnavailableError, match="too old"):
         await _current(source)
+
+
+async def test_a_file_of_met_norway_that_has_stopped_is_not_fresh_because_it_is_not_modified(sim_clock: SimClock) -> None:
+    sim_clock.now = READ_AT - SimClock.EPOCH
+    headers = {"Last-Modified": "Sun, 18 Oct 2026 14:30:00 GMT"}
+    provider = Provider(answer=lambda r: httpx.Response(304) if "If-Modified-Since" in r.headers else httpx.Response(200, json=_met_norway(), headers=headers))
+    collector = MetNorwayCollector(http_client=provider.client())
+    assert not (await collector.fetch_point(48.85, 2.35)).get("stale")
+    sim_clock.advance(4 * HOUR)
+    assert not (await collector.fetch_point(48.85, 2.35, allow_stale_on_error=True)).get("stale")
+    sim_clock.advance(4 * HOUR)
+    held = await collector.fetch_point(48.85, 2.35, allow_stale_on_error=True)
+    assert held["stale"] is True

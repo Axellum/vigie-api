@@ -1607,6 +1607,8 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
         if resp.status_code == 304:
             if previous is None:
                 raise ValueError("MET Norway answered 304 Not Modified to a request that was not conditional")
+            hours = previous.value.get("hourly_all")
+            _refuse_old_current(hours[0].time_utc if hours else None)  # a file that has stopped is "not modified" too
             return Collected(previous.value, fresh_for_s=lifetime, validators=previous.validators)
         resp.raise_for_status()
 
