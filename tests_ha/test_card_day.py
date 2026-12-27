@@ -220,6 +220,15 @@ def test_nothing_on_the_page_says_dry_over_an_hour_not_known() -> None:
     assert "Sec jusqu’à 19 h" in text(out["home"])
 
 
+def test_the_weather_of_now_said_in_place_of_dry_is_of_now_and_never_over_the_radar() -> None:
+    def said(age_s: int, **more: Any) -> str:
+        return sentence(day(answer(current={"temp_c": 9.0, "weather_code": 51}, server_utc=NOW - age_s, **more)))
+
+    assert said(60) == "Bruine faible."
+    assert said(2 * 3600) == "Sec ces 12 prochaines heures."  # the drizzle of when the answer was read
+    assert said(60, rain_nowcast=nowcast({0: 10.0})) == "Il pleut."  # a heavy rain on the radar, never a drizzle
+
+
 def test_the_kind_of_the_quarter_hours_wins_over_the_code_of_the_hour() -> None:
     for kind, code, words in (("snow", 61, "Il neige"), ("rain", 73, "Il pleut")):
         out = day(rain(answer(rain_nowcast=nowcast({0: 2.0}), short_term=quarters({0: 0.4}, kind)), 0, {15: 1.0}, code=code))

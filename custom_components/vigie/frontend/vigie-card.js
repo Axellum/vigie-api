@@ -4919,8 +4919,13 @@ function comingRain(c, end) {
     known = s.to;
   }
   if (!wet && known < end) return '';
-  // Never dry under a sky of drizzle, rain or snow (WMO 51 and over) whose amount is written 0: that sky is said.
-  const code = c.point?.current?.weather_code, falls = precipCode(code) ? skyWord(c, code) : '';
+  // Never dry under a sky of drizzle, rain or snow (WMO 51 and over): that sky is said. But a rain the hour has and the radar does not see
+  // is not, or the sentence would go against the tile; the radar can miss a drizzle or snow. An answer read over an hour ago says
+  // nothing of the weather of now: the code of the hour in progress does.
+  const read = c.point?.server_utc, hour = currentHours(c).find((h) => h.time_utc <= c.now && c.now < h.time_utc + 3600);
+  const code = num(read) && c.now - read > 3600 ? hour?.weather_code : c.point?.current?.weather_code;
+  const missed = !(hour?.precipitation_mm >= 0.1) || ['snow', 'drizzle'].includes(wmoPrecip(code)) || code === 56 || code === 57;
+  const falls = precipCode(code) && missed ? skyWord(c, code) : '';
   if (falls && !(wet?.from <= c.now)) return falls;
   if (!wet) return c.t('day_dry12');
   if (wet.from > c.now) return c.t('day_dry_to', { t: c.hm(wet.from) });

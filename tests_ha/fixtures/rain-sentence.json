@@ -394,7 +394,8 @@
 					1,
 					61
 				]
-			}
+			},
+			"currentCode": 61
 		},
 		{
 			"name": "after the hour of the radar, the quarter hours",
@@ -464,6 +465,35 @@
 				"10": [
 					0,
 					51
+				]
+			}
+		},
+		{
+			"name": "it snows now, which the radar does not see: never dry",
+			"now": 1795424400,
+			"fact": {
+				"kind": "sky"
+			},
+			"fr": "Neige.",
+			"currentCode": 73,
+			"radar": [
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0
+			],
+			"wetHours": {
+				"10": [
+					1,
+					73
 				]
 			}
 		}
