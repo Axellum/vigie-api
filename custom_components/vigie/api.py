@@ -144,7 +144,8 @@ def update_wait_s(err: VigieError) -> float | None:
 
 class CutRetry:
     """When a coordinator reads again after a failure: as long as the instance asked (``update_wait_s``), or, when it did not answer
-    at all, sooner than the interval at first (``CUT_RETRY_MIN_S``, then twice as long each time, each installation at its own moment)."""
+    (no answer, too late, or an error 5xx that asks for no delay), sooner than the interval at first (``CUT_RETRY_MIN_S``, then twice as
+    long each time, each installation at its own moment)."""
 
     def __init__(self) -> None:
         self._cuts = 0

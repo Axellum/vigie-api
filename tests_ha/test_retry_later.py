@@ -14,6 +14,7 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.update_coordinator import UpdateFailed
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
@@ -26,10 +27,12 @@ from custom_components.vigie.api import (
     update_wait_s,
 )
 from custom_components.vigie.const import RETRY_AFTER_MAX_S, RETRY_AFTER_MIN_S, SLOW_RETRY_MAX_S
+from custom_components.vigie.coordinator import VigieCoordinator
 from custom_components.vigie.stream import VigieStream
 
 from .conftest import setup_entry
 from .payloads import URL, response, vigilance
+from .test_parallel_start import with_prealert
 
 
 class Clock:
@@ -135,7 +138,9 @@ async def until(hass: HomeAssistant, condition: Callable[[], bool]) -> None:
     pytest.fail("still not there after 3 s")
 
 
-@pytest.mark.parametrize(("path", "entity", "reads"), [("vigilances", "sensor.vigie_test_maximum_level", "coordinator"), ("point", "weather.vigie_test", "weather")])
+@pytest.mark.parametrize(
+    ("path", "reads"), [("vigilances", "coordinator"), ("earthquakes", "quakes"), ("experimental/prealert", "prealert"), ("point", "weather")]
+)
 async def test_a_short_cut_does_not_leave_the_entities_unavailable_for_a_whole_round(
     hass: HomeAssistant,
     mock_instance: Callable[..., None],
@@ -143,40 +148,61 @@ async def test_a_short_cut_does_not_leave_the_entities_unavailable_for_a_whole_r
     aioclient_mock: AiohttpClientMocker,
     freezer: FrozenDateTimeFactory,
     path: str,
-    entity: str,
     reads: str,
 ) -> None:
-    """The server restarts while an installation reads it: read again about a minute later, not 5 or 10 minutes later."""
+    """The server restarts while an installation reads it: read again about a minute later, not 5 or 10 minutes later. And the next
+    cut, once an answer came, starts again from the shortest wait."""
     mock_instance(response([]))
-    await setup_entry(hass, mock_entry)
-    aioclient_mock.clear_requests()
-    aioclient_mock.get(f"{URL}/v1/{path}", exc=aiohttp.ServerDisconnectedError())
-    await getattr(mock_entry.runtime_data, reads).async_refresh()
-    await hass.async_block_till_done()
-    assert hass.states.get(entity).state == "unavailable"
-    mock_instance(response([]))
-    freezer.tick(100)
-    async_fire_time_changed(hass)
-    await until(hass, lambda: hass.states.get(entity).state != "unavailable")
+    entry = with_prealert(mock_entry)
+    await setup_entry(hass, entry)
+    coordinator = getattr(entry.runtime_data, reads)
+    for _ in range(2):
+        aioclient_mock.clear_requests()
+        aioclient_mock.get(f"{URL}/v1/{path}", exc=aiohttp.ServerDisconnectedError())
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+        assert not coordinator.last_update_success and 60 <= coordinator.last_exception.retry_after <= 75
+        mock_instance(response([]))
+        freezer.tick(100)
+        async_fire_time_changed(hass)
+        await until(hass, lambda: coordinator.last_update_success)
 
 
-def test_a_cut_that_lasts_is_asked_less_and_less_often_then_at_the_interval(clock: Clock) -> None:
+def test_a_cut_that_lasts_is_asked_less_and_less_often_then_at_the_interval(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(api.random, "random", lambda: 0.5)
     retry, cut = api.CutRetry(), VigieConnectionError("away")
     ten = timedelta(minutes=10)
-    assert [retry.wait_s(cut, ten) for _ in range(5)] == [75, 150, 300, None, None]
+    assert [retry.wait_s(cut, ten) for _ in range(5)] == [67.5, 135, 270, 540, None]
     retry.answered()
-    assert retry.wait_s(cut, ten) == 75
+    assert retry.wait_s(cut, ten) == 67.5
     assert api.CutRetry().wait_s(cut, timedelta(minutes=1)) is None  # an interval already as short
     assert api.CutRetry().wait_s(VigieRateLimitedError("", 60), ten) == 61  # what the instance asked, as before
     assert api.CutRetry().wait_s(api.VigieResponseError("not a Vigie API"), ten) is None
 
 
 async def test_the_setup_of_an_entry_keeps_the_quicker_retry_of_home_assistant(
-    hass: HomeAssistant, mock_instance: Callable[..., None], mock_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+    hass: HomeAssistant,
+    mock_instance: Callable[..., None],
+    mock_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    refused: list[UpdateFailed] = []
+    read = VigieCoordinator._async_update_data
+
+    async def noted(self: VigieCoordinator) -> Any:
+        try:
+            return await read(self)
+        except UpdateFailed as err:
+            refused.append(err)
+            raise
+
+    monkeypatch.setattr(VigieCoordinator, "_async_update_data", noted)
     mock_instance(status=500)
     await setup_entry(hass, mock_entry)
     assert mock_entry.state is ConfigEntryState.SETUP_RETRY
+    # Home Assistant 2026.11 and later waits as long as this error says; none said, it tries again after 5 s.
+    assert refused[-1].retry_after is None
     mock_instance(response([]))
     freezer.tick(10)
     async_fire_time_changed(hass)
