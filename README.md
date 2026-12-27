@@ -1055,8 +1055,9 @@ file. It is used to produce the test fixture of the display repository.
 
 CI (`.github/workflows/`):
 
-- `ci.yml`, on every push to `main` and every pull request: ruff and pytest on Python 3.12 and 3.13, and a
-  job that builds the Docker image, runs it and asks `/v1/health` and `/v1/embedded/frame`.
+- `ci.yml`, on `main` and on every pull request that is ready: ruff and pytest on Python 3.12 and 3.13, and a
+  job that builds the Docker image, runs it and asks `/v1/health` and `/v1/embedded/frame`. A draft runs ruff and
+  pytest on Python 3.13 only; on `main`, a newer commit replaces the run that waits, never the one in progress.
 - `secret-scan.yml`: gitleaks over the whole git history, on every pull request and push to `main`.
 - `live-feeds.yml`: every Monday and on demand, never in a pull request, `tools/check_live_feeds.py` asks
   each real provider once (MeteoAlarm, the NWS warnings, the DWD, ECCC, MetService, Vigicrues, the NHC, the JTWC and the tsunami centres included). A red run means a provider changed its

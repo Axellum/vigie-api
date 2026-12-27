@@ -18,8 +18,8 @@ concurrency:
 
 # A draft pull request runs the quick checks only (the fragments, the lint and pytest on Python 3.13); the rest starts
 # when it is marked ready (ready_for_review), on the same commit. A skipped job counts as passed for a required check, so
-# on a draft each job whose name is required takes another name: the required check stays missing, never green, until the
-# full run.
+# on a draft each job whose name is required takes another name (GitHub then shows the expression itself): the required
+# check stays missing, never green, until the full run.
 
 # The suite in one process took over twenty minutes: each Python runs it in four parts side by side, each part a job
 # of its own (tests/parts.py deals the test files; together the parts run every test once). The required checks

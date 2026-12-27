@@ -67,8 +67,12 @@ def test_no_required_check_bears_its_name_on_a_draft() -> None:
     ci = load("ci.yml")
     assert ci["jobs"]["docker"]["name"] == "${{ " + DRAFT + " && 'Once ready, Docker image' || 'Docker image' }}"
     assert ci["jobs"]["test"]["name"] == "${{ " + DRAFT + " && 'Once ready, ' || '' }}Python ${{ matrix.python-version }}"
-    for job in ("docker", "test"):
-        assert "!" + DRAFT in ci["jobs"][job]["if"], job
+    assert ci["jobs"]["docker"]["if"] == "${{ !" + DRAFT + " }}"  # skipped on a draft only
+    assert "continue-on-error" not in str(ci) and "paths" not in str(triggers(ci))
+    # The secret scan, required too, runs on every pull request, drafts included
+    scan = load("secret-scan.yml")
+    assert scan["jobs"]["gitleaks"]["name"] == "Gitleaks, full history" and "if" not in scan["jobs"]["gitleaks"]
+    assert not triggers(scan)["pull_request"] and "continue-on-error" not in str(scan)
     # The parts, which do run on a draft, are not required checks themselves
     assert ci["jobs"]["pytest"]["name"] == "Python ${{ matrix.python-version }}, part ${{ matrix.part }} of 4"
 
