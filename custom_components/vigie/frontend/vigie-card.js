@@ -5231,7 +5231,7 @@ function frieze(c, groups, w) {
   let s = '';
   groups.forEach((g, i) => {
     const col = P[LEVEL_COLOUR[g.level]];
-    const end = g.open || g.expires === null ? '' : c.t('until', { t: c.hm(g.expires) });
+    const end = g.onset !== null && g.onset > c.now ? warningWhen(c, g) : g.open || g.expires === null ? '' : c.t('until', { t: c.hm(g.expires) });
     const head = g.items[0]?.headline;
     s += `<div class="frise-l" style="font-size:${fs + 2}px">${glyph(PHENOMENON_GLYPH[g.phenomenon] || 'danger', fs + 6, col, 2.2)}<span>${esc(PHENOMENON[c.lang][g.phenomenon] || g.phenomenon)}</span><span class="fin">${end}</span></div>`;
     s += `<svg width="${w}" height="${hb + 8}" viewBox="0 0 ${w} ${hb + 8}" style="margin-top:6px" aria-hidden="true"><rect x="${r1(X(t0))}" y="4" width="${r1(X(t1) - X(t0))}" height="${hb}" rx="${hb / 2}" fill="${P.filet}"/>` +

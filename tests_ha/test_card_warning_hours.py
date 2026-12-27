@@ -29,7 +29,7 @@ process.stdout.write(vm.runInContext(`(() => {
   const c = makeContext('fr', true, 400, { warnings: { max_level: 'orange', vigilances: __input.vigilances } }, { type: 'custom:vigie-card' });
   Object.assign(c, { now: __input.now, offset: 3600 });
   const [g] = warningGroups(c);
-  return JSON.stringify({ level: g.level, onset: g.onset, expires: g.expires, when: warningWhen(c, g), pill: warningPill(c, 14, 14, true) });
+  return JSON.stringify({ level: g.level, onset: g.onset, expires: g.expires, when: warningWhen(c, g), pill: warningPill(c, 14, 14, true), page: frieze(c, [g], 360) });
 })()`, context));
 """
 
@@ -49,7 +49,7 @@ ORANGE = {"level": "orange", "onset": "2026-11-19T09:00:00+00:00", "expires": "2
 def test_an_orange_of_tomorrow_does_not_start_with_the_yellow_of_today(order: tuple[dict[str, Any], ...]) -> None:
     group = groups(*order)
     assert (group["level"], group["onset"], group["expires"]) == ("orange", 1_795_078_800, 1_795_129_200)
-    for words in (group["when"], group["pill"]):
+    for words in (group["when"], group["pill"], group["page"]):
         assert "dès demain 10" in words.replace("\u00a0", " ") and "jusqu" not in words
 
 
