@@ -16,9 +16,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import clock
-from app.attribution import CREDITS
+from app.attribution import CREDITS, TIDES_CALIBRATED, credit_text
 from app.main import app
 from app.services import tides
+from app.services.tide_correction import Anomaly, Correction, stations
 from app.services.tides import Extreme, NoTideHere, estimated_coefficients, find_extremes, mjd_from_unix
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "tides"
@@ -136,6 +137,48 @@ def test_a_ripple_is_not_a_tide() -> None:
     assert abs(extremes[0].height_m - 2.0) < 0.01
 
 
+def test_an_extreme_between_two_samples_is_put_back_on_the_curve() -> None:
+    # 10-minute samples, and high and low waters that fall 3 minutes after one: the parabola gives their minute and their height.
+    minutes = np.arange(0.0, 2880.0, 10.0)
+    extremes = find_extremes(minutes / 1440.0, 2.0 * np.cos(2 * np.pi * (minutes - 363.0) / 720.0))
+    assert [extreme.mjd * 1440 for extreme in extremes] == pytest.approx([363.0 + 360.0 * n for n in range(7)], abs=0.05)
+    # The sample itself is 0.7 mm under the high water.
+    assert [abs(extreme.height_m) for extreme in extremes] == pytest.approx([2.0] * 7, abs=1e-5)
+
+
+@pytest.mark.parametrize("side", [1.0, -1.0], ids=["the second", "the first"])
+@pytest.mark.parametrize("sign", [1.0, -1.0], ids=["high", "low"])
+def test_of_two_waters_a_ripple_apart_the_most_extreme_is_kept(side: float, sign: float) -> None:
+    minutes = np.arange(-600.0, 601.0)
+    ripple = 0.009 * np.sin(side * 2 * np.pi * minutes / 20.0) * (np.abs(minutes) < 20)
+    heights = sign * (2.0 * np.cos(2 * np.pi * minutes / 720.0) + ripple)
+    every = find_extremes(minutes / 1440.0, heights, 0.0)
+    assert len(every) == 5  # two waters 1 cm apart, with a dip between them, and the two real tides around
+    extremes = find_extremes(minutes / 1440.0, heights)
+    assert [extreme.kind for extreme in extremes] == (["low", "high", "low"] if sign > 0 else ["high", "low", "high"])
+    assert abs(extremes[1].height_m) == pytest.approx(np.abs(heights[500:700]).max(), abs=1e-4)
+    assert extremes[1].mjd * side > 0
+
+
+@pytest.mark.parametrize("place", [(48.38, -4.5), (42.0, -9.0)], ids=["a gauge", "a cell of the model"])
+def test_the_tide_now_rises_until_the_next_high_water_and_falls_until_the_next_low_one(place: tuple[float, float]) -> None:
+    trends = set()
+    for hour in range(0, 13, 2):
+        now = tides.tides_at(*place, NOW, 0.5, 60, NOW + hour * 3600).now
+        assert now.next_high is not None and now.next_low is not None
+        assert now.trend == ("rising" if now.next_high.time_utc < now.next_low.time_utc else "falling")
+        trends.add(now.trend)
+    assert trends == {"rising", "falling"}
+
+
+@pytest.mark.parametrize("place", [(48.38, -4.5), (42.0, -9.0)], ids=["a gauge", "a cell of the model"])
+def test_the_gap_measured_is_added_whatever_gives_the_constants(place: tuple[float, float]) -> None:
+    gap = Correction(Anomaly(stations()[0], 1.0, measured_mjd=mjd_from_unix(NOW), anomaly_m=0.40, minutes=60), None)
+    plain, corrected = (tides.tides_at(*place, NOW, 0.5, 60, NOW, correction) for correction in (None, gap))
+    assert corrected.now.height_m == pytest.approx(plain.now.height_m + 0.40, abs=0.011)
+    assert corrected.heights[0].height_m == pytest.approx(plain.heights[0].height_m + 0.40, abs=0.011)
+
+
 def test_the_estimated_coefficient_is_the_range_over_six_metres_ten() -> None:
     extremes = [Extreme(0.0, "low", -3.0), Extreme(0.26, "high", 3.1), Extreme(0.52, "low", -2.9)]
     [(high, value)] = estimated_coefficients(extremes)
@@ -204,7 +247,30 @@ def test_the_tide_along_a_coast(client: TestClient) -> None:
         properties = feature["properties"]
         assert properties["trend"] in ("rising", "falling")
         assert properties["next_high"]["time_utc"] > NOW and properties["next_high"]["range_m"] is not None
-    assert body["metadata"]["attribution"] == CREDITS["fes2022b"].text
+    assert body["metadata"]["attribution"] == credit_text(*TIDES_CALIBRATED) and body["metadata"]["model"] == "FES2022b + REFMAR"
+
+
+@pytest.mark.parametrize(
+    ("bbox", "gauges"),
+    [("-5,48,-4,48.6", True), ("-3,48.4,-1.4,49", True), ("-1.8,45.6,-0.9,46.4", True), ("-61.3,14.3,-60.7,14.9", False)],
+)
+def test_the_coast_and_the_point_tell_the_same_tide(client: TestClient, bbox: str, gauges: bool) -> None:
+    """The map of the coast and ``GET /v1/tides`` at each of its points: the same height now and the same next high and low waters. Near a
+    REFMAR gauge the point had the gauge's tide and the map the model's, up to 1.35 m apart. Away from the gauges the point is
+    interpolated between cells and the map is not: 2 cm."""
+    body = client.get("/v1/tides/coast", params={"bbox": bbox, "limit": 1000}).json()
+    covered = 0
+    for feature in body["features"][:60]:
+        there = feature["properties"]
+        answer = tides.tides_at(there["lat"], there["lon"], NOW, 1, 60, body["metadata"]["generated_utc"])
+        covered += "REFMAR" in answer.model
+        place = (there["lat"], there["lon"])
+        assert there["height_m"] == pytest.approx(answer.now.height_m, abs=0.021), place
+        for name in ("next_high", "next_low"):
+            of_point = getattr(answer.now, name)
+            assert there[name]["time_utc"] == pytest.approx(of_point.time_utc, abs=120), (place, name)
+            assert there[name]["height_m"] == pytest.approx(of_point.height_m, abs=0.021), (place, name)
+    assert (covered > 0) is gauges and ("REFMAR" in body["metadata"]["model"]) is gauges
 
 
 def test_the_coast_across_the_antimeridian_and_a_bad_box(client: TestClient) -> None:

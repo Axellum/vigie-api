@@ -16,7 +16,7 @@ from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import VigieClient, VigieError, update_wait_s
+from .api import CutRetry, VigieClient, VigieError, update_wait_s
 from .const import (
     CONF_QUAKE_MIN_MAGNITUDE,
     CONF_QUAKE_RADIUS_KM,
@@ -75,6 +75,7 @@ class VigieCoordinator(DataUpdateCoordinator[VigieData]):
             update_interval=_update_interval(entry),
         )
         self.client = client
+        self._cut = CutRetry()
         self.latitude: float = entry.data[CONF_LATITUDE]
         self.longitude: float = entry.data[CONF_LONGITUDE]
         self.river_radius_km = _bounded(
@@ -87,7 +88,10 @@ class VigieCoordinator(DataUpdateCoordinator[VigieData]):
         try:
             payload = await self.client.vigilances(self.latitude, self.longitude, self.river_radius_km)
         except VigieError as err:
-            raise UpdateFailed(str(err), retry_after=update_wait_s(err)) from err
+            # At the setup of the entry, Home Assistant's own retry is quicker (5 s, then twice as long each time).
+            wait = self._cut.wait_s(err, self.update_interval) if self.data is not None else update_wait_s(err)
+            raise UpdateFailed(str(err), retry_after=wait) from err
+        self._cut.answered()
         try:
             data = parse_response(payload)
         except ValueError as err:
@@ -112,6 +116,7 @@ class VigieQuakeCoordinator(DataUpdateCoordinator[QuakeData]):
             update_interval=_update_interval(entry),
         )
         self.client = client
+        self._cut = CutRetry()
         self.latitude: float = entry.data[CONF_LATITUDE]
         self.longitude: float = entry.data[CONF_LONGITUDE]
         self.radius_km = _bounded(entry.options.get(CONF_QUAKE_RADIUS_KM), DEFAULT_QUAKE_RADIUS_KM, MIN_QUAKE_RADIUS_KM, MAX_QUAKE_RADIUS_KM)
@@ -126,7 +131,8 @@ class VigieQuakeCoordinator(DataUpdateCoordinator[QuakeData]):
         try:
             payload = await self.client.earthquakes(self.latitude, self.longitude, self.radius_km, self.min_magnitude, self.hours)
         except VigieError as err:
-            raise UpdateFailed(str(err), retry_after=update_wait_s(err)) from err
+            raise UpdateFailed(str(err), retry_after=self._cut.wait_s(err, self.update_interval)) from err
+        self._cut.answered()
         try:
             data = parse_earthquakes(payload, self.min_magnitude)
         except ValueError as err:
@@ -149,6 +155,7 @@ class VigiePrealertCoordinator(DataUpdateCoordinator[PrealertData]):
             update_interval=PREALERT_INTERVAL,
         )
         self.client = client
+        self._cut = CutRetry()
         self.latitude: float = entry.data[CONF_LATITUDE]
         self.longitude: float = entry.data[CONF_LONGITUDE]
 
@@ -156,7 +163,8 @@ class VigiePrealertCoordinator(DataUpdateCoordinator[PrealertData]):
         try:
             payload = await self.client.prealert(self.latitude, self.longitude)
         except VigieError as err:
-            raise UpdateFailed(str(err), retry_after=update_wait_s(err)) from err
+            raise UpdateFailed(str(err), retry_after=self._cut.wait_s(err, self.update_interval)) from err
+        self._cut.answered()
         try:
             return parse_prealert(payload)
         except ValueError as err:

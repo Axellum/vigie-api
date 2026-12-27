@@ -60,7 +60,7 @@ Two repositories cooperate: **this API** (Python, runs on the PC) and the **disp
 | `app/models/watch.py`, `app/services/watch.py` | The status of the watched points (`GET /v1/watched-points/status`): the events within each radius, and `quiet` only when every hazard source answered and has been read without a gap (`SourceReads`). |
 | `app/models/tides.py`, `app/services/tides.py` | The tide computed from the FES2022b model bundled in `app/data` (`GET /v1/tides`, `GET /v1/tides/coast`), or, for `GET /v1/tides`, from the constants of a REFMAR gauge that covers the point ([ADR 0105](decisions/0105-tides-fes2022b-and-refmar-harmonics.md)): the ocean cells around the point, the nearest within 30 km, the sum of the 34 constituents, the high and low waters, the estimated coefficient; no provider is asked ([ADR 0015](decisions/0015-tides-from-a-global-model.md)). |
 | `app/models/surf.py`, `app/services/surf.py` | The surf spots (`app/data/surf-spots.json`, built by `tools/build_spots.py` from OpenStreetMap) and the forecast of one (`GET /v1/surf/spots`, `GET /v1/surf/spots/{spot_id}`, `GET /v1/surf/overview`): the providers' swell and wind hour by hour, the tide of `tides`, and what Vigie works out (wind relative to the coast, swell angle and power, a rating with its rules, the best slot of the next 72 hours). |
-| `app/models/sea_places.py`, `app/services/sea_places.py` | The catalogue of the places of the coast (`GET /v1/sea/places`, `GET /v1/sea/places/{place_id}`, [ADR 0021](decisions/0021-sea-places-catalogue-from-open-data.md)): ports, slipways, anchorages, dive sites and bathing sites from `app/data/sea-places.json.gz` (`tools/build_places.py`), filtered by kind, distance, box and name; no provider is asked. Not to be confused with `places.py` (the places an event is near). |
+| `app/models/sea_places.py`, `app/services/sea_places.py` | The catalogue of the places of the coast (`GET /v1/sea/places`, `GET /v1/sea/places/{place_id}`, [ADR 0021](decisions/0021-sea-places-catalogue-from-open-data.md)): ports, slipways, anchorages, dive sites and bathing sites from `app/data/sea-places.json.gz` (`tools/build_places.py`) and, for the bathing sites that face the open sea, `app/data/bathing-exposures.json` (`tools/build_bathing_exposures.py`), filtered by kind, distance, box and name; no provider is asked. Not to be confused with `places.py` (the places an event is near). |
 | `app/models/sea_communes.py`, `app/services/sea_communes.py` | The communes of the coast that have a bathing site (`GET /v1/sea/communes`, `GET /v1/sea/communes/{commune_id}`, [ADR 0130](decisions/0130-the-bathing-sites-and-ports-of-a-commune-in-one-answer.md)): the places of the catalogue above by commune, with `app/data/sea-communes.json` (`tools/build_sea_communes.py`); no provider is asked. |
 | `app/models/beaches.py`, `app/services/beaches.py` | The beaches and the ski areas of France and of sixteen other countries (`GET /v1/beaches`, `GET /v1/ski/areas`, [ADR 0049](decisions/0049-beaches-and-ski-areas-of-france.md), [ADR 0067](decisions/0067-beaches-and-ski-areas-outside-france.md)) from `app/data/beaches.json.gz` and `app/data/ski-areas.json.gz` (`tools/build_beaches_ski_areas.py`) and their `-abroad` files (`tools/build_beaches_ski_areas_abroad.py`), filtered by distance (to the edge of a ski area), box, water and name; no provider is asked. |
 | `app/models/activities.py`, `app/services/activities.py` | The verdicts of `GET /v1/activities/{spot_id}` ([ADR 0016](decisions/0016-activity-verdicts-from-rules-of-ours.md)): for a surf spot, hour by hour, surf, kite, boat and shore fishing, from the surf forecast, the tide of `tides` and the coastal warnings of `vigilance`, by thresholds of ours written in the answer; no provider is asked beyond the surf page's. |
@@ -134,9 +134,10 @@ Rules that hold the whole model:
   (`warnings_not_matchable`) instead of letting an empty list read as "nothing to fear". Which codes have a
   shape, and why the others do not, is in [`SOURCES.md`](../SOURCES.md).
 - **A provider that does not answer is reported** (`coverage[].status`: `stale` with the age of the last answer,
-  or `unavailable`), never an all-clear, and it is not credited.
+  or `unavailable`), never an all-clear, and it is not credited. An answer that is empty, incomplete or no longer renewed
+  is reported the same way ([ADR 0140](decisions/0140-an-empty-or-old-answer-is-not-green.md)).
 - **One source per country.** The national source answers for its country and MeteoAlarm's copy of it is not asked
-  for (Germany); MeteoAlarm stands in only if the national service gives no answer. France has two sources, which
+  for (Germany); MeteoAlarm stands in only if the national service gives no answer, or none for three hours. France has two sources, which
   say two things (the départements, the rivers); a MeteoAlarm "flooding" warning that a river section of the answer
   says at the same level or higher is left out ([`data-sources.md`](data-sources.md)). A service of the WMO registry
   answers only for a country that has no collector, except Spain (AEMET gives polygons where MeteoAlarm gives codes);
@@ -258,7 +259,7 @@ The number of calls to the providers must not grow with the number of clients. W
   AROME ends (`with_later_temperatures`, ADR 0028 amended on 2026-12-25): same six hours to pass from one to the other, and the day after
   tomorrow and day 3 take their minimum and maximum from these hours. With `VIGIE_TEMPERATURE_MEAN=1`, from October to April, these two
   days are the mean of four models at every height (`with_mean_temperature`, ADR 0129).
-  With `VIGIE_CLOUD_IMAGE=1`, the clouds of now and of the next hours in France take in the image of Meteosat, read once for everyone (`cloud_image.py`, ADR 0134). The passes of the Moon over the place (`moon`) are computed, not asked: `app/services/moon.py`, with
+  With `VIGIE_CLOUD_IMAGE=1`, the clouds of now and of the next hours in France take in the image of Meteosat, read once for everyone (`cloud_image.py`, ADR 0134), and the light of `sky_hourly` follows them (that of `hourly` does not). The passes of the Moon over the place (`moon`) are computed, not asked: `app/services/moon.py`, with
   astronomy-engine, in a thread, kept for the day.
 - **A call budget per source.** Every request goes through `BaseCollector._get`, which counts it
   (and its weight) over a sliding window of 24 hours. A provider with a published quota (Open-Meteo,
@@ -271,7 +272,7 @@ The number of calls to the providers must not grow with the number of clients. W
 - **A share of that budget per caller.** A collector that reads the place a caller asks for (`reads_a_place`: the weather,
   the air, the sea, the rivers and the eclipse clouds of Open-Meteo, VigiEau, Géorisques, the tides of Kartverket and NOAA
   CO-OPS, the points of the vigie-meteo gateway) gives each caller at most a fifth of the provider's budget (`VIGIE_CALLER_SHARE`),
-  and 65 % of a limit counted over less than an hour: forty places read for the first time fit in it. Past its share a caller gets
+  and 65 % of a limit counted over less than an hour (40 % for the drought): forty places read for the first time fit in it. Past its share a caller gets
   what it would get with the budget used up (the cache, the fallback, or the value said missing), and the others are read for as
   before: the refusal is that of the caller, never noted against the provider or the place, and a read someone else
   started is waited for. What an Open-Meteo instance of one's own answers counts in no share, and stays served past it. An answer a

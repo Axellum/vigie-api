@@ -58,7 +58,7 @@ def test_the_window_holds_two_days_from_now_and_the_turns_around_it(answer: dict
 @pytest.mark.parametrize("some", range(6))
 def test_the_turns_are_those_of_the_tide_at_the_point(answer: dict, some: int) -> None:
     places = _places()
-    rows = [row for row in answer["beaches"] if row[3] is not None][some * 67 :: 400]
+    rows = [row for row in answer["beaches"] if row[3] is not None][some * 50 :: 300]
     assert len(rows) >= 5
     for place_id, _, _, number in rows:
         place = places[place_id]
@@ -81,7 +81,7 @@ def test_a_beach_of_a_lake_has_no_tide(answer: dict) -> None:
     assert all(number is not None for place_id, *_, number in answer["beaches"] if exposure[place_id] == "open")
     # a beach of the ocean more than a kilometre from the line of the IGN is not one of a lake
     assert next(row[3] for row in answer["beaches"] if row[0] == "beach-grande-plage-de-gavres-0b6e") is not None
-    assert sum(number is not None for *_, number in answer["beaches"]) > 2000
+    assert sum(number is not None for *_, number in answer["beaches"]) > 1700
 
 
 def test_the_beaches_of_one_gauge_share_its_curve(answer: dict) -> None:
@@ -183,3 +183,12 @@ def test_a_request_that_gives_up_or_fails_leaves_the_others_their_answer(monkeyp
 def test_a_time_outside_the_table_is_a_503(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(clock, "_wall", lambda: 2_500_000_000.0)
     assert client.get("/v1/beaches/tides").status_code == 503
+
+
+def test_the_places_whose_waves_alone_are_unknown_are_named_and_have_no_curve(answer: dict) -> None:
+    """A client takes a curve for the open sea and shows its waves: these places have none (ADR 0139)."""
+    alone = set(answer["tide_without_waves"])
+    without = {key for key, *_, number in answer["beaches"] if number is None}
+    named = alone & {key for key, *_ in answer["beaches"]}
+    assert len(named) > 300 and named <= without
+    assert any(key.startswith("bathing-") for key in alone)

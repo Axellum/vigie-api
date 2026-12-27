@@ -1,0 +1,1 @@
+- An answer of Open-Meteo, the gateway or MET Norway whose current weather is over 6 hours old is refused, and the next source is asked. It was served as the weather of now.

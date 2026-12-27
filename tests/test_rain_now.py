@@ -231,6 +231,7 @@ def test_the_weather_code_of_now_follows_the_radar() -> None:
     assert weather_code_now(2, heavy, 13.6) == 65
     assert weather_code_now(3, RainNow(0, 4.0, 4.0), 13.6) == 63
     assert weather_code_now(3, wet, 0.0) == 71  # snow under 0.5 deg C
+    assert [weather_code_now(3, wet, temp) for temp in (0.4, 0.5, None)] == [71, 61, 61]  # rain from 0.5, or with no temperature
     assert weather_code_now(95, wet, 13.6) == 95  # the model's thunderstorm is kept
     assert weather_code_now(53, wet, 13.6) == 53  # and its drizzle
     assert weather_code_now(61, dry, 13.6) == 3  # rain of the model with nothing measured around: overcast

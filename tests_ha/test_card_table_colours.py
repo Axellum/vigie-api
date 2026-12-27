@@ -134,7 +134,7 @@ def test_one_table_of_scales() -> None:
     assert scales["waves"]["light"] == ["#3f9fb8", "#2f5fa8", "#6b3fa0", "#b0287a"]
     assert scales["waves"]["from"] == [0.5, 1.25, 2.5, 4]  # the classes of Douglas, from "slight"
     assert scales["rain"]["from"] == [m for m, _ in out["rain_scale"]] and scales["rain"]["dark"] == [k for _, k in out["rain_scale"]]
-    assert scales["temp"]["from"] == [-10, 0, 12, 24, 36] and scales["temp"]["ramp"] is True
+    assert scales["temp"]["from"] == [-10, 0, 14, 19, 24, 35] and scales["temp"]["ramp"] is True
     assert scales["iso0"]["station"] is True
 
 

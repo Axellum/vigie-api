@@ -1,6 +1,7 @@
 # 0064. The lightning seen by Meteosat, read from the DWD, in shadow first
 
-- Status: accepted
+- Status: accepted. Points 1, 2 and 4 amended by [ADR 0137](0137-the-lightning-of-the-last-hour-for-the-map.md): the flashes can be served, off by default;
+  the source is then in the public lists, and the places given are moved
 - Date: 2026-12-23
 - Relates to: [ADR 0001](0001-two-repos-no-fabricated-data-frame-format.md), [ADR 0055](0055-lightning-forecast-from-arome.md), [ADR 0113](0113-learned-rain-in-shadow.md)
 
@@ -41,6 +42,15 @@ puts under licence and fee when less than an hour old, are not what is read here
 - The fields of the layer are not documented: their meaning was read in the answers. A row that no longer fits is refused, and the source fails
   rather than moving a storm.
 - When it is shown: the flashes of the last hour on the map, and the distance and the direction of the nearest from a place, with their age.
+
+## Measured since (2026-12-27)
+
+"About a minute" is the age of the newest image when it is asked for. Read every five minutes, what this API holds is older. Over the 810 reads stored between
+2026-12-23 and 26, at any moment: 3.8 minutes half of the time, less than 7.6 minutes 95 % of the time, less than 11.8 minutes 99 % of the time, 19.1 minutes at worst. Ten gaps of more
+than 12 minutes between two reads, the longest of 18. The reads took 9 seconds half of the time, less than 37 seconds 95 % of the time, 95 seconds at most. Only 13
+flashes in these days: a day of big storms has not been seen yet.
+
+The 15 minutes of EUMETView are not the delay of this source: EUMETView is not read for the lightning.
 
 ## Not chosen
 

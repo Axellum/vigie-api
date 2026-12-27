@@ -147,6 +147,28 @@ def _entry(hass: HomeAssistant, entry_id: str | None) -> VigieConfigEntry | None
     return next((entry for entry in entries if _with_weather(entry)), None)
 
 
+# An entry that Home Assistant will load by itself: starting, reloading, or trying again because the instance did not answer.
+_WAITING = (ConfigEntryState.NOT_LOADED, ConfigEntryState.SETUP_IN_PROGRESS, ConfigEntryState.SETUP_RETRY, ConfigEntryState.UNLOAD_IN_PROGRESS)
+
+
+def _send_no_entry(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Say why ``_entry`` found no entry for the card: what to do is not the same for the person who reads it. The reason goes beside
+    ``not_found``, the code that a card older than the integration (a page left open during the update) knows how to wait on."""
+    entry_id, installed = msg.get("entry_id"), hass.config_entries.async_entries(DOMAIN)
+    entries = [entry for entry in installed if not entry_id or entry.entry_id == entry_id]
+    if any(entry.state is ConfigEntryState.LOADED for entry in entries):
+        connection.send_error(msg["id"], "weather_off", "The option Weather and card of this entry is unticked")
+        return
+    why = None
+    if any(entry.state in _WAITING and entry.disabled_by is None for entry in entries):
+        why = "entry_waiting"
+    elif entries:
+        why = "entry_off"  # disabled, or in an error that Home Assistant does not try again
+    elif installed:
+        why = "entry_gone"  # another place is there to choose
+    connection.send_error(msg["id"], "not_found", "No loaded Vigie entry", translation_key=why, translation_domain=DOMAIN if why else None)
+
+
 @websocket_api.websocket_command({vol.Required("type"): "vigie/card/entries"})
 @callback
 def ws_entries(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
@@ -668,7 +690,7 @@ async def ws_data_at(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     entry (its instance, its cache). The parts read only for the place of the entry are ``null``, never those of the place."""
     entry = _entry(hass, msg.get("entry_id"))
     if entry is None or not _with_weather(entry):
-        connection.send_error(msg["id"], "not_found", NO_WEATHER)
+        _send_no_entry(hass, connection, msg)
         return
     runtime = entry.runtime_data
     read = await runtime.weather.async_elsewhere(msg["lat"], msg["lon"], runtime.coordinator.river_radius_km)  # type: ignore[union-attr]
@@ -736,7 +758,7 @@ async def ws_card_data(hass: HomeAssistant, connection: websocket_api.ActiveConn
     """What the card shows for one entry. A part the instance did not give is ``null``, never filled in."""
     entry = _entry(hass, msg.get("entry_id"))
     if entry is None:
-        connection.send_error(msg["id"], "not_found", "No loaded Vigie entry")
+        _send_no_entry(hass, connection, msg)
         return
     runtime = entry.runtime_data
     weather = runtime.weather

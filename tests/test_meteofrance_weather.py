@@ -8,6 +8,8 @@ the network.
 
 from __future__ import annotations
 
+import math
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
@@ -145,7 +147,8 @@ def test_the_uv_key_comes_from_the_environment_and_a_wrong_one_is_not_used() -> 
 # ---------------------------------------------------------------- the gateway
 
 
-async def test_the_gateway_is_asked_for_the_blend_of_the_models_without_the_fields_they_lack() -> None:
+async def test_the_gateway_is_asked_for_the_blend_of_the_models_without_the_fields_they_lack(day_of: Callable[[str], None]) -> None:
+    day_of("2026-11-18T06:50+00:00")
     gateway = gateway_provider()
     collector = MeteoFranceWeatherCollector("http://gateway.test/", http_client=gateway.client())
     await collector.fetch_point(*VANNES)
@@ -158,7 +161,8 @@ async def test_the_gateway_is_asked_for_the_blend_of_the_models_without_the_fiel
     assert "uv_index" not in variables and "probability" not in variables  # the models have neither: not asked for
 
 
-async def test_a_point_is_read_once_per_cell_and_the_incomplete_days_are_left_out() -> None:
+async def test_a_point_is_read_once_per_cell_and_the_incomplete_days_are_left_out(day_of: Callable[[str], None]) -> None:
+    day_of("2026-11-18T06:50+00:00")
     gateway = gateway_provider()
     collector = MeteoFranceWeatherCollector("http://gateway.test", http_client=gateway.client())
     first = await collector.fetch_point(*VANNES)
@@ -186,7 +190,8 @@ async def test_an_answer_without_a_current_temperature_or_a_complete_day_is_refu
             await collector.fetch_point(*VANNES)
 
 
-async def test_an_answer_from_the_gateways_expired_cache_is_not_shown_as_current() -> None:
+async def test_an_answer_from_the_gateways_expired_cache_is_not_shown_as_current(day_of: Callable[[str], None]) -> None:
+    day_of("2026-11-18T06:50+00:00")
     stale = Provider(answer=lambda request: httpx.Response(200, json=gateway_now(), headers={"X-Cache-Status": "stale", "X-Cache-Age": "7200"}))
     collector = MeteoFranceWeatherCollector("http://gateway.test", http_client=stale.client())
     with pytest.raises(CollectorUnavailableError, match="expired cache"):
@@ -246,6 +251,26 @@ def test_the_uv_index_of_the_hour_follows_the_sun_and_never_exceeds_the_maximum(
 def test_at_solar_noon_the_index_is_the_maximum_of_the_day() -> None:
     noon = datetime(2026, 6, 21, 12, 10, tzinfo=timezone.utc)  # solar noon at 2.76 W is about 12:11 UTC
     assert uv_now(8.0, *VANNES, noon) == pytest.approx(8.0, abs=0.1)
+
+
+@pytest.mark.parametrize(
+    ("moment", "declination", "equation_of_time_min"),
+    [(datetime(2026, 6, 21, 16, 0, tzinfo=timezone.utc), 23.44, -1.8), (datetime(2026, 12, 21, 10, 0, tzinfo=timezone.utc), -23.44, 2.0)],
+)
+def test_the_uv_index_of_an_hour_is_the_maximum_scaled_by_the_height_of_the_sun(
+    moment: datetime, declination: float, equation_of_time_min: float
+) -> None:
+    """Against the textbook height of the Sun at the two solstices: sin h = sin(lat) sin(dec) + cos(lat) cos(dec) cos(hour angle)."""
+    lat, lon = VANNES
+    hour_angle = (moment.hour - 12) * 15.0 + lon + equation_of_time_min / 4.0
+
+    def sine_of_height(angle: float) -> float:
+        phi, delta = math.radians(lat), math.radians(declination)
+        return math.sin(phi) * math.sin(delta) + math.cos(phi) * math.cos(delta) * math.cos(math.radians(angle))
+
+    expected = 10.0 * (sine_of_height(hour_angle) / sine_of_height(0.0)) ** 1.2  # the exponent the documentation gives
+    assert 4.0 < expected < 9.0
+    assert uv_now(10.0, lat, lon, moment) == pytest.approx(expected, abs=0.1)
 
 
 class UvServer:
@@ -320,7 +345,9 @@ def test_every_field_the_public_api_gave_is_still_there() -> None:
         {**gateway_now(), "daily": {**gateway_daily()["daily"], "precipitation_probability_max": NULLS * 2, "uv_index_max": NULLS * 2}}
     )
 
-    assert set(bundle) >= set(reference) | {"daily_10d"}
+    # The altitude is not taken from the public API: the temperatures are the French models', and the aggregator says at which
+    # altitude they are read (``place_elevation_m``).
+    assert set(bundle) >= (set(reference) - {"node_elevation_m"}) | {"daily_10d"}
     current = bundle["current"]
     assert current.pressure_hpa == 995.6 and current.weather_code == 1 and current.temp_c == 13.3  # ARPEGE fills the pressure and the code
     assert current.uv_index is not None and 0.0 < current.uv_index <= 1.18  # the UV maximum of the day scaled by the Sun at 11:00 UTC

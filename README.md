@@ -2,6 +2,9 @@
 
 *[Lire ce document en français](README.fr.md)*
 
+<!-- The parts between the ha-marketplace markers are left out of the page the Home Assistant Marketplace shows (2026.12 and later):
+they are about the API. tests_ha/test_files.py holds what stays. -->
+<!-- ha-marketplace:exclude-start -->
 Official weather warnings and natural hazards from around the world, gathered from public sources and served by
 one API: JSON, GeoJSON, OASIS CAP 1.2, or a compact text frame for small screens.
 
@@ -25,10 +28,16 @@ Assistant, on answers of the API recorded at three public places.
 | :---: | :---: |
 | ![The world map of the Vigie website: the point of the moment, the alerts the strongest first, the hazards on the map](docs/images/website-en.png) | ![Meridien rendered on a PC, in French: the time, 11 degrees, rain in 15 minutes, the curve of the hours and five days](docs/images/meridien.png) |
 
+<!-- ha-marketplace:exclude-end -->
+
+In Home Assistant, Vigie gives the official weather warnings of a place, its weather, the rain of the next hour, the earthquakes near it
+and a dashboard card.
+
 A personal project, made with the help of AI and shared in case it helps someone. It comes as is, with
 no promise of support, availability or accuracy. It is not an official warning service: follow the warnings
 of your national authorities ([before you rely on it](#before-you-rely-on-it)).
 
+<!-- ha-marketplace:exclude-start -->
 ## Try it
 
 The public instance behind the website answers the read routes, with no key:
@@ -66,6 +75,8 @@ Service in the United States, and Vigicrues for the rivers of France) from publi
 It sticks to the international standards: GeoJSON (IETF RFC 7946), OASIS CAP 1.2 for the warnings, the levels and
 words of the issuing services left as they are, the national services listed in the WMO registry, UTC timestamps.
 
+<!-- ha-marketplace:exclude-end -->
+
 ## Before you rely on it
 
 > **This is not an official warning service.** The alerts are relayed from public feeds. They can be
@@ -76,6 +87,7 @@ words of the issuing services left as they are, the national services listed in 
 > (`null` in JSON, an empty field in the frame). It never shows a plausible default. See
 > [ADR 0001](docs/decisions/0001-two-repos-no-fabricated-data-frame-format.md).
 
+<!-- ha-marketplace:exclude-start -->
 ## Endpoints
 
 | Endpoint | Purpose |
@@ -100,6 +112,7 @@ words of the issuing services left as they are, the national services listed in 
 | `GET /v1/surf/spots`, `GET /v1/surf/spots/{id}?days=`, `GET /v1/surf/overview` | The surf spots of the French Atlantic and Channel coasts (OpenStreetMap), and the hourly forecast of one: swell (Météo-France MFWAM), wind, tide, and **a rating of ours**, explained criterion by criterion, with the best slot of the next three days; the overview gives every spot's current hour and best slot at once. **Not for safety.** See "Surf" below. |
 | `GET /v1/surf/buoys`, `GET /v1/surf/spots/{id}/buoy?compare=`, `GET /v1/surf/stations`, `GET /v1/surf/spots/{id}/station?compare=` | The nearest CANDHIS wave buoy and Météo-France coastal weather station of each surf spot, their latest real-time wave and 6-minute wind observations, and their live comparison (`compare=true`) against the spot's MFWAM wave and hourly wind forecasts. **Not for safety.** |
 | `GET /v1/stations/wind?bbox=&limit=` | The wind measured now by every ground station of a box (latest observation: mean, gust, direction), with its position, name, altitude and network, strongest first: for a map. Météo-France every 6 minutes (the same package as the coastal stations, so no extra request to Météo-France) and, since ADR 0065, the 10-minute networks of other countries' national services (Switzerland, Germany, Austria, Denmark, Finland, Canada, the Netherlands with a key), each read once per publication for every client. **Not for safety.** |
+| `GET /v1/lightning/recent` | The lightning Meteosat saw in the last hour over France and around: place, age and size of each flash, time of the newest image, and why when it is not known (never an empty list then). Off by default: the route only exists with `VIGIE_LIGHTNING=1` and `VIGIE_LIGHTNING_SHADOW=1` |
 | `GET /v1/stations/sea-level?bbox=` | The sea level measured now by the tide gauges of other countries' national services in a box (latest measure of each, in metres against the reference the service names, `datum`), with the service's own predicted tide when it publishes one and the difference of the two (the surge, calculated by Vigie): Denmark (DMI), Finland (FMI), Norway (Kartverket, with its predicted tide) and the United States (NOAA CO-OPS), each read once each time it publishes (every 6 or 10 minutes) for every client (ADR 0072). France's gauges are not listed here. Not for navigation. |
 | `GET /v1/towns/weather` | The conditions now (temperature, weather code, wind, gust, rain of the hour in progress and of the three hours from its start) of a fixed list of 3,832 towns (the communes of France of at least 10,000 inhabitants, the main places of the world, and the places the base map names where those leave a cell of the grid without a town, ADR 0090) and of the 3,875 beaches and ski areas of France (`kind`, `place_id`, ADR 0095) in one answer, for the pills of a map; read twice an hour (7 and 47 minutes past) in batches from the gateway and a self-hosted Open-Meteo only, never the public API (ADR 0052, contract in [`docs/towns-weather.md`](docs/towns-weather.md)). `ETag` and 304. `not_configured` without `VIGIE_METEO_GATEWAY_URL` or a self-hosted `VIGIE_OPEN_METEO_FORECAST_URL`. |
 | `GET /v1/ski/snowfall` | The snowfall forecast of the next 24 and 48 hours at the top of every ski area of `GET /v1/ski/areas` in one answer, and when the snow starts and ends, for alerts on fresh snow; read once an hour in batches from the gateway and a self-hosted Open-Meteo only, never the public API (ADR 0074). `ETag` and 304. `not_configured` without `VIGIE_METEO_GATEWAY_URL` or a self-hosted `VIGIE_OPEN_METEO_FORECAST_URL`. |
@@ -767,11 +780,20 @@ with a message otherwise; the reads always work), and on a public instance they 
 `/v1/simulate`. Details, numbers and what is not verified: [`docs/data-sources.md`](docs/data-sources.md) and
 [ADR 0008](docs/decisions/0008-sensitive-points.md).
 
+<!-- ha-marketplace:exclude-end -->
+
 ## Home Assistant
 
 `custom_components/vigie` is a Home Assistant integration that connects Home Assistant to any Vigie API instance
 (the public instance `https://vigie.auxfilsdesidees.fr` is prefilled, or your own): no API key, no account and no YAML
-needed.
+needed. **There is no server to install**: the API it reads already runs on the public instance.
+
+<!-- ha-marketplace:exclude-start -->
+[![Open Vigie in the Marketplace, or in HACS before Home Assistant 2026.11](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Axellum&repository=vigie-api&category=integration)
+[![Once it is installed, add the Vigie integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=vigie)
+
+The first button adds Vigie to your Home Assistant; the second one, once it is installed, opens its form.
+<!-- ha-marketplace:exclude-end -->
 
 | Home: gauges, 5-min rain, 70 h & 14 days | Sea: waves, tides and activity verdicts | Mountain: snow depth, top/base & avalanches |
 | :---: | :---: | :---: |
@@ -784,8 +806,8 @@ What the integration provides for each watched place (one entry per place):
   automations, plus Météo-France-compatible sensors for existing cards ([ADR 0046](docs/decisions/0046-home-assistant-meteo-france-format-sensors.md)).
 - **Nearby earthquakes**: a strongest-earthquake sensor and a `new_earthquake` event entity (USGS and EMSC), kept
   separate from official weather warnings.
-- **Weather of the place** (on by default, optional): a `weather` entity and four sensors — rain in the next hour
-  (5-minute PIAF steps in metropolitan France), strongest gust of the next hours, next high tide, and gap to the normal
+- **Weather of the place** (on by default, optional): a `weather` entity and five sensors — rain in the next hour
+  (5-minute PIAF steps in metropolitan France), next rain, strongest gust of the next hours, next high tide, and gap to the normal
   of the month ([ADR 0042](docs/decisions/0042-home-assistant-weather-of-the-place-and-card.md)).
 - **Built-in dashboard card (`vigie-card`)**: ships with the integration and loads automatically with no manual
   dashboard resource to add ([ADR 0044](docs/decisions/0044-home-assistant-card-as-a-dashboard-resource.md)). It
@@ -797,6 +819,7 @@ What the integration provides for each watched place (one entry per place):
 (options, entities, automation examples, card configuration and limits): [`docs/home-assistant.md`](docs/home-assistant.md).
 It comes as is, like the rest of the project, and it is not an official warning service either.
 
+<!-- ha-marketplace:exclude-start -->
 ## Run
 
 Python 3.12 or newer (the CI covers 3.12 and 3.13).
@@ -871,7 +894,7 @@ All settings are optional environment variables.
 | `VIGIE_WATCHED_POINTS_MAX` | `50` | The most watched points the instance keeps (1 to 500). A new one over the limit is answered 409. |
 | `VIGIE_QUIET_MAX_GAP_S` | `900` | A hazard source not read for longer than this (seconds, 60 to 86,400) breaks the run of readings that a watched point's `quiet` rests on. |
 | `VIGIE_BUDGET_FRACTION` | `0.9` | Part of each published provider quota (Open-Meteo 10,000 calls a day, MET Norway, RainViewer) the API lets through. Beyond it the cache is served, flagged stale. |
-| `VIGIE_CALLER_SHARE` | `0.2` | Part of that budget one caller may use for the places it asks for (weather, air, sea, rivers, clouds of an eclipse, drought, tides, natural risks of a position), so that the others keep theirs; at least 65 % of a limit counted over less than an hour. Beyond it the caller gets what the cache holds, flagged stale, or the fallback source of the weather and the tides; without either the value is said missing. What an Open-Meteo instance of your own answers does not count. A caller is the first address of `X-Forwarded-For` (an IPv6 address counts by its /56), kept in memory only as a hash: behind a reverse proxy, let the proxy set that header. A request without it is not limited by a share. `1`: no caller is. |
+| `VIGIE_CALLER_SHARE` | `0.2` | Part of that budget one caller may use for the places it asks for (weather, air, sea, rivers, clouds of an eclipse, drought, tides, natural risks of a position), so that the others keep theirs; at least 65 % of a limit counted over less than an hour (40 % for the drought). Beyond it the caller gets what the cache holds, flagged stale, or the fallback source of the weather and the tides; without either the value is said missing. What an Open-Meteo instance of your own answers does not count. A caller is the first address of `X-Forwarded-For` (an IPv6 address counts by its /56), kept in memory only as a hash: behind a reverse proxy, let the proxy set that header. A request without it is not limited by a share. `1`: no caller is. |
 | `VIGIE_ENABLE_FIRMS` | `1` | `0` turns the active fires off: `GET /v1/fires` and `GET /v1/fires/grid` answer 404, `fires_nearby` of `/v1/point` is null and `GET /v1/health` lists the source in `disabled_sources`. On by default: the instance then downloads about 56 MB a day when someone asks the fire routes (`docs/data-sources.md`). |
 | `VIGIE_FIRMS_MAP_KEY` | none | Optional. The free `MAP_KEY` of [NASA FIRMS](https://firms.modaps.eosdis.nasa.gov/api/map_key/). The static files need no key, so without it nothing is missing; with it, a source whose file could not be read is read from the area API instead (today and yesterday, 72 of the 5,000 transactions the key is allowed in 10 minutes). The key is in the URL of every such request: the API never prints it (errors, `last_error`, logs), but keep it out of the repository, of your shell history and of the commands you share. A value that is not letters and digits is not used, and the log says so. |
 | `VIGIE_FIRMS_SOURCES` | `VIIRS_NOAA20_NRT,VIIRS_NOAA21_NRT` | The FIRMS products read: one of them, or both (one halves the volume). Anything else is ignored (Suomi NPP stops on 2026-11-02, MODIS has another layout). |
@@ -881,7 +904,8 @@ All settings are optional environment variables.
 | `VIGIE_RAIN_FORECASTS_SHADOW` | `0` | With `VIGIE_RAIN_MODEL_SHADOW`, `1` works out the chances of the next 90 minutes again with what two models forecast, AROME-PI (from the same gateway) and the DWD's ICON-D2-RUC (about 150 MB a day), **in shadow** too: written in the same files, served to nobody ([ADR 0115](docs/decisions/0115-two-rain-forecasts-in-the-learned-rain.md)). |
 | `VIGIE_RAIN_TOGETHER_SHADOW` | `0` | With the three above, `1` works out the chances of rain once more, told at once of the terrain, of the air above, of the two forecasts and of whether the showers on their way grow or fade, **in shadow** too: written in the same files, served to nobody, without another request ([ADR 0117](docs/decisions/0117-the-three-additions-at-once-in-the-learned-rain.md)). Needs a vigie-meteo whose file holds `change`. |
 | `VIGIE_RAIN_SIX_HOURS_SHADOW` | `0` | With `VIGIE_RAIN_FORECASTS_SHADOW` and the forecast rain map (`VIGIE_METEOFRANCE_API_KEY`), `1` works out the chances of rain of five more windows, from 90 minutes to 6 hours, **in shadow** too: written in the same files, served to nobody. It reads the rest of the runs of AROME-PI and ICON-D2-RUC (about 250 MB more a day from the DWD) and some hours of AROME from Météo-France's portal (about 100 requests a day) ([ADR 0118](docs/decisions/0118-the-learned-rain-up-to-six-hours.md)). |
-| `VIGIE_LIGHTNING_SHADOW` | `0` | `1` reads, every five minutes, the lightning seen by Meteosat over France and around, from the DWD's public GeoServer, **in shadow**: stored in `lightning-shadow/` next to the database for 30 days, served to nobody, to learn how reliable and how late the source is ([ADR 0064](docs/decisions/0064-lightning-seen-by-meteosat-read-in-shadow.md)). No key; 576 requests a day. |
+| `VIGIE_LIGHTNING_SHADOW` | `0` | `1` reads, every five minutes, the lightning seen by Meteosat over France and around, from the DWD's public GeoServer, **in shadow**: stored in `lightning-shadow/` next to the database for 30 days, served to nobody, to learn how reliable and how late the source is ([ADR 0064](docs/decisions/0064-lightning-seen-by-meteosat-read-in-shadow.md)). No key; 576 requests a day. With `VIGIE_LIGHTNING=1` too, the last hour is served (`GET /v1/lightning/recent`). |
+| `VIGIE_LIGHTNING` | `0` | `1` serves the lightning of the last hour that `VIGIE_LIGHTNING_SHADOW=1` reads: `GET /v1/lightning/recent` ([ADR 0137](docs/decisions/0137-the-lightning-of-the-last-hour-for-the-map.md)). No request more to the source; alone, it does nothing. Off, the route does not exist. |
 | `VIGIE_DAILY_MINIMUM_SHADOW` | `0` | `1` works out, four times a day, the lowest temperature of each of the next three days at 279 public stations of metropolitan France, learned on what four models forecast, **in shadow**: stored in `daily-minimum-shadow/` next to the database for 120 days, served to nobody, to be compared with what the stations measured ([ADR 0116](docs/decisions/0116-learned-daily-minimum-in-shadow.md)). Needs `VIGIE_METEO_GATEWAY_URL` and an Open-Meteo of your own (`VIGIE_OPEN_METEO_FORECAST_URL`) that has `ecmwf_ifs`, `ncep_gfs013` and `dwd_icon_eu`: 24 requests a day to each, none to the public API. |
 | `VIGIE_RAIN_MEAN` | `0` | `1` lets several models tell the rain of tomorrow to the fifth day in France: their mean says whether it rains, the model served until then how much ([ADR 0125](docs/decisions/0125-the-rain-of-the-next-days-told-by-several-models.md)). Needs `VIGIE_METEO_GATEWAY_URL` and an Open-Meteo of your own (`VIGIE_OPEN_METEO_FORECAST_URL`) that has `ecmwf_ifs`, `ncep_gfs013` and `dwd_icon_eu`: one request more by place and by hour, none to the public API. Without an answer, the rain is served as before. To be turned off by hand on 1 June: no summer has proved it. |
 | `VIGIE_RAIN_MEAN_SHADOW` | `0` | `1` works out, four times a day, the rain of each three hours of the next five days at the same 279 stations, as the plain mean of several models, **in shadow**: stored with what each model said in `rain-mean-shadow/` next to the database for 400 days (about 65 MB), served to nobody, to be compared with the rain gauges ([ADR 0121](docs/decisions/0121-the-mean-of-several-models-for-the-rain-in-shadow.md)). Needs the same two servers as the one above, the second with `ecmwf_ifs025`'s chance of rain too: 24 requests a day to the first, 48 to the second, none to the public API. |
@@ -1053,8 +1077,9 @@ file. It is used to produce the test fixture of the display repository.
 
 CI (`.github/workflows/`):
 
-- `ci.yml`, on every push to `main` and every pull request: ruff and pytest on Python 3.12 and 3.13, and a
-  job that builds the Docker image, runs it and asks `/v1/health` and `/v1/embedded/frame`.
+- `ci.yml`, on `main` and on every pull request that is ready: ruff and pytest on Python 3.12 and 3.13, and a
+  job that builds the Docker image, runs it and asks `/v1/health` and `/v1/embedded/frame`. A draft runs ruff and
+  pytest on Python 3.13 only; on `main`, a newer commit replaces the run that waits, never the one in progress.
 - `secret-scan.yml`: gitleaks over the whole git history, on every pull request and push to `main`.
 - `live-feeds.yml`: every Monday and on demand, never in a pull request, `tools/check_live_feeds.py` asks
   each real provider once (MeteoAlarm, the NWS warnings, the DWD, ECCC, MetService, Vigicrues, the NHC, the JTWC and the tsunami centres included). A red run means a provider changed its
@@ -1080,15 +1105,29 @@ CI (`.github/workflows/`):
 Licence, terms, credit, quota and clauses of each source, and what is not verified: [`SOURCES.md`](SOURCES.md).
 How each one is cached and what it costs in calls: [`docs/data-sources.md`](docs/data-sources.md).
 
+<!-- ha-marketplace:exclude-end -->
+
 ## Licence, data and credits
 
-The code is under the [MIT licence](LICENSE). **The data is not covered by it**: it belongs to each
+The code is free software under the [GNU Affero General Public License, version 3 or later](LICENSE), **except the Home
+Assistant integration and its card** ([`custom_components/vigie/`](custom_components/vigie)), which stay under the
+[MIT licence](custom_components/vigie/LICENSE) (MapLibre, which the card carries, keeps its own, BSD). In short (the text of the licence is what counts):
+
+- use it, change it and run it for yourself as you like;
+- if you pass it on, or let others use a version you changed over a network, offer them its source under the same licence;
+- what was published under the MIT licence before this change stays under it;
+- the licence gives no right to use the name Vigie or its logo as your own brand: please give a changed version another name.
+
+Copyright © 2026 Axel Duviella. <!-- vie-privee-ok -->
+
+**The data is not covered by it**: it belongs to each
 provider and stays under that provider's own terms. [`SOURCES.md`](SOURCES.md) lists, for each source,
 the licence, the terms, the credit it asks for, its quota, and what could not be verified.
 
 - Every block of data in the JSON responses carries an `attribution` field with the credit its source
   asks for (the compact frame has no such field). The texts are declared in
   [`app/attribution.py`](app/attribution.py).
+<!-- ha-marketplace:exclude-start -->
 - Whether each source's terms allow **commercial use** (for the paid app to come: the website and this API stay
   free) is declared once in [`app/commercial.py`](app/commercial.py) and listed in
   [`SOURCES.md`](SOURCES.md#commercial-use-for-the-paid-app-to-come): allowed, forbidden or not verified. A new source
@@ -1104,7 +1143,7 @@ the licence, the terms, the credit it asks for, its quota, and what could not be
   other people, or turn it off on an instance that serves them (`VIGIE_ENABLE_METSERVICE=0`; on by default, the Docker
   image keeps it on) ([`SOURCES.md`](SOURCES.md)).
 - The file of named active faults (`app/data/gem-active-faults.geojson.gz`, used for `near_places`) is **CC BY-SA 4.0**
-  (GEM Global Active Faults Database, Styron and Pagani 2020), not MIT: share-alike, with its notice beside it
+  (GEM Global Active Faults Database, Styron and Pagani 2020), not the licence of the code: share-alike, with its notice beside it
   ([`app/data/README.md`](app/data/README.md), [`SOURCES.md`](SOURCES.md)).
 - The national services of the WMO registry (`VIGIE_WMO_SOURCES`): the terms of each issuer count, and most were not found or
   restrict copying. The default reads only the 7 whose own terms were read and allow relaying them; `all` is for an instance
@@ -1120,3 +1159,4 @@ the licence, the terms, the credit it asks for, its quota, and what could not be
 - [`docs/home-assistant.md`](docs/home-assistant.md): the Home Assistant integration in full.
 - [`docs/decisions/`](docs/decisions): architecture decision records.
 - [`CHANGELOG.md`](CHANGELOG.md), [`AGENTS.md`](AGENTS.md) (guide for AI coding agents).
+<!-- ha-marketplace:exclude-end -->

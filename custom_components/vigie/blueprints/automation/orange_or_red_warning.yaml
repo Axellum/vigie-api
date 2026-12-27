@@ -1,0 +1,69 @@
+blueprint:
+  name: "Vigie: orange or red warning · vigilance orange ou rouge"
+  description: >-
+    Acts when an official warning appears at your place, or goes up, at one of the levels you choose. This is not an official warning
+    service: follow the warnings of your national authorities.
+
+
+    Agit quand une vigilance officielle apparaît chez vous, ou s'aggrave, à l'un des niveaux choisis. Ce n'est pas un service d'alerte
+    officiel : suivez les vigilances de vos autorités nationales.
+  domain: automation
+  author: Vigie
+  homeassistant:
+    min_version: 2026.10.0
+  source_url: https://github.com/Axellum/vigie-api/blob/main/custom_components/vigie/blueprints/automation/orange_or_red_warning.yaml
+  input:
+    vigilance:
+      name: "Vigilance"
+      description: "The Vigilance event of Vigie, not Earthquake. · L'événement Vigilance de Vigie, pas Séisme."
+      selector:
+        entity:
+          filter:
+            integration: vigie
+            domain: event
+    levels:
+      name: "Levels · Niveaux"
+      default: [orange, red]
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: "Yellow · Jaune"
+              value: yellow
+            - label: "Orange"
+              value: orange
+            - label: "Red · Rouge"
+              value: red
+    actions:
+      name: "What to do · Que faire"
+      description: >-
+        For example send a notification. Variables: level (yellow, orange or red), headline, area. · Par exemple envoyer une notification.
+        Variables : level (yellow, orange ou red), headline (le titre), area (la zone).
+      selector:
+        action: {}
+
+variables:
+  levels: !input levels
+
+triggers:
+  - trigger: state
+    entity_id: !input vigilance
+
+conditions:
+  # An event keeps its last state: it comes back as it was after a restart or a cut, which is no new warning.
+  - condition: template
+    value_template: >-
+      {% set at = as_datetime(trigger.to_state.state, none) if trigger.to_state else none %}
+      {{ at is not none and (now() - at).total_seconds() < 60
+         and trigger.to_state.attributes.event_type in ['new', 'upgraded']
+         and trigger.to_state.attributes.level in levels }}
+
+actions:
+  - variables:
+      level: "{{ trigger.to_state.attributes.level }}"
+      headline: "{{ trigger.to_state.attributes.headline or '' }}"
+      area: "{{ trigger.to_state.attributes.area or '' }}"
+  - sequence: !input actions
+
+mode: queued
+max: 10

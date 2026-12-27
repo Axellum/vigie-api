@@ -5,7 +5,8 @@ from __future__ import annotations
 
 import gzip
 import json
-from datetime import UTC, date, datetime
+from collections.abc import Callable
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -19,6 +20,7 @@ from app.collectors.hubeau import (
     parse_readings,
     season_rank,
 )
+from app.models.water_levels import WaterLevelsResponse
 from app.services.water_levels import hourly, query_water_levels
 from tests.helpers import Provider, SimClock
 
@@ -88,6 +90,62 @@ def test_the_level_of_the_season_needs_ten_years() -> None:
     assert season_rank(history[-3000:], date(2026, 11, 3), 46.8) is None  # eight years only
     # The season wraps around the new year: early January compares with late December too.
     assert season_rank([(f"{y}-12-28", 1.0) for y in range(2000, 2012)], date(2026, 1, 5), 2.0) is not None
+
+
+def _daily(first: date, last: date, level_of: Callable[[date], float]) -> list[tuple[str, float]]:
+    days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
+    return [(day.isoformat(), level_of(day)) for day in days]
+
+
+def test_the_season_of_early_january_is_not_compared_with_its_own_december() -> None:
+    """On 5 January 2027 the days since 21 December 2026 are this season: they are not "another year" the level is ranked among."""
+
+    def level(day: date) -> float:
+        return 50.0 if day >= date(2026, 10, 1) else 10.0  # every other winter at 10 m, this one at 50 m
+
+    rank = season_rank(_daily(date(2010, 1, 1), date(2027, 1, 5), level), date(2027, 1, 5), 50.0)
+    assert rank is not None
+    share, values, years, first, last = rank
+    assert share == 1.0 and set(values) == {10.0}
+    # The sixteen winters around 5 January 2011 to 2026, and that of 2010, of which the file only holds January.
+    assert (years, first, last) == (17, "2010", "2026")
+    assert len(values) == 16 * 31 + 20
+
+
+def test_the_end_of_december_reads_the_january_that_followed_the_other_years() -> None:
+    """On 28 December 2026, 1 to 12 January 2026 belong to the season of December 2025: they count, and count for that winter."""
+    rank = season_rank(_daily(date(2010, 7, 1), date(2026, 12, 28), lambda day: float(day.year)), date(2026, 12, 28), 0.0)
+    assert rank is not None
+    _share, values, years, first, last = rank
+    assert (years, first, last) == (16, "2010", "2026")
+    assert values.count(2026.0) == 12 and len(values) == 16 * 31
+
+
+def test_the_first_year_is_one_the_well_was_measured_in() -> None:
+    """A well opened on 1 January 2010, read on 28 December: that January is of the winter of December 2009, but no level is of 2009."""
+    rank = season_rank(_daily(date(2010, 1, 1), date(2026, 12, 28), lambda _day: 1.0), date(2026, 12, 28), 1.0)
+    assert rank is not None and rank[2:] == (17, "2010", "2026")
+
+
+def test_a_date_at_the_edge_of_the_calendar_is_left_out() -> None:
+    others = [(f"{year}-11-03", 1.0) for year in range(2000, 2012)]
+    found = season_rank([("0001-01-01", 9.0), ("9999-12-31", 9.0), *others], date(2026, 11, 3), 2.0)
+    assert found is not None and found[1:3] == ([1.0] * 12, 12)
+
+
+@pytest.mark.parametrize("day", [date(2028, 2, 29), date(2028, 1, 2), date(2028, 12, 31), date(2027, 3, 1)])
+def test_a_leap_year_neither_widens_nor_narrows_the_season(day: date) -> None:
+    rank = season_rank(_daily(date(2010, 1, 1), day, lambda _day: 1.0), day, 1.0)
+    assert rank is not None
+    counted: dict[int, int] = {}
+    for year in range(2012, 2027):  # each whole season alone
+        middle = date(year, day.month, 28 if (day.month, day.day) == (2, 29) and year % 4 else day.day)
+        alone = [(iso, 1.0) for iso, _ in _daily(middle - timedelta(days=20), middle + timedelta(days=20), lambda _day: 1.0)]
+        others = [(date(other, day.month, 28 if day.month == 2 else day.day).isoformat(), 2.0) for other in range(1990, 2000)]
+        found = season_rank(alone + others, day, 1.0)
+        assert found is not None
+        counted[year] = found[1].count(1.0)
+    assert set(counted.values()) == {31}  # fifteen days either side, and the day
 
 
 @pytest.mark.asyncio
@@ -161,3 +219,82 @@ async def test_outside_france_no_request_is_sent(sim_clock: SimClock) -> None:
         HubEauHydrometryCollector(http_client=provider.client()), HubEauPiezometryCollector(http_client=provider.client()), lat=51.5, lon=-0.12
     )
     assert answer.status == "outside_coverage" and provider.count == 0
+
+
+def _failing(end: str, code: str | None = None) -> Provider:
+    """Hub'Eau as recorded, but the requests whose path ends with ``end`` (for the well ``code``, when given) fail."""
+    recorded = _hubeau().answer
+    assert recorded is not None
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith(end) and (code is None or request.url.params["code_bss"] == code):
+            return httpx.Response(500, text="Internal Server Error")
+        return recorded(request)
+
+    return Provider(answer=answer)
+
+
+async def _near_nimes(provider: Provider) -> WaterLevelsResponse:
+    return await query_water_levels(
+        HubEauHydrometryCollector(http_client=provider.client()), HubEauPiezometryCollector(http_client=provider.client()), lat=NIMES[0], lon=NIMES[1]
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("code", [None, "09652X0199/COURB2"])
+async def test_wells_whose_levels_cannot_be_read_are_said_not_read(sim_clock: SimClock, code: str | None) -> None:
+    """The list of the wells was read, and not the levels of one that may have some: not the same as a place with no well."""
+    _at_noon(sim_clock)
+    answer = await _near_nimes(_failing("/chroniques", code))
+    assert answer.status == "available" and answer.rivers and answer.groundwater is None
+    assert answer.note is not None and "groundwater could not be read" in answer.note
+
+
+@pytest.mark.asyncio
+async def test_a_place_with_no_well_is_not_said_unread(sim_clock: SimClock) -> None:
+    _at_noon(sim_clock)
+    recorded = _hubeau().answer
+    assert recorded is not None
+
+    def no_well(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"count": 0, "data": []}) if request.url.path.endswith("niveaux_nappes/stations") else recorded(request)
+
+    answer = await _near_nimes(Provider(answer=no_well))
+    assert answer.status == "available" and answer.groundwater is None
+    assert answer.note is not None and "could not be read" not in answer.note
+
+
+@pytest.mark.asyncio
+async def test_the_month_of_the_main_station_not_read_is_said(sim_clock: SimClock) -> None:
+    _at_noon(sim_clock)
+    answer = await _near_nimes(_failing("/obs_elab"))
+    assert answer.main is not None and answer.main.series and answer.main.month_mean_flow_m3s is None
+    assert answer.note is not None and "mean flow of the month could not be read" in answer.note
+
+
+@pytest.mark.asyncio
+async def test_the_48_hours_of_the_main_station_not_read_are_said(sim_clock: SimClock) -> None:
+    _at_noon(sim_clock)
+    recorded = _hubeau().answer
+    assert recorded is not None
+
+    def no_series(request: httpx.Request) -> httpx.Response:
+        alone = request.url.path.endswith("observations_tr") and "," not in request.url.params["code_entite"]
+        return httpx.Response(500) if alone else recorded(request)
+
+    answer = await _near_nimes(Provider(answer=no_series))
+    assert answer.main is not None and answer.main.series == [] and answer.main.month_mean_flow_m3s is not None
+    assert answer.note is not None and "last 48 hours of the main station could not be read" in answer.note
+
+
+@pytest.mark.asyncio
+async def test_a_well_with_no_daily_level_and_its_hourly_ones_not_read_is_said_not_read(sim_clock: SimClock) -> None:
+    _at_noon(sim_clock)
+    hourly_down = _failing("/chroniques_tr").answer
+    assert hourly_down is not None
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"count": 0, "data": []}) if request.url.path.endswith("/chroniques") else hourly_down(request)
+
+    said = await _near_nimes(Provider(answer=answer))
+    assert said.groundwater is None and said.note is not None and "groundwater could not be read" in said.note

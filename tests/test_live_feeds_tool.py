@@ -74,7 +74,8 @@ GOOD_NWS = {
 GOOD_VOLCANO = [
     {"vName": "Great Sitkin", "vnum": "1", "lat": 52.0, "long": -176.1, "colorCode": "ORANGE", "sentUtc": "2026-10-19 20:01:42"}
 ]
-GOOD_KP = [{"time_tag": "2026-10-20T00:00:00", "Kp": 2.33}]
+# An interval that began 4 hours ago: a Kp of days ago is refused, as an old answer.
+GOOD_KP = [{"time_tag": datetime.fromtimestamp(time.time() - 4 * 3600, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S"), "Kp": 2.33}]
 GOOD_FLOOD = {"daily": {"river_discharge": [10.0], "river_discharge_mean": [9.0], "river_discharge_max": [12.0]}}
 GOOD_AIR = {"current": {"european_aqi": 31, "pm10": 14.0}}
 GOOD_RADAR = {"host": "https://tilecache.example", "radar": {"past": [{"time": 1792330000, "path": "/v2/radar/1792330000"}]}}
@@ -94,6 +95,16 @@ METNO_HEADERS = {
     "Date": "Tue, 20 Oct 2026 11:30:00 GMT",
     "Last-Modified": "Tue, 20 Oct 2026 11:25:00 GMT",
 }
+
+
+def metno_of_now() -> dict[str, Any]:
+    """The sample answer of MET Norway, its times moved so that the first is the hour in progress, as in a live one."""
+    payload = samples.metno_payload()
+    steps = payload["properties"]["timeseries"]
+    shift = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0) - datetime.fromisoformat(steps[0]["time"])
+    for step in steps:
+        step["time"] = (datetime.fromisoformat(step["time"]) + shift).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return payload
 
 
 def full_vigicrues_flow() -> bytes:
@@ -243,7 +254,7 @@ def good_answers() -> dict[str, Callable[[httpx.Request], httpx.Response]]:
         "archive-api.open-meteo.com": eclipse_clouds_answer,
         "flood-api.open-meteo.com": lambda r: httpx.Response(200, json=GOOD_FLOOD),
         "air-quality-api.open-meteo.com": lambda r: httpx.Response(200, json=GOOD_AIR),
-        "api.met.no": lambda r: httpx.Response(200, json=samples.metno_payload(), headers=METNO_HEADERS),
+        "api.met.no": lambda r: httpx.Response(200, json=metno_of_now(), headers=METNO_HEADERS),
         "api.rainviewer.com": lambda r: httpx.Response(200, json=GOOD_RADAR),
         "gibs.earthdata.nasa.gov": lambda r: (
             httpx.Response(200, content=(Path(__file__).parent / "fixtures" / "nasa_gibs_imerg" / "domains-2026-11-22.xml").read_bytes())
@@ -460,6 +471,19 @@ async def test_the_lightning_check_says_how_late_the_layer_is_and_fails_when_it_
     assert ok.outcome == "ok" and ok.detail == "newest image 3 min old, 12 flashes in the last hour"
     stopped = await outcome(lightning_layer(90))
     assert stopped.outcome == "FAIL" and "90 minutes old" in stopped.detail
+    boxes: list[str] = []
+
+    def turned(request: httpx.Request) -> httpx.Response:
+        """The day the server takes the longitude first: it finds nothing around the newest flash (38.7 N, 24.4 E), and says no error."""
+        where = request.url.params.get("cql_filter", "")
+        if where and "GROUP_END_TIME" not in where:
+            boxes.append(where)
+            return httpx.Response(200, json={"features": [], "numberMatched": 0})
+        return lightning_layer(3)(request)
+
+    other_way = await outcome(turned)
+    assert other_way.outcome == "FAIL" and "order of latitude and longitude" in other_way.detail
+    assert boxes == ["BBOX(GEOM,38.5667,24.2486,38.8288,24.5377)"]  # vie-privee-ok: a flash over the Aegean Sea
     refused = await outcome(lambda r: httpx.Response(400, content=(DWD_LIGHTNING_FIXTURES / "error.xml").read_bytes()))
     assert refused.outcome == "FAIL" and "400" in refused.detail
     assert (await outcome(lambda r: httpx.Response(200, text="<html>maintenance</html>"))).outcome == "FAIL"
@@ -808,7 +832,7 @@ async def test_the_tsunami_centres_fail_on_a_list_or_a_message_they_cannot_read(
 @pytest.mark.asyncio
 async def test_met_norway_without_cache_headers_is_a_failure() -> None:
     """The terms make us use Expires and Last-Modified: an answer without them needs a change of the collector."""
-    results = await run({"api.met.no": lambda r: httpx.Response(200, json=samples.metno_payload())})
+    results = await run({"api.met.no": lambda r: httpx.Response(200, json=metno_of_now())})
     assert results["met_norway_fallback"].outcome == "FAIL"
     assert "Expires" in results["met_norway_fallback"].detail
 

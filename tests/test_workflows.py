@@ -15,6 +15,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
+DRAFT = "github.event.pull_request.draft"
 
 
 def load(name: str) -> dict[str, Any]:
@@ -40,7 +41,8 @@ def test_ci_keeps_ruff_and_pytest_on_every_push_and_pull_request() -> None:
     assert "pull_request" in triggers(ci) and triggers(ci)["push"]["branches"] == ["main"]
     parts = ci["jobs"]["pytest"]
     matrix = parts["strategy"]["matrix"]
-    assert matrix["python-version"] == ["3.12", "3.13"]
+    # Both Pythons, but on a draft (one is enough there)
+    assert matrix["python-version"] == "${{ fromJSON(" + DRAFT + """ && '["3.13"]' || '["3.12", "3.13"]') }}"""
     assert "continue-on-error" not in parts  # ruff and pytest stay blocking
     text = steps_text(ci, "pytest")
     assert "ruff check" in text and "pytest" in text
@@ -52,11 +54,43 @@ def test_ci_keeps_ruff_and_pytest_on_every_push_and_pull_request() -> None:
     # The required checks keep their names ("Python 3.12", "Python 3.13"): a job that waits for every part and fails
     # unless they all passed, also when one of them failed (not only when they all succeeded).
     test = ci["jobs"]["test"]
-    assert test["name"] == "Python ${{ matrix.python-version }}"
-    assert test["strategy"]["matrix"]["python-version"] == matrix["python-version"]
-    assert test["needs"] == "pytest" and test["if"] == "${{ !cancelled() }}"
+    assert test["name"].endswith("}}Python ${{ matrix.python-version }}")
+    assert test["strategy"]["matrix"]["python-version"] == ["3.12", "3.13"]
+    assert test["needs"] == "pytest" and test["if"] == "${{ !cancelled() && !" + DRAFT + " }}"
     assert 'test "$PARTS" = success' in steps_text(ci, "test")
     assert "${{ needs.pytest.result }}" in str(test["steps"])
+
+
+def test_no_required_check_bears_its_name_on_a_draft() -> None:
+    """GitHub counts a skipped job as passed for a required check. On a draft the long jobs are skipped, so they take another
+    name there: the required check is missing, never green, until the pull request is ready and everything has run."""
+    ci = load("ci.yml")
+    assert ci["jobs"]["docker"]["name"] == "${{ " + DRAFT + " && 'Once ready, Docker image' || 'Docker image' }}"
+    assert ci["jobs"]["test"]["name"] == "${{ " + DRAFT + " && 'Once ready, ' || '' }}Python ${{ matrix.python-version }}"
+    assert ci["jobs"]["docker"]["if"] == "${{ !" + DRAFT + " }}"  # skipped on a draft only
+    assert "continue-on-error" not in str(ci) and "paths" not in str(triggers(ci))
+    # The secret scan, required too, runs on every pull request, drafts included
+    scan = load("secret-scan.yml")
+    assert scan["jobs"]["gitleaks"]["name"] == "Gitleaks, full history" and "if" not in scan["jobs"]["gitleaks"]
+    assert not triggers(scan)["pull_request"] and "continue-on-error" not in str(scan)
+    # The parts, which do run on a draft, are not required checks themselves
+    assert ci["jobs"]["pytest"]["name"] == "Python ${{ matrix.python-version }}, part ${{ matrix.part }} of 4"
+
+
+def test_the_long_jobs_wait_until_the_pull_request_is_ready_and_then_start() -> None:
+    for name, long_jobs in (("ci.yml", {"docker", "test"}), ("home-assistant.yml", {"card", "install"}), ("pages.yml", {"fit"})):
+        workflow = load(name)
+        # The three default types, and the moment a draft is marked ready
+        assert triggers(workflow)["pull_request"]["types"] == ["opened", "synchronize", "reopened", "ready_for_review"], name
+        waiting = {job for job, spec in workflow["jobs"].items() if "!" + DRAFT in str(spec.get("if", ""))}
+        assert waiting == long_jobs, name
+
+
+def test_a_newer_commit_of_main_replaces_the_run_that_waits_never_the_one_in_progress() -> None:
+    for name in ("ci.yml", "pages.yml"):
+        concurrency = load(name)["concurrency"]
+        assert concurrency["group"].endswith("-${{ github.ref }}"), name
+        assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}", name
 
 
 def test_ci_builds_and_runs_the_image() -> None:
@@ -242,13 +276,13 @@ def test_the_install_is_tried_in_a_fresh_home_assistant_from_the_commits_files()
         assert "tools/install_in_fresh_home_assistant.py" in workflow[True][trigger]["paths"]
 
 
-def test_hassfest_and_hacs_are_run_with_the_category_and_ignores_stated() -> None:
+def test_hassfest_and_hacs_are_run_with_the_category_stated_and_nothing_ignored() -> None:
     workflow = load("home-assistant.yml")
     assert any("home-assistant/actions/hassfest@" in str(step.get("uses", "")) for step in workflow["jobs"]["hassfest"]["steps"])
     hacs = next(step for step in workflow["jobs"]["hacs"]["steps"] if "hacs/action@" in str(step.get("uses", "")))
     assert hacs["with"]["category"] == "integration"
-    # not in home-assistant/brands (the integration carries its own images in `brand/`); the topics are checked
-    assert set(hacs["with"]["ignore"].split()) == {"brands"}
+    # Every check runs: the catalogue of Home Assistant asks for a validation without `ignore`.
+    assert "ignore" not in hacs["with"]
     assert str(hacs["with"]["comment"]).lower() == "false"  # read-only job
     # The action refuses a private repository: the job runs only once the repository is public.
     assert "github.event.repository.private" in workflow["jobs"]["hacs"]["if"]

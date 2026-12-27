@@ -1,6 +1,6 @@
 # Notice: `towns.json.gz`
 
-This file is a bundled list of towns derived from three sources: the **Liste des communes de France** (data.gouv.fr, Licence Ouverte 2.0), **Natural Earth** (public domain) and **OpenStreetMap**, through the tiles of the base map of the site (OpenFreeMap); it ends with the **beaches and ski areas of France** of the repository's own catalogues (`beaches.json.gz`, `ski-areas.json.gz`: the IGN's BD TOPO, Licence Ouverte 2.0, and OpenStreetMap, ODbL 1.0; see their notices), kind `beach` and `ski_area` (ADR 0095). The rows that come from OpenStreetMap (identifier `bm-…`, and the beaches and ski areas) and the file as a whole are shared under **ODbL 1.0**. The Python code in this repository stays under MIT.
+This file is a bundled list of towns derived from three sources: the **Liste des communes de France** (data.gouv.fr, Licence Ouverte 2.0), **Natural Earth** (public domain) and **OpenStreetMap**, through the tiles of the base map of the site (OpenFreeMap); it ends with the **beaches and ski areas of France** of the repository's own catalogues (`beaches.json.gz`, `ski-areas.json.gz`: the IGN's BD TOPO, Licence Ouverte 2.0, and OpenStreetMap, ODbL 1.0; see their notices), kind `beach` and `ski_area` (ADR 0095). The rows that come from OpenStreetMap (identifier `bm-…`, and the beaches and ski areas) and the file as a whole are shared under **ODbL 1.0**. The Python code in this repository keeps its own licence.
 
 | | |
 | --- | --- |

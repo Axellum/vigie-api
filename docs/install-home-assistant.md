@@ -3,8 +3,9 @@
 *[Lire ce guide en français](install-home-assistant.fr.md)*
 
 The integration gives Home Assistant the official weather warnings of a place, the earthquakes near it, the weather of
-the place and a dashboard card. **You need Home Assistant 2026.10 or newer, and nothing else**: no key, no account, no
-YAML; the public instance and your home are filled in for you. It is not an official warning service: follow the warnings
+the place and a dashboard card. **You need Home Assistant 2026.10 or newer**: Vigie asks for no key, no account and no
+YAML; the public instance and your home are filled in for you. The Marketplace and HACS ask for a free GitHub account to add
+a repository; the copy [by hand](#by-hand) does not. It is not an official warning service: follow the warnings
 of your national authorities.
 
 Pick how to install it:
@@ -17,8 +18,9 @@ Pick how to install it:
 
 1. **Add the repository.**
    - *Home Assistant 2026.11 and later*: *Settings → Marketplace → Add from link* (upper-right corner), the address
-     `https://github.com/Axellum/vigie-api`, *Add*, and the type *Integration* if it is asked. The first time, it asks for a
-     GitHub connection (a device sign-in: Home Assistant never sees your password).
+     `https://github.com/Axellum/vigie-api`, *Add*, and the type *Integration* if it is asked. The first time, it shows a
+     warning to tick (what you add runs in your Home Assistant), then asks for a GitHub connection (a device sign-in: Home
+     Assistant never sees your password). Searching for « Vigie » in the Marketplace does not find it before this step.
    - *Home Assistant 2026.10, with [HACS](https://hacs.xyz)*:
      [**Open Vigie in HACS**](https://my.home-assistant.io/redirect/hacs_repository/?owner=Axellum&repository=vigie-api&category=integration),
      then *Add*. Without the link: HACS, *⋮ → Custom repositories*, the same address, category *Integration*.
@@ -62,8 +64,8 @@ Pick how to install it:
 
 ## By hand
 
-1. Copy the folder `custom_components/vigie` of [this repository](https://github.com/Axellum/vigie-api) into the
-   `custom_components` folder of Home Assistant's configuration (the folder that holds `configuration.yaml`; create
+1. Download *Source code (zip)* of [the latest release](https://github.com/Axellum/vigie-api/releases/latest) (no GitHub
+   account needed) and unpack it. Copy its folder `custom_components/vigie` into the `custom_components` folder of Home Assistant's configuration (the folder that holds `configuration.yaml`; create
    `custom_components` if it is not there). The result is `custom_components/vigie/manifest.json`.
 2. **Restart Home Assistant**: a new custom integration is only found at start.
 
@@ -73,7 +75,7 @@ Then steps 3 to 5 above. Each update asks for the same copy and restart.
 
 Everything else is in [the full documentation of the integration](home-assistant.md): its
 [options](home-assistant.md#configure) (poll interval, river and earthquake radius, the weather), every
-[entity](home-assistant.md#entities) and the rule « unknown is not none », an automation example, the
+[entity](home-assistant.md#entities) and the rule « unknown is not none », [automations to import](home-assistant.md#ready-made-automations), the
 [dashboard card](home-assistant.md#the-dashboard-card) and its pages, and the [limits](home-assistant.md#limits).
 
 The screenshots come from the repository's own test: a Home Assistant that never ran, with a test user, where the `install`

@@ -15,6 +15,7 @@ from typing import Optional
 
 from app.attribution import GASPAR_CATNAT, credit_text
 from app.models.catnat import (
+    CatNatCellCommune,
     CatNatCommuneMatch,
     CatNatDecree,
     CatNatHazardType,
@@ -164,6 +165,45 @@ def _nearest_commune(
     return best_entry, round(best_dist, 2)
 
 
+def _covered_territories(lat: float, lon: float, cell: Optional[float]) -> list[str]:
+    """The covered territories of a position; of a cell whose node is in none (at sea, abroad), those of its corners."""
+    points = [(lat, lon)]
+    if cell is not None:
+        half = cell / 2
+        points += [(lat + dy, lon + dx) for dy in (-half, half) for dx in (-half, half)]
+    for group in (points[:1], points[1:]):
+        found = {code for point in group for code in default_countries().countries_for_point(*point)}
+        if covered := sorted(found & COVERED_TERRITORIES):
+            return covered
+    return []
+
+
+def _communes_of_cell(lat: float, lon: float, cell: float, territories: list[str], index: CatNatIndex) -> list[_CommuneEntry]:
+    """The communes whose centre can be the nearest to a place of the cell around a node, the nearest to the node first.
+
+    A commune is left out when another one is nearer at the four corners: it is then nearer everywhere in the cell.
+    """
+    cos_lat = math.cos(math.radians(lat))
+    half = cell / 2
+    corners = [(dy, dx * cos_lat) for dy in (-half, half) for dx in (-half, half)]
+    at = [
+        (entry, entry.lat - lat, (entry.lon - lon) * cos_lat)
+        for territory in territories
+        for entry in index.by_territory.get(territory, ())
+    ]
+    if not at:
+        return []
+    # Beyond the nearest to the node by a whole diagonal, a centre is nearest nowhere in the cell.
+    reach = min(math.hypot(y, x) for _, y, x in at) + 2 * math.hypot(half, half * cos_lat)
+    near = sorted((math.hypot(y, x), entry.code, entry, y, x) for entry, y, x in at if math.hypot(y, x) <= reach)
+    to_corners = [(entry, [(y - cy) ** 2 + (x - cx) ** 2 for cy, cx in corners]) for _, _, entry, y, x in near]
+    return [
+        entry
+        for entry, mine in to_corners
+        if not any(all(o < m for o, m in zip(other, mine, strict=True)) for _, other in to_corners)
+    ]
+
+
 def _outside_coverage_response(
     index: CatNatIndex,
     *,
@@ -209,15 +249,20 @@ def query_catnat_history(
     until_year: Optional[int] = None,
     limit: int = 50,
     offset: int = 0,
+    cell: Optional[float] = None,
     index: Optional[CatNatIndex] = None,
 ) -> CatNatHistoryResponse:
-    """Query historical GASPAR CatNat decrees for a French coordinate or INSEE commune code."""
+    """Query historical GASPAR CatNat decrees for a French coordinate or INSEE commune code.
+
+    With ``cell`` the position is the node of a grid cell, and ``cell_communes`` holds the decrees of each commune a place of it can be in.
+    """
     if since_year is not None and until_year is not None and since_year > until_year:
         raise ValueError("since_year must be less than or equal to until_year")
 
     idx = index or default_catnat_index()
     centroid_distance_km: Optional[float] = None
     matched_by_coords = False
+    in_cell: Optional[list[_CommuneEntry]] = None
 
     if commune is not None:
         code = commune.strip().upper()
@@ -241,9 +286,9 @@ def query_catnat_history(
     else:
         assert lat is not None and lon is not None
         matched_by_coords = True
-        countries = default_countries().countries_for_point(lat, lon)
-        covered = [code for code in countries if code in COVERED_TERRITORIES]
+        covered = _covered_territories(lat, lon, cell)
         if not covered:
+            countries = default_countries().countries_for_point(lat, lon)
             return _outside_coverage_response(
                 idx,
                 lat=lat,
@@ -258,6 +303,8 @@ def query_catnat_history(
             )
         entry, centroid_distance_km = _nearest_commune(lat, lon, covered, idx)
         territory = entry.territory
+        if cell is not None:
+            in_cell = _communes_of_cell(lat, lon, cell, covered, idx)
 
     all_events = _unpack_events(entry.events_packed)
     target_type_idx = idx.idx_by_slug[hazard_type] if hazard_type is not None else None
@@ -333,6 +380,28 @@ def query_catnat_history(
         )
     note_parts.append("Official decrees published in the Journal officiel and Géorisques remain authoritative.")
 
+    cell_communes: Optional[list[CatNatCellCommune]] = None
+    if in_cell is not None:
+        cell_communes = []
+        for other in in_cell:
+            own = query_catnat_history(
+                commune=other.code, hazard_type=hazard_type, since_year=since_year, until_year=until_year, limit=limit, offset=offset, index=idx
+            )
+            assert own.commune is not None and own.total_decrees is not None and own.filtered_decrees is not None
+            cell_communes.append(
+                CatNatCellCommune(
+                    commune=own.commune,
+                    status=own.status,
+                    total_decrees=own.total_decrees,
+                    filtered_decrees=own.filtered_decrees,
+                    first_decree_date=own.first_decree_date,
+                    last_decree_date=own.last_decree_date,
+                    by_type=own.by_type,
+                    decrees=own.decrees,
+                )
+            )
+        derived = ["cell_communes", *derived]
+
     return CatNatHistoryResponse(
         status=status,
         lat=lat,
@@ -359,6 +428,7 @@ def query_catnat_history(
         offset=offset,
         returned=len(decrees),
         decrees=decrees,
+        cell_communes=cell_communes,
         derived=derived,
         note=" ".join(note_parts),
         attribution=credit_text(*GASPAR_CATNAT),

@@ -1,6 +1,6 @@
 # Notice: `ski-areas-abroad.json.gz`
 
-This file is a **database made from OpenStreetMap, with heights made from the Copernicus DEM GLO-90**. It is **not** under the MIT
+This file is a **database made from OpenStreetMap, with heights made from the Copernicus DEM GLO-90**. It is **not** under the
 licence of the code of this repository: the part made from OpenStreetMap is under the licence of the database it comes from, and any copy
 or adaptation of it must be too; the heights carry the obligations of the licence of the Copernicus WorldDEM-90.
 
@@ -21,5 +21,5 @@ or adaptation of it must be too; the heights carry the obligations of the licenc
   article 6 of the licence of the Copernicus WorldDEM-90: its notice, the sentence on liability above, no suggested endorsement; whoever
   receives the file receives this notice and is bound by them in turn. That these obligations travel with an ODbL database is the
   project's reading, **not a lawyer's advice**.
-- **The code** of the API that reads it is a separate work under the MIT licence; the answers of `GET /v1/ski/areas` carry the credits of
+- **The code** of the API that reads it is a separate work under its own licence; the answers of `GET /v1/ski/areas` carry the credits of
   every source.

@@ -45,7 +45,7 @@ from typing import Any, Literal, Optional, cast
 
 import httpx
 
-from app import metrics
+from app import clock, metrics
 from app.attribution import DROUGHT, credit_text
 from app.callers import for_everyone
 from app.collectors.base import BaseCollector, Collected, Fetched
@@ -77,6 +77,9 @@ TTL_SECONDS = 3600
 # How long an answer that says ``unavailable`` is kept: the source can be unwell for a few minutes, and an hour would keep that for every visitor.
 UNAVAILABLE_TTL_SECONDS = 300
 DEFAULT_GRID_STEP_DEG = 0.02
+# The extra requests of a cell of the coast (the ground around its node) are sent only while less than this part of the
+# budget is used: the rest is for the places nobody has asked yet.
+SPARE_BUDGET_PART = 0.5
 
 # ISO 3166-1 alpha-2 codes covered by VigiEau (metropolitan France + 5 overseas departments).
 VIGIEAU_COUNTRIES = frozenset({"FR", "GP", "MQ", "GF", "RE", "YT"})
@@ -434,6 +437,11 @@ def point_status_of(fetched: Fetched[VigiEauZonesResult]) -> DroughtStatus:
     return status.model_copy(update={"stale": True, "fetched_age_s": fetched.age_s}) if fetched.stale else status
 
 
+def unread_point_status() -> DroughtStatus:
+    """The block embedded in ``/v1/point`` when VigiEau could not be read (an outage, a spent budget): not known, never "none"."""
+    return DroughtStatus(status="unavailable", attribution=credit_text(*DROUGHT))
+
+
 def to_point_status(result: VigiEauZonesResult) -> DroughtStatus:
     """Compress a full ``VigiEauZonesResult`` into the lightweight block embedded in ``/v1/point``."""
     zones = list(result.zones)
@@ -498,7 +506,7 @@ class VigiEauCollector(BaseCollector[Any]):
         self.base_url = base_url.rstrip("/")
         self.grid_step_deg = grid_step_deg
 
-    async def fetch_point(self, lat: float, lon: float, *, with_commune: bool = True) -> Fetched[VigiEauZonesResult]:
+    async def fetch_point(self, lat: float, lon: float, *, with_commune: bool = True, spare: bool = False) -> Fetched[VigiEauZonesResult]:
         """Fetch drought restriction zones for ``(lat, lon)`` snapped to the grid cache cell.
 
         The request is sent for the grid node. When the node is in the department of the point, an answer with no zone and no date is
@@ -507,10 +515,13 @@ class VigiEauCollector(BaseCollector[Any]):
         department, and its answer is kept under a key of its own: it neither takes nor gives a confirmation read for another department.
         ``with_commune=False`` asks the node alone in every case, under that same key: for a node near a border, which VigiEau may place
         in no zone, a commune of the department would turn "not known" into "no restriction" (ADR 0092).
+        ``spare``: a request that must leave the budget to the others. Past ``SPARE_BUDGET_PART`` only the cache answers, stale when
+        it is old, and ``CollectorUnavailableError`` is raised when it holds nothing.
         """
         slat, slon = snap_to_grid(lat, lon, self.grid_step_deg)
         key, ask_again = self._point_key(lat, lon, with_commune)
-        return await self.fetch_ex(cache_key=key, mode="point", lat=slat, lon=slon, ask_again_with_commune=ask_again)
+        cache_only = spare and self.budget.used_part(clock.monotonic()) >= SPARE_BUDGET_PART
+        return await self.fetch_ex(cache_key=key, mode="point", lat=slat, lon=slon, ask_again_with_commune=ask_again, cache_only=cache_only)
 
     def _point_key(self, lat: float, lon: float, with_commune: bool) -> tuple[str, bool]:
         """The cache key of a position, and whether its answer may be asked again with a commune (``fetch_point``)."""

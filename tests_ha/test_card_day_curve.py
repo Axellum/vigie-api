@@ -24,6 +24,7 @@ from custom_components.vigie.card import CARD_FILE
 
 from .conftest import recorded
 from .test_card_season import HARNESS, text
+from .test_card_sky_style import home as drawn_home
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
 
@@ -43,6 +44,10 @@ def render(point: dict[str, Any], *, lang: str = "fr", width: int = 412) -> str:
     )
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)["home"]
+
+
+def home_of(point: dict[str, Any], style: str) -> str:
+    return drawn_home(point, {"forecast_style": style})
 
 
 def days_block(home: str) -> str:
@@ -190,3 +195,83 @@ def test_the_labels_never_overlap_and_stay_in_the_strip() -> None:
         for b in boxes[:i]:
             assert not (a[0] < b[0] + b[2] - 0.2 and b[0] < a[0] + a[2] - 0.2 and a[1] < b[1] + b[3] and b[1] < a[1] + a[3])
     assert 0 < len(boxes) < len([i for i in range(1, 335) if zigzag[i] != zigzag[i - 1]])
+
+
+def told(point: dict[str, Any]) -> dict[str, Any]:
+    """The answer with the low of each night and the high of each day, as the API gives them (ADR 0142): here on the 24 hours from 18:00
+    and on 9:00 to 17:00, of the series of the answer."""
+    point = copy.deepcopy(point)
+    series = point["temp_hourly"]
+    by_hour = {series["start_utc"] + 3600 * i: t for i, t in enumerate(series["temp_c"])}
+
+    def extreme(first: int, last: int, choose: Any) -> dict[str, Any] | None:
+        hours = [t for t in range(first, last + 1, 3600) if by_hour.get(t) is not None]
+        if not hours:
+            return None
+        at = choose(hours, key=lambda t: by_hour[t])
+        return {"temp_c": by_hour[at], "time_utc": at, "whole": first >= series["start_utc"]}
+
+    for j, day in enumerate(point["daily"]):
+        midnight = MIDNIGHT + 86400 * j
+        day["night_low"] = extreme(midnight - 6 * 3600, midnight + 9 * 3600, min)
+        day["day_high"] = extreme(midnight + 9 * 3600, midnight + 17 * 3600, max)
+    return point
+
+
+@pytest.mark.parametrize("style", ["clouds", "sky"])
+def test_a_night_cold_before_and_after_midnight_is_written_once(style: str) -> None:
+    """Every other night at 2 \u00b0C at 23:00 and 0.4 \u00b0C at 3:00, the others at 4 \u00b0C, 9 \u00b0C at 14:00 (made up): the curve wrote "2\u00b0"
+    then "0\u00b0" for the same night. With what the API tells, one low a night and one high a day."""
+    cold, mild = {-1: 2.0, 2: 2.0, 3: 0.4, 4: 2.0, 14: 9.0}, {3: 4.0, 14: 9.0}
+    values = []
+    for i in range(336):
+        night, hour = divmod((START + 3600 * i - MIDNIGHT) // 3600 + 1, 24)  # a night takes the 23:00 before it
+        values.append((cold if night % 2 else mild).get(hour - 1, 6.0))
+    before = with_series(values)
+    texts = {name: [t for _, _, _, t in labels(days_block(home_of(point, style)))] for name, point in (("before", before), ("after", told(before)))}
+    assert "2" in texts["before"]
+    after = texts["after"]
+    assert "2" not in after and len(after) >= 20
+    assert all(a != b for a, b in zip(after, after[1:], strict=False)) and set(after) == {"0", "4", "9"}
+
+
+def shown(point: dict[str, Any], style: str) -> list[str]:
+    return [t for _, _, _, t in labels(days_block(home_of(point, style)))]
+
+
+def by_local_hour(temps: dict[int, float]) -> list[float]:
+    """12 °C at every hour but those told, by the local hour from the start of today."""
+    return [temps.get((START + 3600 * i - MIDNIGHT) // 3600, 12.0) for i in range(336)]
+
+
+@pytest.mark.parametrize("coldest", [21, 24])
+def test_the_sky_style_writes_the_low_of_tomorrow_when_the_night_is_coldest_before_midnight(coldest: int) -> None:
+    """It starts tomorrow at midnight: the low of 21:00 is not on it, that of midnight is its first point (made up)."""
+    values = by_local_hour({coldest: 2.0, 24 + 5: 3.0, 24 + 14: 15.0})
+    assert shown(told(with_series(values)), "sky")[:2] == ["3" if coldest == 21 else "2", "15"]
+
+
+@pytest.mark.parametrize("style", ["clouds", "sky"])
+def test_an_unknown_hour_leaves_no_day_without_its_figures(style: str) -> None:
+    point = told(with_series(by_local_hour({72 + 5: 3.0, 72 + 14: 19.0})))
+    point["daily"][3]["night_low"] = point["daily"][3]["day_high"] = None
+    texts = shown(point, style)
+    assert texts.count("3") == texts.count("19") == 1
+
+
+@pytest.mark.parametrize("style", ["clouds", "sky"])
+def test_a_low_and_a_high_at_the_same_hour_are_written_once(style: str) -> None:
+    """A cold front: colder at each hour from the night to the evening, so that 9:00 is both (made up)."""
+    point = told(with_series(by_local_hour({48 + h: 20.0 - h for h in range(24)})))
+    assert point["daily"][2]["night_low"]["time_utc"] == point["daily"][2]["day_high"]["time_utc"]
+    assert shown(point, style).count("11") == 1
+
+
+def test_the_figures_of_a_day_on_its_own_are_those_of_the_curve() -> None:
+    """A day off the curve is written from its low and high: those of its night and its daylight, once both are whole."""
+    point = told(LORIENT)
+    del point["temp_hourly"]
+    for day in point["daily"]:
+        day["tmin"], day["tmax"] = 33.0, 39.0
+    texts = [t for _, _, _, t in labels(days_block(render(point)))]
+    assert len(texts) >= 20 and texts.count("39") + texts.count("33") <= 2  # today alone, already begun

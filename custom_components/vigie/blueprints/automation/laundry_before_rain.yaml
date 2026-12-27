@@ -1,0 +1,89 @@
+blueprint:
+  name: "Vigie: laundry before the rain · linge avant la pluie"
+  description: >-
+    Acts when rain is expected at your place within the minutes you choose (or has started), at most once every two hours.
+    In metropolitan France the rain is Météo-France's, by steps of 5 minutes. Nothing happens where the rain of the hour is not known.
+
+
+    Agit quand la pluie est attendue chez vous dans les minutes choisies (ou qu'elle a commencé), au plus une fois toutes les deux
+    heures. En France métropolitaine, c'est la pluie de Météo-France, par pas de 5 minutes. Rien ne se passe là où la pluie de l'heure
+    n'est pas connue.
+  domain: automation
+  author: Vigie
+  homeassistant:
+    min_version: 2026.10.0
+  source_url: https://github.com/Axellum/vigie-api/blob/main/custom_components/vigie/blueprints/automation/laundry_before_rain.yaml
+  input:
+    next_rain:
+      name: "Next rain · Prochaine pluie"
+      description: "The Next rain sensor of Vigie. · Le capteur Prochaine pluie de Vigie."
+      selector:
+        entity:
+          filter:
+            integration: vigie
+            domain: sensor
+            device_class: timestamp
+    minutes:
+      name: "How long before · Combien de temps avant"
+      default: 30
+      selector:
+        number:
+          min: 5
+          max: 60
+          step: 5
+          unit_of_measurement: min
+    only_if:
+      name: "Only if · Seulement si"
+      description: >-
+        For example a switch "laundry outside", or somebody at home. · Par exemple un interrupteur « linge dehors », ou quelqu'un à la
+        maison.
+      default: []
+      selector:
+        condition: {}
+    actions:
+      name: "What to do · Que faire"
+      description: >-
+        For example send a notification. The variable minutes_left holds the minutes before the rain, 0 when it has started. · Par
+        exemple envoyer une notification. La variable minutes_left donne les minutes avant la pluie, 0 si elle a commencé.
+      selector:
+        action: {}
+
+variables:
+  next_rain: !input next_rain
+  minutes: !input minutes
+
+trigger_variables:
+  next_rain: !input next_rain
+  minutes: !input minutes
+
+triggers:
+  - trigger: template
+    value_template: >-
+      {% set at = as_datetime(states(next_rain), none) %}
+      {{ at is not none and (at - now()).total_seconds() <= minutes * 60 }}
+  # Laundry put out when the rain is already near: seen too, as long as the rain has not started.
+  - trigger: time_pattern
+    minutes: "/5"
+    id: again
+
+conditions:
+  - condition: template
+    value_template: >-
+      {% set at = as_datetime(states(next_rain), none) %}
+      {{ trigger.id != 'again' or (at is not none and 0 < (at - now()).total_seconds() <= minutes * 60) }}
+  - condition: template
+    value_template: >-
+      {% set last = this.attributes.last_triggered if this is defined and this else none %}
+      {{ last is none or (now() - as_datetime(last)).total_seconds() >= 7200 }}
+  - condition: and
+    conditions: !input only_if
+
+actions:
+  - variables:
+      minutes_left: >-
+        {% set at = as_datetime(states(next_rain), none) %}
+        {{ [((at - now()).total_seconds() / 60) | round(0), 0] | max if at is not none else 0 }}
+  - sequence: !input actions
+
+mode: single
+max_exceeded: silent

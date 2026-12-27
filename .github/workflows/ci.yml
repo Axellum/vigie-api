@@ -4,16 +4,22 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
 
-# A new push to a pull request replaces its run in progress. Each commit of main keeps its own full run, never
-# cancelled by the next merge: a deployment takes a commit of main whose own run is green. Outside a pull request the
-# group is the run itself, as one shared group keeps a single run waiting and cancels the one before it.
+# A new push to a pull request replaces its run in progress. On main one run goes at a time and a single one waits: a
+# newer merge takes the place of the one that waits, never of the one in progress, so the latest commit always gets its
+# own full run, and a deployment takes a commit of main whose own run is green.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# A draft pull request runs the quick checks only (the fragments, the lint and pytest on Python 3.13); the rest starts
+# when it is marked ready (ready_for_review), on the same commit. A skipped job counts as passed for a required check, so
+# on a draft each job whose name is required takes another name (GitHub then shows the expression itself): the required
+# check stays missing, never green, until the full run.
 
 # The suite in one process took over twenty minutes: each Python runs it in four parts side by side, each part a job
 # of its own (tests/parts.py deals the test files; together the parts run every test once). The required checks
@@ -26,7 +32,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.12", "3.13"]
+        # A draft runs one Python only.
+        python-version: ${{ fromJSON(github.event.pull_request.draft && '["3.13"]' || '["3.12", "3.13"]') }}
         part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
@@ -65,9 +72,9 @@ jobs:
         run: python -m pytest -q -n 4 --dist worksteal --durations=10 -p tests.parts --part ${{ matrix.part }}/4
 
   test:
-    name: Python ${{ matrix.python-version }}
+    name: ${{ github.event.pull_request.draft && 'Once ready, ' || '' }}Python ${{ matrix.python-version }}
     needs: pytest
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -82,7 +89,8 @@ jobs:
           test "$PARTS" = success
 
   docker:
-    name: Docker image
+    name: ${{ github.event.pull_request.draft && 'Once ready, Docker image' || 'Docker image' }}
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

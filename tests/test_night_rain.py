@@ -10,7 +10,7 @@ from typing import Any, Optional
 import pytest
 
 from app import clock
-from app.collectors.night_rain import with_night_rain
+from app.collectors.night_rain import _night_rain, with_night_rain
 from app.collectors.weather import OpenMeteoCollector
 from app.models.schemas import CodeHourly, DailyForecast, DeviceType, RainHourly
 from tests import samples
@@ -49,8 +49,9 @@ def test_heavy_is_a_wet_hour_or_a_wet_night(amounts: list[float], heavy: bool) -
     assert (told.heavy, told.rain_mm, told.peak_mm_h) == (heavy, round(sum(amounts), 1), max(amounts))
 
 
-def test_snow_is_not_rain() -> None:
-    told = nights({22: 6.0, 23: 1.0}, codes={22: 73, 23: 61})[0]
+@pytest.mark.parametrize("snow", [71, 73, 75, 77, 85, 86])
+def test_snow_is_not_rain(snow: int) -> None:
+    told = nights({22: 6.0, 23: 1.0}, codes={22: snow, 23: 61})[0]
     assert (told.heavy, told.rain_mm) == (False, 1.0)
 
 
@@ -66,6 +67,21 @@ def test_once_the_night_has_begun_only_what_is_left_of_it_is_told() -> None:
 
 def test_no_night_beyond_the_fifth_day_the_rule_was_scored_on() -> None:
     assert [told is not None for told in nights({})] == [True] * 6 + [False] * 8
+
+
+def test_the_days_are_counted_from_the_local_today() -> None:
+    # 00:30 on the 11th at home, still the 10th in UTC: the nights are those of the 11th to the 16th.
+    told = nights({}, first=24)
+    assert [n for n, night in enumerate(told) if night is not None] == [1, 2, 3, 4, 5, 6]
+
+
+def test_a_night_is_over_at_8_on_the_second() -> None:
+    end = MIDNIGHT + 32 * H
+    rain = RainHourly(start_utc=end - H, mm_per_step=[1.0] * 100)
+    assert _night_rain("2026-10-10", OFFSET, end - 1, rain, None) is not None
+    assert _night_rain("2026-10-10", OFFSET, end, rain, None) is None
+    later = RainHourly(start_utc=end, mm_per_step=[1.0] * 100)
+    assert _night_rain("2026-10-10", OFFSET, end, later, None) is None
 
 
 def test_a_hole_at_the_start_of_the_series_is_not_a_dry_hour() -> None:

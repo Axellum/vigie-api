@@ -19,6 +19,7 @@ on:
       - "tools/install_in_fresh_home_assistant.py"
       - ".github/workflows/home-assistant.yml"
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "custom_components/**"
       - "tests_ha/**"
@@ -59,6 +60,8 @@ jobs:
 
   card:
     name: Card in a real Home Assistant
+    # Not on a draft, as `install`: it starts when the pull request is marked ready.
+    if: ${{ !github.event.pull_request.draft }}
     # The dashboard card in Home Assistant's own frontend: its official container, the integration mounted, the fake
     # instance replaying the answers recorded for Biarritz. Captures of every page at two widths and in both themes are
     # kept as an artifact, to be looked at: a green run says the card loads and shows its pages, not that it looks right.
@@ -107,6 +110,7 @@ jobs:
 
   install:
     name: Install in a fresh Home Assistant (${{ matrix.ha }})
+    if: ${{ !github.event.pull_request.draft }}
     # What a person does, in Home Assistant's own screens: the folder copied from the commit's files (what HACS or a copy by
     # hand puts there), a Home Assistant that never ran, the onboarding, Add integration and its form, then the card from the
     # card picker. On the oldest Home Assistant hacs.json accepts and on the stable release read on 2026-11-22 (same digest
@@ -178,10 +182,9 @@ jobs:
       - uses: actions/checkout@v4
 
       # Pinned to the commit of `main` read on 2026-10-20 (its last tag is 22.5.0, from 2022).
-      # `brands` cannot pass yet: no brand image is published. The repository has topics since 2026-10-21: they are checked.
+      # Every check runs, none is ignored: the brand images are in `custom_components/vigie/brand`, the topics on the repository.
       # `comment: false` keeps the job read-only (the default comments on the pull request).
       - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa
         with:
           category: integration
-          ignore: brands
           comment: "false"

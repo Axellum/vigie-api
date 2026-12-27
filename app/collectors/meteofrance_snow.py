@@ -28,7 +28,7 @@ from typing import Any, Optional
 import httpx
 
 from app import clock
-from app.collectors.base import BaseCollector, CacheEntry, Collected, parse_iso_utc
+from app.collectors.base import BaseCollector, CacheEntry, Collected, optional_float, parse_iso_utc
 
 MODEL_PROVIDER_ID = "meteofrance_snow_model"
 NIVO_PROVIDER_ID = "meteofrance_nivo"
@@ -50,6 +50,7 @@ MODEL_COLUMNS = ("num_massif", "dat", "altitude", "exposition", "pente", "neiget
 NIVO_COLUMNS = ("lat", "lon", "Altitude", "name", "validity_time", "ht_neige", "ssfrai")
 POSTS_COLUMNS = ("NUM_POSTE", "NOM_USUEL", "LAT", "LON", "ALTI", "AAAAMMJJ", "NEIGETOT06", "QNEIGETOT06")
 DOUBTFUL = "2"  # Météo-France's quality code of a value its controls doubt
+MAX_DEPTH_CM = 3000  # ours: the deepest snow ever measured is 1,182 cm (Mount Ibuki, Japan, 1927)
 MISSING = ("", "-99", "mq")
 
 
@@ -105,23 +106,27 @@ def parse_snow_model(content: bytes) -> SnowModelDay:
         altitude = int(row["altitude"])
         if altitude % MODEL_LEVEL_STEP_M:
             raise ValueError(f"an altitude of the model is not on its {MODEL_LEVEL_STEP_M} m grid: {altitude}")
-        depth = round(float(value))
-        if depth < 0:
-            raise ValueError("a depth of snow is negative")
+        depth = _depth_cm(round(float(value)))
+        if depth is None:
+            continue
         depths.setdefault(int(row["num_massif"]), {})[altitude] = depth
     if not depths:
         raise ValueError("the model file has no depth of snow on flat ground")
     return SnowModelDay(date=f"{newest[:4]}-{newest[4:6]}-{newest[6:]}", depths=depths)
 
 
+def _depth_cm(centimetres: float) -> Optional[int]:
+    """A depth in whole centimetres; ``None`` over ``MAX_DEPTH_CM``: a filler, not snow. ``ValueError`` when it is negative."""
+    if centimetres < 0:
+        raise ValueError("a depth of snow is negative")
+    return round(centimetres) if centimetres <= MAX_DEPTH_CM else None
+
+
 def _metres_to_cm(value: str) -> Optional[int]:
     value = value.strip()
     if value in MISSING:
         return None
-    centimetres = round(float(value) * 100)
-    if centimetres < 0:
-        raise ValueError("a depth of snow is negative")
-    return centimetres
+    return _depth_cm(round(float(value) * 100))
 
 
 def parse_nivo(content: bytes) -> list[NivoObservation]:
@@ -166,6 +171,8 @@ def parse_posts(content: bytes, *, since: str) -> list[PostReading]:
     for row in _reader(content, POSTS_COLUMNS):
         post, day = row["NUM_POSTE"].strip(), row["AAAAMMJJ"].strip()
         if day < since or row["NEIGETOT06"].strip() in MISSING or row["QNEIGETOT06"].strip() == DOUBTFUL:
+            continue
+        if (optional_float(row["NEIGETOT06"]) or 0.0) > MAX_DEPTH_CM:  # a filler: the day before stands
             continue
         if post not in newest or newest[post][0] < day:
             newest[post] = (day, row)

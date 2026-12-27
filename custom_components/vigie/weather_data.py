@@ -43,7 +43,7 @@ from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 from homeassistant.helpers.event import async_track_utc_time_change
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import VigieClient, VigieError, VigieNotFoundError, later, update_wait_s
+from .api import CutRetry, VigieClient, VigieError, VigieNotFoundError, later
 from .const import (
     ACTIVITIES_KEEP,
     ACTIVITIES_REFRESH,
@@ -721,7 +721,8 @@ _HOUR_KEEP = (
     "time_utc", "temp_c", "precipitation_mm", "precipitation_probability_pct", "weather_code", "is_day", "wind_kmh", "wind_deg",
     "wind_gust_kmh", "freezing_level_m",
 )
-_DAY_KEEP = ("date", "code", "tmin", "tmax", "rain_mm", "rain_probability_pct", "snowfall_cm", "wind_max", "wind_deg", "gust_max", "sunshine_h")
+_DAY_KEEP = ("date", "code", "tmin", "tmax", "rain_mm", "rain_probability_pct", "snowfall_cm", "wind_max", "wind_deg", "gust_max", "sunshine_h",
+             "night_low", "day_high")
 # And of an answer of `/v1/avalanches`: the bulletins in force, without their long texts.
 _AVALANCHE_KEEP = ("status", "covered_by", "region_id", "region_name", "max_danger_level", "max_danger_label", "stale", "attribution")
 _BULLETIN_KEEP = (
@@ -1279,6 +1280,7 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, client: VigieClient) -> None:
         super().__init__(hass, _LOGGER, config_entry=entry, name=f"{DOMAIN} {entry.title} weather", update_interval=WEATHER_INTERVAL)
         self.client = client
+        self._cut = CutRetry()
         self.latitude: float = entry.data[CONF_LATITUDE]
         self.longitude: float = entry.data[CONF_LONGITUDE]
         self._kept = Kept(hass, cache_key(entry.entry_id))
@@ -1409,10 +1411,11 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
             return_exceptions=True,
         )
         if isinstance(point_read, VigieError):
-            raise UpdateFailed(str(point_read), retry_after=update_wait_s(point_read)) from point_read
+            raise UpdateFailed(str(point_read), retry_after=self._cut.wait_s(point_read, self.update_interval)) from point_read
         point = point_read
         if isinstance(point, BaseException):
             raise point
+        self._cut.answered()
         if not isinstance(point, dict) or not isinstance(point.get("daily"), list):
             raise UpdateFailed("Unreadable answer: not an answer of /v1/point")
         for read in (tides, normals, eclipse):

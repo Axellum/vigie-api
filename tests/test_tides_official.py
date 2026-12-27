@@ -236,6 +236,30 @@ def test_a_step_that_is_not_the_services_is_interpolated_and_said() -> None:
     assert answer.prediction.station_name == "NEW YORK (The Battery)" and "harmonic station" in answer.limits
 
 
+def test_the_tide_now_is_the_services_and_its_next_waters_are_the_first_to_come() -> None:
+    resolved = official_tides.Resolved(bergen_tide(), None, "kartverket_tides")
+    trends = set()
+    for hour in range(0, 13, 2):
+        moment = NOW + hour * 3600
+        now = tides.tides_at(*BERGEN, NOW, 1.0, 10, moment, NOT_ASKED, resolved).now
+        coming = [(t, kind) for t, kind, _ in bergen_tide().extremes if t > moment]
+        assert now.next_high is not None and now.next_high.time_utc == min(t for t, kind in coming if kind == "high")
+        assert now.next_low is not None and now.next_low.time_utc == min(t for t, kind in coming if kind == "low")
+        if min(abs(t - moment) for t, _, _ in bergen_tide().extremes) > 1800:  # at a turn, two published heights can be equal
+            assert now.trend == ("rising" if min(coming)[1] == "high" else "falling")
+            trends.add(now.trend)
+    assert trends == {"rising", "falling"}
+
+
+def test_a_hole_in_the_services_heights_is_never_drawn_over() -> None:
+    tide = bergen_tide()
+    whole = tides.tides_at(*BERGEN, NOW, 1.0, 10, NOW, NOT_ASKED, official_tides.Resolved(tide, None, "kartverket_tides"))
+    assert whole.prediction.source == "official"
+    holed = tide._replace(heights=tuple(h for h in tide.heights if not NOW + 6 * 3600 < h[0] < NOW + 8 * 3600))
+    answer = tides.tides_at(*BERGEN, NOW, 1.0, 10, NOW, NOT_ASKED, official_tides.Resolved(holed, None, "kartverket_tides"))
+    assert answer.prediction.source == "model" and answer.prediction.reason == "outside_window"
+
+
 def test_a_window_the_service_does_not_hold_is_the_model_and_says_why() -> None:
     resolved = official_tides.Resolved(bergen_tide(), None, "kartverket_tides")
     answer = tides.tides_at(*BERGEN, utc("2026-12-20T00:00"), 1.0, 60, NOW, NOT_ASKED, resolved)

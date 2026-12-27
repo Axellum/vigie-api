@@ -40,6 +40,32 @@ semicolon text file (about 6 KB).
 - A normal is the mean of the month, not of one day: a mild day in early November against the November mean reads warmer than
   it is against the first days of the month. The answer says so (`note`).
 - The station can stand at another altitude than the place (`station.altitude_m`); in the mountains the difference can be
-  several degrees. Choosing by altitude as well as distance is left for a measured follow-up.
+  several degrees. Choosing by altitude as well as distance is left for a measured follow-up (done: amendment below).
 - The bundle ages by one month at most behind Météo-France when rebuilt monthly; `dataset_updated` and `sheet_edited` say which
   edition answers.
+
+## Amendment (2026-12-27): a station near the altitude of the place
+
+On 2026-12-26 the page of Saint-Denis (La Réunion) said "heat record of the month beaten": 30 °C forecast by the sea, set against the
+record of the nearest station, 1,069 m up (29.2 °C). The next one, at the airport, 8 m, is 3 km farther.
+
+1. `GET /v1/climate/normals` takes `elevation`, the altitude of the place. The nearest station that still measures **within 200 m of
+   that altitude** (and within `max_distance_km`) goes first. When there is none, the station of before answers, with
+   `station.altitude_near` false, and no temperature is compared. Rain still is. Without `elevation` nothing changes.
+2. `GET /v1/point` gives the altitude its temperatures are for, `forecast_elevation_m`, so that a client has it to give.
+
+Measured on the sheets themselves, each of the 1,248 stations that still measure taken as the place and its December and July normal
+maxima read at the station the rule picks among the others (mean error; days are not measured):
+
+| Rule | all, December | all, July | the 272 whose nearest is more than 200 m off, December | the same, July |
+|---|---|---|---|---|
+| nearest (before) | 0.89 °C | 1.33 °C | 2.20 °C | 3.33 °C |
+| within 100 m | 0.49 | 0.68 | 0.67 | 0.77 |
+| **within 200 m** | 0.57 | 0.82 | 0.77 | 1.05 |
+| within 300 m | 0.64 | 0.91 | 1.10 | 1.46 |
+
+Within 200 m, the last two columns are of the 257 of the 272 that have such a station (before, those 257: 2.18 and 3.30 °C).
+
+200 m keeps an answer for 1,211 of the 1,248 (1,178 at 100 m). Left as it is: the altitude is the node's of the forecast grid, not the
+exact place's; overseas it is that of Open-Meteo's terrain, not of AROME-OM's own (at La Réunion, about 260 m off the mean of the
+2.5 km cell at 2 of 11 nodes); two shores of an island at the same altitude can still differ.

@@ -175,7 +175,7 @@ def test_the_file_is_small_and_loads_fast() -> None:
 
 def test_the_licence_notice_and_the_readme_of_the_data_are_next_to_it() -> None:
     notice = (DATA_DIR / "gem-active-faults.NOTICE.md").read_text(encoding="utf-8")
-    assert "CC BY-SA 4.0" in notice and "ShareAlike" in notice and "MIT" in notice
+    assert "CC BY-SA 4.0" in notice and "ShareAlike" in notice and "not** under the licence of the code" in notice
     assert "Styron" in notice and tool.GEM_COMMIT in notice
     readme = (DATA_DIR / "README.md").read_text(encoding="utf-8")
     for path in DATA_DIR.iterdir():

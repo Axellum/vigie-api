@@ -1,0 +1,1 @@
+- A height no sea has (over 20 m from the datum, a filler such as 9999) is left out of the tide gauges of other countries and of the official tides of the United States and Norway.

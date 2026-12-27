@@ -1,0 +1,1 @@
+- A depth of snow over 30 m in the files of Météo-France (a filler such as 9999) is left out: it was served as the snow of the place.

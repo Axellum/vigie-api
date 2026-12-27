@@ -41,11 +41,11 @@ tourné, comme le disent « Installer » et « Configurer » plus bas, sur l
 
 ## Installer
 
-**Depuis le Marketplace** (Home Assistant 2026.11 et plus récent, où il a remplacé HACS ; le dépôt est public) : Settings
-(paramètres), Marketplace, **Add from link** (ajouter depuis un lien, en haut à droite), l'adresse de ce dépôt
-(`https://github.com/Axellum/vigie-api`), **Add**, et le type *Integration* s'il est demandé. Ajouter un dépôt depuis un
+**Depuis le Marketplace** (Home Assistant 2026.11 et plus récent, où il a remplacé HACS ; le dépôt est public) : Paramètres,
+Marketplace, **Ajouter grâce à un lien** (en haut à droite), l'adresse de ce dépôt
+(`https://github.com/Axellum/vigie-api`), **Ajouter**, et le type *Intégration* s'il est demandé. Ajouter un dépôt depuis un
 lien demande une fois une connexion à GitHub (une connexion par code d'appareil : Home Assistant ne voit jamais votre mot de
-passe). Ouvrez ensuite « Vigie » dans le Marketplace et **Install** : sa boîte de dialogue montre la version qu'elle
+passe). Ouvrez ensuite « Vigie » dans le Marketplace et **Installer** : sa boîte de dialogue montre la version qu'elle
 installe (on peut en choisir une autre ; les préversions seulement si vous les autorisez). Une nouvelle intégration n'y
 demande pas de redémarrage ; une mise à jour, oui
 ([documentation du Marketplace](https://www.home-assistant.io/integrations/marketplace/) (en anglais),
@@ -59,12 +59,12 @@ Les deux installent et mettent à jour le dossier `custom_components/vigie` ; l
 
 **À la main** :
 
-1. Copiez le dossier `custom_components/vigie` de ce dépôt dans le dossier `custom_components` de la configuration de Home
-   Assistant (créez `custom_components` s'il n'existe pas). Le dossier de configuration de Home Assistant est celui qui
-   contient `configuration.yaml`. Le résultat est `custom_components/vigie/manifest.json`.
+1. Copiez le dossier `custom_components/vigie` de [la dernière version](https://github.com/Axellum/vigie-api/releases/latest)
+   (*Source code (zip)*) dans le dossier `custom_components` de la configuration de Home Assistant (créez `custom_components`
+   s'il n'existe pas). Le dossier de configuration de Home Assistant est celui qui contient `configuration.yaml`. Le résultat est `custom_components/vigie/manifest.json`.
 2. **Redémarrez Home Assistant** (une nouvelle intégration personnalisée n'est trouvée qu'au démarrage).
 
-Ensuite : Settings (paramètres), Devices & services (appareils et services), Add integration (ajouter une intégration), « Vigie ».
+Ensuite : Paramètres, Appareils et services, Ajouter une intégration, « Vigie ».
 
 ## Configurer
 
@@ -131,7 +131,7 @@ Attributs (le crédit des sources qui ont répondu est l'attribut standard `attr
 | `by_family` | Le niveau le plus haut de chaque famille de phénomènes de l'API (`GET /v1/families`) : `{"rain-flood": "red", "thunderstorm": "yellow", "wind": "yellow"}`. La pluie et les crues forment une seule famille, comme la neige, le verglas et les avalanches ; le brouillard a la sienne ; une vigilance dont le phénomène est inconnu est `other` ; un message de tsunami est `tsunami`. Une vigilance sans niveau n'y figure pas. |
 | `vigilances` | Les vigilances, du niveau le plus haut au plus bas, au plus 20 : `id`, `source`, `country`, `level`, `phenomenon`, `headline`, `event`, `area`, `onset`, `expires`, `issuer`, `web`, `distance_km` (un tronçon de rivière). Une valeur que la source n'a pas donnée est omise. |
 | `omitted` | Combien de vigilances la liste a laissées de côté. La liste est coupée par le nombre (20) et par la taille (12 000 octets d'attributs, bien en dessous des 16 Kio que garde l'enregistreur), si bien que les attributs ne peuvent jamais rendre l'état impossible à enregistrer. |
-| `sources` | Pour chaque source interrogée : `source`, `country`, `status` (`ok`, `stale` quand on sert la dernière réponse, `unavailable`). |
+| `sources` | Pour chaque source interrogée : `source`, `country`, `status` (`ok`, `stale` quand on sert la dernière réponse, `unavailable`). Une source qui ne répond pas a aussi `last_read`, l'heure de sa dernière lecture (absent quand personne ne la connaît). |
 | `not_matchable` | Les vigilances listées par les sources qui ne peuvent pas être rattachées à un point. |
 | `note`, `disclaimer` | L'avis propre à l'API quand aucune source ne couvre le lieu, et l'avis que les sources demandent de publier (MeteoAlarm). |
 | `server_time`, `unreadable` | L'horloge de l'instance au moment de la lecture, et combien d'éléments de la réponse n'ont pas pu être lus (absent quand c'est 0). |
@@ -167,10 +167,15 @@ l'API pour ses envois :
 - `upgraded` est un niveau plus haut, les deux connus ; un niveau plus bas n'est pas un événement (le capteur le montre) ;
 - une source qui ne répond pas ne termine rien : ce qu'elle disait avant reste valable jusqu'à sa prochaine réponse, et une
   source qui répond pour la première fois après la référence établit la sienne ;
+- une réponse qui n'a pas pu être lue en entier ne termine une vigilance qu'une fois passée la fin de celle-ci ;
+- tant que MeteoAlarm remplace le service national d'un pays, ses copies des vigilances sont montrées mais ne déclenchent rien : une
+  vigilance apparue entre-temps déclenche `new` au retour du service national, si elle est encore en vigueur ;
 - quand une lecture apporte plusieurs changements, chacun est livré comme un événement à part.
 
 Exemple, vérifié par les tests (`tests_ha/test_documentation.py` le joue) : une notification quand une vigilance d'au moins
 orange apparaît ou monte. L'identifiant d'entité est celui d'une entrée nommée « Vigie Home ».
+La première ligne de la condition compte : après un redémarrage ou une coupure de l'instance, l'événement revient tel qu'il était, ce
+qui n'est pas une nouvelle vigilance.
 
 <!-- example:automation -->
 ```yaml
@@ -181,7 +186,8 @@ triggers:
 conditions:
   - condition: template
     value_template: >-
-      {{ trigger.to_state.attributes.event_type in ['new', 'upgraded']
+      {{ now() - as_datetime(trigger.to_state.state, now() - timedelta(days=1)) < timedelta(minutes=1)
+         and trigger.to_state.attributes.event_type in ['new', 'upgraded']
          and trigger.to_state.attributes.level in ['orange', 'red'] }}
 actions:
   - action: notify.notify
@@ -225,7 +231,8 @@ triggers:
 conditions:
   - condition: template
     value_template: >-
-      {{ trigger.to_state.attributes.event_type == 'new_earthquake'
+      {{ now() - as_datetime(trigger.to_state.state, now() - timedelta(days=1)) < timedelta(minutes=1)
+         and trigger.to_state.attributes.event_type == 'new_earthquake'
          and trigger.to_state.attributes.magnitude | float(0) >= 5.5 }}
 actions:
   - action: notify.notify
@@ -253,7 +260,7 @@ passage n'a donné aucun niveau pour aujourd'hui, et **indisponible** quand l'in
 que le lieu n'est pas en Turquie (422). Il lit l'instance toutes les 30 minutes (deux passages par jour) et ne change
 jamais les entités de vigilance. Son identifiant d'entité se termine par `_pre_alert_experimental_unofficial`.
 
-### Météo du lieu (entité météo et trois capteurs, seulement si son option est cochée)
+### Météo du lieu (entité météo et quatre capteurs, seulement si son option est cochée)
 
 Les valeurs sont celles de `GET /v1/point`, telles que l'instance les donne : en France les modèles de Météo-France (AROME,
 ARPEGE, AROME Outre-mer), ailleurs Open-Meteo, ce que dit l'attribut standard `attribution`. Une valeur que la réponse ne
@@ -552,6 +559,20 @@ Ces mots restent en français quelle que soit la langue de Home Assistant, comme
 cartes les comparent. Pour les automatisations, préférez le niveau maximal et la pluie de l'heure suivante, qui gardent les
 valeurs de l'API.
 
+## Automatisations toutes faites
+
+Quatre automatisations à importer d'un bouton, puis à remplir sans YAML : *Paramètres → Automatisations → Blueprints*. Vous choisissez ce
+qu'elles font (une notification, un volet, une vanne). Elles sont livrées avec les fichiers de l'intégration, mais ne s'ajoutent pas seules.
+
+| Automatisation | Ce qu'elle fait | |
+| --- | --- | --- |
+| **Linge avant la pluie** | Agit quand la pluie est attendue dans les minutes choisies, au plus une fois toutes les deux heures. | [![Importer : Linge avant la pluie](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FAxellum%2Fvigie-api%2Fblob%2Fmain%2Fcustom_components%2Fvigie%2Fblueprints%2Fautomation%2Flaundry_before_rain.yaml) |
+| **Store avant les rafales** | Agit quand la plus forte rafale prévue dans les 6 prochaines heures atteint votre limite. Une prévision, pas une mesure : gardez le capteur de vent du store. | [![Importer : Store avant les rafales](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FAxellum%2Fvigie-api%2Fblob%2Fmain%2Fcustom_components%2Fvigie%2Fblueprints%2Fautomation%2Fawning_before_gusts.yaml) |
+| **Vigilance orange ou rouge** | Agit quand une vigilance officielle apparaît sur le lieu ou s'aggrave, aux niveaux choisis. | [![Importer : Vigilance orange ou rouge](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FAxellum%2Fvigie-api%2Fblob%2Fmain%2Fcustom_components%2Fvigie%2Fblueprints%2Fautomation%2Forange_or_red_warning.yaml) |
+| **Arrosage sauf pluie** | À l'heure choisie, n'arrose que si trop peu de pluie est prévue dans les prochaines heures. Il ne connaît pas la pluie déjà tombée. | [![Importer : Arrosage sauf pluie](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FAxellum%2Fvigie-api%2Fblob%2Fmain%2Fcustom_components%2Fvigie%2Fblueprints%2Fautomation%2Fwatering_unless_rain.yaml) |
+
+Aucune n'est un dispositif de sécurité : une prévision peut se tromper, et quand l'instance est en panne rien n'est dit (le jardin, lui, est arrosé).
+
 ## La carte du tableau de bord
 
 La météo, les vigilances, la mer et les normales du lieu, sur des pages qu'on fait glisser ou qu'on choisit dans une barre,
@@ -662,7 +683,10 @@ colonne ou de sa case, et suit le nom de chaque jour orageux, de la couleur de s
 qu'il prévoit (en France, environ deux jours), et au-delà ou hors de France un code du temps d'orage (95 à 99), compté comme
 probable ; pas d'éclair quand aucun des deux n'en donne. Les températures prennent leur couleur d'une seule échelle pour toute
 la carte : sous 0 °C, des couleurs à elles, de la lavande au violet, puis au magenta à mesure qu'il fait plus froid ; un chiffre
-écrit « 0° » ou moins les prend, un chiffre écrit « 1° » la rampe des jours plus doux. Les courbes des nuages et du ciel dessiné marquent 0 °C d'un trait pointillé quand elles le traversent, qui s'interrompt sous
+écrit « 0° » ou moins les prend. Dès 1 °C : bleu, blanc à 14 °C, vert de 18 à 20, jaune jusqu'à 24, puis rouge à 35, en plus foncé
+sur un thème clair (`docs/temperature-scale.json`, la référence de tous les affichages de Vigie). La courbe des jours écrit une basse
+par nuit et une haute par jour, à leur heure.
+Les courbes des nuages et du ciel dessiné marquent 0 °C d'un trait pointillé quand elles le traversent, qui s'interrompt sous
 les chiffres écrits en travers. Le ressenti et l'eau de mer sont colorés comme l'air. Chaque chiffre se lit à 4,5:1 au moins là où
 il est écrit : sur la carte et les tuiles, sur les colonnes du style Nuages (à travers leur teinte à la hauteur du chiffre, sous
 tout le chiffre : à cheval sur le bord d'une nuit ou de deux jours, sur les deux) et sur la scène de la plage, sombre dans les
@@ -743,11 +767,11 @@ source et sa page officielle :
 | Ligne | Montrée quand | Couleur |
 | --- | --- | --- |
 | Avalanches | un bulletin d'avalanches est en vigueur pour la zone (BRA de Météo-France, SLF, Avalanche.report), quel que soit son niveau | celle de l'échelle : 1 vert, 2 jaune, 3 orange, 4 et 5 rouge |
-| Sécheresse | des restrictions d'eau sont en vigueur (VigiEau : alerte, alerte renforcée, crise) ; une veille sans restriction n'est pas montrée | alertes orange, crise rouge |
+| Sécheresse | des restrictions d'eau sont en vigueur (VigiEau : alerte, alerte renforcée, crise) ; une veille sans restriction n'est pas montrée. Quand VigiEau n'a pas pu être lu, ou n'a pas tout publié, la page Lieu dit « Sécheresse : inconnue », avec la raison et un lien ; l'accueil ne dit rien | alertes orange, crise rouge |
 | Pollens, en France métropolitaine et en Corse | l'indice de la commune (Atmo France, niveaux 1 à 6) est « faible » (2) ou plus aujourd'hui ou les jours suivants ; la ligne donne chaque jour et les taxons | 2 vert, 3 jaune, 4 orange, 5 et 6 rouge |
 | Pollens, ailleurs en Europe | une espèce atteint 1 grain/m³ dans les jours à venir (modèle CAMS) | neutre : le modèle ne donne aucun seuil sanitaire |
 | Sols | l'humidité du sol sur 10 jours n'est pas « autour de la normale » pour la saison (Météo-France, 1991-2020) ; la ligne dit tous les combien un sol pareil revient | sec : jaune, orange, rouge ; humide : neutre (l'échelle en bleu) |
-| Feux de forêt | le danger du département est modéré (2 sur 4) ou plus demain ou après-demain (Météo-France, de juin à septembre) | 2 jaune, 3 orange, 4 rouge |
+| Feux de forêt | le danger du département est modéré (2 sur 4) ou plus demain ou après-demain (Météo-France, de juin à septembre). Quand il n'a pas pu être lu, la page Lieu dit « Feux de forêt : non lu », avec les alertes ; l'accueil ne dit rien | 2 jaune, 3 orange, 4 rouge |
 | Sargasses, en Martinique | l'H2S du dernier bulletin de Madininair (moyenne des 24 h avant midi) est « moyen » (3 sur 5) ou plus sur un site d'une commune à 10 km ou moins ; la ligne donne les communes proches, combien de leurs capteurs et leur valeur la plus haute | 3 jaune, 4 orange, 5 rouge |
 | Éclipse | une éclipse de Soleil que voit le lieu arrive dans les 30 jours (catalogue de la NASA, calculé par Vigie) ; la ligne donne la part du Soleil cachée, les heures, la hauteur du Soleil et les nuages de l'heure du maximum (années passées, puis ensemble ECMWF, puis prévision heure par heure) | neutre |
 
@@ -896,9 +920,8 @@ python -m venv .venv-ha                # les tests de l'intégration : leur prop
 Assistant (aujourd'hui 0.13.373 pour la 2026.10.2, qui demande Python 3.14.2 ou plus récent ; c'est pourquoi la CI a son propre
 job). Le workflow `.github/workflows/home-assistant.yml` lance les tests, **hassfest** et la **validation HACS**. L'action HACS
 refuse un dépôt privé (« can only validate public repositories »), si bien que ce job est sauté tant que le dépôt est privé ;
-il tourne depuis que le dépôt est public. `brands` est ignoré (aucune image dans le dépôt des marques de Home Assistant ;
-l'intégration porte les siennes, `custom_components/vigie/brand/`, que Home Assistant 2026.10 et plus récent affiche) ; les
-sujets (topics) sont vérifiés.
+il tourne depuis que le dépôt est public. Aucune de ses vérifications n'est ignorée : elle trouve les
+images que porte l'intégration, `custom_components/vigie/brand/`, que Home Assistant 2026.10 et plus récent affiche.
 
 Le **job `card`** du workflow essaie la carte du tableau de bord dans un vrai Home Assistant : son conteneur officiel (la
 version est épinglée dans le workflow), l'intégration montée, la fausse instance qui rejoue les réponses enregistrées, et

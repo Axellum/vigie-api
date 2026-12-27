@@ -147,7 +147,7 @@ def test_open_meteo_hourly_request_params_and_weight() -> None:
     # 14 days ahead for the precipitation of ``rain_hourly``: the weight counts days only beyond 14, so it stays 1.7.
     assert params["forecast_hours"] == "336"
     assert params["forecast_days"] == "14"
-    assert params["past_hours"] == "24"
+    assert params["past_hours"] == "48"  # 24 kept, and the whole of yesterday (ADR 0141)
     assert "current" not in params and "daily" not in params and "minutely_15" not in params
     assert collector.call_weight(params) == 1.7
 
@@ -366,6 +366,25 @@ def test_rain_hourly_of_puts_the_hours_of_hourly_first_then_the_later_ones() -> 
     assert rain.interval_minutes == 60
     # The hours of ``hourly`` (1 mm) where they are, Open-Meteo's (5 mm) after the last of them; an hour nobody gives is null.
     assert rain.mm_per_step == [1.0, 1.0, 1.0, 5.0, 5.0, 5.0, None, None, 2.0]
+
+
+def test_rain_hourly_of_starts_at_the_next_hour_when_one_has_just_ended() -> None:
+    own = [HourlyWeatherPoint(time_utc=BASE_UTC, temp_c=10.0, precipitation_mm=9.0)]
+    later = [(BASE_UTC, 9.0), (BASE_UTC + 3600, 0.5)]
+    for bundle in ({"hourly_all": own, "rain_hours": later}, {"hourly_all": [], "rain_hours": later}):
+        last_second = rain_hourly_of(bundle, BASE_UTC + 3599)
+        assert last_second is not None and (last_second.start_utc, last_second.mm_per_step) == (BASE_UTC, [9.0, 0.5])
+        # On the hour, the 9 mm are the past: they are not the rain to come.
+        ended = rain_hourly_of(bundle, BASE_UTC + 3600)
+        assert ended is not None and (ended.start_utc, ended.mm_per_step) == (BASE_UTC + 3600, [0.5])
+
+
+def test_rain_hourly_of_does_not_fill_a_hole_of_hourly_with_another_source() -> None:
+    own = [
+        HourlyWeatherPoint(time_utc=BASE_UTC + h * 3600, temp_c=10.0, precipitation_mm=mm) for h, mm in enumerate([1.0, None, 1.0])
+    ]
+    rain = rain_hourly_of({"hourly_all": own, "rain_hours": [(BASE_UTC + h * 3600, 5.0) for h in range(4)]}, BASE_UTC)
+    assert rain is not None and rain.mm_per_step == [1.0, None, 1.0, 5.0]
 
 
 def test_rain_hourly_of_stops_at_the_days_of_the_forecast_and_needs_a_value() -> None:
@@ -826,7 +845,7 @@ async def test_france_gateway_populates_hourly_and_pressure_history_without_fabr
     # One hour more than the 72 kept: the last one gives the rain of the hour before it (ADR 0080).
     # 25 more, not kept here, give the weather code of the third day (ADR 0127).
     assert daily_req.url.params["forecast_hours"] == "98"
-    assert daily_req.url.params["past_hours"] == "24"
+    assert daily_req.url.params["past_hours"] == "48"
     assert "uv_index" not in daily_req.url.params["hourly"] and "probability" not in daily_req.url.params["hourly"]
 
 

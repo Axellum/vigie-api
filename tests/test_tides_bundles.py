@@ -8,13 +8,16 @@ from __future__ import annotations
 
 import gzip
 import json
+import math
 from pathlib import Path
+from typing import Optional
 
 import numpy as np
 import pytest
 
 from app.services import tides
 from app.services.geodesy import haversine_km
+from app.services.tides import mjd_from_unix
 from tools import build_refmar_harmonics as tool
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "tides"
@@ -253,3 +256,54 @@ def test_the_rule_of_the_closed_basin_cuts_the_gulf_and_keeps_the_funnel(monkeyp
     assert not basin[58:62, 250:257].any()  # the rest of the ramp stays
     assert not basin[0:20, :].any()  # ...the coast of 1.2 and the open sea are not
     assert not basin[:, :245].any()
+
+
+# ------------------------------------------------------------------------ a gauge across a cape or an island (ADR 0105, 2026-12-27)
+
+
+@pytest.mark.parametrize(
+    ("place", "before", "after"),
+    [
+        ((48.087, -4.492), "AUDIERNE", None),  # Pors Lanvers, bay of Douarnenez: Audierne is across Cap Sizun, 8 km away
+        ((45.731, -1.240), "PONT_SEUDRE_VIGICRUES", None),  # La Bouverie, ocean side of La Tremblade: the gauge is inside the Seudre
+        ((45.841, -1.250), "PONT_SEUDRE_VIGICRUES", "LA_COTINIERE_VIGICRUES"),  # ocean side of Oleron: the next gauge is on that coast
+        ((45.891, -1.196), "LA_COTINIERE_VIGICRUES", "PONT_SEUDRE_VIGICRUES"),  # inner side of Oleron: the other way round
+        ((48.013, -4.536), "AUDIERNE", "AUDIERNE"),  # its own bay keeps its gauge
+        ((48.36, -4.55), "BREST", "BREST"),
+        (CANCALE, "SAINT-MALO", "SAINT-MALO"),
+    ],
+)
+def test_a_gauge_does_not_apply_in_another_water(
+    place: tuple[float, float], before: str, after: Optional[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    served = tides.harmonic_station_for(*place)
+    assert (served and served.name) == after
+    monkeypatch.setattr(tides, "OTHER_WATER_SHARE", math.inf)  # the distance alone, as it was
+    nearest = tides.harmonic_station_for(*place)
+    assert nearest is not None and nearest.name == before
+
+
+def test_the_model_is_closer_than_a_gauge_of_another_water() -> None:
+    """What the limit rests on: one gauge taken for the tide of another within 45 km, against the model there. Past the limit the model is
+    closer, but between Brest and Le Conquet, where the model is not as good."""
+    model = tides.model()
+    moments = mjd_from_unix(1_798_372_800) + np.arange(0, 30 * 24 * 3) / 72.0
+    gauges = [g for g in tides.harmonic_stations() if g.radius_km >= 2.0]
+
+    def centred(heights: np.ndarray) -> np.ndarray:
+        return heights - heights.mean()
+
+    sea = {g.name: centred(model.harmonic_heights(model.constituent_indices(g.constituents), g.constants, moments)) for g in gauges}
+    of_model = {g.name: centred(model.heights(model.nearest_cells_idw(g.lat, g.lon).constants, moments)) for g in gauges}
+    past, gauge_closer = 0, set()
+    for used in gauges:
+        for there in gauges:
+            if used is there or haversine_km(used.lat, used.lon, there.lat, there.lon) > 45.0:
+                continue
+            if tides._in_the_water_of(used, model.nearest_cells_idw(there.lat, there.lon).constants):
+                continue
+            past += 1
+            if np.std(sea[used.name] - sea[there.name]) < np.std(of_model[there.name] - sea[there.name]):
+                gauge_closer.add((used.name, there.name))
+    assert past >= 20
+    assert gauge_closer <= {("BREST", "LE_CONQUET"), ("LE_CONQUET", "BREST")}, (past, gauge_closer)

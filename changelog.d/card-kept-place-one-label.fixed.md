@@ -1,0 +1,1 @@
+- Card, Map page: a place kept at a ski area, a beach or a town has one pill, with its name and its mark. It had two once the map was close, its own and that of the place. Whatever its icon, it now shows the band of the ski area or the beach it was kept at, with the snow or the tide, and its sheet has them too.

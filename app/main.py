@@ -158,7 +158,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 
-from app import __version__, clock, visitor_cells
+from app import LICENCE, SOURCE_CODE_URL, __version__, clock, visitor_cells
 from app.callers import CallerMiddleware
 from app.client_usage import ClientCounter, ClientCountMiddleware, ClientCountPilot
 from app.client_usage import enabled as client_count_enabled
@@ -567,16 +567,24 @@ rain_shadow_pilot = _make_rain_shadow_pilot()
 
 
 def _make_lightning_shadow_pilot() -> Optional[Any]:
-    """The lightning seen by Meteosat, read in shadow and served to nobody (ADR 0064), when ``VIGIE_LIGHTNING_SHADOW`` is on (read at start)."""
-    if os.environ.get("VIGIE_LIGHTNING_SHADOW") is None:  # nothing imported by an instance that never heard of it
-        return None
+    """The lightning seen by Meteosat, read in shadow (ADR 0064) when ``VIGIE_LIGHTNING_SHADOW`` is on, and kept for ``GET /v1/lightning/recent``
+    when ``VIGIE_LIGHTNING`` is on too (ADR 0137; both read at start). The second alone reads nothing."""
+    if os.environ.get("VIGIE_LIGHTNING_SHADOW") is None and os.environ.get("VIGIE_LIGHTNING") is None:
+        return None  # nothing imported by an instance that never heard of it
+    from app.services.lightning_recent import ENV_FLAG, LightningRecent, ServedDwdLightningCollector
     from app.services.lightning_shadow import DwdLightningCollector, LightningShadowPilot, enabled
+    from app.services.station_turns import flag_is_on
 
+    served = flag_is_on(ENV_FLAG)
     if not enabled():
+        if served:
+            log.warning("VIGIE_LIGHTNING does nothing without VIGIE_LIGHTNING_SHADOW, which reads the lightning")
         return None
-    pilot = LightningShadowPilot(DwdLightningCollector())
-    aggregator.attach(pilot.collector)  # its reads, failures and quota in the metrics only
-    log.info("lightning: read in shadow, served to nobody")
+    pilot = LightningShadowPilot(
+        ServedDwdLightningCollector() if served else DwdLightningCollector(), recent=LightningRecent() if served else None
+    )
+    aggregator.attach(pilot.collector)  # its reads, failures and quota: in the metrics only when nothing is served
+    log.info("lightning: read every five minutes, %s", "served to the map" if served else "in shadow, served to nobody")
     return pilot
 
 
@@ -741,6 +749,8 @@ async def _attach_ski_snowfall() -> None:
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Load the bundled fault traces, start the background scheduler when enabled and stop it cleanly on shutdown."""
     aggregator.places.faults()  # read once at the start, not by the first request that needs them
+    await aggregator.budget_memory.restore()  # before any request: what the budgets spent before the restart (ADR 0138)
+    aggregator.budget_memory.start()
     for map_collector in (
         aggregator.meteofrance_wind_field,
         aggregator.meteofrance_rain_field,
@@ -807,12 +817,14 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             await cloud_image_reader.stop()
         if client_count_pilot is not None:
             await client_count_pilot.stop()  # writes what was counted since the last write
+        await aggregator.budget_memory.stop()  # after all that sends requests
         await aggregator.aclose()
 
 
 app = FastAPI(
     title="Vigie API",
     version=__version__,
+    license_info={"name": LICENCE, "identifier": LICENCE},
     lifespan=lifespan,
     description=(
         "Aggregates world natural hazards (USGS, EMSC, GDACS, NOAA NWS, USGS Volcano, NOAA SWPC), the official "
@@ -822,7 +834,8 @@ app = FastAPI(
         "air quality) for the Vigie displays. A value no provider supplied is reported as unknown "
         "(null, or an empty field in the embedded frame); nothing is ever made up. "
         "Standards: IETF RFC 7946 GeoJSON, OASIS CAP 1.2. "
-        "The code is MIT-licensed; the data belongs to each provider under its own terms (SOURCES.md), and every "
+        f"The code is free software ({LICENCE}), its source is at {SOURCE_CODE_URL}; "
+        "the data belongs to each provider under its own terms (SOURCES.md), and every "
         "block of data carries an `attribution` field with the credit its source asks for. "
         "This is not an official warning service: GDACS alerts are automatic and do not replace official warnings."
     ),
@@ -1185,6 +1198,13 @@ async def get_catnat_history(
     until_year: Optional[int] = Query(default=None, ge=1982, le=2100, description="Keep decrees whose start year is <= `until_year`"),
     limit: int = Query(default=50, ge=0, le=500, description="Maximum decrees returned (`0` returns summary only)"),
     offset: int = Query(default=0, ge=0, description="Offset into the filtered decrees list (newest first)"),
+    cell: Optional[float] = Query(
+        default=None,
+        gt=0.0,
+        le=1.0,
+        description="Width in degrees of the grid cell `lat`, `lon` is the node of (`0.01` or `0.05`, ADR 0092; 422 for a raw position). "
+        "`cell_communes` then gives the decrees of every commune a place of that cell can be in.",
+    ),
 ) -> CatNatHistoryResponse:
     """Historical French GASPAR CatNat decrees and summary counts for a commune or position."""
     has_coords = lat is not None or lon is not None
@@ -1194,6 +1214,10 @@ async def get_catnat_history(
         raise HTTPException(status_code=422, detail="Pass either (lat, lon) or commune, not both")
     if not has_coords and commune is None:
         raise HTTPException(status_code=422, detail="Provide either (lat, lon) or commune")
+
+    if cell is not None and commune is not None:
+        raise HTTPException(status_code=422, detail="cell goes with lat and lon, not with commune")
+    cell = check_cell_node(lat, lon, cell)
 
     try:
         result = await clock.run_blocking(
@@ -1206,6 +1230,7 @@ async def get_catnat_history(
                 until_year=until_year,
                 limit=limit,
                 offset=offset,
+                cell=cell,
             )
         )
     except UnknownCommuneError as exc:
@@ -1227,7 +1252,9 @@ CLIMATE_NORMALS_DESCRIPTION = (
     "farther, `status` is `outside_coverage` and nothing is estimated. Give `tmax`, `tmin` (°C) or `rain_mm` (one day) to get "
     "`comparison`: the difference with the normal of the month and whether the value goes past the record of the month. A normal "
     "is the mean of the whole month, not of one day, and a station at another altitude than the position can differ by several "
-    "degrees: `station` says where it is. ADR 0027."
+    "degrees: `station` says where it is. Give `elevation`, the altitude of the place (`forecast_elevation_m` of `/v1/point`), to get "
+    "the nearest station within 200 m of it first; when none is, the nearest answers with `station.altitude_near` false and no "
+    "temperature is compared. ADR 0027."
 )
 
 
@@ -1248,11 +1275,21 @@ async def get_climate_normals(
     tmax: Optional[float] = Query(default=None, ge=-90.0, le=70.0, description="A maximum temperature (°C) to set against the month"),
     tmin: Optional[float] = Query(default=None, ge=-90.0, le=70.0, description="A minimum temperature (°C) to set against the month"),
     rain_mm: Optional[float] = Query(default=None, ge=0.0, le=2000.0, description="Rain of one day (mm) to set against the record"),
+    elevation: Optional[float] = Query(
+        default=None, ge=-500.0, le=9000.0, description="Altitude of the place (m): a station near that altitude is chosen first"
+    ),
 ) -> ClimateNormalsResponse:
     """Normals and records of the month at the nearest Météo-France station, and the values given set against them."""
     result = await clock.run_blocking(
         lambda: query_climate_normals(
-            lat=lat, lon=lon, month=month, max_distance_km=max_distance_km, tmax=tmax, tmin=tmin, rain_mm=rain_mm
+            lat=lat,
+            lon=lon,
+            month=month,
+            max_distance_km=max_distance_km,
+            tmax=tmax,
+            tmin=tmin,
+            rain_mm=rain_mm,
+            elevation_m=elevation,
         )
     )
     response.headers["Cache-Control"] = "public, max-age=86400"
@@ -1615,7 +1652,7 @@ async def get_point_weather_and_hazards(
     cell: Optional[float] = Query(
         default=None,
         description=CELL_DESCRIPTION + " When the node is outside VigiEau's territories and its cell reaches into one, or "
-        "is in no zone in a cell of the coast, `drought` is VigiEau's in that part of the cell, with `drought.cell_part`.",
+        "is in no zone in a cell of the coast, `drought` is VigiEau's in that part of the cell (within 0.03° for a `cell` of 0.01), with `drought.cell_part`.",
     ),
     forecast_grid: Optional[float] = Query(
         default=None,
@@ -2761,7 +2798,8 @@ async def get_beaches_map(request: Request) -> Response:
         "The high and low waters of the next two days at every beach of France of `GET /v1/towns/weather`, overseas included, in one "
         "compact answer for the pills of a map: how full the sea is, whether it rises, and the hour of the next turn. The same tide as "
         "`GET /v1/tides` at the point of each beach, computed by Vigie; `null` for a beach of a lake or a river, and for one "
-        "that does not face the open sea for sure (`exposure` of `GET /v1/beaches`). Pre-serialized with `ETag` and `304 Not Modified` support, the same for six hours. No request to any source is made when you ask. **Not for navigation.**"
+        "that does not face the open sea for sure (`exposure` of `GET /v1/beaches`). `tide_without_waves` names the beaches and bathing sites "
+        "whose waves are not known and where the tide holds all the same. Pre-serialized with `ETag` and `304 Not Modified` support, the same for six hours. No request to any source is made when you ask. **Not for navigation.**"
     ),
 )
 async def get_beaches_tides(request: Request) -> Response:
@@ -3606,7 +3644,7 @@ async def get_drought(
     cell: Optional[float] = Query(
         default=None,
         description=CELL_DESCRIPTION + " With `lat`/`lon` only. When the node is outside VigiEau's territories and its cell reaches into "
-        "one, or is in no zone in a cell of the coast, the answer is VigiEau's in that part of the cell, with `cell_part`.",
+        "one, or is in no zone in a cell of the coast, the answer is VigiEau's in that part of the cell (within 0.03° for a `cell` of 0.01), with `cell_part`.",
     ),
 ) -> DroughtResponse:
     """French drought restriction zones, decrees, and usage rules from VigiEau."""
@@ -4145,6 +4183,32 @@ async def post_simulate(request: SimulationRequest) -> SimulationResponse:
         }
     )
     return response
+
+
+def _add_lightning_route(to: FastAPI, recent: Any) -> None:
+    """``GET /v1/lightning/recent`` (ADR 0137). It is only added when the flashes are served: off, the address answers the 404 of an address that
+    does not exist, and the OpenAPI document does not name it."""
+    from app.models.lightning import RecentLightning
+
+    @to.get(
+        "/v1/lightning/recent",
+        response_model=RecentLightning,
+        tags=["Weather"],
+        description=(
+            "The lightning Meteosat saw in the last hour over France and around (40 to 53 N, 8 W to 12 E), for a map: the place, the age and the "
+            "size of each flash, the time of the newest image and how late it is. Lightning seen from space, between clouds as well as to the "
+            "ground: an area, not a strike at a point, and some flashes are missed, by day above all. **`flashes` is null when it is not known** "
+            "(`status` is then `unknown`, and `reason` says why): only an empty list says that the image was read and shows none. Read once every "
+            "five minutes for everyone, from the Deutscher Wetterdienst; a request asks nothing of it. **Not a warning, not for safety.**"
+        ),
+    )
+    async def get_recent_lightning() -> Response:
+        """The flashes of the last hour."""
+        return Response(content=await recent.answer(), media_type="application/json", headers={"Cache-Control": "public, max-age=30"})
+
+
+if lightning_shadow_pilot is not None and lightning_shadow_pilot.recent is not None:
+    _add_lightning_route(app, lightning_shadow_pilot.recent)
 
 
 async def _handle_follow(websocket: WebSocket, text: str) -> None:

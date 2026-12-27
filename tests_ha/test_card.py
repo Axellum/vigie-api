@@ -26,6 +26,8 @@ from custom_components.vigie import async_remove_entry
 from custom_components.vigie.card import (
     CARD_FILE,
     CARD_URL,
+    LANG_FOLDER,
+    LANG_URL,
     LOCAL_URL,
     MAPLIBRE_FOLDER,
     MAPLIBRE_NAMES,
@@ -54,11 +56,12 @@ async def test_the_card_is_served_and_loaded_with_the_version(hass: HomeAssistan
     hass.http = MagicMock(async_register_static_paths=AsyncMock())
     with patch("homeassistant.components.frontend.add_extra_js_url") as add:
         assert await async_register_card(hass) is True
-    config, maplibre = hass.http.async_register_static_paths.call_args.args[0]
+    config, maplibre, languages = hass.http.async_register_static_paths.call_args.args[0]
     assert config.url_path == CARD_URL and Path(config.path) == CARD_FILE and CARD_FILE.is_file()
     assert config.cache_headers is False  # the version in the URL is what makes a browser read a new card
     # MapLibre beside it, for its Map page: its address carries its version, so it may be kept (ADR 0048).
     assert maplibre.url_path == MAPLIBRE_URL == "/vigie/maplibre" and Path(maplibre.path) == MAPLIBRE_FOLDER
+    assert languages.url_path == LANG_URL == "/vigie/lang" and Path(languages.path) == LANG_FOLDER and languages.cache_headers is True
     assert maplibre.cache_headers is True and all((MAPLIBRE_FOLDER / name).is_file() for name in MAPLIBRE_NAMES)
     version = (await hass.async_add_executor_job((COMPONENT / "manifest.json").read_text)).split('"version": "')[1].split('"')[0]
     add.assert_called_once_with(hass, f"{CARD_URL}?v={version}")
@@ -197,7 +200,7 @@ async def test_listed_as_a_resource_where_local_is_served(hass: HomeAssistant, w
     assert (www / "vigie" / "vigie-card.js").read_bytes() == COPY
     assert gzip.decompress((www / "vigie" / "vigie-card.js.gz").read_bytes()) == COPY  # served to browsers that accept gzip
     assert await ours(hass) == [(f"{LOCAL_URL}?v={DIGEST}", "module")]
-    config, _ = hass.http.async_register_static_paths.call_args.args[0]
+    config, _, _ = hass.http.async_register_static_paths.call_args.args[0]
     assert config.url_path == CARD_URL  # still served at the integration's path, for a resource added there by hand
     # MapLibre beside the copy, each file with its compressed copy, and its licence (ADR 0048).
     for name in MAPLIBRE_NAMES:
@@ -206,6 +209,11 @@ async def test_listed_as_a_resource_where_local_is_served(hass: HomeAssistant, w
         assert gzip.decompress((www / "vigie" / "maplibre" / f"{name}.gz").read_bytes()) == source
     assert (www / "vigie" / "maplibre" / "LICENSE.txt").read_bytes() == (MAPLIBRE_FOLDER / "LICENSE.txt").read_bytes()
     # Unchanged at the next start: not compressed nor written again.
+    # the other languages are read by the card beside it, each with its compressed copy
+    languages = sorted(path.name for path in LANG_FOLDER.glob("*.js"))
+    assert languages and sorted(path.name for path in (www / "vigie" / "lang").iterdir()) == sorted([*languages, *(f"{name}.gz" for name in languages)])
+    for name in languages:
+        assert gzip.decompress((www / "vigie" / "lang" / f"{name}.gz").read_bytes()) == (LANG_FOLDER / name).read_bytes()
     packed = www / "vigie" / "maplibre" / "maplibre-gl.mjs.gz"
     before = packed.stat().st_mtime_ns
     with patch("homeassistant.components.frontend.add_extra_js_url"):
@@ -310,7 +318,9 @@ def test_the_card_draws_its_last_answer_at_once(tmp_path: Path) -> None:
     assert len(out["second_before"]) > 1000 and not loading(out["second_before"])  # drawn before it has Home Assistant
     assert 0 <= out["stored_age_ms"] < 60_000
     assert loading(out["other_spot_before"])
-    assert "Aucune entrée Vigie" in out["failed_after"]
+    assert "est décochée" in out["failed_after"]
+    assert "réessaie tout seul" in out["reasons"]["entry_waiting"] and "a été supprimé" in out["reasons"]["entry_gone"]
+    assert "désactivée ou en erreur" in out["reasons"]["entry_off"]
     assert loading(out["old_before"])
     # The answers that come back together (the data, its Place page): drawn once, at the next frame; before it, the card shows
     # the one drawing it made when it got Home Assistant, which says it is loading.

@@ -24,6 +24,11 @@ class BeachTidesResponse(BaseModel):
         description="One row per beach of `GET /v1/towns/weather`, in its order: its `place_id`, its point, and the position of its curve in `curves` "
         "(`null`: a beach of a lake or a river, one that does not face the open sea for sure, or no tide known there)"
     )
+    tide_without_waves: list[str] = Field(
+        description="The ids of the beaches (`GET /v1/beaches`) and of the bathing sites (`GET /v1/sea/places`) of mainland France and "
+        "Corsica without an `exposure`, where the tide of `GET /v1/tides` holds all the same: the water joins the open sea within 2 km by a "
+        "passage of 300 m at least (worked out by Vigie). Their waves stay unknown; a beach of this list has no curve here"
+    )
     derived: list[str]
     note: str
     disclaimer: str

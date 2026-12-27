@@ -115,7 +115,11 @@ def test_the_frost_starts_at_the_value_written_0_and_not_at_1(theme: str) -> Non
     cut = dict(zip(CUT, out["cut"], strict=True))
     assert cut[-0.5] == cut[-0.4] == cut[0] and frost(cut[0])
     assert cut[0.5] == cut[1] and not frost(cut[1])
-    assert abs(hue(cut[0]) - hue(cut[1])) > 40  # a break at the freezing point, not a step of the ramp
+    # A break at the freezing point, not a step of the ramp: another hue, and a change ten times that of the next degree.
+    assert abs(hue(cut[0]) - hue(cut[1])) > 30
+    two = out["degrees"][list(DEGREES).index(2)]
+    gap = [sum((a - b) ** 2 for a, b in zip(rgb(x), rgb(y), strict=True)) ** 0.5 for x, y in ((cut[0], cut[1]), (cut[1], two))]
+    assert gap[0] > 10 * gap[1], gap
 
 
 @pytest.mark.parametrize("theme", ["dark", "light"])
@@ -131,10 +135,22 @@ def test_the_frost_has_its_own_hues_deeper_as_it_gets_colder(theme: str) -> None
 
 def test_one_table_gives_the_frost_and_the_mild_in_both_themes() -> None:
     scale = colours()["scale"]
+    # The reference shared with the website, the Android app and Meridien: a copy that strays from it fails.
+    reference = json.loads((CARD_FILE.parents[3] / "docs" / "temperature-scale.json").read_text(encoding="utf-8"))
+    assert {theme: scale[theme] for theme in ("dark", "light")} == {theme: reference[theme] for theme in ("dark", "light")}
     for theme in ("dark", "light"):
         frost_marks, above = scale[theme]["frost"], scale[theme]["above"]
         assert [d for d, _ in frost_marks] == sorted(d for d, _ in frost_marks) and frost_marks[-1][0] == 0
-        assert above[0][0] == 0 and [d for d, _ in above] == sorted(d for d, _ in above)
+        assert above[0][0] == 1 and [d for d, _ in above] == sorted(d for d, _ in above)
+
+
+def test_the_owners_scale_above_0() -> None:
+    """The owner's words of 2026-12-27: blue, white at 14 \u00b0C, green from 18 to 20, yellow up to 24, red at 35."""
+    by_degree = dict(zip(DEGREES, (c.upper() for c in colours()["dark"]["degrees"]), strict=True))
+    assert (by_degree[14], by_degree[24]) == ("#FFFFFF", "#FFE600")
+    assert by_degree[18] == by_degree[19] == by_degree[20] == "#1FE05A"
+    assert all(215 <= hue(by_degree[d]) <= 232 for d in range(1, 14))
+    assert hue(by_degree[35]) < 10
 
 
 @pytest.mark.parametrize("theme", ["dark", "light"])
@@ -236,6 +252,33 @@ def test_the_days_without_their_curve_mark_0_too(style: str) -> None:
     assert FREEZE not in strip(home(mild, {"forecast_style": style}), "d")
     days = strip(home(through, {"forecast_style": style}), "d")
     assert days.count(FREEZE) == 1 and ">0\u00b0</text>" in days
+
+
+@pytest.mark.parametrize("hours", [True, False])
+@pytest.mark.parametrize("style", ["clouds", "sky"])
+def test_a_low_near_0_is_written_under_the_line_which_stays_whole_there(style: str, hours: bool) -> None:
+    """The lows of the days from 0 °C up, written across the line of 0, looked as if they touched its dashes: they go just under
+    it (the owner, 2026-12-27), on the curve and without it. Those of the frost and those clear of the line stay under their point."""
+    under = 0
+    for by in (-3, -1, 0, 1, 3):
+        point = colder(LORIENT, by)
+        # Its last two days 9 °C colder than Lorient's: the line is drawn, and the lows of the first days are near it.
+        last = point["temp_hourly"]["temp_c"]
+        last[-48:] = [None if t is None else t - 9 + by for t in last[-48:]]
+        for d in point["daily"][-2:]:
+            d["tmin"], d["tmax"] = d["tmin"] - 9 + by, d["tmax"] - 9 + by
+        if not hours:
+            del point["temp_hourly"]
+        part = strip(home(point, {"forecast_style": style}), "d")
+        y, _ = line_of_0(part)
+        lows = [(float(top), int(size), txt) for _, top, _, size, txt in LABEL.findall(part) if int(size) in (13, 14)]
+        assert lows
+        for top, fs, txt in lows:
+            if txt.startswith("\u2212"):
+                continue
+            assert top > y + 0.9 or top + 1.2 * fs < y - 0.9, (by, txt, top, y)
+            under += abs(top - y - 2) < 0.15
+    assert under >= 2, under
 
 
 def test_the_classic_style_has_no_curve_and_no_line_of_0() -> None:

@@ -44,7 +44,7 @@ def _station(candidate: _Station, distance: float) -> ClimateStation:
 
 def _candidates(lat: float, lon: float, max_distance_km: float, index: ClimateIndex) -> list[tuple[float, _Station]]:
     """The nearest stations that still measure, within the distance, nearest first."""
-    return [(d, s) for d, s in _nearest(lat, lon, index) if d <= max_distance_km and s.active][:MAX_CANDIDATES]
+    return [(d, s) for d, s in _nearest(lat, lon, max_distance_km, index) if d <= max_distance_km and s.active][:MAX_CANDIDATES]
 
 
 def _normals(candidate: _Station, last_day: str) -> ClimateRecentNormals:
@@ -59,7 +59,7 @@ def _rank_stations(
 ) -> tuple[list[tuple[float, _Station]], list[tuple[float, _Station]]]:
     idx = index or default_index()
     ranked = _candidates(lat, lon, max_distance_km, idx)
-    nearest = [] if ranked else _nearest(lat, lon, idx)
+    nearest = [] if ranked else _nearest(lat, lon, max_distance_km, idx)
     return ranked, nearest
 
 

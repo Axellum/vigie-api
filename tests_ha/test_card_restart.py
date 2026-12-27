@@ -98,6 +98,37 @@ def test_the_connection_cut_is_asked_again_and_another_failure_waits_for_its_tur
     assert run(script, {"refuse": {"code": "timeout"}}) == [[0], "timeout"]
 
 
+def test_the_answer_held_stays_drawn_when_the_connection_is_cut() -> None:
+    """The refusal as Home Assistant 2026.12.3 gives it in a browser when its connection is cut (read on 2026-12-27): the number is inside."""
+    lost = {"type": "result", "success": False, "error": {"code": 3, "message": "Connection lost"}}
+    got = run(CARD + r"""
+const card = await newCard({ entry_id: 'e1' }); asked.length = 0;
+refuse = i.refuse; card._fetch(); await breathe();
+const cut = [!!card._data, card._error];
+card._error = 'timeout'; card._fetch(); await breathe(); const after = card._error; // a failure said before the cut goes with it
+await turn(6000); refuse = null; await turn(10000);
+return { cut, after, asks: at(DATA), back: [!!card._data, card._error] };
+""", {"refuse": lost})  # fmt: skip
+    assert got["cut"] == [True, None] and got["after"] is None
+    assert got["asks"] == [0, 0, 5, 15] and got["back"] == [True, None]
+
+
+def test_a_card_made_anew_keeps_the_answer_held_while_it_is_not_in_the_page_yet() -> None:
+    """Home Assistant back, it makes the cards of the open dashboard anew: they ask before they are in the page (read on 2026-12-27)."""
+    got = run(CARD + r"""
+await newCard({ entry_id: 'e1' }); refuse = UNKNOWN; there = false; asked.length = 0; const before = timers.size;
+const card = new VigieCard();
+Object.defineProperty(card, 'isConnected', { get: () => there });
+card._render = card._renderSoon = card._mapWarm = card._mapDraw = card._idle = () => {};
+card.setConfig({ entry_id: 'e1' }); card.hass = hassOf('RUNNING'); await breathe();
+const away = [!!card._data, card._error, timers.size - before];
+there = true; card.connectedCallback(); await breathe();
+return { away, shown: [!!card._data, card._error], asks: at(DATA).length };
+""", {})  # fmt: skip
+    assert got["away"] == [True, None, 0]  # no timer for a card that may never be shown
+    assert got["shown"] == [True, None] and got["asks"] == 2
+
+
 def test_a_refusal_that_lasts_is_not_asked_in_a_burst() -> None:
     got = run(CARD + r"""
 refuse = NOT_YET; const card = await newCard({ entry_id: 'gone' });
@@ -107,6 +138,13 @@ return { asks: at(DATA), error: card._error };
     # Six more, further and further apart, then the round of every 5 minutes alone, for the whole hour.
     assert got["asks"] == [0, 5, 15, 35, 75, 155, 300, 315, *range(600, 3601, 300)]
     assert got["error"] == "not_found"
+
+
+def test_the_reason_beside_a_refusal_is_kept_and_only_a_place_removed_is_not_asked_again() -> None:
+    script = CARD + "refuse = i.refuse; const card = await newCard({ entry_id: 'e1' }); await turn(60000); return [at(DATA), card._error];"
+    for reason, asks in (("entry_waiting", [0, 5, 15, 35]), ("entry_off", [0, 5, 15, 35]), ("entry_gone", [0])):
+        assert run(script, {"refuse": {"code": "not_found", "translation_key": reason}}) == [asks, reason]
+    assert run(script, {"refuse": {"code": "not_found"}}) == [[0, 5, 15, 35], "not_found"]
 
 
 def test_a_beach_or_a_station_refused_alone_is_asked_again_alone() -> None:

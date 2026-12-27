@@ -12,8 +12,9 @@ from __future__ import annotations
 import asyncio
 import os
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock
@@ -46,7 +47,7 @@ os.environ["VIGIE_KEPT_ANSWERS"] = "0"
 
 from app import clock as app_clock  # noqa: E402
 from app.attribution import AIR_QUALITY, FLOOD, SPACE_WEATHER, credit_text  # noqa: E402
-from app.collectors.base import Fetched  # noqa: E402
+from app.collectors.base import BaseCollector, Fetched  # noqa: E402
 from app.collectors.meteoalarm import MeteoAlarmFeed  # noqa: E402
 from app.collectors.vigieau import parse_zones_v2_payload  # noqa: E402
 from app.main import aggregator, app  # noqa: E402
@@ -172,6 +173,52 @@ def _source_history_of_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.services.provider_history import ProviderHistory
 
     monkeypatch.setattr(aggregator, "provider_history", ProviderHistory(lambda: aggregator.storage, aggregator.get_listed_collectors))
+
+
+def _sources_of_the_application() -> dict[str, Any]:
+    """The sources plugged into the shared aggregator, each under the name of its attribute, and the places left empty (a source that is off)."""
+    return {
+        name: value
+        for name, value in vars(aggregator).items()
+        if isinstance(value, BaseCollector) or (value is None and not name.startswith("_"))
+    }
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_teardown() -> Iterator[None]:
+    """Every test uses the one aggregator of the application: a source a test puts there (or takes away) must be gone once the test
+    is over, or the next test of the process reads it. A fixture could not see that, as ``monkeypatch`` may undo its work after it."""
+    try:
+        yield
+    except BaseException as error:
+        if left := _put_the_sources_back():
+            error.add_note(left)
+        raise
+    left = _put_the_sources_back()
+    assert not left, left
+
+
+def _put_the_sources_back() -> str:
+    """Undo what the test left on the shared aggregator, so that the next one does not pay for it, and say what it was."""
+    now = vars(aggregator)
+    changed = sorted(name for name, source in _SOURCES.items() if now.get(name) is not source)
+    changed += sorted(name for name, value in now.items() if name not in _SOURCES and isinstance(value, BaseCollector))
+    for name in changed:
+        setattr(aggregator, name, _SOURCES.get(name))
+    return f"the test left the shared aggregator with other sources (use monkeypatch.setattr): {', '.join(changed)}" if changed else ""
+
+
+_SOURCES = _sources_of_the_application()
+
+
+@pytest.fixture()
+def day_of(monkeypatch: pytest.MonkeyPatch) -> Callable[[str], None]:
+    """Sets the wall clock of the collectors to the time (ISO 8601) at which a recorded answer was read: an old one is refused."""
+
+    def set_wall(stamp: str) -> None:
+        monkeypatch.setattr(app_clock, "_wall", lambda: datetime.fromisoformat(stamp).timestamp())
+
+    return set_wall
 
 
 @pytest.fixture()

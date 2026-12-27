@@ -142,6 +142,8 @@ def find(commune_id: str) -> CommuneAnswer:
     credits = [_credit(places)]
     if any(b.beach for b in entry.bathing):
         credits.append(credit_text("ign_bdtopo", "osm_beaches_ski"))
+    elif any(b.place.exposure for b in entry.bathing):
+        credits.append(credit_text("ign_bdtopo"))  # its coastline
     return CommuneAnswer(
         commune=entry.commune,
         bathing=list(entry.bathing),

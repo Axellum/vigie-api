@@ -73,6 +73,7 @@ from app.collectors.base import BaseCollector, CollectorUnavailableError, Fetche
 from app.collectors.budget import share_budgets
 from app.collectors.candhis import CandhisCollector, candhis_key_from_env
 from app.collectors.coops_tides import CoopsTidesCollector
+from app.collectors.day_extremes import with_day_extremes
 from app.collectors.day_winds import with_day_winds
 from app.collectors.disasters import GDACSCollector, NOAANWSCollector
 from app.collectors.dwd import DWDCollector
@@ -206,6 +207,7 @@ from app.collectors.vigieau import (
     departments_now,
     point_status_of,
     result_now,
+    unread_point_status,
 )
 from app.collectors.vigieau import (
     filter_zones as filter_vigieau_zones,
@@ -228,6 +230,7 @@ from app.collectors.weather import (
     split_hourly_series,
     temp_hourly_of,
 )
+from app.collectors.yesterday import compared_with_yesterday
 from app.models.activities import ActivitiesForecast
 from app.models.avalanches import (
     AvalancheCellRegion,
@@ -301,6 +304,7 @@ from app.models.watch import WatchedPointsStatus, WatchedSource
 from app.services import activities as activities_service
 from app.services import surf as surf_service
 from app.services.aurora import AuroraService
+from app.services.budget_memory import BudgetMemory
 from app.services.cloud_image import (
     CloudImageReader,
     current_with,
@@ -308,6 +312,7 @@ from app.services.cloud_image import (
     dry_now,
     hours_with,
     is_sky,
+    light_with,
     night_keeps_overcast,
 )
 from app.services.earthquakes import build_earthquakes, ids_within, is_felt_only
@@ -577,6 +582,14 @@ def _grid_values(low: float, high: float, step: float) -> list[float]:
 async def _none_coro() -> None:
     """Awaitable that yields ``None`` (placeholder for an optional provider that was not requested)."""
     return None
+
+
+def _forecast_elevation(asked_m: Optional[int], bundle: Optional[dict[str, Any]]) -> Optional[int]:
+    """The altitude the temperatures of ``bundle`` are given for (``forecast_elevation_m`` of ``/v1/point``); ``None`` when unknown."""
+    if not bundle:
+        return None
+    metres = first_known(asked_m, bundle.get("place_elevation_m"), bundle.get("node_elevation_m"))
+    return None if metres is None else round(metres)
 
 
 def _read_at(bundle: dict[str, Any], grid_deg: float) -> dict[str, Any]:
@@ -1180,6 +1193,8 @@ class AggregatorService:
         self.cloud_image: Optional[CloudImageReader] = None
         # What each source did, hour by hour, written every 5 minutes (``GET /v1/providers/month``, ADR 0069).
         self.provider_history = ProviderHistory(lambda: self.storage, self.get_listed_collectors)
+        # What each call budget spent, put back after a restart: the providers go on counting (ADR 0138).
+        self.budget_memory = BudgetMemory(lambda: self.storage, self.get_all_collectors)
         # The surf forecasts the API reads are kept, with their issue time, to measure their error (no request of its own).
         self.surf_archive = SurfForecastArchive(lambda: self.storage)
         self.events_answers = EventsAnswers()  # GET /v1/events, serialized, kept while nothing it was made from changed
@@ -2012,6 +2027,10 @@ class AggregatorService:
         if bundle is not None:
             bundle["daily_age_s"] = public_daily.get("daily_age_s") if isinstance(public_daily, dict) else None
         hourly_part = public_hourly if isinstance(public_hourly, dict) else None
+        if bundle is not None:
+            bundle["node_elevation_m"] = first_known(
+                public_daily.get("node_elevation_m") if isinstance(public_daily, dict) else None, (hourly_part or {}).get("elevation_m")
+            )
         now_hour = int(clock.wall()) // 3600 * 3600
         # The days after the model's horizon (about 38 hours) are Open-Meteo's daily ones, which carry no direction and no gust: they
         # take them from the model's hours where at least 18 of a day are there, else from Open-Meteo's hourly part, as in France.
@@ -2090,6 +2109,7 @@ class AggregatorService:
                     "rain_hours": hourly_res.get("rain_hours") or [],
                     "sky_hours": hourly_res.get("sky_hours") or [],
                     "temp_hours": hourly_res.get("temp_hours") or [],
+                    "day_temps": hourly_res.get("day_temps") or [],
                     "code_hours": hourly_res.get("code_hours") or [],
                     "medium_hours": hourly_res.get("medium_hours") or [],
                     "daily_10d": with_day_winds(bundle.get("daily_10d") or [], hourly_res.get("wind_days") or []),
@@ -2356,21 +2376,33 @@ class AggregatorService:
     async def get_drought_safe(self, lat: float, lon: float, cell: Optional[float] = None) -> Optional[DroughtStatus]:
         """The compact drought block of ``/v1/point``: VigiEau's at the position inside its territories; with ``cell``, for a node outside
         them whose cell reaches into one, or for the node of a cell of the coast in no zone, VigiEau's in that part of the cell
-        (``cell_part``, ADR 0092); else none."""
+        (``cell_part``, ADR 0092); else none. An outage or a spent budget is said (``unavailable``), never left out as outside France."""
         if not self.is_in_vigieau_coverage(lat, lon):
             if cell is None:
                 return None
-            found = await _or_none(self._drought_of_cell_part(lat, lon, cell))
+            try:
+                found = await self._drought_of_cell_part(lat, lon, cell)
+            except Exception as exc:
+                self._log_unread_drought(exc)
+                parts = self.drought_cell_nodes(lat, lon, cell)  # only here: every node abroad would pay for it twice
+                return unread_point_status().model_copy(update={"cell_part": parts[0]}) if parts else None
             if found is None:
                 return None
             part, fetched = found
             return point_status_of(fetched).model_copy(update={"cell_part": part})
-        read = await _or_none(self._drought_at_node(lat, lon, cell))
-        if read is None:
-            return None
-        coast_part, fetched = read
+        try:
+            coast_part, fetched = await self._drought_at_node(lat, lon, cell)
+        except Exception as exc:
+            self._log_unread_drought(exc)
+            return unread_point_status()
         status = point_status_of(fetched)
         return status if coast_part is None else status.model_copy(update={"cell_part": coast_part})
+
+    @staticmethod
+    def _log_unread_drought(exc: Exception) -> None:
+        """An outage is counted by its collector; anything else is a fault of ours, said in the log by its kind only (no position)."""
+        if not isinstance(exc, CollectorUnavailableError):
+            log.warning("The drought of a point could not be read: %s", type(exc).__name__)
 
     def _on_land(self, lat: float, lon: float) -> bool:
         """Whether the bundled borders hold the position itself, without the margins of ``countries_for_point``. Offline."""
@@ -2380,6 +2412,12 @@ class AggregatorService:
     def _in_the_water(self, lat: float, lon: float) -> bool:
         """Whether the position is in no country's borders, nor in the gap the simplified borders leave between two countries. Offline."""
         return not self._on_land(lat, lon) and len(self.vigilances.countries.countries_for_point(lat, lon)) < 2
+
+    def _on_uncovered_ground(self, lat: float, lon: float) -> bool:
+        """Whether the bundled borders hold the position in a country VigiEau does not cover, and in none it covers. Offline."""
+        countries = self.vigilances.countries
+        holding = [c for c in countries.countries_for_point(lat, lon) if countries.distance_to_country_deg(c, lat, lon) == 0.0]
+        return bool(holding) and not any(code in VIGIEAU_COUNTRIES for code in holding)
 
     def _cell_reaches_the_sea(self, lat: float, lon: float, cell: float) -> bool:
         """Whether a node of VigiEau's grid in the cell of width ``cell`` around ``(lat, lon)``, or the position itself, is in the water.
@@ -2404,21 +2442,26 @@ class AggregatorService:
         A cell read without a zone is not read again while the answer of its node is the one it was read with: the nodes without a zone
         say "unavailable", which the collector keeps five minutes only. It is remembered only when the node was asked in the same
         minute and says "no restriction": an older answer says nothing of the health of VigiEau now, and an empty answer of a bad
-        moment would hide a zone for an hour. When the part of the cell cannot be read, a node on the ground keeps its answer; for a
-        node in the water the failure is raised, never "no restriction"."""
+        moment would hide a zone for an hour. When the part of the cell cannot be read, the failure is raised, never "no
+        restriction": the simplified borders put on the ground some nodes that are in the water (Cancale, Perros-Guirec).
+
+        A cell finer than VigiEau's grid (0.01°, the Android app) holds no other node of that grid than the one already asked: it is read
+        at the nodes one step around that one. The cells that share a node share what was found around it, so that neighbours do not
+        each ask again. A cell on the ground of a country VigiEau does not cover (Monaco) borrows nothing."""
         asked_at = clock.monotonic()
         fetched = await self.vigieau.fetch_point(lat, lon)
-        if cell is None or fetched.value.zones or not self._cell_reaches_the_sea(lat, lon, cell):
+        if cell is None or fetched.value.zones:
             return None, fetched
-        key = (lat, lon, cell)
-        if not fetched.stale and self._cells_in_no_zone.get(key) is fetched.value:
+        node = snap_to_grid(lat, lon, self.vigieau.grid_step_deg)
+        small = cell < self.vigieau.grid_step_deg
+        if small and self._on_uncovered_ground(lat, lon):
             return None, fetched
-        try:
-            found = await self._drought_of_cell_part(lat, lon, cell, old_none_is_a_failure=True)
-        except CollectorUnavailableError:
-            if self._in_the_water(*snap_to_grid(lat, lon, self.vigieau.grid_step_deg)):
-                raise
+        key = (*node, 2.0 * self.vigieau.grid_step_deg) if small else (lat, lon, cell)
+        if not self._cell_reaches_the_sea(*key):
             return None, fetched
+        if self._cells_in_no_zone.get(key) is fetched.value:  # an old answer too: it is told with its age (``point_status_of``)
+            return None, fetched
+        found = await self._drought_of_cell_part(*key, old_none_is_a_failure=True, asked=node if small else None)
         if found is not None:
             return found
         just_asked = not fetched.stale and self.vigieau.point_stored_since(lat, lon, asked_at - NODE_JUST_ASKED_S)
@@ -2446,19 +2489,29 @@ class AggregatorService:
         return [DroughtCellPart(lat=node_lat, lon=node_lon, country=country) for _, node_lat, node_lon, country in found]
 
     async def _drought_of_cell_part(
-        self, lat: float, lon: float, cell: float, *, old_none_is_a_failure: bool = False
+        self, lat: float, lon: float, cell: float, *, old_none_is_a_failure: bool = False, asked: Optional[tuple[float, float]] = None
     ) -> Optional[tuple[DroughtCellPart, Fetched[VigiEauZonesResult]]]:
         """VigiEau's answer in the covered part of the cell of a node outside its territories, or in the water: at the nearest nodes of its grid there
         (``CELL_PART_MAX_NODES`` at most, each asked alone), the first VigiEau places in a zone. An answer without a zone
         is never taken: VigiEau says the same of a point outside France, so it would turn "not known" into "no restriction". None when
         no node is in a zone; a request that fails raises, as for a position, and with ``old_none_is_a_failure`` so does one whose old
-        answer without a zone is served in its place."""
-        for part in self.drought_cell_nodes(lat, lon, cell)[:CELL_PART_MAX_NODES]:
-            fetched = await self.vigieau.fetch_point(part.lat, part.lon, with_commune=False)
+        answer without a zone is served in its place, once no other node is found in a zone (the ground of a cell of the coast: asked with ``spare``, so that it never uses up the
+        budget the other places need). ``asked`` is a node whose answer is known already: it is left out."""
+        parts = [part for part in self.drought_cell_nodes(lat, lon, cell) if (part.lat, part.lon) != asked]
+        not_read = False
+        for part in parts[:CELL_PART_MAX_NODES]:
+            try:
+                fetched = await self.vigieau.fetch_point(part.lat, part.lon, with_commune=False, spare=old_none_is_a_failure)
+            except CollectorUnavailableError:
+                if not old_none_is_a_failure:
+                    raise
+                not_read = True  # a zone may be held for the next node
+                continue
             if fetched.value.zones:
                 return part, fetched
-            if fetched.stale and old_none_is_a_failure:
-                raise CollectorUnavailableError("VigiEau did not answer for a part of the cell")
+            not_read = not_read or (fetched.stale and old_none_is_a_failure)
+        if not_read:
+            raise CollectorUnavailableError("VigiEau did not answer for a part of the cell")
         return None
 
     async def get_short_term_safe(self, lat: float, lon: float) -> Optional[ShortTerm]:
@@ -3317,6 +3370,7 @@ class AggregatorService:
         rain_hourly = None
         sky_hourly = None
         temp_hourly = None
+        against_yesterday = None
         code_hourly = None
         moon = None
         daily = list(weather_bundle.get("daily_10d") or [])[:days_count] if weather_bundle else []
@@ -3344,9 +3398,11 @@ class AggregatorService:
             rain_hourly = rain_hourly_of(weather_bundle, now_wall)
             sky_hourly = sky_hourly_of(weather_bundle, now_wall)
             temp_hourly = temp_hourly_of(weather_bundle, now_wall)
+            against_yesterday = compared_with_yesterday(weather_bundle, now_wall)
             code_hourly = code_hourly_of(weather_bundle, now_wall)
             if weather_bundle:
                 daily = with_night_rain(daily, weather_bundle.get("utc_offset_s"), now_wall, rain_hourly, code_hourly)
+                daily = with_day_extremes(daily, lat, lon, weather_bundle.get("utc_offset_s"), temp_hourly)
             if aqi_status is not None:
                 air_hourly = aqi_status.hourly_series
 
@@ -3366,6 +3422,7 @@ class AggregatorService:
             # The grid of the node the weather was read at, as the provider that answered says it (``_read_at``): the 0.01° node
             # only when the gateway gave it there (ADR 0098), else the cell of that provider's grid (``VIGIE_GRID_FORECAST_DEG``).
             forecast_grid_deg=(weather_bundle.get("forecast_grid_deg") or self.open_meteo.grid_deg) if weather_bundle else None,
+            forecast_elevation_m=_forecast_elevation(elevation_m, weather_bundle),
             weather_provider=str(weather_bundle["provider_name"]) if weather_bundle else None,
             fallback_used=bool(weather_bundle) and fallback_used,
             weather_attribution=(
@@ -3390,6 +3447,7 @@ class AggregatorService:
             rain_hourly=rain_hourly,
             sky_hourly=sky_hourly,
             temp_hourly=temp_hourly,
+            compared_with_yesterday=against_yesterday,
             code_hourly=code_hourly,
             moon=moon,
             marine=marine_conditions,
@@ -3457,10 +3515,12 @@ class AggregatorService:
         end = math.inf if hours_served is None else (now_s // 3600 + hours_served) * 3600
         seen = [new if old.time_utc < end else old for old, new in zip(hours, hours_with(hours, share, now_s), strict=True)]
         sky = current_with(current, share) if current is not None else None
-        if seen == hours and sky is current:
+        # The light of the drawn sky (`sky_hourly`), which only the full answer has. That of `hourly` and of `/v1/points` stays the forecast's.
+        light = light_with(lat, lon, hours, share, now_s) if hours_served is None else {}
+        if seen == hours and sky is current and not light:
             return bundle, current
         credit = merge_credits(bundle.get("attribution"), credit_text("eumetsat_cloud_mask"))
-        return {**bundle, "hourly_all": seen, "attribution": credit}, sky
+        return {**bundle, "hourly_all": seen, "attribution": credit, **({"sky_light": light} if light else {})}, sky
 
     def _get_points_semaphore(self) -> asyncio.Semaphore:
         """Shared concurrency cap across concurrent ``/v1/points`` requests on the current event loop."""
