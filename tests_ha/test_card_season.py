@@ -91,6 +91,11 @@ def test_an_avalanche_bulletin_past_its_end_is_not_shown() -> None:
     assert render(point)["items"] == []
 
 
+def test_the_home_page_says_nothing_of_a_drought_that_was_not_read() -> None:
+    point = {**ANGOULEME, "drought": {**ANGOULEME["drought"], "status": "unavailable", "max_level": None, "restrictions_in_force": None, "zones": []}}
+    assert "drought" not in [item["id"] for item in render(point)["items"]]
+
+
 def test_angouleme_shows_its_drought_restrictions() -> None:
     assert ANGOULEME["drought"]["max_level"] == "alerte_renforcee" and ANGOULEME["drought"]["restrictions_in_force"] is True
     out = render(ANGOULEME)
