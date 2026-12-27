@@ -183,8 +183,9 @@ def current_weather(raw: OverseasRaw, now_s: float) -> Optional[CurrentWeather]:
 
 def daily_forecasts(raw: OverseasRaw) -> list[DailyForecast]:
     """The local days whose 24 hours are all in the series: minimum and maximum temperature, rain total, maximum wind, its dominant direction and its strongest gust
-    (``day_winds.py``) and the most severe weather code of the daytime (ADR 0127). The rain probability and the UV maximum are not the model's (``None``: the caller the caller completes them).
-    The total of rain needs the 24 hours (a part of the day is not its total), the maximum wind ``MIN_HOURS`` of them, as the gust."""    # A step of the gateway is the hour that ENDS at its time (the rain and the gust are those of that hour; ``hourly_points`` relabels them
+    (``day_winds.py``) and the most severe weather code of the daytime (ADR 0127). The rain probability and the UV maximum are not the model's (``None``: the caller completes them).
+    The total of rain needs the 24 hours (a part of the day is not its total), the maximum wind ``MIN_HOURS`` of them, as the gust."""
+    # A step of the gateway is the hour that ENDS at its time (the rain and the gust are those of that hour; ``hourly_points`` relabels them
     # by the start of the hour): it belongs to the local day of its middle, so a day is the steps from 01:00 to 24:00 (00:00 of the next day).
     shift = timedelta(seconds=raw.utc_offset_s - 1800)
     days: dict[str, list[OverseasHour]] = {}
