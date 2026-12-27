@@ -7,7 +7,8 @@ else the cells of FES2022b around it, ADR 0105), its turns only, over two days a
 
 Beaches of one gauge share one curve, so the curves are listed apart and a beach names its own. Only a beach that faces the open sea
 (``exposure``, ADR 0131) has a curve: the tide of the ocean is not that of a marine lake or a lagoon, and the clients show the waves of
-the open sea with the tide. A beach inland has none, nor has one with no sea cell near: ``null``, never a tide borrowed from elsewhere. A coast that hardly has a tide keeps its small figures:
+the open sea with the tide. ``tide_without_waves`` names the beaches and bathing sites whose waves are not known and where the tide
+holds all the same (ADR 0139). A beach inland has none, nor has one with no sea cell near: ``null``, never a tide borrowed from elsewhere. A coast that hardly has a tide keeps its small figures:
 whether they are worth drawing is the client's choice.
 
 Nothing is asked of a provider. The answer is worked out once per ``STEP_S`` and kept serialized.
@@ -20,6 +21,7 @@ import json
 import threading
 from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
 from typing import Any, Optional
 
 import numpy as np
@@ -29,6 +31,9 @@ from app.attribution import TIDES, TIDES_CALIBRATED, credit_text
 from app.etag import etag_of
 from app.models.tides import NOT_FOR_NAVIGATION
 from app.services import beaches, tides, towns_weather
+
+# The ids that `tools/build_tide_reach.py` wrote: the beaches and the bathing sites the sea joins widely.
+TIDE_ALONE_FILE = Path(__file__).resolve().parents[1] / "data" / "tide-without-waves.json"
 
 # The answer is the same for six hours; it holds the turns of the 54 hours after the start of these six, so 48 at least from now.
 STEP_S = 6 * 3600
@@ -40,7 +45,7 @@ SAMPLE_MINUTES = 1
 PADDING_S = 36 * 3600
 CURVES_AT_ONCE = 64  # some megabytes at a time
 ROW_FIELDS = ("place_id", "lat", "lon", "curve")
-DERIVED = ("curves", "beaches.curve")
+DERIVED = ("curves", "beaches.curve", "tide_without_waves")
 NOTE = (
     "The turns of the tide at the beaches of France of `GET /v1/towns/weather`, as `GET /v1/tides` gives them at the point of each beach. "
     "The tide of the open coast near the beach: inside a bay, a harbour or an estuary the real one can come later and be higher or lower, "
@@ -63,6 +68,12 @@ class _Coast:
     curves: tuple[_Curve, ...]
     beaches: tuple[tuple[str, float, float, Optional[int]], ...]
     has_gauge: bool
+
+
+@lru_cache(maxsize=1)
+def tide_without_waves() -> tuple[str, ...]:
+    """The ids of the beaches and bathing sites whose waves are not known and where the tide of the open sea holds."""
+    return tuple(json.loads(TIDE_ALONE_FILE.read_text(encoding="utf-8"))["tide"])
 
 
 @lru_cache(maxsize=1)
@@ -144,6 +155,7 @@ def serialize(now: float) -> tuple[bytes, str]:
             [place_id, lat, lon, number if number is not None and len(curves[number]) >= 2 else None]
             for place_id, lat, lon, number in coast.beaches
         ],
+        "tide_without_waves": tide_without_waves(),
         "derived": list(DERIVED),
         "note": NOTE,
         "disclaimer": NOT_FOR_NAVIGATION,

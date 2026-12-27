@@ -1062,6 +1062,8 @@ avec l'écart que le marégraphe REFMAR le plus proche (SHOM, Licence Ouverte 2.
 - **Réponses** : `Cache-Control: public, max-age=300`. `/v1/tides` calcule la courbe chaque minute sur la fenêtre et un jour autour
   (quelques dizaines de millisecondes) ; `/v1/tides/coast` calcule au plus `limit` mailles toutes les 5 minutes sur 39 heures, et garde les 64 dernières
   réponses pendant cinq minutes.
+  `tide_without_waves` de `/v1/beaches/tides` nomme les plages et sites de baignade dont les vagues ne sont pas connues et où la marée vaut
+  tout de même, d'après la forme de la limite terre-mer de l'IGN (`tools/build_tide_reach.py`, [ADR 0139](decisions/0139-the-tide-without-the-waves.md) (en anglais)).
 
 ## Le ciel : les éclipses solaires
 

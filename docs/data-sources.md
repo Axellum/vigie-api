@@ -1132,7 +1132,9 @@ UTC day (from the day before to 9 days after), so that neither `days` nor `inter
 - **Answers**: `Cache-Control: public, max-age=300`. `/v1/tides` computes the curve every minute over the window and a day around it
   (a few tens of milliseconds); `/v1/tides/coast` computes at most `limit` cells every 5 minutes over 39 hours, and keeps the 64 last
   answers for five minutes. `/v1/beaches/tides` works out the beaches that face the open sea together once every six hours (about a second, a few
-  seconds after a start, while it matches the beaches to their cells) and serves the answer kept (420 KB, 110 KB compressed).
+  seconds after a start, while it matches the beaches to their cells) and serves the answer kept (420 KB, 110 KB compressed). Its
+  `tide_without_waves` names the beaches and bathing sites whose waves are not known and where the tide holds all the same, from the shape of
+  the IGN's coastline (`tools/build_tide_reach.py`, [ADR 0139](decisions/0139-the-tide-without-the-waves.md)).
 
 ## The sky: solar eclipses
 
