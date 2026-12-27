@@ -30,8 +30,8 @@ from tests.test_meteofrance_vigilance import SAMPLE_KEY, _sample_map_payload, wh
 from tests.vigilance_upstream import Upstream, atom_entry, atom_feed, make_service, renewed
 
 HOUR = 3600
-PARIS = (48.8566, 2.3522)
-BIARRITZ = (43.4832, -1.5586)
+PARIS = (48.8566, 2.3522)  # vie-privee-ok
+BIARRITZ = (43.4832, -1.5586)  # vie-privee-ok
 SINGLE_HAZARD = {"vigicrues", "tsunami"}
 
 
