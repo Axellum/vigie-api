@@ -103,3 +103,21 @@ median, 60 cm for one cell in ten and 1.01 m at most; the next high water was 8 
 a gauge covers now has the tide of that gauge on the map as well (same rule, `harmonic_station_for`), and the credit of the map names REFMAR
 when one did. Elsewhere the map keeps the cell itself where `/v1/tides` interpolates between cells: 2 cm at most over 346 points.
 This makes the two answers agree; it measures nothing new about which tide is closer to the sea.
+## Amendment of 2026-12-27: a gauge does not apply in another water
+
+The radius of a gauge is a distance in a straight line. It crossed Cap Sizun (Audierne told the tide of the bay of Douarnenez), the island of
+Oleron (La Cotiniere, on the ocean side, told the tide of the inner side) and the spit of La Tremblade (the gauge inside the Seudre told the
+tide of the ocean beaches).
+
+**Rule** (`OTHER_WATER_SHARE`, `harmonic_station_for`): a gauge applies at a place only if FES2022b's tide there is within 15 % of FES2022b's
+tide at the gauge (the norm of the difference of the constants over the norm of the gauge's cell). The next gauge that covers the place and
+passes is taken, else the model.
+
+**What the limit rests on**: each of the gauges of 2 km of radius or more was taken for the tide of every other one within 45 km, and the
+model with it. Of the 22 pairs past 15 %, the model is closer to the tide of the gauge itself in 20; the two others are Brest and Le Conquet, each for
+the other, where the model is not as good. The limit was chosen on these same pairs: it was not checked on others. There is no gauge in the
+bay of Douarnenez, so there it rests on the rule and not on a measure.
+
+**What it changes**: 45 beaches of the 1,004 a gauge covered. 41 take the model and four another gauge. At the worst moment of a month their
+tide moves by 0.6 m at the median and 1.0 m at most, and their high water by 12 minutes at the median, 15 at most. The ten beaches north of
+Le Conquet are the least certain: this gauge is one of the two exceptions above.
