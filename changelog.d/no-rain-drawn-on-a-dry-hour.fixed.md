@@ -1,0 +1,1 @@
+- An hour under 0.1 mm no longer carries a weather code of drizzle or rain, nor does a dry day: the icon said drizzle on the same line as "dry". The amount decides, the code becomes that of the clouds; snow, freezing rain and thunder keep theirs (ADR 0127).

@@ -1,7 +1,7 @@
 # 0127. The weather code of a day is that of its daytime, 8:00 to 20:00
 
 - Status: accepted
-- Date: 2026-12-26
+- Date: 2026-12-26, amended on 2026-12-27
 
 ## Context
 
@@ -46,3 +46,16 @@ days ahead; five days ahead the rule kept costs a little more (19.1 against 18.0
 - The trial covers one year, not the snow nor the storms, and only metropolitan France; elsewhere the rule is a definition, not a result.
   The rule kept was compared after the first results were known. To be scored again on what the instance really served, about 2027-01-24.
 - Going back is a revert: nothing is stored.
+
+## Amendment of 2026-12-27: no rain drawn on a dry hour
+
+The source gives a code and an amount for each hour, and they do not always agree: on 2026-12-27 the hour in progress on the coast of the
+Landes had "light drizzle" (51) beside 0.0 mm, and a day near Lille had the drizzle icon beside a total of 0.0 mm and 7 hours of sun.
+
+1. An hour under 0.1 mm whose code tells drizzle or rain (51 to 55, 61 to 65, 80 to 82) takes the code of its clouds, overcast when they
+   are unknown (`app/collectors/dry_code.py`). The amount decides, as in ADR 0125. An unknown amount changes nothing.
+2. The code of a day is taken from those hours. Where the hours come without their rain (Open-Meteo's daily part), a day whose total is under 0.1 mm has only
+   dry hours. A day of 0.1 mm or more keeps its rule: point 2 of the decision still holds, no amount changes.
+3. Snow, freezing rain, fog and thunder keep their code.
+
+A drizzle of less than 0.1 mm in the hour is no longer drawn: small rains may be missed, on purpose. The rain of now is still told by the radar.

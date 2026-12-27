@@ -55,6 +55,7 @@ from app.collectors.base import (
 )
 from app.collectors.day_code import daytime_codes, is_daytime
 from app.collectors.day_winds import summarise_days
+from app.collectors.dry_code import SEEN_MM, code_of, codes_of_block
 from app.collectors.grid import (
     DEFAULT_FORECAST_GRID_DEG,
     coord_str,
@@ -1195,10 +1196,15 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         times = daily.get("time") or []
         codes = daily.get("weather_code") or []
         hourly = payload.get("hourly") or {}
-        daytime = daytime_codes(hourly.get("time") or [], hourly.get("weather_code") or []) if isinstance(hourly, dict) else {}
         tmins = daily.get("temperature_2m_min") or []
         tmaxs = daily.get("temperature_2m_max") or []
         rains = daily.get("precipitation_sum") or []
+        # Where the hours come without their rain, a day whose total is dry has none in any of them (``dry_code.py``).
+        dry_days = {str(day) for day, mm in zip(times, rains, strict=False) if (total := optional_float(mm)) is not None and total < SEEN_MM}
+        daytime: dict[str, int] = {}
+        if isinstance(hourly, dict):
+            stamps = hourly.get("time") or []
+            daytime = daytime_codes(stamps, codes_of_block(hourly, [str(stamp)[:10] in dry_days for stamp in stamps]))
         probs = daily.get("precipitation_probability_max") or []
         winds = daily.get("wind_speed_10m_max") or []
         uvs = daily.get("uv_index_max") or []
@@ -1375,25 +1381,26 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             nxt = row_at.get(epoch + 3600)
             wd = optional_float(read("wind_direction_10m", idx, nxt))
             freezing = optional_float(read("freezing_level_height", idx, nxt))
+            mm, cloud = _non_negative(read("precipitation", idx, nxt), 2), _clamped_int(read("cloud_cover", idx, nxt), 0, 100)
             point = HourlyWeatherPoint(
                 time_utc=epoch,
                 temp_c=_rounded(read("temperature_2m", idx, nxt)),
                 feels_like_c=_rounded(read("apparent_temperature", idx, nxt)),
                 dew_point_c=_rounded(read("dew_point_2m", idx, nxt)),
-                precipitation_mm=_non_negative(read("precipitation", idx, nxt), 2),
+                precipitation_mm=mm,
                 precipitation_probability_pct=_clamped_int(read("precipitation_probability", idx, nxt), 0, 100),
                 precipitation_probability_3h_pct=None,
                 wind_kmh=_non_negative(read("wind_speed_10m", idx, nxt)),
                 wind_gust_kmh=_non_negative(read("wind_gusts_10m", idx, nxt)),
                 wind_deg=None if wd is None else int(round(wd)) % 360,
-                cloud_cover_pct=_clamped_int(read("cloud_cover", idx, nxt), 0, 100),
+                cloud_cover_pct=cloud,
                 cloud_low_pct=_clamped_int(read("cloud_cover_low", idx, nxt), 0, 100),
                 cloud_mid_pct=_clamped_int(read("cloud_cover_mid", idx, nxt), 0, 100),
                 cloud_high_pct=_clamped_int(read("cloud_cover_high", idx, nxt), 0, 100),
                 pressure_hpa=_non_negative(read("pressure_msl", idx, nxt)),
                 uv_index=_non_negative(read("uv_index", idx, nxt)),
                 shortwave_wm2=_non_negative(read("shortwave_radiation", idx, nxt)),
-                weather_code=_clamped_int(read("weather_code", idx, nxt), 0, 99),
+                weather_code=code_of(_clamped_int(read("weather_code", idx, nxt), 0, 99), mm, cloud),
                 is_day=_optional_bool(read("is_day", idx, nxt)),
                 freezing_level_m=None if freezing is None else int(round(freezing)),
             )
