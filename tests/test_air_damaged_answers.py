@@ -73,3 +73,17 @@ def test_an_impossible_mean_leaves_the_mean_and_the_ratio_unknown() -> None:
     payload["daily"]["river_discharge_mean"][2] = -9999.0
     status = OpenMeteoFloodCollector.parse_response(payload)
     assert status.river_discharge_mean_m3s is None and status.anomaly_ratio is None and status.river_discharge_m3s is not None
+
+
+@pytest.mark.parametrize("bad", [-9999.0, 9999999.0])
+def test_an_impossible_hour_of_pollen_makes_the_peak_of_its_day_unknown_not_low(bad: float) -> None:
+    times = [f"2026-04-{day:02d}T{hour:02d}:00" for day in (10, 11) for hour in range(24)]
+    birch = [10.0] * 48
+    birch[15] = birch[39] = 900.0
+    payload = {"utc_offset_seconds": 7200, "current": {"time": times[15]}, "hourly": {"time": times, "birch_pollen": birch}}
+    whole = OpenMeteoAirQualityCollector.parse_pollens(payload)
+    assert whole is not None and [day.birch_max_grains_m3 for day in whole.daily] == [900.0, 900.0]
+    birch[15] = bad
+    pollens = OpenMeteoAirQualityCollector.parse_pollens(payload)
+    assert pollens is not None and pollens.current is None and pollens.dominant_species is None
+    assert [(day.date, day.birch_max_grains_m3) for day in pollens.daily] == [("2026-04-11", 900.0)]

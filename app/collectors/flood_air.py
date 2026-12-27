@@ -258,6 +258,7 @@ class OpenMeteoFloodCollector(BaseCollector[Union[FloodRiskStatus, NullDischarge
 MAX_CONCENTRATION_UGM3 = 50_000.0
 MAX_AIR_QUALITY_INDEX = 5_000.0
 MAX_UV_INDEX = 50.0
+MAX_POLLEN_GRAINS_M3 = 100_000.0
 
 
 def _amount(value: Any, most: float) -> Optional[float]:
@@ -395,6 +396,7 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
         current_fields: dict[str, Optional[float]] = {}
         current_by_species: dict[PollenSpecies, Optional[float]] = {}
         day_buckets: dict[str, dict[PollenSpecies, list[float]]] = {}
+        impossible: set[tuple[str, PollenSpecies]] = set()
 
         for species in POLLEN_SPECIES:
             api_var = POLLEN_API_VARIABLES[species]
@@ -404,7 +406,7 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
             cur_val = optional_float(curr.get(api_var))
             if cur_val is None and obs_idx is not None and obs_idx < len(series):
                 cur_val = optional_float(series[obs_idx])
-            if cur_val is not None and cur_val < 0.0:
+            if cur_val is not None and not 0.0 <= cur_val <= MAX_POLLEN_GRAINS_M3:
                 cur_val = None
             rounded_cur = None if cur_val is None else round(cur_val, 1)
             current_fields[f"{species}_grains_m3"] = rounded_cur
@@ -417,9 +419,12 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
                 if val is None:
                     continue
                 last_known[species] = idx
+                day = ts[:10]
+                if not -0.5 <= val <= MAX_POLLEN_GRAINS_M3:
+                    impossible.add((day, species))  # the peak of the other hours would pass for that of the day
+                    continue
                 if val < 0.0:
                     continue
-                day = ts[:10]
                 day_buckets.setdefault(day, {}).setdefault(species, []).append(val)
 
         has_current = any(v is not None for v in current_fields.values())
@@ -430,7 +435,9 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
             day_fields = {
                 f"{species}_max_grains_m3": (
                     # The forecast ends inside the last day: the peak of a few hours of a day is not the day's.
-                    round(max(per_species[species]), 1) if per_species.get(species) and last_known[species] >= last_index.get(day, len(times)) else None
+                    round(max(per_species[species]), 1)
+                    if per_species.get(species) and (day, species) not in impossible and last_known[species] >= last_index.get(day, len(times))
+                    else None
                 )
                 for species in POLLEN_SPECIES
             }
