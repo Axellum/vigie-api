@@ -33,6 +33,8 @@ SOURCE_MAX_AGE_S = 3 * 3600
 # Sources of a few hazards only: alone they do not tell that a country has no other warning (the second by its WMO id: Norway's NVE).
 SINGLE_HAZARD_SOURCES = frozenset({"vigicrues", "tsunami"})
 SINGLE_HAZARD_SOURCE_IDS = frozenset({"no-nve-xx"})
+# The source the API asks in place of a national service that gives no answer.
+STAND_IN_SOURCE = "meteoalarm"
 # The family of each phenomenon of the API (``GET /v1/families``, ADR 0012); a phenomenon this table does not know is ``other``, and a
 # message of the tsunami warning centres is ``tsunami`` whatever its phenomenon. A test of the API keeps the table equal to the API's.
 FAMILY_OF_PHENOMENON = {
@@ -422,6 +424,11 @@ def keep_the_strongest(vigilances: tuple[Vigilance, ...]) -> dict[str, Vigilance
     return kept
 
 
+def _countries_stood_in(coverage: tuple[Coverage, ...]) -> set[str | None]:
+    """The countries where MeteoAlarm stands in for their national service: the API asks it beside another general source only then."""
+    return {item.country for item in coverage if item.general and item.source != STAND_IN_SOURCE}
+
+
 class ChangeTracker:
     """Compares each answer with the one before and says what appeared, went up or ended.
 
@@ -430,7 +437,10 @@ class ChangeTracker:
     - the first answer only sets the baseline: nothing is reported for what was already in force;
     - a warning is "the same" by its ``track_key``; ``upgraded`` is a higher level, both known;
     - a source that does not answer ends nothing: what it said before stands until it answers again;
-    - a source that answers for the first time after the baseline sets its own baseline.
+    - a source that answers for the first time after the baseline sets its own baseline;
+    - a source whose answer could not be read whole (``stale`` with no age) ends nothing either;
+    - the copies MeteoAlarm gives while it stands in for a national service are shown, but they are no change: their keys are not the
+      national service's, so each would be told again, then told ended when the service comes back.
     """
 
     def __init__(self) -> None:
@@ -439,9 +449,13 @@ class ChangeTracker:
 
     def update(self, data: VigieData) -> tuple[Change, ...]:
         """Take a new answer and return its changes."""
-        current = keep_the_strongest(data.vigilances)
-        silent = {item.source for item in data.coverage if item.status == "unavailable"}
-        answered = {item.source for item in data.coverage if item.status != "unavailable"}
+        stood_in = _countries_stood_in(data.coverage)
+        current = keep_the_strongest(
+            tuple(v for v in data.vigilances if not (v.source == STAND_IN_SOURCE and v.country in stood_in))
+        )
+        lines = [item for item in data.coverage if not (item.source == STAND_IN_SOURCE and item.country in stood_in)]
+        silent = {item.source for item in lines if item.status == "unavailable" or (item.status == "stale" and item.fetched_age_s is None)}
+        answered = {item.source for item in lines if item.status != "unavailable"}
         previous, known = self._tracked, self._answered
         if previous is not None and silent:
             current = {**{key: v for key, v in previous.items() if v.source in silent}, **current}
@@ -465,6 +479,13 @@ def _json_size(value: Any) -> int:
     return len(json.dumps(value, ensure_ascii=False, separators=(",", ":"), default=str).encode("utf-8"))
 
 
+def _last_read(item: Coverage, server_utc: int) -> dict[str, str]:
+    """When a source that does not answer now last did, to the minute; empty when it answers, or when nobody knows."""
+    if item.status == "ok" or item.fetched_age_s is None:
+        return {}
+    return {"last_read": _iso((server_utc - item.fetched_age_s) // 60 * 60)}
+
+
 def build_attributes(
     data: VigieData,
     language: str,
@@ -478,7 +499,8 @@ def build_attributes(
         "by_phenomenon": data.by_phenomenon,
         "by_family": data.by_family,
         "sources": [
-            {"source": item.source, "country": item.country, "status": item.status} for item in data.coverage
+            {"source": item.source, "country": item.country, "status": item.status, **_last_read(item, data.server_utc)}
+            for item in data.coverage
         ],
         "not_matchable": data.not_matchable,
         "server_time": _iso(data.server_utc),

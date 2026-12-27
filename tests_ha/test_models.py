@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from typing import Any
 
 import pytest
@@ -293,6 +294,39 @@ def test_a_source_that_does_not_answer_ends_nothing() -> None:
     assert (change.kind, change.vigilance.id) == ("ended", "river")
 
 
+def test_the_copies_of_meteoalarm_are_no_change_while_it_stands_in_for_the_national_service() -> None:
+    """France: Météo-France fails, MeteoAlarm answers in its place, Météo-France comes back; then once more (MeteoAlarm is known by then)."""
+    tracker = ChangeTracker()
+    own = vigilance("mf", source="meteofrance", level="ORANGE", original="1", codes=(("NUTS3", "FR713"),))
+    copy = vigilance("ma", level="ORANGE", codes=(("NUTS3", "FR713"),))
+    back = tracked(own, sources=[coverage("meteofrance")])
+    away = tracked(copy, sources=[coverage("meteofrance", status="unavailable"), coverage()])
+    assert [tracker.update(answer) for answer in (back, away, back, away, back)] == [()] * 5
+    assert away.max_level == "orange"  # the copy is shown all the same
+    (change,) = tracker.update(tracked(sources=[coverage("meteofrance")]))
+    assert (change.kind, change.vigilance.id) == ("ended", "mf")
+
+
+def test_meteoalarm_alone_or_for_the_country_next_door_still_changes() -> None:
+    tracker = ChangeTracker()
+    sources = [coverage("meteofrance"), coverage("meteoalarm", "BE"), coverage("vigicrues")]
+    tracker.update(tracked(sources=sources))
+    (change,) = tracker.update(tracked(vigilance("be", country="BE"), sources=sources))
+    assert (change.kind, change.vigilance.id) == ("new", "be")
+    alone = ChangeTracker()
+    alone.update(tracked(sources=[coverage(), coverage("vigicrues")]))
+    (change,) = alone.update(tracked(vigilance("a"), sources=[coverage(), coverage("vigicrues")]))
+    assert change.kind == "new"
+
+
+def test_an_answer_that_could_not_be_read_whole_ends_nothing() -> None:
+    tracker = ChangeTracker()
+    wind = vigilance("wind", source="meteofrance")
+    tracker.update(tracked(wind, sources=[coverage("meteofrance")]))
+    assert tracker.update(tracked(sources=[coverage("meteofrance", status="stale", age_s=None)])) == ()
+    assert tracker.update(tracked(sources=[coverage("meteofrance", status="stale", age_s=600)]))[0].kind == "ended"
+
+
 def test_a_source_that_answers_for_the_first_time_sets_its_own_baseline() -> None:
     tracker = ChangeTracker()
     tracker.update(tracked(sources=[coverage(), coverage("vigicrues", status="unavailable")]))
@@ -314,6 +348,14 @@ def test_event_data_is_a_small_summary() -> None:
 
 
 # ---------------------------------------------------------------- the bounded attributes
+
+
+def test_the_attributes_say_when_a_source_that_does_not_answer_was_last_read() -> None:
+    sources = [coverage(), coverage("meteofrance", status="unavailable", age_s=7200), coverage("vigicrues", status="stale", age_s=None)]
+    listed = build_attributes(read(sources=sources), "en")["sources"]
+    assert "last_read" not in listed[0] and "last_read" not in listed[2]
+    read_at = datetime.fromisoformat(listed[1]["last_read"]).timestamp()
+    assert SERVER_UTC - 7260 < read_at <= SERVER_UTC - 7200 and read_at % 60 == 0
 
 
 def test_the_list_is_cut_to_the_cap_and_says_how_many_it_left_out() -> None:
