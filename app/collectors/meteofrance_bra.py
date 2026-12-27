@@ -283,9 +283,10 @@ def parse_bra_xml(data: bytes, now_utc: datetime, *, region_name: Optional[str] 
     if not code.isdigit() or not written_raw:
         return None
     valid_from = _parse_paris(written_raw)
-    valid_until = _parse_paris(root.get("DATEVALIDITE"))
-    if valid_from is None:
-        return None
+    if valid_from is None:  # a bulletin is there, but not when: no "no bulletin"
+        raise ValueError(f"BRA date {written_raw[:40]!r} cannot be read")
+    # The two ends are the same in the recorded bulletins: one stands for the other when it is missing or cannot be read.
+    valid_until = _parse_paris(root.get("DATEVALIDITE")) or _parse_paris(root.get("DATEECHEANCE"))
 
     risque = root.find("CARTOUCHERISQUE/RISQUE")
     max_level = _level(risque.get("RISQUEMAXI")) if risque is not None else None

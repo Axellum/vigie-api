@@ -238,7 +238,10 @@ def _parse_bulletin_dict(
     vt = props.get("validTime") if isinstance(props.get("validTime"), dict) else {}
     valid_from = _parse_dt(vt.get("startTime"))
     valid_until = _parse_dt(vt.get("endTime"))
-    is_expired = valid_until is not None and now_utc > valid_until
+    publication_time = _parse_dt(props.get("publicationTime"))
+    if valid_from is None and valid_until is None and publication_time is None:
+        # Neither in force nor over: skipping it would read as "no bulletin in force". The answer is refused, the last one held serves.
+        raise ValueError(f"{source}: a bulletin has no date that can be read")
 
     ratings, max_level, max_label, _ = _parse_danger_ratings(props.get("dangerRatings"))
     problems = _parse_problems(props.get("avalancheProblems"))
@@ -259,16 +262,15 @@ def _parse_bulletin_dict(
     activity = props.get("avalancheActivity") if isinstance(props.get("avalancheActivity"), dict) else {}
     snowpack = props.get("snowpackStructure") if isinstance(props.get("snowpackStructure"), dict) else {}
 
-    return AvalancheBulletin(
+    bulletin = AvalancheBulletin(
         bulletin_id=bulletin_id.strip(),
         source=source,
         lang=props.get("lang") if isinstance(props.get("lang"), str) else None,
-        publication_time=_parse_dt(props.get("publicationTime")),
+        publication_time=publication_time,
         valid_from=valid_from,
         valid_until=valid_until,
         next_update=_parse_dt(props.get("nextUpdate")),
         unscheduled=bool(props.get("unscheduled")),
-        is_expired=is_expired,
         max_danger_level=max_level,
         max_danger_label=max_label,
         regions=regions,
@@ -282,6 +284,7 @@ def _parse_bulletin_dict(
         bulletin_url=bulletin_url,
         attribution=attribution,
     )
+    return bulletin.model_copy(update={"is_expired": _is_over(bulletin, now_utc)})
 
 
 def _bulletin_subdivision(bulletin: AvalancheBulletin) -> Optional[str]:
@@ -296,15 +299,18 @@ def _bulletin_subdivision(bulletin: AvalancheBulletin) -> Optional[str]:
 NO_END_VALID_FOR = timedelta(hours=24)
 
 
+def _is_over(bulletin: AvalancheBulletin, now_utc: datetime) -> bool:
+    """Whether the bulletin has ended, by its own end or, without one, by ``NO_END_VALID_FOR``."""
+    if bulletin.valid_until is not None:
+        return now_utc > bulletin.valid_until
+    begins = bulletin.valid_from or bulletin.publication_time
+    return begins is None or now_utc > begins + NO_END_VALID_FOR
+
+
 def is_bulletin_active(bulletin: AvalancheBulletin, now_utc: datetime) -> bool:
     """Return True only when ``now_utc`` falls inside the bulletin's validity window (``NO_END_VALID_FOR`` when it has no end)."""
-    if bulletin.valid_until is not None:
-        if now_utc > bulletin.valid_until:
-            return False
-    else:
-        begins = bulletin.valid_from or bulletin.publication_time
-        if begins is None or now_utc > begins + NO_END_VALID_FOR:
-            return False
+    if _is_over(bulletin, now_utc):
+        return False
     if bulletin.valid_from is not None and now_utc < bulletin.valid_from:
         return False
     return True
@@ -314,8 +320,7 @@ def refresh_expiry_flags(bulletins: Sequence[AvalancheBulletin], now_utc: dateti
     """Return copies with ``is_expired`` recomputed against the caller's ``now_utc``."""
     updated: list[AvalancheBulletin] = []
     for b in bulletins:
-        expired = b.valid_until is not None and now_utc > b.valid_until
-        updated.append(b.model_copy(update={"is_expired": expired}))
+        updated.append(b.model_copy(update={"is_expired": _is_over(b, now_utc)}))
     return updated
 
 
