@@ -4984,12 +4984,16 @@ function comingRain(c, end) {
 // A whole day in one sentence, from the hours its ribbon draws: "Sec toute la journée, de 7° à 12°.", "Pluie de 14 h à 18 h, 4 mm, de 7° à
 // 12°.", "Averses entre 9 h et 18 h..." when it stops and starts, then the strong gusts. '' when the rain or the temperature of one of
 // the hours is unknown: nothing is claimed of a day read in part. Without an amount, a day likelier wet than dry says its chance;
-// '' too when `d` has rain or snow that wets none of its hours: `dailyWords` says it, never "dry" beside its drops.
+// `d` given with rain or snow that wets none of its hours says its sky and amount, or its snow, never "dry" beside its drops.
 function wholeDayWords(c, rows, d) {
   if (rows.some((r) => !num(r.h?.mm) || !num(r.h?.temp))) return '';
   const wet = rows.flatMap((r, i) => (r.h.mm >= 0.1 ? [i] : [])), n = rows.length, chance = d?.rain_probability_pct;
-  if (!wet.length && dayFalls(d)) return '';
   let sky = dayRain(0, chance) === 'dry' ? c.t('day_dry') : `${c.t('day_rain_chance')} ${c.fmt(chance)}&nbsp;%`;
+  if (!wet.length && dayFalls(d)) {
+    const snows = d.snowfall_cm > 0 && !(d.code >= 51); // a trace of snow never hides freezing rain, rain or a storm
+    if (!snows && !num(d.code)) return '';
+    sky = snows ? c.t('kind_snow') : `${capital(skyWord(c, d.code))}${wetDay(d.rain_mm) && !SNOW_CODES.has(d.code) ? `, ${c.fmt(d.rain_mm)}&nbsp;mm` : ''}`;
+  }
   if (wet.length) {
     const a = wet[0], b = wet[wet.length - 1], total = sum(rows.map((r) => r.h.mm)), steady = wet.length >= 0.7 * (b - a + 1), whole = a === 0 && b === n - 1;
     const snow = wet.filter((i) => SNOW_CODES.has(rows[i].h.code)).length * 2 > wet.length;
@@ -9147,8 +9151,8 @@ const WET_HOUR_MM = 0.1, LIKELY_PCT = 50;
 const dryOrChance = (mm, p) => (!num(mm) ? null : num(p) && p >= LIKELY_PCT ? 'chance' : 'dry');
 const hourRain = (mm, p, measured) => (num(mm) && mm >= WET_HOUR_MM ? 'amount' : measured ? 'raining' : dryOrChance(mm, p));
 const dayRain = (mm, p) => (wetDay(mm) ? 'amount' : dryOrChance(mm, p));
-// Whether a day of `daily` has something that falls, whatever its hours say: an amount, or, when it would be dry, the code of snow, rain or a storm.
-const dayFalls = (d) => wetDay(d?.rain_mm) || (dayRain(0, d?.rain_probability_pct) === 'dry' && d?.code >= 51);
+// Whether a day of `daily` is given with rain or snow, whatever its hours say (the website's rule).
+const dayFalls = (d) => wetDay(d?.rain_mm) || d?.snowfall_cm > 0;
 // The rain of a day in a tile: "2 mm", "dry", or its chance alone ("98 %"); '' unknown.
 function dayRainText(c, d) {
   const said = dayRain(d.rain_mm, d.rain_probability_pct);

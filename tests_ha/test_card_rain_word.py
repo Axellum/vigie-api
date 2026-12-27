@@ -85,11 +85,12 @@ def test_a_likely_hour_and_a_likely_day_are_not_said_dry() -> None:
 
 
 @pytest.mark.parametrize(("fields", "said"), [
-    ({"rain_mm": 1.0, "code": 51}, "Bruine faible, de 1° à 20°, 1 mm."),
-    ({"rain_mm": 0.2, "code": 71}, "Neige faible, de 1° à 20°."),
+    ({"rain_mm": 1.0, "code": 51}, "Bruine faible, 1 mm, de 5° à 10°, rafales à 80 km/h vers 12 h."),
+    ({"rain_mm": 1.0, "code": 71}, "Neige faible, de 5° à 10°, rafales à 80 km/h vers 12 h."),
+    ({"rain_mm": 0.3, "code": 3, "snowfall_cm": 2.0}, "Neige, de 5° à 10°, rafales à 80 km/h vers 12 h."),
 ])  # fmt: skip
 def test_a_day_with_rain_or_snow_that_wets_no_hour_is_not_said_dry(fields: dict[str, Any], said: str) -> None:
-    point = answer()
+    point = rain(answer(), 2, {}, gust={12: 80.0})
     point["daily"][2].update(fields)
     out = day(point, asked="2026-12-24", at=(12,))
     assert sentence(out).replace("\u00a0", " ") == said
