@@ -12,4 +12,4 @@
 - **What Vigie computes (`derived`)**: deterministic identifier (`id`), polygon-to-point `representative_point()` (`lat`/`lon` rounded to 5 decimals), `country` (`"FR"`), and straight-line `distance_km` at query time.
 - **Rebuilt by**: `tools/build_fr_shelters.py` (deterministic gzip output, zero network calls at API run time).
 - **Important limits**: distances returned by the API are straight-line (not routed along a trail). **Opening state, guardianship, accessibility, water, and bed availability are never verified.** This catalogue is provided for orientation only and is not a safety guarantee.
-- **Code licence**: the API code reading this file is under the MIT licence.
+- **Code licence**: the API code reading this file is under its own licence.

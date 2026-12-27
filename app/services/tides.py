@@ -12,7 +12,7 @@ the equilibrium argument plus the nodal angle; ``f`` and ``phase`` vary slowly a
 pyTMD's prediction with the FES nodal corrections.
 
 A point gets either its nearest validated REFMAR harmonic station (within that station's adaptive radius: 15 km on the open
-coast, 3 to 4 km in a confined bay, lagoon or estuary) or the IDW-interpolated FES2022b ocean cells within ``MAX_DISTANCE_KM``:
+coast, 3 to 4 km in a confined bay, lagoon or estuary, and never in another water: ``OTHER_WATER_SHARE``) or the IDW-interpolated FES2022b ocean cells within ``MAX_DISTANCE_KM``:
 neither near, no tide (``NoTideHere``). Heights are relative to mean sea level, not to the chart datum of a port. Not for navigation.
 """
 
@@ -628,14 +628,46 @@ def harmonic_stations(path: Path = HARMONICS_FILE) -> tuple[HarmonicStation, ...
     return tuple(stations)
 
 
+# A gauge tells the tide of its own water. Where FES2022b's tide at a place is further than this from FES2022b's tide at the gauge (a share
+# of the latter), the gauge is across a cape, an island or in an inlet, and the model is closer than the gauge (measured between gauges,
+# ADR 0105, amendment of 2026-12-27).
+OTHER_WATER_SHARE = 0.15
+
+
+@lru_cache(maxsize=128)
+def _model_constants_near(lat: float, lon: float) -> Optional[np.ndarray]:
+    """The constants of FES2022b at a gauge; ``None`` where the model has no cell near."""
+    try:
+        return model().nearest_cells_idw(lat, lon).constants
+    except NoTideHere:
+        return None
+
+
+def _in_the_water_of(station: HarmonicStation, here: Optional[np.ndarray]) -> bool:
+    """Whether the model's tide at a place (its constants ``here``) is the one it has at the gauge, to ``OTHER_WATER_SHARE``. A place or a
+    gauge the model does not know stays with the distance alone."""
+    there = _model_constants_near(station.lat, station.lon)
+    if here is None or there is None:
+        return True
+    return float(np.linalg.norm(here - there)) <= OTHER_WATER_SHARE * float(np.linalg.norm(there))
+
+
 def harmonic_station_for(lat: float, lon: float, path: Path = HARMONICS_FILE) -> Optional[HarmonicStation]:
-    """The nearest validated REFMAR harmonic station whose adaptive radius covers ``(lat, lon)``."""
-    best: Optional[HarmonicStation] = None
-    for item in harmonic_stations(path):
-        distance = haversine_km(lat, lon, item.lat, item.lon)
-        if distance <= item.radius_km and (best is None or distance < best.distance_km):
-            best = HarmonicStation(**{**item.__dict__, "distance_km": distance})
-    return best
+    """The nearest validated REFMAR harmonic station whose adaptive radius covers ``(lat, lon)`` and whose water is the one there."""
+    near = sorted(
+        ((haversine_km(lat, lon, item.lat, item.lon), item) for item in harmonic_stations(path)), key=lambda pair: pair[0]
+    )
+    near = [(distance, item) for distance, item in near if distance <= item.radius_km]
+    if not near:
+        return None
+    try:
+        here: Optional[np.ndarray] = model().nearest_cells_idw(lat, lon).constants
+    except NoTideHere:
+        here = None
+    for distance, item in near:
+        if _in_the_water_of(item, here):
+            return HarmonicStation(**{**item.__dict__, "distance_km": distance})
+    return None
 
 
 def heights_at_point(
@@ -759,7 +791,8 @@ def _date(mjd: float) -> str:
 def coastal_tides(
     south: float, north: float, lon_ranges: tuple[tuple[int, int], ...], asked: tuple[float, float, float, float], now_unix: float, limit: int
 ) -> CoastalTides:
-    """The tide now at the model cells next to the coast inside a box (``lon_ranges`` in 1e-5 degrees, as ``parse_bbox`` gives
+    """The tide now at the model cells next to the coast inside a box, from the constants of the REFMAR gauge that covers the cell where
+    there is one, as ``tides_at`` (``lon_ranges`` in 1e-5 degrees, as ``parse_bbox`` gives
     them), at most ``limit`` of them, thinned on a grid. The answer is the same for five minutes."""
     bucket = int(now_unix // (COAST_STEP_MINUTES * 60)) * COAST_STEP_MINUTES * 60
     return _coastal_tides(south, north, lon_ranges, asked, bucket, limit)
@@ -793,6 +826,17 @@ def _coastal_tides(
     back = 13 * 60 // COAST_STEP_MINUTES
     times = now + np.arange(-back * COAST_STEP_MINUTES, COAST_HOURS * 60 + 1, COAST_STEP_MINUTES) * MINUTE
     curves = tide_model.heights(tide_model.constants_at(positions[chosen]), times) if len(chosen) else np.zeros((0, len(times)))
+    # A point a gauge covers has the tide of that gauge, as ``tides_at`` gives it there.
+    of_gauge: dict[str, np.ndarray] = {}
+    with shared_oscillations():
+        for i, index in enumerate(chosen):
+            gauge = harmonic_station_for(float(lats[index]), float(lons[index]))
+            if gauge is None:
+                continue
+            if gauge.station_id not in of_gauge:
+                indices = tide_model.constituent_indices(gauge.constituents)
+                of_gauge[gauge.station_id] = tide_model.harmonic_heights(indices, gauge.constants, times)
+            curves[i] = of_gauge[gauge.station_id]
     features = []
     for index, curve in zip(chosen, curves, strict=True):
         height, trend, next_high, next_low = _now(now, curve[back : back + 2], find_extremes(times, curve))
@@ -800,7 +844,8 @@ def _coastal_tides(
         properties = CoastalTideProperties(lat=lat, lon=lon, height_m=round(height, 2), trend=trend, next_high=next_high, next_low=next_low)
         features.append(CoastalTideFeature(geometry={"type": "Point", "coordinates": [lon, lat]}, properties=properties))
     metadata = CoastalTidesMetadata(
-        generated_utc=now_unix, model=tide_model.model, bbox=list(asked), spacing_deg=spacing, count=len(features),
-        attribution=credit_text(*TIDES),
+        generated_utc=now_unix, model=f"{tide_model.model} + REFMAR" if of_gauge else tide_model.model,
+        bbox=list(asked), spacing_deg=spacing, count=len(features),
+        attribution=credit_text(*(TIDES_CALIBRATED if of_gauge else TIDES)),
     )  # fmt: skip
     return CoastalTides(features=features, metadata=metadata)

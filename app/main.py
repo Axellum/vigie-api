@@ -158,7 +158,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 
-from app import __version__, clock, visitor_cells
+from app import LICENCE, SOURCE_CODE_URL, __version__, clock, visitor_cells
 from app.callers import CallerMiddleware
 from app.client_usage import ClientCounter, ClientCountMiddleware, ClientCountPilot
 from app.client_usage import enabled as client_count_enabled
@@ -824,6 +824,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title="Vigie API",
     version=__version__,
+    license_info={"name": LICENCE, "identifier": LICENCE},
     lifespan=lifespan,
     description=(
         "Aggregates world natural hazards (USGS, EMSC, GDACS, NOAA NWS, USGS Volcano, NOAA SWPC), the official "
@@ -833,7 +834,8 @@ app = FastAPI(
         "air quality) for the Vigie displays. A value no provider supplied is reported as unknown "
         "(null, or an empty field in the embedded frame); nothing is ever made up. "
         "Standards: IETF RFC 7946 GeoJSON, OASIS CAP 1.2. "
-        "The code is MIT-licensed; the data belongs to each provider under its own terms (SOURCES.md), and every "
+        f"The code is free software ({LICENCE}), its source is at {SOURCE_CODE_URL}; "
+        "the data belongs to each provider under its own terms (SOURCES.md), and every "
         "block of data carries an `attribution` field with the credit its source asks for. "
         "This is not an official warning service: GDACS alerts are automatic and do not replace official warnings."
     ),

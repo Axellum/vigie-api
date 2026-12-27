@@ -73,6 +73,7 @@ from app.collectors.base import BaseCollector, CollectorUnavailableError, Fetche
 from app.collectors.budget import share_budgets
 from app.collectors.candhis import CandhisCollector, candhis_key_from_env
 from app.collectors.coops_tides import CoopsTidesCollector
+from app.collectors.day_extremes import with_day_extremes
 from app.collectors.day_winds import with_day_winds
 from app.collectors.disasters import GDACSCollector, NOAANWSCollector
 from app.collectors.dwd import DWDCollector
@@ -228,6 +229,7 @@ from app.collectors.weather import (
     split_hourly_series,
     temp_hourly_of,
 )
+from app.collectors.yesterday import compared_with_yesterday
 from app.models.activities import ActivitiesForecast
 from app.models.avalanches import (
     AvalancheCellRegion,
@@ -2106,6 +2108,7 @@ class AggregatorService:
                     "rain_hours": hourly_res.get("rain_hours") or [],
                     "sky_hours": hourly_res.get("sky_hours") or [],
                     "temp_hours": hourly_res.get("temp_hours") or [],
+                    "day_temps": hourly_res.get("day_temps") or [],
                     "code_hours": hourly_res.get("code_hours") or [],
                     "medium_hours": hourly_res.get("medium_hours") or [],
                     "daily_10d": with_day_winds(bundle.get("daily_10d") or [], hourly_res.get("wind_days") or []),
@@ -3366,6 +3369,7 @@ class AggregatorService:
         rain_hourly = None
         sky_hourly = None
         temp_hourly = None
+        against_yesterday = None
         code_hourly = None
         moon = None
         daily = list(weather_bundle.get("daily_10d") or [])[:days_count] if weather_bundle else []
@@ -3393,9 +3397,11 @@ class AggregatorService:
             rain_hourly = rain_hourly_of(weather_bundle, now_wall)
             sky_hourly = sky_hourly_of(weather_bundle, now_wall)
             temp_hourly = temp_hourly_of(weather_bundle, now_wall)
+            against_yesterday = compared_with_yesterday(weather_bundle, now_wall)
             code_hourly = code_hourly_of(weather_bundle, now_wall)
             if weather_bundle:
                 daily = with_night_rain(daily, weather_bundle.get("utc_offset_s"), now_wall, rain_hourly, code_hourly)
+                daily = with_day_extremes(daily, lat, lon, weather_bundle.get("utc_offset_s"), temp_hourly)
             if aqi_status is not None:
                 air_hourly = aqi_status.hourly_series
 
@@ -3440,6 +3446,7 @@ class AggregatorService:
             rain_hourly=rain_hourly,
             sky_hourly=sky_hourly,
             temp_hourly=temp_hourly,
+            compared_with_yesterday=against_yesterday,
             code_hourly=code_hourly,
             moon=moon,
             marine=marine_conditions,

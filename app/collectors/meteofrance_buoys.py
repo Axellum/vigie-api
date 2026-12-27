@@ -36,6 +36,7 @@ import httpx
 
 from app import clock
 from app.collectors.base import METEO_FRANCE_PORTAL_CONNECTION, BaseCollector, optional_float
+from app.collectors.candhis import MAX_PERIOD_S, MAX_WAVE_M
 
 BUOYS_URL = "https://public-api.meteofrance.fr/public/DPObs/v2/bouees"
 KEY_ENV = "VIGIE_METEOFRANCE_API_KEY"
@@ -113,9 +114,15 @@ def display_name(raw: str) -> str:
     return text.replace("_", " ").title() if text.isupper() else text
 
 
+# The most a buoy can measure, ours and wide: past it a number is a fault.
+MAX_KELVIN = 333.15  # 60 °C
+MAX_WIND_MS = 125.0
+MAX_PRESSURE_PA = 110000.0
+
+
 def _kelvin(value: Any) -> Optional[float]:
     k = optional_float(value)
-    return round(k - 273.15, 1) if k is not None and k > 150.0 else None
+    return round(k - 273.15, 1) if k is not None and 150.0 < k <= MAX_KELVIN else None
 
 
 def _direction(value: Any) -> Optional[int]:
@@ -125,7 +132,7 @@ def _direction(value: Any) -> Optional[int]:
 
 def _kmh(value: Any) -> Optional[float]:
     v = optional_float(value)
-    return round(v * 3.6, 1) if v is not None and v >= 0.0 else None
+    return round(v * 3.6, 1) if v is not None and 0.0 <= v <= MAX_WIND_MS else None
 
 
 def parse_buoys(payload: Any) -> Records:
@@ -156,15 +163,15 @@ def parse_buoys(payload: Any) -> Records:
             lat=lat,
             lon=lon,
             measured_utc=measured,
-            wave_height_m=round(height, 2) if height is not None and height >= 0.0 else None,
-            wave_period_s=round(period, 1) if period is not None and period > 0.0 else None,
+            wave_height_m=round(height, 2) if height is not None and 0.0 <= height <= MAX_WAVE_M else None,
+            wave_period_s=round(period, 1) if period is not None and 0.0 < period <= MAX_PERIOD_S else None,
             wave_from_deg=_direction(row.get("dir_vag")),
             sea_temp_c=sea if sea is not None and -3.0 <= sea <= 45.0 else None,
             air_temp_c=_kelvin(row.get("t")),
             wind_speed_kmh=_kmh(ff),
             wind_gust_kmh=_kmh(row.get("rafper")),
             wind_from_deg=None if ff == 0 else _direction(row.get("dd")),
-            pressure_hpa=round(pmer / 100.0, 1) if pmer is not None and pmer > 80000.0 else None,
+            pressure_hpa=round(pmer / 100.0, 1) if pmer is not None and 80000.0 < pmer <= MAX_PRESSURE_PA else None,
         )
     return out
 

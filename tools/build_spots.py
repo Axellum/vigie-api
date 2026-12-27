@@ -31,7 +31,7 @@ Derived fields computed by Vigie (named in ``derived``):
 What is **not** guessed because no open source supplies it: ``best_tide`` and ``best_swell_from_deg`` remain ``null``.
 
 Licences: derived from OpenStreetMap (**ODbL 1.0**), GIP Littoral (**Licence Ouverte 2.0**) and SHOM (**Licence Ouverte 2.0**).
-Notice: ``app/data/surf-spots.NOTICE.md``. The code stays MIT.
+Notice: ``app/data/surf-spots.NOTICE.md``. The code keeps its own licence.
 """
 
 from __future__ import annotations

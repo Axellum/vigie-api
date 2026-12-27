@@ -34,6 +34,11 @@ KEY_ENV = "VIGIE_CANDHIS_API_KEY"
 TTL_SECONDS = 3600
 KINDS = (0, 1, 2)
 MISSING = 999.0  # Candhis writes a value it has not got as 999.9999
+# The most a buoy can measure, ours and wide: past it, or under zero, a number is a fault or another way to write a gap (NDBC's 99.00).
+MAX_WAVE_M = 30.0
+MAX_SINGLE_WAVE_M = 60.0  # the highest wave of a record is about twice its significant height
+MAX_PERIOD_S = 40.0
+SEA_MIN_C, SEA_MAX_C = -3.0, 45.0
 _KEY_SHAPE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
 # The column names of the answer (lower case) -> what they are. The answer is read by its header, not by position: the three kinds
@@ -83,9 +88,9 @@ def candhis_key_from_env(env: Optional[Mapping[str, str]] = None) -> tuple[Optio
     return raw, None
 
 
-def _number(value: Any) -> Optional[float]:
+def _number(value: Any, least: float, most: float) -> Optional[float]:
     number = optional_float(value)
-    return None if number is None or number >= MISSING else number
+    return None if number is None or number >= MISSING or not least <= number <= most else number
 
 
 def parse_latest(payload: Any) -> Readings:
@@ -121,7 +126,7 @@ def parse_latest(payload: Any) -> Readings:
             moment = datetime.strptime(str(cell(row, "date")).strip(), "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc)
         except ValueError:
             continue
-        height = _number(cell(row, height_name))
+        height = _number(cell(row, height_name), 0.0, MAX_WAVE_M)
         if not station or height is None:
             continue
         readings[station] = BuoyReading(
@@ -129,13 +134,13 @@ def parse_latest(payload: Any) -> Readings:
             measured_utc=int(moment.timestamp()),
             height_m=height,
             height_kind=_HEIGHT[height_name],
-            hmax_m=_number(cell(row, "hmax (m)")),
-            period_s=_number(cell(row, period_name)),
+            hmax_m=_number(cell(row, "hmax (m)"), 0.0, MAX_SINGLE_WAVE_M),
+            period_s=_number(cell(row, period_name), 0.0, MAX_PERIOD_S),
             period_kind=_PERIOD[period_name] if period_name is not None else None,
-            peak_period_s=_number(cell(row, "t. au pic (s)")),
-            direction_deg=_number(cell(row, "dir. au pic (°)")),
-            spread_deg=_number(cell(row, "etal. au pic (°)")),
-            sea_temp_c=_number(cell(row, "temp. mer (°c)")),
+            peak_period_s=_number(cell(row, "t. au pic (s)"), 0.0, MAX_PERIOD_S),
+            direction_deg=_number(cell(row, "dir. au pic (°)"), 0.0, 360.0),
+            spread_deg=_number(cell(row, "etal. au pic (°)"), 0.0, 360.0),
+            sea_temp_c=_number(cell(row, "temp. mer (°c)"), SEA_MIN_C, SEA_MAX_C),
         )
     return readings
 

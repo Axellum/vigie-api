@@ -5,6 +5,7 @@ routes, the corrected names. No network."""
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock
@@ -17,6 +18,7 @@ from app import clock
 from app.attribution import CREDITS
 from app.collectors.base import CollectorUnavailableError
 from app.collectors.surf import FORECAST_DAYS, MARINE_MODEL, SurfForecastCollector, _items, parse_swell, parse_wind
+from app.collectors.weather import OpenMeteoCollector
 from app.main import aggregator, app
 from app.models.surf import SurfTide, SurfWind, Swell
 from app.services import surf
@@ -158,6 +160,33 @@ def test_the_rating_gives_each_criterion_its_points_and_leaves_out_the_unknown()
 # ------------------------------------------------------------------------------------------------------------- the forecast
 
 
+@pytest.mark.parametrize("value", [-9999.0, 1e6])
+def test_an_impossible_swell_or_wind_is_unknown_and_not_rated(value: float, spot_file: dict[str, Any]) -> None:
+    spot = surf.find_spot("hossegor-plage-centrale")
+    sea = {**SWELL, "hourly": {**SWELL["hourly"], **{n: [value] * len(SWELL["hourly"]["time"]) for n in ("swell_wave_height", "swell_wave_period", "swell_wave_direction")}}}
+    air = {**WIND, "hourly": {**WIND["hourly"], "wind_gusts_10m": [value] * len(WIND["hourly"]["time"])}}
+    first = surf.build_forecast(spot, parse_swell(sea), parse_wind(air), 1, NOW).hours[0]
+    assert (first.swell.height_m, first.swell.period_s, first.swell.from_deg, first.swell_power_kw_m) == (None, None, None, None)
+    assert first.rating is None and first.wind.gust_kmh is None
+    assert first.waves.height_m is not None and first.wind.speed_kmh is not None  # the others are kept
+
+
+def test_one_impossible_hour_leaves_the_others() -> None:
+    heights = [*SWELL["hourly"]["wave_height"]]
+    heights[3] = -9999.0
+    read = parse_swell({**SWELL, "hourly": {**SWELL["hourly"], "wave_height": heights}})
+    whole = parse_swell(SWELL)
+    assert read["wave_height"][3] is None
+    assert read["wave_height"][:3] + read["wave_height"][4:] == whole["wave_height"][:3] + whole["wave_height"][4:]
+
+
+def test_a_swell_or_a_wind_in_another_unit_is_not_read() -> None:
+    read = parse_swell({**SWELL, "hourly_units": {**SWELL["hourly_units"], "swell_wave_height": "ft"}})
+    assert not any(h is not None for h in read["swell_wave_height"]) and any(h is not None for h in read["wave_height"])
+    with pytest.raises(ValueError, match="no wind"):
+        parse_wind({**WIND, "hourly_units": {**WIND["hourly_units"], "wind_speed_10m": "kn"}})
+
+
 def test_the_forecast_of_hossegor(spot_file: dict[str, Any]) -> None:
     spot = surf.find_spot("hossegor-plage-centrale")
     forecast = surf.build_forecast(spot, parse_swell(SWELL), parse_wind(WIND), 3, NOW)
@@ -226,6 +255,27 @@ def test_without_the_wind_the_forecast_says_it_does_not_know(spot_file: dict[str
     assert all(h.wind.speed_kmh is None and h.wind.relative is None and h.daylight is None for h in forecast.hours)
     assert all(h.rating is not None and "wind" in h.rating.unknown for h in forecast.hours)
     assert forecast.best_slot is None and forecast.windows == []  # daylight unknown: no slot or window is offered
+
+
+@pytest.mark.parametrize(("name", "index"), [("hossegor", 0), ("three-spots", 0), ("three-spots", 1), ("three-spots", 2)])
+def test_an_hour_has_the_wind_and_the_gust_the_point_gives_it(spot_file: dict[str, Any], name: str, index: int) -> None:
+    """The same answer of Open-Meteo read by the surf and by the hours of ``/v1/point`` (ADR 0080): the same hour has the same wind and
+    the same gust. The surf used to show the gust of the hour before, up to 11.5 km/h away on these answers."""
+    answers = [json.loads((FIXTURES / f"{kind}-{name}.json").read_text(encoding="utf-8")) for kind in ("mfwam", "wind")]
+    swell, wind = (answer[index] if isinstance(answer, list) else answer for answer in answers)
+    times = [datetime.fromtimestamp(t, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M") for t in wind["hourly"]["time"]]
+    as_point = {"utc_offset_seconds": 0, "hourly": {**wind["hourly"], "time": times, "temperature_2m": [10.0] * len(times)}}
+    of_point = {h.time_utc: h for h in OpenMeteoCollector.parse_hourly(as_point)["hourly_all"]}
+    read = parse_wind(wind)
+    hours = surf.build_forecast(surf.find_spot("hossegor-plage-centrale"), parse_swell(swell), read, 7, read["times"][0]).hours
+    assert len(hours) == 168
+    compared = [h for h in hours if h.time_utc in of_point]
+    assert len(compared) >= 72 and sum(h.wind.gust_kmh is not None for h in compared) >= 71
+    assert [(h.time_utc, h.wind.speed_kmh, h.wind.gust_kmh) for h in compared] == [
+        (h.time_utc, of_point[h.time_utc].wind_kmh, of_point[h.time_utc].wind_gust_kmh) for h in compared
+    ]
+    # The answer stops at the start of its last hour: the gust of that hour is not in it.
+    assert hours[-1].wind.speed_kmh is not None and hours[-1].wind.gust_kmh is None
 
 
 # ------------------------------------------------------------------------------------------------------------- the routes

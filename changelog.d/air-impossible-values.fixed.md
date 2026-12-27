@@ -1,0 +1,1 @@
+- An air quality value, a count of pollen or a river discharge that cannot be true (a filler such as -9999) is unknown: it was served as 0, an excellent air or a dry river, and it could hide the pollen peak of a day.

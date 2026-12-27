@@ -121,6 +121,43 @@ def test_a_tab_with_nothing_to_show_is_not_in_the_menu() -> None:
     assert "Vigilances inconnues" in text(gone["page"]) and "Vigilances inconnues" in text(gone["old"]["alerts"])
 
 
+def _unread(place: str, **drought: Any) -> dict[str, Any]:
+    """The place with a drought VigiEau could not be read for, as the API says it."""
+    base = copy.deepcopy(demo(place))
+    base["data"]["point"]["drought"] = {
+        "status": "unavailable", "max_level": None, "restrictions_in_force": None, "zones": [], "availability": {}, "cell_part": None,
+        "attribution": "Source: VigiEau, Ministère de la Transition écologique (https://vigieau.gouv.fr). Licence Ouverte 2.0", **drought,
+    }  # fmt: skip
+    return base
+
+
+@pytest.mark.parametrize("width", [374, 720])
+def test_a_drought_that_was_not_read_is_said_with_why_and_a_link(width: int) -> None:
+    out = render(_unread("biarritz"), width=width)
+    summary, water = text(out["by_tab"]["summary"]), text(out["by_tab"]["water"])
+    assert "Sécheresse : inconnue" in summary
+    assert "Sécheresse Inconnue VigiEau n\u2019a pas répondu" in water and "Des restrictions d\u2019eau sont possibles." in water
+    assert "Vérifier sur VigiEau" in water and 'href="https://vigieau.gouv.fr"' in out["by_tab"]["water"]
+    assert "Drought: not known" in text(render(_unread("biarritz"), width=width, lang="en")["by_tab"]["summary"])
+
+
+def test_an_unread_drought_alone_opens_the_water_tab() -> None:
+    bare = _unread("chamonix")
+    bare["place"] = None
+    bare["data"]["soil_moisture"] = None
+    assert "water" in render(bare)["tabs"]
+
+
+def test_a_drought_not_read_is_not_said_where_it_is_known_or_does_not_concern_the_place() -> None:
+    # Read: the level, or nothing. The unread French part of the cell of a place across the
+    # border: nothing either, though Météo-France reads its weather too.
+    abroad = _unread("biarritz", cell_part={"lat": 50.78, "lon": 3.12, "country": "FR"})
+    abroad["data"]["point"]["weather_provider"] = "Météo-France (AROME, ARPEGE)"
+    for base in (_unread("biarritz", status="confirmed_none"), demo("chamonix"), abroad):
+        for page in render(base)["by_tab"].values():
+            assert "Sécheresse : inconnue" not in text(page) and "Vérifier sur VigiEau" not in text(page)
+
+
 def test_the_page_stays_with_the_card_choosing_a_view_that_is_not_there() -> None:
     # A tab asked that is not in the menu (the page changed under the card) opens the first one.
     assert text(render(view="sargassum")["page"]) == text(render(view="summary")["page"])
@@ -295,6 +332,17 @@ def test_warnings_that_were_not_read_are_never_said_absent() -> None:
     data["warnings"] = {**data["warnings"], "max_level": "none", "warnings_read": True, "rivers_read": None}
     for width in (374, 720):
         assert "Vigicrues" not in text(render({**base, "data": data}, width=width)["page"]).split("Massif")[0]
+
+
+def test_warnings_that_no_place_can_be_given_are_never_said_absent() -> None:
+    """Italy, Greece, Croatia, Poland: the source answered, with warnings whose areas have no outline here (`not_matchable`)."""
+    base = demo("chamonix")
+    unknown = {"max_level": None, "note": None, "vigilances": [], "warnings_read": True, "rivers_read": None}
+    data = {**base["data"], "warnings": {**base["data"]["warnings"], **unknown}}
+    for width in (374, 720):
+        words = text(render({**base, "data": data}, width=width)["page"])
+        assert "Vigilances inconnues" in words
+        assert "pas de vigilance" not in words and "Aucune vigilance" not in words
 
 
 def test_the_summary_of_chamonix_says_the_seven_things_on_one_page() -> None:

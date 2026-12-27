@@ -1,0 +1,1 @@
+- An earthquake whose magnitude cannot be true (a filler such as 999) is left out: it was shown as a red alert.

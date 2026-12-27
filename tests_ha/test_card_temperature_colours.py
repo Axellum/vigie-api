@@ -115,7 +115,11 @@ def test_the_frost_starts_at_the_value_written_0_and_not_at_1(theme: str) -> Non
     cut = dict(zip(CUT, out["cut"], strict=True))
     assert cut[-0.5] == cut[-0.4] == cut[0] and frost(cut[0])
     assert cut[0.5] == cut[1] and not frost(cut[1])
-    assert abs(hue(cut[0]) - hue(cut[1])) > 40  # a break at the freezing point, not a step of the ramp
+    # A break at the freezing point, not a step of the ramp: another hue, and a change ten times that of the next degree.
+    assert abs(hue(cut[0]) - hue(cut[1])) > 30
+    two = out["degrees"][list(DEGREES).index(2)]
+    gap = [sum((a - b) ** 2 for a, b in zip(rgb(x), rgb(y), strict=True)) ** 0.5 for x, y in ((cut[0], cut[1]), (cut[1], two))]
+    assert gap[0] > 10 * gap[1], gap
 
 
 @pytest.mark.parametrize("theme", ["dark", "light"])
@@ -131,10 +135,22 @@ def test_the_frost_has_its_own_hues_deeper_as_it_gets_colder(theme: str) -> None
 
 def test_one_table_gives_the_frost_and_the_mild_in_both_themes() -> None:
     scale = colours()["scale"]
+    # The reference shared with the website, the Android app and Meridien: a copy that strays from it fails.
+    reference = json.loads((CARD_FILE.parents[3] / "docs" / "temperature-scale.json").read_text(encoding="utf-8"))
+    assert {theme: scale[theme] for theme in ("dark", "light")} == {theme: reference[theme] for theme in ("dark", "light")}
     for theme in ("dark", "light"):
         frost_marks, above = scale[theme]["frost"], scale[theme]["above"]
         assert [d for d, _ in frost_marks] == sorted(d for d, _ in frost_marks) and frost_marks[-1][0] == 0
-        assert above[0][0] == 0 and [d for d, _ in above] == sorted(d for d, _ in above)
+        assert above[0][0] == 1 and [d for d, _ in above] == sorted(d for d, _ in above)
+
+
+def test_the_owners_scale_above_0() -> None:
+    """The owner's words of 2026-12-27: blue, white at 14 \u00b0C, green from 18 to 20, yellow up to 24, red at 35."""
+    by_degree = dict(zip(DEGREES, (c.upper() for c in colours()["dark"]["degrees"]), strict=True))
+    assert (by_degree[14], by_degree[24]) == ("#FFFFFF", "#FFE600")
+    assert by_degree[18] == by_degree[19] == by_degree[20] == "#1FE05A"
+    assert all(215 <= hue(by_degree[d]) <= 232 for d in range(1, 14))
+    assert hue(by_degree[35]) < 10
 
 
 @pytest.mark.parametrize("theme", ["dark", "light"])

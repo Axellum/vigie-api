@@ -147,7 +147,7 @@ def test_open_meteo_hourly_request_params_and_weight() -> None:
     # 14 days ahead for the precipitation of ``rain_hourly``: the weight counts days only beyond 14, so it stays 1.7.
     assert params["forecast_hours"] == "336"
     assert params["forecast_days"] == "14"
-    assert params["past_hours"] == "24"
+    assert params["past_hours"] == "48"  # 24 kept, and the whole of yesterday (ADR 0141)
     assert "current" not in params and "daily" not in params and "minutely_15" not in params
     assert collector.call_weight(params) == 1.7
 
@@ -845,7 +845,7 @@ async def test_france_gateway_populates_hourly_and_pressure_history_without_fabr
     # One hour more than the 72 kept: the last one gives the rain of the hour before it (ADR 0080).
     # 25 more, not kept here, give the weather code of the third day (ADR 0127).
     assert daily_req.url.params["forecast_hours"] == "98"
-    assert daily_req.url.params["past_hours"] == "24"
+    assert daily_req.url.params["past_hours"] == "48"
     assert "uv_index" not in daily_req.url.params["hourly"] and "probability" not in daily_req.url.params["hourly"]
 
 

@@ -34,6 +34,8 @@ def test_the_manifest() -> None:
     assert manifest["config_flow"] is True
     # what a house gets by default: the public instance, read over the Internet; a push comes only from an instance with a scheduler
     assert manifest["iot_class"] == "cloud_polling"
+    # shown and searched in the Marketplace: one to three, from https://contributors.home-assistant.io/core/integrations/categories/
+    assert manifest["categories"] == ["weather_alerts.forecasts", "weather_alerts.public_warnings"]
     assert manifest["requirements"] == []  # what Home Assistant ships (aiohttp, yarl, voluptuous, astral)
     assert manifest["dependencies"] == ["websocket_api"]  # the commands of the dashboard card (ADR 0042)
     # the card is served once they run, and listed as a dashboard resource once the dashboards are set up (ADR 0044); never required
@@ -48,6 +50,25 @@ def test_hacs_json() -> None:
     hacs = load(ROOT / "hacs.json")
     assert hacs["name"] == "Vigie" and re.fullmatch(r"\d{4}\.\d+\.\d+", hacs["homeassistant"])
     assert (ROOT / "custom_components").is_dir() and [p.name for p in (ROOT / "custom_components").iterdir() if p.is_dir() and p.name != "__pycache__"] == ["vigie"]
+
+
+def test_the_marketplace_page_is_about_home_assistant() -> None:
+    """The Marketplace leaves out what stands between its markers: a beginner must not read that a server has to be run."""
+    start, end = "<!-- ha-marketplace:exclude-start -->", "<!-- ha-marketplace:exclude-end -->"
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert re.findall(r"ha-marketplace:exclude-(start|end) -->", readme) == ["start", "end"] * readme.count(start)
+    page = re.sub(f"{start}.*?{end}", "", readme, flags=re.DOTALL)
+    sections = re.findall(r"^## (.+)$", page, re.MULTILINE)
+    assert sections == ["Before you rely on it", "Home Assistant", "Licence, data and credits"]
+    assert "curl " not in page and "docker" not in page.lower()
+
+
+def test_the_help_of_the_weather_option_counts_the_sensors_it_adds() -> None:
+    source = (COMPONENT / "sensor.py").read_text(encoding="utf-8")
+    added = source.split("if runtime.weather is not None:")[1].split("]")[0].count("(runtime.weather)")
+    words = {5: ("five sensors", "cinq capteurs")}[added]
+    for name, word in zip(("en", "fr"), words, strict=True):
+        assert word in load(COMPONENT / "translations" / f"{name}.json")["options"]["step"]["init"]["data_description"]["weather_and_card"]
 
 
 def test_strings_json_is_the_english_translation() -> None:
