@@ -8,7 +8,8 @@ Provides, at the exact GPS position of a vessel (``lat, lon``):
 - The sea surface temperature, in °C: a value of the ocean model for a cell of about 8 km, not a measurement at the beach.
 - Sea state classification (Douglas scale) and a navigation warning.
 
-A variable the API does not supply stays ``None``. The Marine API returns nothing for
+A variable the API does not supply stays ``None``, and so does a value the sea cannot have or one given in another unit: a
+gap written -9999 is not a calm sea. An answer whose "now" is hours old is refused. The Marine API returns nothing for
 inland points: ``fetch_marine`` then answers ``None`` ("no marine data"). That is an answer of the
 provider, not a failure of it: it is kept ``NO_SEA_TTL_S`` for the cell and does not count towards
 the circuit breaker, which is shared by every point (a home inland asking with ``marine=true`` every
@@ -24,8 +25,9 @@ from typing import Any, Literal, Optional
 
 import httpx
 
+from app import clock
 from app.attribution import MARINE, MARINE_SEA_TEMPERATURE, credit_text
-from app.collectors.base import OPEN_METEO_CONNECTION, BaseCollector, Collected, optional_float
+from app.collectors.base import OPEN_METEO_CONNECTION, BaseCollector, Collected, optional_float, parse_iso_utc
 from app.collectors.grid import DEFAULT_MARINE_GRID_DEG, coord_str, grid_step_from_env, snap_to_grid
 from app.collectors.open_meteo_hosts import get_open_meteo
 from app.collectors.weights import open_meteo_weight
@@ -45,6 +47,28 @@ NO_SEA_TTL_S = 6 * 3600
 
 # Sea water goes from -2 °C (ice at the pole) to the Red Sea; any other number is a gap of the provider, not a temperature.
 SEA_MIN_C, SEA_MAX_C = -3.0, 45.0
+
+# The most each value can be, ours and wide: the highest significant wave a buoy measured is 19 m (North Atlantic, 2013, World
+# Meteorological Organization), and the strongest tidal streams run at about 40 km/h. Past them, or under zero, a number is a gap.
+MAX_WAVE_M = 30.0
+MAX_PERIOD_S = 40.0
+MAX_CURRENT_KMH = 40.0
+
+# The unit each variable is read in. Open-Meteo states it in ``current_units`` ("undefined" beside a value it does not have).
+UNITS = {
+    "wave_height": "m",
+    "wave_direction": "°",
+    "wave_period": "s",
+    "swell_wave_height": "m",
+    "swell_wave_direction": "°",
+    "swell_wave_period": "s",
+    "ocean_current_velocity": "km/h",
+    "ocean_current_direction": "°",
+    "sea_surface_temperature": "°C",
+}
+
+# ``current`` is the quarter of an hour of the request. Older than this, the answer is an old one: it says nothing of the sea now.
+MAX_CURRENT_AGE_S = 6 * 3600
 
 SeaStateLabel = Literal["CALM", "SMOOTH", "SLIGHT", "MODERATE", "ROUGH", "VERY_ROUGH", "HIGH", "VERY_HIGH", "PHENOMENAL"]
 
@@ -77,9 +101,9 @@ def classify_sea_state_douglas(wave_height_m: float) -> SeaStateLabel:
 
 
 def _direction(value: Any) -> Optional[int]:
-    """Round a direction in degrees to ``[0, 359]``, or ``None`` when missing."""
+    """Round a direction in degrees to ``[0, 359]``, or ``None`` when missing or not a direction."""
     number = optional_float(value)
-    return None if number is None else int(round(number)) % 360
+    return None if number is None or not 0.0 <= number <= 360.0 else int(round(number)) % 360
 
 
 def _sea_temperature(value: Any) -> Optional[float]:
@@ -88,10 +112,16 @@ def _sea_temperature(value: Any) -> Optional[float]:
     return None if number is None or not SEA_MIN_C <= number <= SEA_MAX_C else round(number, 1)
 
 
-def _rounded(value: Any, digits: int) -> Optional[float]:
-    """Round a non-negative provider number, or ``None`` when missing."""
+def _rounded(value: Any, digits: int, most: float) -> Optional[float]:
+    """Round a provider number, or ``None`` when missing or out of ``0..most``."""
     number = optional_float(value)
-    return None if number is None else round(max(0.0, number), digits)
+    return None if number is None or not 0.0 <= number <= most else round(number, digits)
+
+
+def _in_expected_units(current: Mapping[str, Any], units: Any) -> dict[str, Any]:
+    """The variables of ``current`` without those the answer gives in another unit than ``UNITS``."""
+    stated = units if isinstance(units, dict) else {}
+    return {name: current.get(name) for name, unit in UNITS.items() if stated.get(name, unit) == unit}
 
 
 class OpenMeteoMarineCollector(BaseCollector[MarineConditions]):
@@ -162,19 +192,26 @@ class OpenMeteoMarineCollector(BaseCollector[MarineConditions]):
         """Normalize an Open-Meteo Marine response. Missing variables become ``None``.
 
         Raises ``NoMarineValueError`` (a ``ValueError``) when the response carries no marine value at all,
-        a plain ``ValueError`` when it has none of the variables asked for: such an answer says nothing of the place.
+        a plain ``ValueError`` when it has none of the variables asked for, when its "now" is over ``MAX_CURRENT_AGE_S`` old or
+        when none of its values can be one of the sea: such an answer says nothing of the place.
         """
         curr = payload.get("current") if isinstance(payload, dict) else None
         if not isinstance(curr, dict) or not {"wave_height", "swell_wave_height", "ocean_current_velocity", "sea_surface_temperature"} & set(curr):
             # not the answer of a place without sea, whose variables are there and null
             raise ValueError("Open-Meteo Marine response has none of the variables asked for")
 
-        wave_h = _rounded(curr.get("wave_height"), 2)
-        swell_h = _rounded(curr.get("swell_wave_height"), 2)
-        curr_vel = _rounded(curr.get("ocean_current_velocity"), 2)
+        if all(curr.get(name) is None for name in ("wave_height", "swell_wave_height", "ocean_current_velocity", "sea_surface_temperature")):
+            raise NoMarineValueError("Open-Meteo Marine response has no marine value")
+        now_utc = parse_iso_utc(curr.get("time"))  # in UTC: the request names no time zone
+        if now_utc is not None and clock.wall() - now_utc > MAX_CURRENT_AGE_S:
+            raise ValueError("Open-Meteo Marine answer is old")
+        curr = _in_expected_units(curr, payload.get("current_units"))
+        wave_h = _rounded(curr.get("wave_height"), 2, MAX_WAVE_M)
+        swell_h = _rounded(curr.get("swell_wave_height"), 2, MAX_WAVE_M)
+        curr_vel = _rounded(curr.get("ocean_current_velocity"), 2, MAX_CURRENT_KMH)
         sea_temp = _sea_temperature(curr.get("sea_surface_temperature"))
         if wave_h is None and swell_h is None and curr_vel is None and sea_temp is None:
-            raise NoMarineValueError("Open-Meteo Marine response has no marine value")
+            raise ValueError("Open-Meteo Marine response has no value that can be one of the sea")
 
         nav_warning = bool(
             (wave_h is not None and wave_h >= 3.5)
@@ -184,10 +221,10 @@ class OpenMeteoMarineCollector(BaseCollector[MarineConditions]):
         return MarineConditions(
             wave_height_m=wave_h,
             wave_direction_deg=_direction(curr.get("wave_direction")),
-            wave_period_s=_rounded(curr.get("wave_period"), 1),
+            wave_period_s=_rounded(curr.get("wave_period"), 1, MAX_PERIOD_S),
             swell_wave_height_m=swell_h,
             swell_wave_direction_deg=_direction(curr.get("swell_wave_direction")),
-            swell_wave_period_s=_rounded(curr.get("swell_wave_period"), 1),
+            swell_wave_period_s=_rounded(curr.get("swell_wave_period"), 1, MAX_PERIOD_S),
             ocean_current_velocity_kmh=curr_vel,
             ocean_current_direction_deg=_direction(curr.get("ocean_current_direction")),
             sea_surface_temperature_c=sea_temp,
