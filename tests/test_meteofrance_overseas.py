@@ -173,6 +173,25 @@ def test_only_the_days_whose_24_hours_are_all_there_are_given_and_their_values_a
     assert day.date == first.date().isoformat()
 
 
+@pytest.mark.parametrize(("known", "total"), [(24, 120.0), (23, None), (4, None), (0, None)])
+def test_a_part_of_the_rain_of_a_day_is_not_its_total(known: int, total: Optional[float]) -> None:
+    start = local_midnight_hour()
+    steps = [hour(start + i, rain=5.0 if i < known else None) for i in range(24)]
+    (day,) = daily_forecasts(parse_gateway_overseas(payload(steps)))
+    assert day.rain_mm == total
+    assert (day.tmin, day.wind_max) == (28.0, 18.0)
+
+
+@pytest.mark.parametrize(("known", "strongest"), [(24, 18.0), (18, 18.0), (17, None), (1, None)])
+def test_the_maximum_wind_needs_most_of_the_day(known: int, strongest: Optional[float]) -> None:
+    start = local_midnight_hour()
+    steps = [hour(start + i) for i in range(24)]
+    for step in steps[known:]:
+        step["wind_kmh"] = None
+    (day,) = daily_forecasts(parse_gateway_overseas(payload(steps)))
+    assert day.wind_max == strongest
+
+
 def test_a_day_with_a_missing_hour_is_not_given() -> None:
     start = local_midnight_hour()
     steps = [hour(start + i) for i in range(24) if i != 9]

@@ -29,7 +29,7 @@ import httpx
 from app.attribution import OPEN_METEO_WEATHER, credit_text, merge_credits
 from app.collectors.base import SELF_HOSTED_CONNECTION, BaseCollector
 from app.collectors.day_code import DAYTIME
-from app.collectors.day_winds import summarise_day
+from app.collectors.day_winds import MIN_HOURS, summarise_day
 from app.collectors.grid import DEFAULT_FORECAST_GRID_DEG, coord_str, snap_to_grid
 from app.models.schemas import CurrentWeather, DailyForecast, HourlyWeatherPoint
 
@@ -183,8 +183,8 @@ def current_weather(raw: OverseasRaw, now_s: float) -> Optional[CurrentWeather]:
 
 def daily_forecasts(raw: OverseasRaw) -> list[DailyForecast]:
     """The local days whose 24 hours are all in the series: minimum and maximum temperature, rain total, maximum wind, its dominant direction and its strongest gust
-    (``day_winds.py``) and the most severe weather code of the daytime (ADR 0127). The rain probability and the UV maximum are not the model's (``None``: the caller completes them)."""
-    # A step of the gateway is the hour that ENDS at its time (the rain and the gust are those of that hour; ``hourly_points`` relabels them
+    (``day_winds.py``) and the most severe weather code of the daytime (ADR 0127). The rain probability and the UV maximum are not the model's (``None``: the caller the caller completes them).
+    The total of rain needs the 24 hours (a part of the day is not its total), the maximum wind ``MIN_HOURS`` of them, as the gust."""    # A step of the gateway is the hour that ENDS at its time (the rain and the gust are those of that hour; ``hourly_points`` relabels them
     # by the start of the hour): it belongs to the local day of its middle, so a day is the steps from 01:00 to 24:00 (00:00 of the next day).
     shift = timedelta(seconds=raw.utc_offset_s - 1800)
     days: dict[str, list[OverseasHour]] = {}
@@ -205,8 +205,8 @@ def daily_forecasts(raw: OverseasRaw) -> list[DailyForecast]:
                 code=max(codes) if codes else None,
                 tmin=_round(min(h.temp_c for h in hours)),
                 tmax=_round(max(h.temp_c for h in hours)),
-                rain_mm=_round(sum(rains), 1) if rains else None,
-                wind_max=_round(max(winds)) if winds else None,
+                rain_mm=_round(sum(rains), 1) if len(rains) == 24 else None,
+                wind_max=_round(max(winds)) if len(winds) >= MIN_HOURS else None,
                 wind_deg=wind_deg,
                 gust_max=gust_max,
             )
