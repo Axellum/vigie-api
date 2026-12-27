@@ -21,7 +21,7 @@ from __future__ import annotations
 import math
 import os
 from collections.abc import Mapping
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional, Union
 
 import httpx
@@ -267,6 +267,17 @@ AIR_HOURLY_FORECAST_DAYS = 4
 AIR_HOURLY_MAX_HOURS = 72
 
 
+def _utc_text(stamp: Optional[str], utc_offset_s: Any) -> Optional[str]:
+    """A time of an answer, written at ``utc_offset_s`` (UTC without one), as UTC in the same form; ``None`` when it is not a time."""
+    if stamp is None:
+        return None
+    try:
+        local = datetime.fromisoformat(stamp)
+    except ValueError:
+        return None
+    return (local - timedelta(seconds=optional_float(utc_offset_s) or 0.0)).strftime("%Y-%m-%dT%H:%M")
+
+
 def is_in_cams_europe(lat: float, lon: float) -> bool:
     """Return ``True`` when ``(lat, lon)`` lies inside the CAMS European Air Quality domain."""
     return CAMS_EUROPE_LAT_MIN <= lat < CAMS_EUROPE_LAT_MAX and CAMS_EUROPE_LON_MIN <= lon <= CAMS_EUROPE_LON_MAX
@@ -311,14 +322,17 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
     def request_params(lat: float, lon: float) -> dict[str, str]:
         """Build Open-Meteo Air Quality query parameters (pollen hourly series requested only inside CAMS Europe)."""
         hourly_vars = list(AIR_HOURLY_VARIABLES)
+        clocks: dict[str, str] = {}
         if is_in_cams_europe(lat, lon):
             hourly_vars.extend(POLLEN_API_VARIABLES.values())
+            clocks["timezone"] = "auto"  # the peaks of the pollens are those of the days of the place, not of the days of UTC
         return {
             "latitude": coord_str(lat),
             "longitude": coord_str(lon),
             "current": AIR_CURRENT_VARIABLES,
             "hourly": ",".join(hourly_vars),
             "forecast_days": str(AIR_HOURLY_FORECAST_DAYS),
+            **clocks,
         }
 
     async def fetch_air_quality(self, lat: float, lon: float) -> AirQualityStatus:
@@ -348,7 +362,8 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
         """Extract CAMS European pollen observations and up-to-4-day daily peaks.
 
         Returns ``None`` when the provider supplied no non-null pollen values (e.g. outside Europe
-        or when no pollen variables were requested). Never fabricates missing values.
+        or when no pollen variables were requested). Never fabricates missing values. A day is the date of the times of the answer
+        (local at the place, ``timezone=auto``); ``observed_time`` is brought back to UTC.
         """
         curr = payload.get("current") or {}
         hourly = payload.get("hourly") or {}
@@ -424,7 +439,7 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
             derived.append("dominant_species")
 
         return PollenStatus(
-            observed_time=observed_time if current_obj is not None else None,
+            observed_time=_utc_text(observed_time, payload.get("utc_offset_seconds")) if current_obj is not None else None,
             current=current_obj,
             daily=daily_list,
             dominant_species=dominant_species,

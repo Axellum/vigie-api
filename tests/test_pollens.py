@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +13,7 @@ import pytest
 from app.attribution import AIR_QUALITY, credit_text
 from app.collectors.flood_air import OpenMeteoAirQualityCollector, is_in_cams_europe
 from app.models.pollens import POLLEN_API_VARIABLES, POLLEN_SPECIES
-from tests.helpers import SimClock
+from tests.helpers import Provider, SimClock
 
 FIXTURES = Path(__file__).parent / "fixtures" / "pollens"
 
@@ -195,3 +196,59 @@ def test_pollens_endpoint_unavailable_when_upstream_fails_in_europe(
     assert body["status"] == "unavailable"
     assert body["pollens"] is None
     assert body["attribution"] is None
+
+
+HOUR = 3600
+
+
+def _air_provider(now: int, offset_s: int) -> Provider:
+    """Open-Meteo's air quality at a place ``offset_s`` ahead of UTC: the days and the times are local with ``timezone=auto``, of UTC
+    without it. The grass pollen of an hour is the number of hours since a fixed one, so that every hour has its own."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        params = request.url.params
+        offset = offset_s if params.get("timezone") == "auto" else 0
+        midnight = (now + offset) // 86400 * 86400 - offset
+        hours = [midnight + i * HOUR for i in range(24 * int(params["forecast_days"]))]
+
+        def text(epoch: int) -> str:
+            return datetime.fromtimestamp(epoch + offset, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M")
+
+        return httpx.Response(
+            200,
+            json={
+                "utc_offset_seconds": offset,
+                "current": {"time": text(now // HOUR * HOUR), "interval": 3600, "us_aqi": 20, "uv_index": 0.0},
+                "hourly": {
+                    "time": [text(t) for t in hours],
+                    "european_aqi": [10 + (t // HOUR) % 24 for t in hours],
+                    "grass_pollen": [float(t // HOUR - GRASS_FROM) for t in hours],
+                },
+            },
+        )
+
+    return Provider(answer=answer)
+
+
+GRASS_FROM = int(datetime(2027, 6, 9, tzinfo=timezone.utc).timestamp()) // HOUR
+
+
+@pytest.mark.parametrize("now_utc", ["2027-06-09T22:30", "2027-06-10T12:00", "2027-06-10T21:30"])
+async def test_the_peak_of_a_day_is_that_of_the_day_of_the_place(now_utc: str, sim_clock: SimClock) -> None:
+    """In Paris in June, 10 June goes from 22:00 UTC on the 9th to 21:00 UTC on the 10th; at 0:30 there the first day is already the 10th."""
+    now = int(datetime.fromisoformat(now_utc).replace(tzinfo=timezone.utc).timestamp())
+    sim_clock.now = now - SimClock.EPOCH
+    status = await OpenMeteoAirQualityCollector(http_client=_air_provider(now, 2 * HOUR).client()).fetch_air_quality(48.85, 2.35)
+
+    assert status.pollens is not None and status.pollens.current is not None
+    last_hour = datetime(2027, 6, 10, 21, tzinfo=timezone.utc)
+    assert [(day.date, day.grass_max_grains_m3) for day in status.pollens.daily] == [
+        ((last_hour + timedelta(days=n)).date().isoformat(), 45.0 + 24 * n) for n in range(4)
+    ]
+    # What is told of now does not move: the same hour, its time in UTC, and the 72 hours that follow it.
+    hour = now // HOUR * HOUR
+    assert status.pollens.observed_time == datetime.fromtimestamp(hour, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M")
+    assert status.pollens.current.grass_grains_m3 == float(hour // HOUR - GRASS_FROM)
+    assert status.hourly_series is not None
+    assert [point.time_utc for point in status.hourly_series] == [hour + i * HOUR for i in range(72)]
+    assert status.hourly_series[0].european_aqi == 10 + (hour // HOUR) % 24
