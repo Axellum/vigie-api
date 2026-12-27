@@ -46,7 +46,7 @@ Questions: where do the names come from, and under which licence; how far is "ne
    downloads the pinned commit, refuses any other content (git blob id), keeps the traces that have a name (6,090 of 13,696), simplifies
    them (0.005 degree) and writes `app/data/gem-active-faults.geojson.gz` (189 KiB) with its licence, citation, source and a statement
    of the changes in the file itself, in `app/data/gem-active-faults.NOTICE.md` and in `app/data/README.md`. **Share-alike applies to
-   that file** (and to anything made from it); the code that reads it stays MIT, as a separate work. That reading of the licence is the
+   that file** (and to anything made from it); the code that reads it keeps its own licence, as a separate work. That reading of the licence is the
    project's, not a lawyer's. A hazard that names a fault carries the citation in its `attribution` (`gem_faults`).
 5. **A trace without a name is not kept.** The mention is "N km from <name>", and a name the database does not give is not made up.
    This leaves a hole that the owner should know about: 7,598 of the 13,696 traces are unnamed, and they are the Mediterranean and Asia
