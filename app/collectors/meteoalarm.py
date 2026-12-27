@@ -30,10 +30,11 @@ from urllib.parse import parse_qs, urlsplit
 
 import httpx
 
+from app import clock
 from app.attribution import credit_text
 from app.collectors.base import BaseCollector, CacheEntry, Collected, Fetched, parse_iso_utc
 from app.geo import Ring, parse_cap_polygon, rings_to_shape
-from app.models.schemas import SeverityLevel
+from app.models.schemas import CircuitState, SeverityLevel
 from app.models.vigilance import (
     Vigilance,
     VigilanceArea,
@@ -358,6 +359,60 @@ class MeteoAlarmCollector(BaseCollector[MeteoAlarmFeed]):
             ttl_seconds=180,
             http_client=http_client,
         )
+        # The feeds whose last reads failed -> when the last one did, how many in a row, and its error. A tuple made anew at each
+        # failure.
+        self._failing: dict[str, tuple[float, int, str]] = {}
+
+    # ------------------------------------------------------------------ the circuit, and the feeds that did not open it
+    #
+    # Every country shares this collector, and a place near a border reads several of them: the feed of a neighbour that fails
+    # three times opens the circuit, and would keep the feed of France from being asked at the very moment it stands in for
+    # Météo-France (ADR 0140). So a feed is held back for its own failures only: for a minute after the last one, once three
+    # came in a row, or at the first while the circuit is open. A feed that has not failed is asked.
+    #
+    # The circuit itself (``GET /v1/health``, the metrics, the history of the sources) tells of the server as a whole. The try
+    # a minute of a feed known to be down says nothing new of it: it is not counted there, or the feed of one country would open
+    # it again and again between two answers of the others.
+
+    def _record_failure(self, error_msg: str, cache_key: str = "global") -> None:
+        in_a_row = self._failing[cache_key][1] if cache_key in self._failing else 0
+        self._failing[cache_key] = (clock.monotonic(), in_a_row + 1, self.public_error(error_msg))
+        if in_a_row < self.failure_threshold or self.circuit_state != CircuitState.CLOSED:
+            super()._record_failure(error_msg, cache_key)
+        else:
+            self.last_error = self.public_error(error_msg)
+
+    def _record_success(
+        self,
+        elapsed_ms: float,
+        cache_key: str,
+        data: MeteoAlarmFeed,
+        ttl_seconds: Optional[float] = None,
+        validators: Optional[dict[str, str]] = None,
+    ) -> None:
+        self._failing.pop(cache_key, None)
+        super()._record_success(elapsed_ms, cache_key, data, ttl_seconds, validators)
+
+    def _can_attempt_network(self, cache_key: str = "global") -> bool:
+        return self._quiet_until(cache_key) is None
+
+    def _quiet_until(self, cache_key: str) -> Optional[float]:
+        failed = self._circuit_token(cache_key)
+        if failed is None:
+            return None
+        until = failed[0] + self.recovery_timeout_seconds
+        return until if clock.monotonic() < until else None
+
+    def _circuit_open_message(self, cache_key: str) -> str:
+        """The feed's own error: the last one of the collector may be another country's, or gone since another one answered."""
+        failed = self._failing.get(cache_key)
+        return f"Circuit breaker OPEN for {self.name}, {cache_key} ({failed[2] if failed else self.last_error})"
+
+    def _circuit_token(self, cache_key: str) -> Any:
+        failed = self._failing.get(cache_key)
+        if failed is None or (failed[1] < self.failure_threshold and self.circuit_state == CircuitState.CLOSED):
+            return None
+        return failed
 
     async def fetch_country(self, country: str, allow_stale_on_error: bool = True) -> Fetched[MeteoAlarmFeed]:
         """The feed of ``country`` (ISO alpha-2), from the cache while it is fresh, else one request."""

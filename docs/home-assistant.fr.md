@@ -174,6 +174,8 @@ l'API pour ses envois :
 
 Exemple, vérifié par les tests (`tests_ha/test_documentation.py` le joue) : une notification quand une vigilance d'au moins
 orange apparaît ou monte. L'identifiant d'entité est celui d'une entrée nommée « Vigie Home ».
+La première ligne de la condition compte : après un redémarrage ou une coupure de l'instance, l'événement revient tel qu'il était, ce
+qui n'est pas une nouvelle vigilance.
 
 <!-- example:automation -->
 ```yaml
@@ -184,7 +186,8 @@ triggers:
 conditions:
   - condition: template
     value_template: >-
-      {{ trigger.to_state.attributes.event_type in ['new', 'upgraded']
+      {{ now() - as_datetime(trigger.to_state.state, now() - timedelta(days=1)) < timedelta(minutes=1)
+         and trigger.to_state.attributes.event_type in ['new', 'upgraded']
          and trigger.to_state.attributes.level in ['orange', 'red'] }}
 actions:
   - action: notify.notify
@@ -228,7 +231,8 @@ triggers:
 conditions:
   - condition: template
     value_template: >-
-      {{ trigger.to_state.attributes.event_type == 'new_earthquake'
+      {{ now() - as_datetime(trigger.to_state.state, now() - timedelta(days=1)) < timedelta(minutes=1)
+         and trigger.to_state.attributes.event_type == 'new_earthquake'
          and trigger.to_state.attributes.magnitude | float(0) >= 5.5 }}
 actions:
   - action: notify.notify
@@ -256,7 +260,7 @@ passage n'a donné aucun niveau pour aujourd'hui, et **indisponible** quand l'in
 que le lieu n'est pas en Turquie (422). Il lit l'instance toutes les 30 minutes (deux passages par jour) et ne change
 jamais les entités de vigilance. Son identifiant d'entité se termine par `_pre_alert_experimental_unofficial`.
 
-### Météo du lieu (entité météo et trois capteurs, seulement si son option est cochée)
+### Météo du lieu (entité météo et quatre capteurs, seulement si son option est cochée)
 
 Les valeurs sont celles de `GET /v1/point`, telles que l'instance les donne : en France les modèles de Météo-France (AROME,
 ARPEGE, AROME Outre-mer), ailleurs Open-Meteo, ce que dit l'attribut standard `attribution`. Une valeur que la réponse ne
@@ -554,6 +558,20 @@ réglez `rainForecastEntity` et `alertEntity` sur eux.
 Ces mots restent en français quelle que soit la langue de Home Assistant, comme dans l'intégration de Météo-France : les
 cartes les comparent. Pour les automatisations, préférez le niveau maximal et la pluie de l'heure suivante, qui gardent les
 valeurs de l'API.
+
+## Automatisations toutes faites
+
+Quatre automatisations à importer d'un bouton, puis à remplir sans YAML : *Paramètres → Automatisations → Blueprints*. Vous choisissez ce
+qu'elles font (une notification, un volet, une vanne). Elles sont livrées avec les fichiers de l'intégration, mais ne s'ajoutent pas seules.
+
+| Automatisation | Ce qu'elle fait | |
+| --- | --- | --- |
+| **Linge avant la pluie** | Agit quand la pluie est attendue dans les minutes choisies, au plus une fois toutes les deux heures. | [![Importer : Linge avant la pluie](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FAxellum%2Fvigie-api%2Fblob%2Fmain%2Fcustom_components%2Fvigie%2Fblueprints%2Fautomation%2Flaundry_before_rain.yaml) |
+| **Store avant les rafales** | Agit quand la plus forte rafale prévue dans les 6 prochaines heures atteint votre limite. Une prévision, pas une mesure : gardez le capteur de vent du store. | [![Importer : Store avant les rafales](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FAxellum%2Fvigie-api%2Fblob%2Fmain%2Fcustom_components%2Fvigie%2Fblueprints%2Fautomation%2Fawning_before_gusts.yaml) |
+| **Vigilance orange ou rouge** | Agit quand une vigilance officielle apparaît sur le lieu ou s'aggrave, aux niveaux choisis. | [![Importer : Vigilance orange ou rouge](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FAxellum%2Fvigie-api%2Fblob%2Fmain%2Fcustom_components%2Fvigie%2Fblueprints%2Fautomation%2Forange_or_red_warning.yaml) |
+| **Arrosage sauf pluie** | À l'heure choisie, n'arrose que si trop peu de pluie est prévue dans les prochaines heures. Il ne connaît pas la pluie déjà tombée. | [![Importer : Arrosage sauf pluie](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FAxellum%2Fvigie-api%2Fblob%2Fmain%2Fcustom_components%2Fvigie%2Fblueprints%2Fautomation%2Fwatering_unless_rain.yaml) |
+
+Aucune n'est un dispositif de sécurité : une prévision peut se tromper, et quand l'instance est en panne rien n'est dit (le jardin, lui, est arrosé).
 
 ## La carte du tableau de bord
 

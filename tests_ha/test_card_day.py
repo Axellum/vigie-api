@@ -19,6 +19,7 @@ import pytest
 
 from custom_components.vigie.card import CARD_FILE
 
+from .conftest import FIXTURES
 from .test_card_season import text
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
@@ -144,6 +145,39 @@ def test_the_sentence_of_today_is_the_next_twelve_hours() -> None:
     assert sentence(day(rain(answer(), 0, {}, gust={15: 62.0, 17: 55.0}), lang="en")).startswith("Dry for the next 12 hours, strong gusts until ")
 
 
+# made up, not recorded: the cases of the sentence of the next twelve hours and of the wind of a day, shared by the website, the app and the card
+SHARED = json.loads((FIXTURES.parent / "rain-sentence.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("case", SHARED["cases"], ids=lambda case: case["name"])
+def test_the_sentence_of_the_next_twelve_hours_is_the_one_of_the_website(case: dict[str, Any]) -> None:
+    """The cases shared with the website and the app (their `about` says how to read them)."""
+    first, wet, unknown = SHARED["firstHour"], case["wetHours"], case.get("unknownHours", [])
+    hourly = []
+    for i in range(SHARED["hours"]):
+        mm, code = wet.get(str(10 + i), [0.0, 3])
+        hourly.append({"time_utc": first + i * 3600, "temp_c": 8.0, "precipitation_mm": None if 10 + i in unknown else mm, "weather_code": code})
+    point: dict[str, Any] = {"coordinates": {"lat": 43.48, "lon": -1.56}, "utc_offset_s": SHARED["utcOffsetS"], "hourly": hourly, "daily": [],
+                             "current": {"temp_c": 8.0, "weather_code": case.get("currentCode", 3)}}
+    if "quarters" in case:
+        point["short_term"] = {"interval_minutes": 15, "steps": [
+            {"time_utc": q["end"], "precipitation": q["kind"], "rain_mm": q["mm"]} for q in case["quarters"]]}
+    if "radar" in case:
+        point["rain_nowcast"] = {"start_utc": case["now"], "interval_minutes": 5, "rate_5m_mm_h": case["radar"], "attribution": "Météo-France PIAF"}
+    assert sentence(day(point, now=case["now"])) == (case["fr"] or "")
+
+
+@pytest.mark.parametrize("case", SHARED["windOfTheDay"], ids=lambda case: case["name"])
+def test_the_gust_of_a_day_is_said_only_when_its_figure_is_another(case: dict[str, Any]) -> None:
+    point = answer()
+    for h in point["hourly"]:
+        h["wind_kmh"], h["wind_gust_kmh"] = 10.0, 15.0
+    point["hourly"][20]["wind_kmh"] = None  # an hour of the 23rd without its wind: the day says its own
+    point["daily"][1].update(wind_max=case["windMax"], gust_max=case["gustMax"])
+    page = text(day(point, asked="2026-12-23")["page"])
+    assert case["fr"] in page
+
+
 def quarters(wet: dict[int, float] | None = None, kind: str = "rain") -> dict[str, Any]:
     """AROME-PI by quarter hours from 15:15, dry but for the steps given."""
     first = NOW - NOW % 900 + 900
@@ -176,6 +210,40 @@ def test_the_sentence_of_today_agrees_with_the_tile_that_opens_it(
         point["short_term"] = quarters(quarter)
     out = day(point)
     assert sentence(out) == words and tile in text(out["home"])
+
+
+def test_without_a_radar_the_rain_of_the_hour_is_never_called_dry() -> None:
+    """Quarter hours written dry, a rain in the hour and in the weather of now, no nowcast to say otherwise."""
+    quarters = {"interval_minutes": 15, "steps": [{"time_utc": NOW // 900 * 900 + 900 * i, "precipitation": "none", "rain_mm": 0.0} for i in range(1, 49)]}
+    point = rain(answer(short_term=quarters, current={"temp_c": 9.0, "weather_code": 61}), 0, {15: 0.4})
+    assert sentence(day(point)) == "Pluie faible."
+    point["server_utc"] = NOW - 2 * 3600  # an old answer has no weather of now: the dry quarter hours are finer than the hour
+    assert sentence(day(point)) == "Sec ces 12 prochaines heures."
+
+
+def test_an_hour_in_progress_the_api_does_not_serve_is_no_hole() -> None:
+    """India, half of the time: the periods of the rain went away with the sentence."""
+    point = answer()
+    del point["hourly"][0]
+    assert sentence(day(rain(point, 0, {18: 2.0}))) == "Sec jusqu’à 18 h."
+
+
+def test_nothing_on_the_page_says_dry_over_an_hour_not_known() -> None:
+    """The sentence was silent while the rain tile said dry until the next day over the same missing hour."""
+    point = answer(rain_nowcast=nowcast())
+    point["hourly"][4]["precipitation_mm"] = None  # 19 h
+    out = day(point)
+    assert not sentence(out).startswith("Sec")
+    assert "Sec jusqu’à 19 h" in text(out["home"])
+
+
+def test_the_weather_of_now_said_in_place_of_dry_is_of_now_and_never_over_the_radar() -> None:
+    def said(age_s: int, **more: Any) -> str:
+        return sentence(day(answer(current={"temp_c": 9.0, "weather_code": 51}, server_utc=NOW - age_s, **more)))
+
+    assert said(60) == "Bruine faible."
+    assert said(2 * 3600) == "Sec ces 12 prochaines heures."  # the drizzle of when the answer was read
+    assert said(60, rain_nowcast=nowcast({0: 10.0})) == "Il pleut."  # a heavy rain on the radar, never a drizzle
 
 
 def test_the_kind_of_the_quarter_hours_wins_over_the_code_of_the_hour() -> None:
