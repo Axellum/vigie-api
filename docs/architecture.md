@@ -258,7 +258,7 @@ The number of calls to the providers must not grow with the number of clients. W
   AROME ends (`with_later_temperatures`, ADR 0028 amended on 2026-12-25): same six hours to pass from one to the other, and the day after
   tomorrow and day 3 take their minimum and maximum from these hours. With `VIGIE_TEMPERATURE_MEAN=1`, from October to April, these two
   days are the mean of four models at every height (`with_mean_temperature`, ADR 0129).
-  With `VIGIE_CLOUD_IMAGE=1`, the clouds of now and of the next hours in France take in the image of Meteosat, read once for everyone (`cloud_image.py`, ADR 0134). The passes of the Moon over the place (`moon`) are computed, not asked: `app/services/moon.py`, with
+  With `VIGIE_CLOUD_IMAGE=1`, the clouds of now and of the next hours in France take in the image of Meteosat, read once for everyone (`cloud_image.py`, ADR 0134), and the light of `sky_hourly` follows them (that of `hourly` does not). The passes of the Moon over the place (`moon`) are computed, not asked: `app/services/moon.py`, with
   astronomy-engine, in a thread, kept for the day.
 - **A call budget per source.** Every request goes through `BaseCollector._get`, which counts it
   (and its weight) over a sliding window of 24 hours. A provider with a published quota (Open-Meteo,
@@ -271,7 +271,7 @@ The number of calls to the providers must not grow with the number of clients. W
 - **A share of that budget per caller.** A collector that reads the place a caller asks for (`reads_a_place`: the weather,
   the air, the sea, the rivers and the eclipse clouds of Open-Meteo, VigiEau, Géorisques, the tides of Kartverket and NOAA
   CO-OPS, the points of the vigie-meteo gateway) gives each caller at most a fifth of the provider's budget (`VIGIE_CALLER_SHARE`),
-  and 65 % of a limit counted over less than an hour: forty places read for the first time fit in it. Past its share a caller gets
+  and 65 % of a limit counted over less than an hour (40 % for the drought): forty places read for the first time fit in it. Past its share a caller gets
   what it would get with the budget used up (the cache, the fallback, or the value said missing), and the others are read for as
   before: the refusal is that of the caller, never noted against the provider or the place, and a read someone else
   started is waited for. What an Open-Meteo instance of one's own answers counts in no share, and stays served past it. An answer a

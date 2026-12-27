@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from app import clock as app_clock
 from app.attribution import CREDITS
 from app.main import app
-from app.services.catnat import CatNatIndex, _CommuneEntry, _nearest_commune, default_catnat_index
+from app.services.catnat import CatNatIndex, _CommuneEntry, _communes_of_cell, _nearest_commune, default_catnat_index
 from app.services.geodesy import haversine_km
 
 client = TestClient(app)
@@ -194,3 +194,45 @@ def test_catnat_route_dispatches_through_clock_run_blocking(monkeypatch: pytest.
     resp = client.get("/v1/history/catnat", params={"commune": "75056"})
     assert resp.status_code == 200
     assert calls >= 1
+
+
+def test_a_cell_gives_every_commune_a_place_of_it_can_be_in() -> None:
+    # The node of the cell of Saint-Malo's walls is nearest the centre of Dinard, across the Rance.
+    body = client.get("/v1/history/catnat", params={"lat": 48.65, "lon": -2.05, "cell": 0.05, "limit": 3}).json()
+    assert body["commune"]["name"] == "Dinard"
+    found = {c["commune"]["name"]: c for c in body["cell_communes"]}
+    assert {"Dinard", "Saint-Malo"} <= set(found)
+    alone = client.get("/v1/history/catnat", params={"commune": found["Saint-Malo"]["commune"]["insee_code"], "limit": 3}).json()
+    for key in ("status", "total_decrees", "last_decree_date", "by_type", "decrees"):
+        assert found["Saint-Malo"][key] == alone[key]
+    assert "cell_communes" in body["derived"]
+    assert client.get("/v1/history/catnat", params={"lat": 48.65, "lon": -2.05}).json()["cell_communes"] is None
+
+
+@pytest.mark.parametrize(("lat", "lon", "territory"), [(48.65, -2.05, "FR"), (45.75, 4.85, "FR"), (44.35, 6.4, "FR"), (16.25, -61.55, "GP")])
+def test_the_communes_of_a_cell_leave_out_none_that_is_nearest_somewhere(lat: float, lon: float, territory: str) -> None:
+    idx = default_catnat_index()
+    kept = {e.code for e in _communes_of_cell(lat, lon, 0.05, [territory], idx)}
+    seen = {
+        _nearest_commune(lat + 0.05 * (i / 12 - 0.5), lon + 0.05 * (j / 12 - 0.5), [territory], idx)[0].code
+        for i in range(13)
+        for j in range(13)
+    }
+    assert seen <= kept and len(kept) <= 20
+
+
+def test_a_cell_whose_node_is_at_sea_still_gives_the_communes_of_its_shore(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Countries:
+        def countries_for_point(self, lat: float, lon: float) -> list[str]:
+            return ["FR"] if lon > -4.5 else []
+
+    monkeypatch.setattr("app.services.catnat.default_countries", Countries)
+    params = {"lat": 48.4, "lon": -4.5}
+    assert client.get("/v1/history/catnat", params=params).json()["status"] == "outside_coverage"
+    body = client.get("/v1/history/catnat", params={**params, "cell": 0.05}).json()
+    assert body["status"] != "outside_coverage" and body["cell_communes"]
+
+
+def test_a_cell_is_refused_with_a_raw_position_or_a_commune() -> None:
+    for params in ({"lat": 48.649, "lon": -2.025, "cell": 0.05}, {"commune": "75056", "cell": 0.05}, {"lat": 48.65, "lon": -2.05, "cell": 0.02}):
+        assert client.get("/v1/history/catnat", params=params).status_code == 422

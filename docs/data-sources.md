@@ -1022,7 +1022,7 @@ covers are kept (metropolitan France with Corsica, the French West Indies, Frenc
 otherwise; the Grande plage of Gâvres, a little farther, is set to `sea` by hand. These distances are settings of ours.
 `exposure` says whether a beach by the sea faces the open sea: `open`, `sheltered` (a marine lake, a lagoon, a ria, a closed bay), or `null`
 when neither is sure. It is worked out from the shape of the same limit, and from the reefs of OpenStreetMap in the West Indies, La Réunion
-and Mayotte, never from the name; 176 beaches, 56 of them overseas, seen in calm water on the IGN's aerial photographs have none ([ADR 0131](decisions/0131-the-beaches-that-face-the-open-sea.md)).
+and Mayotte, never from the name; 451 beaches, 56 of them overseas, that have calm water, or may have it, on the IGN's aerial photographs have none ([ADR 0131](decisions/0131-the-beaches-that-face-the-open-sea.md)).
 
 **Ski areas**: the named `landuse=winter_sports` of OpenStreetMap with an outline (a way or a multipolygon). The lifts in service of the
 BD TOPO (`transport_par_cable`: drag lifts, chairlifts, gondolas and cable cars, other lifts and moving carpets; not the cables for goods
@@ -1339,7 +1339,7 @@ and the expired Open-Meteo entry is served only when MET Norway has no fresh ans
 discharge and marine have no relay and keep their expired entry, marked stale. The budget frees itself as the window
 slides, and a refused request is not a failure of the provider: the circuit breaker does not see it. One caller behind a proxy
 gets at most a fifth of the budget of a provider asked place by place (`VIGIE_CALLER_SHARE`, 65 % of a limit of less than an
-hour), with the same answers past it: [`architecture.md`](architecture.md).
+hour (40 % for the drought)), with the same answers past it: [`architecture.md`](architecture.md).
 The monthly limit of Open-Meteo (300,000 calls) is the daily one over 30 days and is not tracked
 separately. A redirect followed by the HTTP client is not counted.
 

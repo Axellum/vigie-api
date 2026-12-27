@@ -81,6 +81,11 @@ def test_a_beach_at_a_site_seen_in_calm_water_is_not_called_open() -> None:
     assert found == ANOTHER_WATER
 
 
+def test_a_site_at_the_bottom_of_a_horseshoe_bay_is_not_called_open() -> None:
+    # the last place of its bay still `open` when the others, 460 m away, had been taken out
+    assert by_ref()["29021/934"].name == "Garo" and by_ref()["29021/934"].exposure is None
+
+
 def test_a_site_never_contradicts_the_beach_beside_it() -> None:
     calm = {e.beach.id for e in beaches.beach_entries() if f"{e.beach.source}:{e.beach.ref}" in CALM_BEACHES}
     sites = tool.every_site()
@@ -130,6 +135,16 @@ def test_a_site_seen_in_calm_water_has_no_answer_whatever_the_rule_says() -> Non
     assert tool.site_exposure(ref, "open", beach("open"), set()) is None
 
 
+def test_a_site_two_readers_saw_open_is_open_unless_the_rule_or_its_beach_says_otherwise() -> None:
+    assert not tool.CALM_ON_THE_PHOTOGRAPH & tool.OPEN_ON_THE_PHOTOGRAPH
+    assert {by_ref()[ref].exposure for ref in tool.OPEN_ON_THE_PHOTOGRAPH} == {"open"}
+    ref = min(tool.OPEN_ON_THE_PHOTOGRAPH)
+    assert tool.site_exposure(ref, None, None, set()) == "open"
+    assert tool.site_exposure(ref, "sheltered", None, set()) == "sheltered"
+    assert tool.site_exposure(ref, None, beach("sheltered"), set()) is None
+    assert tool.site_exposure(ref, None, beach(None, "beach-calm"), {"beach-calm"}) is None
+
+
 def test_a_new_open_site_waits_for_somebody_to_look_at_it() -> None:
     def site(id: str, beside: NearBeach | None) -> CommuneBathing:
         return CommuneBathing(
@@ -139,3 +154,6 @@ def test_a_new_open_site_waits_for_somebody_to_look_at_it() -> None:
     sites = [site("new", None), site("known", None), site("by-its-beach", beach("open")), site("calm", None)]
     found = {"new": "open", "known": "open", "by-its-beach": "open", "calm": "sheltered"}
     assert [s.place.id for s in tool.not_seen_yet(sites, found, {"known": "open"})] == ["new"]
+    listed = site("listed", None)
+    listed.place.ref = min(tool.OPEN_ON_THE_PHOTOGRAPH)  # two readers have looked at it
+    assert tool.not_seen_yet([listed], {"listed": "open"}, {}) == []

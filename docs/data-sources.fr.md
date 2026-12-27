@@ -959,7 +959,7 @@ couvre sont gardés (France métropolitaine avec la Corse, Antilles françaises,
 sinon ; la Grande plage de Gâvres, un peu plus loin, est mise à `sea` à la main. Ces distances sont des réglages à nous.
 `exposure` dit si une plage de mer donne sur la mer ouverte : `open`, `sheltered` (un lac marin, une lagune, une ria, une baie fermée), ou `null`
 quand rien n'est sûr. Il est calculé d'après la forme de la même limite, et d'après les récifs d'OpenStreetMap aux Antilles, à La Réunion
-et à Mayotte, jamais d'après le nom ; 176 plages, dont 56 outre-mer, vues en eau calme sur les photographies aériennes de l'IGN n'en ont pas ([ADR 0131](decisions/0131-the-beaches-that-face-the-open-sea.md) (en anglais)).
+et à Mayotte, jamais d'après le nom ; 451 plages, dont 56 outre-mer, en eau calme, ou peut-être, sur les photographies aériennes de l'IGN n'en ont pas ([ADR 0131](decisions/0131-the-beaches-that-face-the-open-sea.md) (en anglais)).
 
 **Domaines skiables** : les `landuse=winter_sports` nommés d'OpenStreetMap avec un contour (une voie ou un multipolygone). Les remontées en service de la
 BD TOPO (`transport_par_cable` : téléskis, télésièges, télécabines et téléphériques, autres remontées et tapis roulants ; pas les câbles de marchandises
@@ -1266,7 +1266,7 @@ et l'entrée expirée d'Open-Meteo n'est servie que quand MET Norway n'a pas de 
 de rivière et la marine n'ont pas de relais et gardent leur entrée expirée, marquée périmée. Le budget se libère à mesure que la fenêtre
 glisse, et une requête refusée n'est pas un échec du fournisseur : le disjoncteur ne la voit pas. Un appelant derrière un proxy
 utilise au plus un cinquième du budget d'un fournisseur interrogé lieu par lieu (`VIGIE_CALLER_SHARE`, 65 % d'une limite de moins
-d'une heure), avec les mêmes réponses au-delà : [`architecture.fr.md`](architecture.fr.md).
+d'une heure (40 % pour la sécheresse)), avec les mêmes réponses au-delà : [`architecture.fr.md`](architecture.fr.md).
 La limite mensuelle d'Open-Meteo (300 000 appels) est la limite journalière sur 30 jours et n'est pas suivie
 séparément. Une redirection suivie par le client HTTP n'est pas comptée.
 

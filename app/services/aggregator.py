@@ -307,6 +307,7 @@ from app.services.cloud_image import (
     dry_now,
     hours_with,
     is_sky,
+    light_with,
     night_keeps_overcast,
 )
 from app.services.earthquakes import build_earthquakes, ids_within, is_felt_only
@@ -2421,8 +2422,8 @@ class AggregatorService:
         A cell read without a zone is not read again while the answer of its node is the one it was read with: the nodes without a zone
         say "unavailable", which the collector keeps five minutes only. It is remembered only when the node was asked in the same
         minute and says "no restriction": an older answer says nothing of the health of VigiEau now, and an empty answer of a bad
-        moment would hide a zone for an hour. When the part of the cell cannot be read, a node on the ground keeps its answer; for a
-        node in the water the failure is raised, never "no restriction".
+        moment would hide a zone for an hour. When the part of the cell cannot be read, the failure is raised, never "no
+        restriction": the simplified borders put on the ground some nodes that are in the water (Cancale, Perros-Guirec).
 
         A cell finer than VigiEau's grid (0.01°, the Android app) holds no other node of that grid than the one already asked: it is read
         at the nodes one step around that one. The cells that share a node share what was found around it, so that neighbours do not
@@ -2438,14 +2439,9 @@ class AggregatorService:
         key = (*node, 2.0 * self.vigieau.grid_step_deg) if small else (lat, lon, cell)
         if not self._cell_reaches_the_sea(*key):
             return None, fetched
-        if not fetched.stale and self._cells_in_no_zone.get(key) is fetched.value:
+        if self._cells_in_no_zone.get(key) is fetched.value:  # an old answer too: it is told with its age (``point_status_of``)
             return None, fetched
-        try:
-            found = await self._drought_of_cell_part(*key, old_none_is_a_failure=True, asked=node if small else None)
-        except CollectorUnavailableError:
-            if self._in_the_water(*node):
-                raise
-            return None, fetched
+        found = await self._drought_of_cell_part(*key, old_none_is_a_failure=True, asked=node if small else None)
         if found is not None:
             return found
         just_asked = not fetched.stale and self.vigieau.point_stored_since(lat, lon, asked_at - NODE_JUST_ASKED_S)
@@ -2479,14 +2475,23 @@ class AggregatorService:
         (``CELL_PART_MAX_NODES`` at most, each asked alone), the first VigiEau places in a zone. An answer without a zone
         is never taken: VigiEau says the same of a point outside France, so it would turn "not known" into "no restriction". None when
         no node is in a zone; a request that fails raises, as for a position, and with ``old_none_is_a_failure`` so does one whose old
-        answer without a zone is served in its place. ``asked`` is a node whose answer is known already: it is left out."""
+        answer without a zone is served in its place, once no other node is found in a zone (the ground of a cell of the coast: asked with ``spare``, so that it never uses up the
+        budget the other places need). ``asked`` is a node whose answer is known already: it is left out."""
         parts = [part for part in self.drought_cell_nodes(lat, lon, cell) if (part.lat, part.lon) != asked]
+        not_read = False
         for part in parts[:CELL_PART_MAX_NODES]:
-            fetched = await self.vigieau.fetch_point(part.lat, part.lon, with_commune=False)
+            try:
+                fetched = await self.vigieau.fetch_point(part.lat, part.lon, with_commune=False, spare=old_none_is_a_failure)
+            except CollectorUnavailableError:
+                if not old_none_is_a_failure:
+                    raise
+                not_read = True  # a zone may be held for the next node
+                continue
             if fetched.value.zones:
                 return part, fetched
-            if fetched.stale and old_none_is_a_failure:
-                raise CollectorUnavailableError("VigiEau did not answer for a part of the cell")
+            not_read = not_read or (fetched.stale and old_none_is_a_failure)
+        if not_read:
+            raise CollectorUnavailableError("VigiEau did not answer for a part of the cell")
         return None
 
     async def get_short_term_safe(self, lat: float, lon: float) -> Optional[ShortTerm]:
@@ -3486,10 +3491,12 @@ class AggregatorService:
         end = math.inf if hours_served is None else (now_s // 3600 + hours_served) * 3600
         seen = [new if old.time_utc < end else old for old, new in zip(hours, hours_with(hours, share, now_s), strict=True)]
         sky = current_with(current, share) if current is not None else None
-        if seen == hours and sky is current:
+        # The light of the drawn sky (`sky_hourly`), which only the full answer has. That of `hourly` and of `/v1/points` stays the forecast's.
+        light = light_with(lat, lon, hours, share, now_s) if hours_served is None else {}
+        if seen == hours and sky is current and not light:
             return bundle, current
         credit = merge_credits(bundle.get("attribution"), credit_text("eumetsat_cloud_mask"))
-        return {**bundle, "hourly_all": seen, "attribution": credit}, sky
+        return {**bundle, "hourly_all": seen, "attribution": credit, **({"sky_light": light} if light else {})}, sky
 
     def _get_points_semaphore(self) -> asyncio.Semaphore:
         """Shared concurrency cap across concurrent ``/v1/points`` requests on the current event loop."""

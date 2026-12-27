@@ -17,8 +17,8 @@ difference between this count and the provider's.
 
 Each caller may use at most a share of the budget of a provider asked place by place (the weather, the air, the sea, the drought, the
 tides of a position), so that the others keep theirs (``CallerShares``): ``VIGIE_CALLER_SHARE`` (default 0.2), and 65 % of a limit
-counted over less than an hour. Past its share a caller gets what the cache holds, as when the budget is used up; the others are read
-for as before. See ``app/callers.py`` for who a caller is.
+counted over less than an hour (``Quota.short_window_share``: 40 % for the drought). Past its share a caller gets what the cache
+holds, as when the budget is used up; the others are read for as before. See ``app/callers.py`` for who a caller is.
 """
 
 from __future__ import annotations
@@ -64,6 +64,8 @@ class Quota:
     group: str
     limits: tuple[Limit, ...]
     source_url: str
+    # One caller's part of a limit counted over less than an hour (``SHORT_WINDOW_SHARE``).
+    short_window_share: float = SHORT_WINDOW_SHARE
 
 
 # Open-Meteo, free API: "Less than 10'000 API calls per day, 5'000 per hour and 600 per minute"
@@ -345,6 +347,8 @@ QUOTAS: dict[str, Quota] = {
         "vigieau",
         (Limit(900, 300),),
         "https://api.vigieau.gouv.fr/swagger-json",
+        # 108 of the 270: a list of forty places inland (one or two requests each) fits, and it takes three callers to use it all up.
+        short_window_share=0.4,
     ),
     # Not listed, no published quota: usgs_eq, emsc_seismic, emsc_regional, gdacs_global, noaa_nws (a limit exists but "is
     # not public information"), usgs_volcano_gvp, noaa_swpc, and the other warning services: dwd_cap, metservice_cap and
@@ -467,11 +471,11 @@ class CallerShares:
     requests the budget let through are counted, so the callers held in memory are at most those of the requests of its longest
     window, whatever the number of addresses that ask."""
 
-    def __init__(self, limits: tuple[Limit, ...], fraction: float, share: float) -> None:
+    def __init__(self, limits: tuple[Limit, ...], fraction: float, share: float, short_share: float = SHORT_WINDOW_SHARE) -> None:
         self.limits = limits
         self.share = share
         self._bounds = [
-            limit.calls * fraction * (max(share, SHORT_WINDOW_SHARE) if limit.window_s < SHORT_WINDOW_S else share) for limit in limits
+            limit.calls * fraction * (max(share, short_share) if limit.window_s < SHORT_WINDOW_S else share) for limit in limits
         ]
         self._longest_s = max((limit.window_s for limit in limits), default=0)
         self._used: OrderedDict[bytes, _CallerUse] = OrderedDict()  # the last charged at the end
@@ -539,7 +543,9 @@ class CallBudget:
         self.quota = quota
         self.fraction = fraction
         # The shares of the callers of the collectors that read place by place (``BaseCollector.reads_a_place``); ``None``: no share.
-        self.callers = CallerShares(quota.limits, fraction, caller_share) if quota is not None and caller_share < 1.0 else None
+        self.callers = (
+            CallerShares(quota.limits, fraction, caller_share, quota.short_window_share) if quota is not None and caller_share < 1.0 else None
+        )
         self._windows: list[tuple[Limit, UsageWindow]] = (
             [(limit, UsageWindow(limit.window_s)) for limit in quota.limits] if quota is not None else []
         )
@@ -556,6 +562,10 @@ class CallBudget:
     def is_exhausted(self, now: float) -> bool:
         """True when a request of weight 1 would not fit."""
         return any(window.weight(now) + 1.0 > limit.calls * self.fraction + 1e-9 for limit, window in self._windows)
+
+    def used_part(self, now: float) -> float:
+        """The part of the budget used, of its fullest limit: 0.0 with nothing used or no quota, 1.0 when it is used up."""
+        return max((window.weight(now) / (limit.calls * self.fraction) for limit, window in self._windows), default=0.0)
 
     def status(self, now: float) -> Optional[QuotaStatus]:
         """The state of the quota for ``GET /v1/providers``; ``None`` for a provider with no published quota."""

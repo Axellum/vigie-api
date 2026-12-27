@@ -29,23 +29,36 @@ from tools.build_beaches_ski_areas import OSM_TIMEOUT_S, WFS_COAST, lines_of, wf
 
 OUTPUT = Path(__file__).resolve().parents[1] / "app" / "data" / "bathing-exposures.json"
 
+# The sites the shape of the coast says nothing sure of, and that two readers, apart, both saw facing the open sea on the aerial
+# photographs (2026-12-27). By the reference of the source.
+OPEN_ON_THE_PHOTOGRAPH = {
+    "56186/2281",  # Grande Plage, Quiberon
+    "66182/2524",  # Plage du 4Eme Epi, Sainte-Marie-la-Mer
+    "66182/2526",  # Plage du 1Er Epi, Sainte-Marie-la-Mer
+}
+
 # The sites the shape of the coast calls `open` and where the aerial photograph of the IGN shows, or may show, calm water: behind a
-# reef or a breakwater, in a basin, a harbour or the mouth of a river. By the reference of the source. Every site the rule alone calls
-# `open` was looked at (December 2026).
+# reef or a breakwater, in a basin, a harbour or the mouth of a river; or the beach beside says it and the site was doubted. By the
+# reference of the source. Every site the rule alone calls `open` was looked at (December 2026).
 CALM_ON_THE_PHOTOGRAPH = {
     "06029/131",  # Bijou, Cannes
+    "06029/133",  # Moure Rouge
     "06079/150",  # Chateau, Mandelieu-la-Napoule
     "06079/152",  # Fuon Marina, Mandelieu-La Napoule
     "13021/405",  # Plage Fernandel, Carry-le-Rouet
+    "13039/423",  # Cavaou
     "13055/442",  # Le Fortin (Site de Corbieres), Marseille
     "13056/454",  # Les Laurons, Martigues
     "13056/455",  # Carro, Martigues
+    "13096/473",  # Brise de Mer
     "17094/563",  # Plage des Boucholeurs, Châtelaillon-Plage
     "17190/577",  # La Plage, L'Houmeau
     "17225/582",  # Plage de la Palmyre, Les Mathes
     "17225/583",  # Plage des Pins du Cordouan, Les Mathes
+    "17333/613",  # Plage de la Conche Sud
     "17452/638",  # Plage de l'Embellie, La Tremblade
     "22054/704",  # Les Montiers, Erquy
+    "22055/711",  # Piscine du Quai, Binic
     "22162/734",  # Cruckin, Paimpol
     "22198/766",  # Landrellec, Pleumeur-Bodou
     "22201/767",  # Chateau Serein, Plévenon
@@ -54,6 +67,7 @@ CALM_ON_THE_PHOTOGRAPH = {
     "22218/777",  # Gouermel, Plougrescant
     "22218/780",  # Pors Scaff, Plougrescant
     "22325/805",  # La Piscine, Saint-Quay-Portrieux
+    "29021/934",  # Garo
     "29058/999",  # Glenan-Bananec, Fouesnant
     "29101/1038",  # Brouennou, Landéda
     "29109/1046",  # Penfoul, Landunvez
@@ -64,18 +78,28 @@ CALM_ON_THE_PHOTOGRAPH = {
     "2A215/1265",  # Plage Canicciola, Pianottoli-Caldarello
     "2A362/1312",  # Pinarello, Zonza
     "2A362/1318",  # La Pinede, Zonza
+    "33529/1572",  # La Salie Nord
     "34003/1584",  # Le Lagon, Agde
+    "34003/1587",  # Les Battus
+    "34003/1588",  # Petite Roche
+    "34192/1640",  # Rive Droite - l'Albatros
+    "44012/1899",  # Face Av. Louis Gautier
     "44012/1902",  # Plan d'Eau Maurice Giros, La Bernerie-en-Retz
     "44154/1958",  # Plage des Poilus, Saint-Brevin-les-Pins
     "44154/1959",  # Plage des Pins, Saint-Brevin-les-Pins
     "50433/2141",  # Anse de Jonville, Réville
+    "50496/2149",  # Face au Cd 241
+    "56069/2221",  # Locmaria
+    "56234/2306",  # Penthievre Baie
     "56240/2309",  # Banastere, Sarzeau
     "83009/2766",  # Anse de Renecros, Bandol
     "83009/2767",  # Plage Centrale, Bandol
     "83061/2794",  # La Galiote, Fréjus
     "83123/2911",  # Plage Centre Ville, Sanary-sur-Mer
     "83129/2929",  # Plage de la Coudouliere, Six-Fours-les-Plages
+    "85113/2996",  # Ker Chalon Droite
     "85194/3018",  # Plan d'Eau Dombret, Les Sables-d'Olonne
+    "85294/3047",  # Flandres Dunkerque
     "97102/3121",  # Petite Chapelle, Anse-Bertrand
     "97107/3127",  # Roseau, Capesterre-Belle-Eau
     "97108/3129",  # Bernard, Capesterre-de-Marie-Galante
@@ -127,6 +151,8 @@ def site_exposure(ref: str, own: Optional[str], beach: Optional[NearBeach], calm
     """The answer for a site, from the rule at the site (``own``) and the beach beside it (``calm_beaches``: ids); None in doubt."""
     if ref in CALM_ON_THE_PHOTOGRAPH or (beach and beach.id in calm_beaches):
         return None
+    if own is None and ref in OPEN_ON_THE_PHOTOGRAPH:
+        own = "open"
     beside = beach.exposure if beach else None
     if own and beside and own != beside:
         return None
@@ -141,6 +167,7 @@ def not_seen_yet(sites: list[CommuneBathing], found: dict[str, str], known: dict
         if found.get(s.place.id) == "open"
         and not (s.beach and s.beach.exposure == "open")
         and known.get(s.place.id) != "open"
+        and s.place.ref not in OPEN_ON_THE_PHOTOGRAPH
     ]
 
 
