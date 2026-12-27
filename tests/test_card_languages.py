@@ -60,5 +60,5 @@ def test_the_check_sees_the_faults_it_is_there_for() -> None:
     said = node("""const texts = [{ en: 'at {name}', key: 'at' }, { en: 'Red', key: 'level_red' }, { en: 'Red', key: 'run' }, { en: '<b>x</b> day', key: 'd' }];
       const faults = (words) => m.faults(words, texts).length;
       console.log(JSON.stringify([faults({ 'at {name}': 'in {name}' }), faults({ 'at {name}': 'in Name' }), faults({ Red: 'Rot' }),
-        faults({ 'run \\u00a6 Red': 'Rot' }), faults({ '<b>x</b> day': 'x Tag' }), faults({ 'at {name}': '' })]));""")
-    assert said == [0, 1, 1, 0, 1, 1]
+        faults({ 'run \\u00a6 Red': 'Rot' }), faults({ '<b>x</b> day': 'x Tag' }), faults({ 'at {name}': '' }), faults({ 'coef. ': 'Koeff.' })]));""")
+    assert said == [0, 1, 1, 0, 1, 1, 1]

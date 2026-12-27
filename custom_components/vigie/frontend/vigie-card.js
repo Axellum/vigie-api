@@ -1807,7 +1807,7 @@ const httpUrl = (u) => typeof u === 'string' && /^https?:\/\//.test(u);
 // "demain", "après-demain", a day name, or nothing for today; then the hour when asked.
 function dayWord(c, ts, withHour) {
   const d = Math.round((Date.parse(`${c.dayKey(ts)}T00:00:00Z`) - Date.parse(`${c.dayKey(c.now)}T00:00:00Z`)) / 86400000);
-  const day = d === 0 ? '' : d === 1 ? c.t('tomorrow') : d === 2 ? c.t('day_after') : c.dayName(c.dayKey(ts)).toLowerCase();
+  const day = d === 0 ? '' : d === 1 ? c.t('tomorrow') : d === 2 ? c.t('day_after') : inSentence(c.lang, c.dayName(c.dayKey(ts)));
   return [day, withHour ? c.hm(ts) : ''].filter(Boolean).join(' ');
 }
 const dateWord = (c, iso) => {
@@ -2059,7 +2059,7 @@ function soilItem(c, all) {
   if (!(sm && sm.status === 'available' && k && (all || k[0] !== 'normal'))) return null;
   return {
     id: 'soil', tone: ['rouge', 'orange', 'jaune'].includes(k[1]) ? k[1] : 'neutre', glyph: 'secheresse', name: c.t('soil'),
-    word: c.t('soil_class')[k[0]], pill: `${c.t('soil')} · ${c.t('soil_class')[k[0]].toLowerCase()}`, det: '', soil: k,
+    word: c.t('soil_class')[k[0]], pill: `${c.t('soil')} · ${inSentence(c.lang, c.t('soil_class')[k[0]])}`, det: '', soil: k,
     note: c.t('soil_note'), attribution: sm.attribution,
   };
 }
@@ -4620,7 +4620,7 @@ function quarterBlock(c, w) {
   const P = c.P, n = steps.length, cw = w / n, colon = colonOf(c), amounts = steps.some((x) => num(x.rain_mm));
   const gy = amounts ? 42 : 46, gh = amounts ? 34 : 36;  // with the amounts the curve leaves them room under it
   const said = (level) => level && (level !== 'none' || w >= 420);
-  const right = [said(st.hail?.level) ? `${c.t('hail').toLowerCase()}${colon}${c.t(`hail_${st.hail.level}`)}` : '', said(st.visibility?.level) ? `${c.t('visibility').toLowerCase()}${colon}${c.t(`vis_${st.visibility.level}`)}` : ''].filter(Boolean).join(' · ');
+  const right = [said(st.hail?.level) ? `${inSentence(c.lang, c.t('hail'))}${colon}${c.t(`hail_${st.hail.level}`)}` : '', said(st.visibility?.level) ? `${inSentence(c.lang, c.t('visibility'))}${colon}${c.t(`vis_${st.visibility.level}`)}` : ''].filter(Boolean).join(' · ');
   let s = section(c.t('quarter_until', { t: c.hm(steps[n - 1].time_utc) }), right) + `<div class="cols" style="width:${r1(w)}px;height:92px">`;
   const g = steps.map((x) => (num(x.wind_gust_kmh) ? x.wind_gust_kmh : null)), gv = g.filter(num);
   if (gv.length >= 2) {
@@ -4651,7 +4651,7 @@ function quarterBlock(c, w) {
     let end = -Infinity;
     for (const r of runs) {
       if (!r.wet) continue;
-      const amount = r.mm >= 0.05 ? `${c.fmt(r.mm, r.mm < 10 ? 1 : 0)} mm` : '', kind = kindWord(c, r.kind || 'rain').toLowerCase();
+      const amount = r.mm >= 0.05 ? `${c.fmt(r.mm, r.mm < 10 ? 1 : 0)} mm` : '', kind = inSentence(c.lang, kindWord(c, r.kind || 'rain'));
       const txt = r.kind && r.kind !== 'rain' && amount ? `${kind} · ${amount}` : amount || kind, tw = txt.length * 6;
       const x = clamp(r.i0 * cw + 1.5, 0, Math.max(0, w - tw));
       if (x < end) continue;
@@ -4663,7 +4663,7 @@ function quarterBlock(c, w) {
     }
   } else {
     s += runs.map((r) => {
-      const wd = r.n * cw - 2, txt = wd >= 34 ? (r.wet ? kindWord(c, r.kind).toLowerCase() : c.t('dry')) : '';
+      const wd = r.n * cw - 2, txt = wd >= 34 ? (r.wet ? inSentence(c.lang, kindWord(c, r.kind)) : c.t('dry')) : '';
       return `<div class="run" style="left:${r1(r.i0 * cw + 1)}px;width:${r1(wd)}px;${r.wet ? `background:${P.pluie};border-color:${P.pluie};color:${P.sur}` : `border-color:${P.filet};color:${P.t4}`}">${txt}</div>`;
     }).join('');
   }
@@ -5847,7 +5847,7 @@ function dayLong(c, ts) {
   if (d === 0) return c.t('today_word');
   if (d === 1) return c.t('tomorrow');
   const s = new Intl.DateTimeFormat(c.lang, { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${c.dayKey(ts)}T12:00:00Z`));
-  return c.lang === 'fr' ? s : cap(s);
+  return c.lang === 'en' ? cap(s) : s;
 }
 const dayTs = (c, iso) => Date.parse(`${iso}T12:00:00Z`) / 1000 - c.offset;
 
@@ -9311,7 +9311,7 @@ function pillHtml(c, name, r, kind = null, own = null, at = null, line = '') {
 }
 // What a screen reader says of a pill.
 function pillLabel(c, name, r, kind = null, own = false, said = '') {
-  const words = [own ? c.t('mp_saved_place') : null, !TOWN_PLACES[kind] ? null : c.t(own ? OWN_WORDS[kind] : TOWN_PLACES[kind].word)].filter(Boolean).join(', ').toLowerCase();
+  const words = inSentence(c.lang, [own ? c.t('mp_saved_place') : null, !TOWN_PLACES[kind] ? null : c.t(own ? OWN_WORDS[kind] : TOWN_PLACES[kind].word)].filter(Boolean).join(', '));
   const what = words ? ` (${words})` : '';
   if (!r) return `${name}${what}`;
   const parts = [`${c.deg(r.temp)}°${num(r.low) ? ` / ${c.deg(r.low)}°` : ''}`];

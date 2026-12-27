@@ -48,6 +48,8 @@ export function cardTexts({ tables }) {
 }
 
 const variables = (text) => [...new Set(text.match(/\{\w+\}/g) ?? [])].sort().join(' ');
+// The spaces at its ends, by which a text is joined to others.
+const edges = (text) => `${/^\s*/.exec(text)[0]}|${/\s*$/.exec(text)[0]}`;
 const tags = (text) => (text.match(/<[^>]+>/g) ?? []).sort().join(' ');
 
 /** What is wrong in the words of a language: one sentence a fault. */
@@ -60,6 +62,7 @@ export function faults(words, texts) {
     if (typeof said !== 'string' || !said.trim()) { fault('empty'); continue; }
     if (variables(english) !== variables(said)) fault(`its variables are "${variables(said)}", the English text has "${variables(english)}"`);
     if (tags(english) !== tags(said)) fault(`its tags are "${tags(said)}", the English text has "${tags(english)}"`);
+    if (edges(english) !== edges(said)) fault('the spaces at its ends are not those of the English text');
     if (place === undefined ? held.has(english) : isHeld({ en: english, key: place })) fault('held: its words wait for approval (docs/card-languages.md)');
   }
   return found;
