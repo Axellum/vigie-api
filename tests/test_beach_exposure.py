@@ -154,4 +154,4 @@ def test_only_a_beach_of_france_by_the_sea_has_an_exposure_and_most_do() -> None
     told = [beach for beach in every if beach.exposure is not None]
     assert all(beach.water == "sea" and beach.country == beaches.FRANCE for beach in told)
     sea = sum(beach.water == "sea" and beach.country == beaches.FRANCE for beach in every)
-    assert 0.6 < len(told) / sea < 1
+    assert 0.55 < len(told) / sea < 1

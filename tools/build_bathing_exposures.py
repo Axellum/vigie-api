@@ -83,6 +83,7 @@ CALM_ON_THE_PHOTOGRAPH = {
     "83123/2911",  # Plage Centre Ville, Sanary-sur-Mer
     "83129/2929",  # Plage de la Coudouliere, Six-Fours-les-Plages
     "85194/3018",  # Plan d'Eau Dombret, Les Sables-d'Olonne
+    "85294/3047",  # Flandres Dunkerque
     "97102/3121",  # Petite Chapelle, Anse-Bertrand
     "97107/3127",  # Roseau, Capesterre-Belle-Eau
     "97108/3129",  # Bernard, Capesterre-de-Marie-Galante
