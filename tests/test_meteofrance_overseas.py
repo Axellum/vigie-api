@@ -227,6 +227,18 @@ def test_the_bundle_takes_the_models_days_and_completes_them_with_the_public_one
     assert bundle["hourly_cloud_cover"]
 
 
+def test_the_public_total_stands_for_a_rain_the_model_knows_in_part() -> None:
+    start = local_midnight_hour()
+    raw = parse_gateway_overseas(payload([hour(start + i, rain=5.0 if i else None) for i in range(24)]))
+    public = public_daily()
+    public["daily_10d"] = [day.model_copy(update={"rain_mm": 111.0}) for day in public["daily_10d"]]
+    bundle = merge_overseas_bundle(raw, public, NOW + 3600 * start)
+    alone = merge_overseas_bundle(raw, None, NOW + 3600 * start)
+    assert bundle is not None and alone is not None
+    assert (bundle["daily_10d"][0].rain_mm, bundle["daily_10d"][0].tmax) == (111.0, 28.0)
+    assert alone["daily_10d"][0].rain_mm is None
+
+
 def test_in_the_afternoon_today_comes_from_the_public_days_when_the_model_no_longer_covers_it() -> None:
     # The series starts at 14:00 at the place: today has 10 hours left, tomorrow its 24. The model gives tomorrow; today is the public
     # day's, not dropped as yesterday's; the day before today is still dropped.
