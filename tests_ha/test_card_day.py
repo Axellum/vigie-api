@@ -216,6 +216,8 @@ def test_without_a_radar_the_rain_of_the_hour_is_never_called_dry() -> None:
     quarters = {"interval_minutes": 15, "steps": [{"time_utc": NOW // 900 * 900 + 900 * i, "precipitation": "none", "rain_mm": 0.0} for i in range(1, 49)]}
     point = rain(answer(short_term=quarters, current={"temp_c": 9.0, "weather_code": 61}), 0, {15: 0.4})
     assert sentence(day(point)) == "Pluie faible."
+    point["server_utc"] = NOW - 2 * 3600  # an old answer has no weather of now: the dry quarter hours are finer than the hour
+    assert sentence(day(point)) == "Sec ces 12 prochaines heures."
 
 
 def test_an_hour_in_progress_the_api_does_not_serve_is_no_hole() -> None:
