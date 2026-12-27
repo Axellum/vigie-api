@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import math
 import os
+from collections import Counter
 from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional, Union
@@ -268,14 +269,15 @@ AIR_HOURLY_MAX_HOURS = 72
 
 
 def _utc_text(stamp: Optional[str], utc_offset_s: Any) -> Optional[str]:
-    """A time of an answer, written at ``utc_offset_s`` (UTC without one), as UTC in the same form; ``None`` when it is not a time."""
-    if stamp is None:
+    """A time of an answer, written at ``utc_offset_s``, as UTC in the same form; ``None`` when it is not a time or has no offset."""
+    offset = optional_float(utc_offset_s)
+    if stamp is None or offset is None:
         return None
     try:
         local = datetime.fromisoformat(stamp)
     except ValueError:
         return None
-    return (local - timedelta(seconds=optional_float(utc_offset_s) or 0.0)).strftime("%Y-%m-%dT%H:%M")
+    return (local - timedelta(seconds=offset)).strftime("%Y-%m-%dT%H:%M")
 
 
 def is_in_cams_europe(lat: float, lon: float) -> bool:
@@ -372,12 +374,8 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
 
         observed_raw = curr.get("time")
         observed_time = observed_raw.strip() if isinstance(observed_raw, str) and observed_raw.strip() else None
-        obs_idx: Optional[int] = None
-        if observed_time is not None and times:
-            try:
-                obs_idx = times.index(observed_time)
-            except ValueError:
-                obs_idx = None
+        obs_idx = OpenMeteoAirQualityCollector._observed_hour_index(curr, times)
+        hours_of_day = Counter(ts[:10] for ts in times)
 
         current_fields: dict[str, Optional[float]] = {}
         current_by_species: dict[PollenSpecies, Optional[float]] = {}
@@ -413,7 +411,8 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
         for day, per_species in list(day_buckets.items())[:POLLEN_FORECAST_DAYS]:
             day_fields = {
                 f"{species}_max_grains_m3": (
-                    round(max(per_species[species]), 1) if per_species.get(species) else None
+                    # The forecast ends inside the last day: the peak of a few hours of a day is not the day's.
+                    round(max(per_species[species]), 1) if len(per_species.get(species, ())) == hours_of_day[day] else None
                 )
                 for species in POLLEN_SPECIES
             }
@@ -449,14 +448,19 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
 
     @staticmethod
     def _observed_hour_index(curr: Mapping[str, Any], times: list[str]) -> Optional[int]:
-        """Index of ``curr['time']`` inside ``hourly['time']``, or ``None`` when absent / unmatched."""
+        """Index in ``hourly['time']`` of the hour ``curr['time']`` is in: the same time, or less than an hour before it (a time zone of
+        half hours may label the two apart); ``None`` when there is none."""
         observed_raw = curr.get("time")
         observed_time = observed_raw.strip() if isinstance(observed_raw, str) and observed_raw.strip() else None
-        if observed_time is None or not times:
+        if observed_time is None:
             return None
-        try:
+        if observed_time in times:
             return times.index(observed_time)
-        except ValueError:
+        try:
+            observed = datetime.fromisoformat(observed_time)
+            starts = [datetime.fromisoformat(t) for t in times]
+            return next((i for i, start in enumerate(starts) if start <= observed < start + timedelta(hours=1)), None)
+        except (ValueError, TypeError):  # not times, or some with a zone and some without
             return None
 
     @staticmethod
@@ -476,7 +480,9 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
         if not times:
             return None
 
-        offset = optional_float(payload.get("utc_offset_seconds")) or 0.0
+        offset = optional_float(payload.get("utc_offset_seconds"))
+        if offset is None:
+            return None  # local times without their offset: no hour can be placed
         start_idx = OpenMeteoAirQualityCollector._observed_hour_index(curr, times)
         if start_idx is None:
             start_idx = 0
