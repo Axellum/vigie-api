@@ -28,6 +28,7 @@ import gzip
 import json
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from functools import lru_cache
 from typing import Any, Optional
 
 import httpx
@@ -309,29 +310,37 @@ class HubEauPiezometryCollector(BaseCollector[Any]):
         return await self.fetch(f"recent:{code_bss}", kind="recent", code_bss=code_bss)
 
 
+@lru_cache(maxsize=512)
+def _anniversary(day: date, year: int) -> date:
+    """``day`` in another year; 29 February is the 28th in a year that has none."""
+    try:
+        return day.replace(year=year)
+    except ValueError:
+        return day.replace(year=year, day=28)
+
+
 def season_rank(history: list[tuple[str, float]], day: date, level: float, window_days: int = 15) -> Optional[tuple[float, list[float], int, str, str]]:
     """Where ``level`` stands among the daily levels of the same season of the other years (``window_days`` either side of ``day``'s date):
-    the share of them that were lower (0-1), the sorted levels, the number of years, the first and the last year. ``None`` with fewer than 10 years."""
+    the share of them that were lower (0-1), the sorted levels, the number of years, the first and the last year. ``None`` with fewer than 10 years.
+
+    A level belongs to the year of the nearest anniversary of ``day``, not to its calendar year: in early January, the late December just
+    gone is this very season (left out, like the rest of it), and each winter counts once."""
     values: list[float] = []
-    years: set[str] = set()
+    years: set[int] = set()
+    window = timedelta(days=window_days)
     for iso, value in history:
-        if iso[:4] == str(day.year):
-            continue
         try:
             d = date.fromisoformat(iso)
         except ValueError:
             continue
-        try:
-            same = d.replace(year=day.year)
-        except ValueError:  # 29 February
-            same = d.replace(year=day.year, day=28)
-        gap = abs((same - day).days)
-        gap = min(gap, 365 - gap)
-        if gap <= window_days:
-            values.append(value)
-            years.add(iso[:4])
+        for year in (d.year - 1, d.year, d.year + 1):
+            if abs(d - _anniversary(day, year)) <= window:
+                if year != day.year:
+                    values.append(value)
+                    years.add(year)
+                break
     if len(years) < 10:
         return None
     values.sort()
     lower = sum(1 for v in values if v < level)
-    return lower / len(values), values, len(years), min(years), max(years)
+    return lower / len(values), values, len(years), str(min(years)), str(max(years))

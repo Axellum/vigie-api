@@ -5,7 +5,8 @@ from __future__ import annotations
 
 import gzip
 import json
-from datetime import UTC, date, datetime
+from collections.abc import Callable
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -88,6 +89,50 @@ def test_the_level_of_the_season_needs_ten_years() -> None:
     assert season_rank(history[-3000:], date(2026, 11, 3), 46.8) is None  # eight years only
     # The season wraps around the new year: early January compares with late December too.
     assert season_rank([(f"{y}-12-28", 1.0) for y in range(2000, 2012)], date(2026, 1, 5), 2.0) is not None
+
+
+def _daily(first: date, last: date, level_of: Callable[[date], float]) -> list[tuple[str, float]]:
+    days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
+    return [(day.isoformat(), level_of(day)) for day in days]
+
+
+def test_the_season_of_early_january_is_not_compared_with_its_own_december() -> None:
+    """On 5 January 2027 the days since 21 December 2026 are this season: they are not "another year" the level is ranked among."""
+
+    def level(day: date) -> float:
+        return 50.0 if day >= date(2026, 10, 1) else 10.0  # every other winter at 10 m, this one at 50 m
+
+    rank = season_rank(_daily(date(2010, 1, 1), date(2027, 1, 5), level), date(2027, 1, 5), 50.0)
+    assert rank is not None
+    share, values, years, first, last = rank
+    assert share == 1.0 and set(values) == {10.0}
+    # The sixteen winters around 5 January 2011 to 2026, and that of 2010, of which the file only holds January.
+    assert (years, first, last) == (17, "2010", "2026")
+    assert len(values) == 16 * 31 + 20
+
+
+def test_the_end_of_december_reads_the_january_that_followed_the_other_years() -> None:
+    """On 28 December 2026, 1 to 12 January 2026 belong to the season of December 2025: they count, and count for 2025."""
+    rank = season_rank(_daily(date(2010, 7, 1), date(2026, 12, 28), lambda day: float(day.year)), date(2026, 12, 28), 0.0)
+    assert rank is not None
+    _share, values, years, first, last = rank
+    assert (years, first, last) == (16, "2010", "2025")
+    assert values.count(2026.0) == 12 and len(values) == 16 * 31
+
+
+@pytest.mark.parametrize("day", [date(2028, 2, 29), date(2028, 1, 2), date(2028, 12, 31), date(2027, 3, 1)])
+def test_a_leap_year_neither_widens_nor_narrows_the_season(day: date) -> None:
+    rank = season_rank(_daily(date(2010, 1, 1), day, lambda _day: 1.0), day, 1.0)
+    assert rank is not None
+    counted: dict[int, int] = {}
+    for year in range(2012, 2027):  # each whole season alone
+        middle = date(year, day.month, 28 if (day.month, day.day) == (2, 29) and year % 4 else day.day)
+        alone = [(iso, 1.0) for iso, _ in _daily(middle - timedelta(days=20), middle + timedelta(days=20), lambda _day: 1.0)]
+        others = [(date(other, day.month, 28 if day.month == 2 else day.day).isoformat(), 2.0) for other in range(1990, 2000)]
+        found = season_rank(alone + others, day, 1.0)
+        assert found is not None
+        counted[year] = found[1].count(1.0)
+    assert set(counted.values()) == {31}  # fifteen days either side, and the day
 
 
 @pytest.mark.asyncio
