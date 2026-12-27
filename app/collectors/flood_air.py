@@ -64,6 +64,9 @@ def open_meteo_air_quality_url(env: Optional[Mapping[str, str]] = None) -> str:
     return raw or DEFAULT_OPEN_METEO_AIR_QUALITY_URL
 
 
+MAX_DISCHARGE_M3S = 1_000_000.0  # ours: the greatest flood measured, on the Amazon, is about 370,000 m³/s
+
+
 def _flood_series(daily: Mapping[str, Any], name: str) -> Optional[list[Optional[float]]]:
     """The series ``name`` of a Flood answer, day by day, a ``null`` kept where it is (so that the first value stays the day's):
     ``None`` when the answer leaves it out. Raises ``ValueError`` when it is there and is not a list of numbers and nulls: a string, a
@@ -79,7 +82,7 @@ def _flood_series(daily: Mapping[str, Any], name: str) -> Optional[list[Optional
         if value is None:
             series.append(None)
         elif isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
-            series.append(float(value))
+            series.append(float(value) if -0.5 <= value <= MAX_DISCHARGE_M3S else None)  # a filler is a day without a value
         else:
             raise ValueError(f"Open-Meteo Flood response: {name} holds a value that is not a number")
     return series
@@ -249,6 +252,18 @@ class OpenMeteoFloodCollector(BaseCollector[Union[FloodRiskStatus, NullDischarge
             flood_alert_level=None,
             attribution=credit_text(*FLOOD),
         )
+
+
+# What no air can be, ours and wide (the worst dust storms measured are about 15,000 µg/m³): a filler (-9999) is not an excellent air.
+MAX_CONCENTRATION_UGM3 = 50_000.0
+MAX_AIR_QUALITY_INDEX = 5_000.0
+MAX_UV_INDEX = 50.0
+
+
+def _amount(value: Any, most: float) -> Optional[float]:
+    """An amount of 0 to ``most``, or ``None`` when it is missing or cannot be true; a rounding just under 0 is 0."""
+    number = optional_float(value)
+    return None if number is None or not -0.5 <= number <= most else max(0.0, number)
 
 
 # CAMS European Air Quality domain (Open-Meteo ``cams_europe``: 30 N..72 N, 25 W..45 E).
@@ -498,8 +513,8 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
             return values[idx] if idx < len(values) else None
 
         def non_neg(value: Any) -> Optional[float]:
-            num = optional_float(value)
-            return None if num is None else round(max(0.0, num), 1)
+            num = _amount(value, MAX_CONCENTRATION_UGM3)
+            return None if num is None else round(num, 1)
 
         pm25_arr = col("pm2_5")
         pm10_arr = col("pm10")
@@ -529,8 +544,8 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
             ozone = non_neg(at(o3_arr, idx))
             no2 = non_neg(at(no2_arr, idx))
             dust = non_neg(at(dust_arr, idx))
-            eaqi_raw = optional_float(at(eaqi_arr, idx))
-            eaqi = None if eaqi_raw is None else max(0, int(round(eaqi_raw)))
+            eaqi_raw = _amount(at(eaqi_arr, idx), MAX_AIR_QUALITY_INDEX)
+            eaqi = None if eaqi_raw is None else int(round(eaqi_raw))
             if all(v is None for v in (pm2_5, pm10, ozone, no2, dust, eaqi)):
                 continue
             points.append(
@@ -563,28 +578,28 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
         if obs_idx is None and times and not curr.get("time"):
             obs_idx = 0
 
-        def current_or_hourly(key: str) -> Optional[float]:
-            val = optional_float(curr.get(key))
+        def current_or_hourly(key: str, most: float = MAX_CONCENTRATION_UGM3) -> Optional[float]:
+            val = _amount(curr.get(key), most)
             if val is not None:
                 return val
             if obs_idx is not None and isinstance(hourly, dict):
                 arr = hourly.get(key)
                 if isinstance(arr, list) and obs_idx < len(arr):
-                    return optional_float(arr[obs_idx])
+                    return _amount(arr[obs_idx], most)
             return None
 
-        eu_raw = current_or_hourly("european_aqi")
-        us_raw = optional_float(curr.get("us_aqi"))
+        eu_raw = current_or_hourly("european_aqi", MAX_AIR_QUALITY_INDEX)
+        us_raw = _amount(curr.get("us_aqi"), MAX_AIR_QUALITY_INDEX)
         pm2_5 = current_or_hourly("pm2_5")
         pm10 = current_or_hourly("pm10")
-        uv = optional_float(curr.get("uv_index"))
+        uv = _amount(curr.get("uv_index"), MAX_UV_INDEX)
         dust = current_or_hourly("dust")
         pollens = OpenMeteoAirQualityCollector.parse_pollens(payload)
         air_hourly = OpenMeteoAirQualityCollector.parse_hourly(payload)
         if all(v is None for v in (eu_raw, us_raw, pm2_5, pm10, dust)) and pollens is None and air_hourly is None:
             raise ValueError("Open-Meteo Air Quality response has no air quality value")
 
-        eu_aqi = None if eu_raw is None else max(0, int(round(eu_raw)))
+        eu_aqi = None if eu_raw is None else int(round(eu_raw))
         warning = bool(
             (dust is not None and dust >= 100.0)
             or (pm10 is not None and pm10 >= 120.0)
@@ -592,11 +607,11 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
         )
         return AirQualityStatus(
             european_aqi=eu_aqi,
-            us_aqi=None if us_raw is None else max(0, int(round(us_raw))),
-            pm2_5_ugm3=None if pm2_5 is None else round(max(0.0, pm2_5), 1),
-            pm10_ugm3=None if pm10 is None else round(max(0.0, pm10), 1),
-            uv_index=None if uv is None else round(max(0.0, uv), 1),
-            dust_ugm3=None if dust is None else round(max(0.0, dust), 1),
+            us_aqi=None if us_raw is None else int(round(us_raw)),
+            pm2_5_ugm3=None if pm2_5 is None else round(pm2_5, 1),
+            pm10_ugm3=None if pm10 is None else round(pm10, 1),
+            uv_index=None if uv is None else round(uv, 1),
+            dust_ugm3=None if dust is None else round(dust, 1),
             ash_or_dust_warning=warning,
             pollens=pollens,
             attribution=credit_text(*AIR_QUALITY),

@@ -1,0 +1,1 @@
+- An air quality value or a river discharge that cannot be true (a filler such as -9999) is unknown: it was served as 0, an excellent air or a dry river.
