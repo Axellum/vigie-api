@@ -1,22 +1,122 @@
-[
-  "A measure of the air near the shore, not a forecast of strandings.",
-  "Computed tide{m}, relative to mean sea level. Not for navigation.",
-  "Danger of the mountain bulletin (BRA), not the warning",
-  "Floods: {level}",
-  "Heights relative to mean sea level, not to the chart datum. Not for navigation.",
-  "Never look at the Sun without eclipse glasses.",
-  "Open-sea tide computed by Vigie, not for navigation; inside a bay the real tide can come an hour or more later.",
-  "Orange",
-  "Red",
-  "Rules of Vigie, not for safety nor navigation",
-  "The avalanche bulletin is about off-piste. On open runs, safety is the ski area’s: follow its signs. Vigie does not know whether a run is open.",
-  "The breaking point is an estimate and the rating is worked out by Vigie: neither replaces safety advice.",
-  "The rating is worked out by Vigie: it does not replace safety advice.",
-  "Tide worked out by Vigie, not for navigation. The baine currents follow the site’s rule (3 hours before to 3 hours after low water): they are not observed. Vigie replaces neither the lifeguards’ advice nor the official warnings.",
-  "Vigicrues: {level} warning",
-  "Yellow",
-  "not for navigation",
-  "orange",
-  "red",
-  "{level} warning"
-]
+{
+  "A measure of the air near the shore, not a forecast of strandings.": {
+    "de": "88d9bef0",
+    "es": "ff2819d2",
+    "it": "6971b7ff",
+    "nl": "8460b3a5"
+  },
+  "Computed tide{m}, relative to mean sea level. Not for navigation.": {
+    "de": "39aadde6",
+    "es": "4c524487",
+    "it": "ced4e1a3",
+    "nl": "4c7c4c9f"
+  },
+  "Danger of the mountain bulletin (BRA), not the warning": {
+    "de": "b7515437",
+    "es": "2ccb8b51",
+    "it": "83d93071",
+    "nl": "2de78d0b"
+  },
+  "Floods: {level}": {
+    "de": "82ddac46",
+    "es": "f8b2b1c6",
+    "it": "a8d02e9f",
+    "nl": "86ee6198"
+  },
+  "Heights relative to mean sea level, not to the chart datum. Not for navigation.": {
+    "de": "72bbba06",
+    "es": "2f5fffc5",
+    "it": "e9a389ff",
+    "nl": "f94dca92"
+  },
+  "Never look at the Sun without eclipse glasses.": {
+    "de": "1d272743",
+    "es": "4ea192ae",
+    "it": "eba49e1e",
+    "nl": "074878b1"
+  },
+  "Open-sea tide computed by Vigie, not for navigation; inside a bay the real tide can come an hour or more later.": {
+    "de": "9ad9e774",
+    "es": "51853425",
+    "it": "58e63b02",
+    "nl": "5fd4d7dc"
+  },
+  "Orange": {
+    "de": "78e7771b",
+    "es": "9be302ff",
+    "it": "2e6d21a4",
+    "nl": "e563d4f9"
+  },
+  "Red": {
+    "de": "2207deb6",
+    "es": "49bfb899",
+    "it": "43d4876d",
+    "nl": "49976dba"
+  },
+  "Rules of Vigie, not for safety nor navigation": {
+    "de": "9888d96a",
+    "es": "031c9cdb",
+    "it": "0a69e9ec",
+    "nl": "361fc91f"
+  },
+  "The avalanche bulletin is about off-piste. On open runs, safety is the ski area’s: follow its signs. Vigie does not know whether a run is open.": {
+    "de": "b9760d63",
+    "es": "fbe4826c",
+    "it": "7daf0132",
+    "nl": "036c3626"
+  },
+  "The breaking point is an estimate and the rating is worked out by Vigie: neither replaces safety advice.": {
+    "de": "a8e7616d",
+    "es": "afc9d2a6",
+    "it": "36155105",
+    "nl": "d89b2f2f"
+  },
+  "The rating is worked out by Vigie: it does not replace safety advice.": {
+    "de": "6558a015",
+    "es": "a0e2a748",
+    "it": "34ed43e1",
+    "nl": "462e2266"
+  },
+  "Tide worked out by Vigie, not for navigation. The baine currents follow the site’s rule (3 hours before to 3 hours after low water): they are not observed. Vigie replaces neither the lifeguards’ advice nor the official warnings.": {
+    "de": "2de57135",
+    "es": "0c13f405",
+    "it": "c21a2778",
+    "nl": "758261d4"
+  },
+  "Vigicrues: {level} warning": {
+    "de": "2249abd8",
+    "es": "fddeb6be",
+    "it": "64e63e57",
+    "nl": "378073bd"
+  },
+  "Yellow": {
+    "de": "5fa3188c",
+    "es": "e07198ba",
+    "it": "f0b69c2b",
+    "nl": "733f4f22"
+  },
+  "not for navigation": {
+    "de": "ce4f743e",
+    "es": "2a4c395b",
+    "it": "c53202b8",
+    "nl": "e7acc1ec"
+  },
+  "orange": {
+    "de": "78e7771b",
+    "es": "9be302ff",
+    "it": "2e6d21a4",
+    "nl": "e563d4f9"
+  },
+  "red": {
+    "de": "2207deb6",
+    "es": "49bfb899",
+    "it": "43d4876d",
+    "nl": "49976dba"
+  },
+  "{level} warning": {
+    "de": "03dca3ff",
+    "es": "495948ca",
+    "it": "237ff81f",
+    "nl": "78d08368"
+  }
+}

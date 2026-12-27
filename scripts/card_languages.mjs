@@ -23,9 +23,12 @@ const TABLES = ['TEXT', 'PHENOMENON', 'WMO', 'CONDITION', 'REASON', 'EDITOR_TEXT
 // is said of personal data. The same rule as the website's (vigie-web, scripts/translations.mjs).
 const HELD_KEYS = /rivacy|isclaimer|^(locate|settings|home)Note$|\.homeNote$|\.browserHelp$|whatKept$|^account\.delete|^level_(yellow|orange|red|green)$|^warning(_of)?$|^vigilance\.|_safety$|^(sf|aval|sarg_view)_note$/;
 const HELD_TEXTS = /\{level\}|\b(does|do) not replace\b|\bnot for (navigation|safety)\b|\bpersonal data\b|\bconsent\b|\b(stays?|kept) in (your|this) browser\b|\bsent to (nobody|the site)\b|\bshown to nobody\b|\bnor a warning\b|\bnot a (current )?warning\b|\bdoes not mean there is none\b|\bthe site keeps\b|^official warning\b|\b(red|orange|yellow|green) (\w+ )?warnings?\b/i;
-// The English texts whose words were approved, in the four languages: one whose English changes since is held again.
-const APPROVED = new Set(JSON.parse(readFileSync(join(import.meta.dirname, 'card_approved_texts.json'), 'utf8')));
-export const isHeld = ({ en, key }) => !APPROVED.has(en) && ((key !== undefined && HELD_KEYS.test(key)) || HELD_TEXTS.test(en));
+// The texts whose words were approved, by their English, with the digest of those words in each language.
+export const APPROVED = JSON.parse(readFileSync(join(import.meta.dirname, 'card_approved_texts.json'), 'utf8'));
+const digestOf = (words) => createHash('sha256').update(words).digest('hex').slice(0, 8);
+const isReserved = ({ en, key }) => (key !== undefined && HELD_KEYS.test(key)) || HELD_TEXTS.test(en);
+/** Reserved, and not approved: one whose English changes since is held again. */
+export const isHeld = (text) => isReserved(text) && !Object.hasOwn(APPROVED, text.en);
 
 /** The card run in a bare context, with its tables and what it does of a language. */
 export function openCard(source = readFileSync(CARD, 'utf8')) {
@@ -55,7 +58,7 @@ const edges = (text) => `${/^\s*/.exec(text)[0]}|${/\s*$/.exec(text)[0]}`;
 const tags = (text) => (text.match(/<[^>]+>/g) ?? []).sort().join(' ');
 
 /** What is wrong in the words of a language: one sentence a fault. */
-export function faults(words, texts) {
+export function faults(words, texts, lang) {
   const held = new Set(texts.filter(isHeld).map((t) => t.en));
   const found = [];
   for (const [key, said] of Object.entries(words)) {
@@ -67,6 +70,8 @@ export function faults(words, texts) {
     if (edges(english) !== edges(said)) fault('the spaces at its ends are not those of the English text');
     if (/[[\]]/.test(said.replace(/\[[^[\]|]*\|[^[\]|]*\]/g, ''))) fault('a word that goes with a count is written [one|several]');
     if (place === undefined ? held.has(english) : isHeld({ en: english, key: place })) fault('held: its words wait for approval (docs/card-languages.md)');
+    const approved = lang && Object.hasOwn(APPROVED, english) && APPROVED[english][lang];
+    if (approved && (place === undefined || isReserved({ en: english, key: place })) && approved !== digestOf(said)) fault(`not the words approved (docs/card-languages.md): their digest is ${digestOf(said)}`);
   }
   return found;
 }
@@ -96,7 +101,7 @@ async function main(args) {
   const texts = cardTexts(openCard(source));
   if (args.includes('--json')) writeFileSync(args[args.indexOf('--json') + 1], JSON.stringify({ texts: texts.filter((t) => !isHeld(t)), held: texts.filter(isHeld) }, null, 1));
   for (const { lang, words, source: file } of langs) {
-    const { total, missing, unused } = coverage(words, texts), bad = faults(words, texts);
+    const { total, missing, unused } = coverage(words, texts), bad = faults(words, texts, lang);
     if (/[^\u0000-\u00ff]/.test(file)) bad.push('a character past Latin-1: write its escape (\\u2019)');
     wrong += bad.length;
     console.log(`${lang}: ${total - missing.length} of ${total} texts, ${missing.length} said in English, ${unused.length} unused`);

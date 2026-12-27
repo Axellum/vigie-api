@@ -1770,7 +1770,7 @@ function warningPill(c, fs, g, inline) {
   const more = groups.length > 1 ? ` <span class="plus" style="background:${alpha(col, 0.25)};color:${col}">+${groups.length - 1}</span>` : '';
   const when = top.onset !== null && top.onset > c.now ? c.t('from', { t: c.hm(top.onset) }) : top.expires !== null && !top.open ? c.t('until', { t: c.hm(top.expires) }) : '';
   const det = when ? (inline ? ` <span class="det" style="font-size:${fs - 1}px">· ${when}</span>` : `<small>${when}</small>`) : '';
-  return `<button class="puce"${go} style="font-size:${fs}px;background:${alpha(col, 0.2)};border-color:${alpha(col, 0.65)}">${glyph(PHENOMENON_GLYPH[top.phenomenon] || 'danger', g, col, 2.2)}<span class="tx">${esc(PHENOMENON[c.lang][top.phenomenon] || top.phenomenon)} · ${c.t(`level_${top.level}`).toLowerCase()}${more}${det}</span></button>`;
+  return `<button class="puce"${go} style="font-size:${fs}px;background:${alpha(col, 0.2)};border-color:${alpha(col, 0.65)}">${glyph(PHENOMENON_GLYPH[top.phenomenon] || 'danger', g, col, 2.2)}<span class="tx">${esc(PHENOMENON[c.lang][top.phenomenon] || top.phenomenon)} · ${inSentence(c.lang, c.t(`level_${top.level}`))}${more}${det}</span></button>`;
 }
 
 function days(c, list, n, o = {}) {
@@ -6856,7 +6856,7 @@ function riverBlock(c, W, w) {
   const floods = (c.data?.warnings?.vigilances || []).filter((v) => v.source === 'vigicrues' && LEVEL_RANK[v.level]);
   if (c.data?.warnings && (floods.length || c.data.warnings.rivers_read !== null)) {
     const top = floods.sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level])[0];
-    notes.push(top ? c.t('pl_vigicrues', { level: c.t(`level_${top.level}`).toLowerCase() }) : c.t(c.data.warnings.rivers_read === false ? 'pl_vigicrues_unread' : 'pl_vigicrues_none'));
+    notes.push(top ? c.t('pl_vigicrues', { level: inSentence(c.lang, c.t(`level_${top.level}`)) }) : c.t(c.data.warnings.rivers_read === false ? 'pl_vigicrues_unread' : 'pl_vigicrues_none'));
   }
   if (num(R.observed_utc) && c.now - R.observed_utc > 3 * 3600) notes.push(c.t('pl_read_at', { t: c.hm(R.observed_utc) }));
   if (notes.length) s += `<div class="note">${notes.join(' · ')}</div>`;
@@ -6985,7 +6985,7 @@ function lieuVigil(c, w) {
   const read = !!c.data?.warnings, W = c.data?.warnings || {};
   const P = c.P, groups = warningGroups(c), compact = !c.wide, top = groups[0], col = top ? P[LEVEL_COLOUR[top.level]] : null;
   const floods = c.inFrance ? (W.vigilances || []).filter((v) => v.source === 'vigicrues' && LEVEL_RANK[v.level]).sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level]) : [];
-  const level = floods[0] ? c.t(`level_${floods[0].level}`).toLowerCase() : '';
+  const level = floods[0] ? inSentence(c.lang, c.t(`level_${floods[0].level}`)) : '';
   const riversUnread = W.rivers_read === false;
   const floodWords = !c.inFrance || !read || (W.rivers_read === null && !floods[0]) ? '' : riversUnread && !floods[0] ? c.t('pl_vigicrues_unread') : floods[0] ? c.t(compact ? 'lieu_floods' : 'pl_vigicrues', { level }) : c.t(compact ? 'lieu_floods_none' : 'pl_vigicrues_none');
   const name = (g) => `${esc(PHENOMENON[c.lang][g.phenomenon] || g.phenomenon)} \u00B7 ${c.t(`level_${g.level}`)}`;

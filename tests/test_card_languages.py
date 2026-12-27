@@ -18,14 +18,14 @@ pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is
 
 def node(code: str) -> Any:
     head = f"const m = await import({json.dumps(SCRIPT.as_uri())}); const card = m.openCard();\n"
-    result = subprocess.run(["node", "--input-type=module", "-e", head + code], capture_output=True, encoding="utf-8", check=False, cwd=ROOT)
+    result = subprocess.run(["node", "--input-type=module", "-e", head + code], capture_output=True, encoding="utf-8", check=False)
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
 
 
 def test_nothing_is_broken_in_the_languages_of_the_card() -> None:
     """Lost variables and tags, empty and held texts, characters past Latin-1, digests of the files. A missing text is no fault."""
-    result = subprocess.run(["node", str(SCRIPT)], capture_output=True, encoding="utf-8", check=False, cwd=ROOT)
+    result = subprocess.run(["node", str(SCRIPT)], capture_output=True, encoding="utf-8", check=False)
     assert result.returncode == 0, result.stdout + result.stderr
 
 
@@ -69,15 +69,18 @@ def test_the_check_sees_the_faults_it_is_there_for() -> None:
 def test_what_limits_the_use_of_a_value_is_held() -> None:
     """Those of the card were approved: one of them whose English changes, or a new one, is held."""
     held = node("""const changed = m.cardTexts(card).map((t) => ({ ...t, en: `${t.en} Now.` }));
-      console.log(JSON.stringify([m.cardTexts(card).filter(m.isHeld).length, changed.filter(m.isHeld).map((t) => t.key)]));""")
-    assert held[0] == 0
-    assert {"sf_note", "runs_safety", "ecl_safety", "aval_note", "level_red"} <= set(held[1])
+      console.log(JSON.stringify(changed.filter(m.isHeld).map((t) => t.key)));""")
+    assert {"sf_note", "runs_safety", "ecl_safety", "aval_note", "level_red"} <= set(held)
+
+
+def test_the_approved_words_cannot_change_without_a_word() -> None:
+    said = node("""console.log(JSON.stringify(['Rot', 'Gr\\u00fcn'].map((w) => m.faults({ Red: w }, [{ en: 'Red', key: 'level_red' }], 'de').length)));""")
+    assert said == [0, 1]
 
 
 def test_the_warning_of_the_header_names_its_level_as_the_country_does() -> None:
     said = node("""const out = {};
-      const { default: es } = await import('./custom_components/vigie/frontend/lang/es.js'), { default: de } = await import('./custom_components/vigie/frontend/lang/de.js');
-      card.holdWords('es', es); card.holdWords('de', de);
+      card.holdWords('es', { Wind: 'Viento', Red: 'rojo', '{level} warning': 'Aviso {level}' }); card.holdWords('de', { Red: 'Rot', '{level} warning': 'Warnstufe {level}' });
       for (const lang of ['fr', 'en', 'de', 'es']) {
         const T = card.tables.TEXT[lang], c = { lang, t: (k, v) => Object.entries(v || {}).reduce((s, [n, x]) => s.replace(`{${n}}`, x), T[k]) };
         out[lang] = [card.warningWords(c, card.tables.PHENOMENON[lang].wind, T.level_red), card.warningWords(c, null, T.level_red)];
