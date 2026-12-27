@@ -1,6 +1,6 @@
 # 0136. No snow told in air at 4 °C or more
 
-- Status: proposed. The owner decides, on the icons before and after.
+- Status: accepted. The owner chose it on 2026-12-27, the icons before and after in hand.
 - Date: 2026-12-27
 - Relates to: [ADR 0127](0127-the-weather-code-of-a-day-is-that-of-its-daytime.md), [ADR 0125](0125-the-rain-of-the-next-days-told-by-several-models.md)
 
@@ -28,6 +28,8 @@ stations of the northern hemisphere (Jennings et al. 2018, Nature Communications
    neither the amounts of rain nor what the rules of ADR 0125 read are changed. The rain of the night (ADR 0128) is worked out after it, and
    so counts these hours as rain. The weather of now, before the radar judges it, and the towns of the map (`/v1/towns/weather`) follow
    point 1 with their one temperature.
+5. The rain told so follows ADR 0127 (amended on 2026-12-27): an hour under 0.1 mm takes the code of its clouds, overcast when they are
+   unknown, and a dry day draws neither that rain nor the snow of its warm air. This rule is therefore applied before that of the dry days.
 
 4 °C is far on the side of the source: between 2 and 4 °C, where wet snow happens, nothing changes.
 

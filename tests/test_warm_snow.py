@@ -9,6 +9,7 @@ from typing import Any, Optional
 import pytest
 
 from app import clock
+from app.collectors.dry_code import told_dry, with_dry_days
 from app.collectors.warm_snow import without_warm_snow
 from app.collectors.weather import OpenMeteoCollector
 from app.models.schemas import CurrentWeather, DailyForecast, DeviceType, HourlyWeatherPoint
@@ -102,6 +103,47 @@ def test_an_unknown_temperature_proves_nothing_and_weather_without_snow_is_the_s
     assert without_warm_snow(plain) is plain
 
 
+def _with_rain(bundle: dict[str, Any], mm: float, cloud: int = 60) -> dict[str, Any]:
+    bundle["rain_hours"] = [(MIDNIGHT + 3600 * h, mm) for h in range(24)]
+    bundle["hourly_all"] = [p.model_copy(update={"precipitation_mm": mm, "cloud_cover_pct": cloud}) for p in bundle["hourly_all"]]
+    return bundle
+
+
+def test_warm_snow_in_an_hour_without_water_is_the_clouds_and_not_rain_on_a_dry_hour() -> None:
+    out = without_warm_snow(_with_rain(_bundle(5.5, 85, 0.1, [5.7] * 24, _snowy(10, 13), whole=True), 0.05))
+    assert [p.weather_code for p in out["hourly_all"]] == _snowy(10, 13, 2)
+    assert [code for _, code in out["code_hours"]] == _snowy(10, 13, 2)
+    later = without_warm_snow(_with_rain(_bundle(5.5, 85, 0.1, [5.7] * 24, _snowy(10, 13)), 0.05))
+    assert [code for _, code in later["code_hours"]] == [3] * 24  # the clouds of these hours are unknown: overcast
+    wet = without_warm_snow(_with_rain(_bundle(5.5, 85, 0.1, [5.7] * 24, _snowy(10, 13), whole=True), 0.1))
+    assert [p.weather_code for p in wet["hourly_all"]] == _snowy(10, 13, 80)
+    cold = _with_rain(_bundle(0.0, 85, 0.1, [0.5] * 24, _snowy(10, 13), whole=True), 0.0)
+    assert without_warm_snow(cold) == cold  # a trace of snow in cold air stays snow
+
+
+@pytest.mark.parametrize("code", [85, 82])  # the snow is the icon of the day, or hidden under a heavier rain
+@pytest.mark.parametrize(
+    ("tmin", "temps", "hours", "expected"),
+    [
+        (5.5, 5.7, True, 3),
+        (5.5, 5.7, False, 3),  # the compact answer: no hour, the minimum alone
+        (1.8, 5.7, True, 3),  # a cold night, and hours of snow all warm
+        (0.0, 0.5, True, 85),  # a trace of snow in cold air stays snow
+    ],
+)
+def test_a_dry_day_of_warm_air_draws_neither_rain_nor_snow(code: int, tmin: float, temps: float, hours: bool, expected: int) -> None:
+    bundle = _bundle(tmin, code, 0.1, [temps] * 24, _snowy(10, 13))
+    if not hours:
+        bundle.update(code_hours=[], temp_hours=[], medium_hours=[])
+    given = told_dry(bundle["daily_10d"][0].model_copy(update={"rain_mm": 0.2, "rain_probability_pct": 10}), [3, 85, code])
+    bundle["daily_10d"] = [given]
+    assert with_dry_days(without_warm_snow(bundle))["daily_10d"][0].code == expected
+    assert (given.code, given._code_if_dry) == (code, 85)  # the cached object is not changed
+    given.rain_mm = 9.0
+    wet = with_dry_days(without_warm_snow(bundle))["daily_10d"][0].code
+    assert wet == (code if expected == 85 or code == 82 else 80)
+
+
 def test_a_day_that_lacks_an_hour_keeps_its_code() -> None:
     bundle = _bundle(1.8, 85, 0.2, [5.0] * 24, _snowy(10, 13))
     bundle["code_hours"] = bundle["code_hours"][:19]
@@ -118,7 +160,7 @@ async def test_the_answer_of_a_point_goes_through_the_rule(
     today = datetime.fromtimestamp(clock.wall() + offset, tz=timezone.utc).date()
     size = len(sample["daily"]["time"])
     sample["daily"]["time"] = [(today + timedelta(days=n)).isoformat() for n in range(size)]
-    sample["daily"].update(weather_code=[85] * size, temperature_2m_min=[air] * size, snowfall_sum=[0.4] * size)
+    sample["daily"].update(weather_code=[85] * size, temperature_2m_min=[air] * size, snowfall_sum=[0.4] * size, precipitation_sum=[4.0] * size)
     monkeypatch.setattr(samples, "open_meteo_payload", lambda: sample)
     payload = _open_meteo_hourly_payload(forecast_hours=336, offset_s=offset)
     hours = len(payload["hourly"]["time"])
