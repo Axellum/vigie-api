@@ -209,6 +209,9 @@ IMAGE_PIECE_BYTES: Final = 65_536  # an image is read piece by piece, to its end
 RETRY_AFTER_MAX_S: Final = 3600
 # A coordinator does not read again before this, however short the delay asked.
 RETRY_AFTER_MIN_S: Final = 15
+# A coordinator whose read met no answer (a server restarting, a line cut) reads again after this, then twice as long each time, until
+# its own interval is shorter: a cut of a few seconds left the warnings unavailable for 5 minutes and the weather for 10 (2026-12-27).
+CUT_RETRY_MIN_S: Final = 60
 # A part of the weather (tides, a beach, a station...) that could not be read keeps its value and is not asked again before this, then
 # twice as long each time up to the second. Under a minute at first: the card asks again after one.
 SLOW_RETRY_MIN_S: Final = 45

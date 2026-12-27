@@ -1,0 +1,1 @@
+- Home Assistant card: when Home Assistant restarts or the connection to it is cut, a card of an open dashboard keeps what it showed for about 5 minutes and asks again after 5 seconds, then less and less often; one card out of two could go to « The data of Vigie do not answer for now » until the data came back.

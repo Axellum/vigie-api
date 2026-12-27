@@ -115,7 +115,9 @@ const tooOld = (hass, err) => err?.code === 'unknown_command' && [undefined, nul
 // The data themselves, refused by a Home Assistant that is not ready (the command or the entry not there yet, a connection cut: a code of
 // the connection is a number): asked again after AGAIN_MS, then twice as long each time, until the round of every REFRESH_MS takes over.
 const AGAIN_MS = 5 * 1000;
-const notReady = (err) => typeof (err?.code ?? err) === 'number' || ['unknown_command', 'not_found'].includes(err?.code);
+// Home Assistant's frontend gives that number inside the answer it makes up (`{ type: 'result', success: false, error: { code: 3 } }`).
+const refusalCode = (err) => err?.code ?? err?.error?.code ?? err;
+const notReady = (err) => typeof refusalCode(err) === 'number' || ['unknown_command', 'not_found'].includes(refusalCode(err));
 const dropFollow = (unsub) => { if (unsub) { try { Promise.resolve(unsub()).catch(() => { /* already closed */ }); } catch (err) { /* already closed */ } } };
 const IDLE_RETURN_MS = 60 * 1000;
 const CYCLE_MS = 20 * 1000;
@@ -1486,9 +1488,11 @@ const PROVIDERS = ['Météo-France', 'Vigicrues', 'VigiEau', 'Atmo France', 'Met
 // The tide models are named with who makes them available (vigie-api ADR 0105: FES2022b of AVISO, REFMAR gauges of the Shom). A
 // model is named only when the answer names it: its credit or its `model` ("EOT20", "FES2022b", "FES2022b + REFMAR").
 const PROVIDER_NAMES = { FES2022: 'FES2022 (AVISO)', REFMAR: 'REFMAR (Shom)' };
+// The clouds of now seen by Meteosat (vigie-api ADR 0134): EUMETSAT asks for this notice, with its year, so it is kept word for word.
+const EUMETSAT_NOTICE = /Contains modified EUMETSAT Meteosat Cloud Mask \d{4}/;
 function providers(...credits) {
   const text = credits.filter((c) => typeof c === 'string').join(' ');
-  return PROVIDERS.filter((p) => text.includes(p)).map((p) => PROVIDER_NAMES[p] || p);
+  return [...PROVIDERS.filter((p) => text.includes(p)).map((p) => PROVIDER_NAMES[p] || p), ...(EUMETSAT_NOTICE.exec(text) || [])];
 }
 
 // ---------------------------------------------------------------------------------------------------------- the context
@@ -1564,7 +1568,8 @@ const title = (text, src = '') => `<div class="titre"><span>${text}</span>${src 
 function foot(c, names, extra = '') {
   if (!names.length) return extra ? `<div class="pied">${extra}</div>` : '';
   const colon = c.lang === 'fr' ? '&nbsp;: ' : ': ';
-  return `<div class="pied">${c.t('data')}${colon}${names.map(esc).join(', ')}${extra} · ${c.t('relayed')}</div>`;
+  const notices = names.filter((n) => EUMETSAT_NOTICE.test(n)), who = names.filter((n) => !notices.includes(n)); // `extra` is said of the providers
+  return `<div class="pied">${c.t('data')}${colon}${[who.map(esc).join(', ') + extra, ...notices, c.t('relayed')].filter(Boolean).join(' · ')}</div>`;
 }
 
 function sortedWarnings(c) {
@@ -11303,7 +11308,7 @@ class VigieCard extends HTMLElement {
       if (key === this._dataKey) { this._data = data; this._error = null; this._refused?.delete('data'); }
     } catch (err) {
       if (key === this._dataKey) {
-        if (!(this._refusal('data', err) && this._data)) this._error = err?.code || 'error';
+        this._error = this._refusal('data', err) && this._data ? null : err?.code || 'error';
         if (this._refused?.has('data')) this._mapError = null; // refused for the same reason: whether there is a map is not known
       }
     } finally {
@@ -11325,9 +11330,10 @@ class VigieCard extends HTMLElement {
     this._refused ??= new Set();
     if (!notReady(err)) { this._refused.delete(what); return false; }
     this._refused.add(what);
-    if (this._againTimer) return true;
+    // Home Assistant back, it makes the cards anew and gives them `hass` before the page: asked again once there (`connectedCallback`).
+    if (this._againTimer || !this.isConnected) return true;
     const wait = this._againWait ? this._againWait * 2 : AGAIN_MS;
-    if (wait >= REFRESH_MS || !this.isConnected) return false;
+    if (wait >= REFRESH_MS) return false;
     this._againWait = wait;
     this._againTimer = setTimeout(() => this._askAgain(), wait);
     return true;

@@ -56,6 +56,19 @@ class CatNatCommuneMatch(BaseModel):
     centroid_distance_km: Optional[float] = None
 
 
+class CatNatCellCommune(BaseModel):
+    """The decrees of one commune whose centre can be the nearest to a place of the cell asked."""
+
+    commune: CatNatCommuneMatch
+    status: CatNatStatus
+    total_decrees: int
+    filtered_decrees: int
+    first_decree_date: Optional[str] = None
+    last_decree_date: Optional[str] = None
+    by_type: list[CatNatTypeCount] = Field(default_factory=list)
+    decrees: list[CatNatDecree] = Field(default_factory=list)
+
+
 class CatNatHistoryResponse(BaseModel):
     """Historical CatNat summary and paginated decrees for a French commune or position."""
 
@@ -77,6 +90,11 @@ class CatNatHistoryResponse(BaseModel):
     offset: int
     returned: int
     decrees: list[CatNatDecree] = Field(default_factory=list)
+    cell_communes: Optional[list[CatNatCellCommune]] = Field(
+        default=None,
+        description="With `cell` only: every commune whose centre can be the nearest to a place of that cell, the nearest to its node first, "
+        "each with its own counts and its first `limit` decrees, so that the client picks the one of its place without sending it.",
+    )
     derived: list[str] = Field(default_factory=list)
     note: str
     attribution: str

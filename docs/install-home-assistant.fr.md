@@ -3,8 +3,9 @@
 *[Read this guide in English](install-home-assistant.md)*
 
 L'intégration donne à Home Assistant les vigilances météo officielles d'un lieu, les séismes proches, la météo du lieu et
-une carte de tableau de bord. **Il vous faut Home Assistant 2026.10 ou plus récent, et rien d'autre** : ni clé, ni compte,
-ni YAML ; l'instance publique et votre maison sont remplies pour vous. Ce n'est pas un service d'alerte officiel : suivez
+une carte de tableau de bord. **Il vous faut Home Assistant 2026.10 ou plus récent** : Vigie ne demande ni clé, ni
+compte, ni YAML ; l'instance publique et votre maison sont remplies pour vous. Le Marketplace et HACS demandent un compte
+GitHub gratuit pour ajouter un dépôt ; la copie [à la main](#à-la-main), non. Ce n'est pas un service d'alerte officiel : suivez
 les vigilances de vos autorités nationales.
 
 Choisissez comment l'installer :
@@ -16,16 +17,17 @@ Choisissez comment l'installer :
 ## Avec le Marketplace ou HACS
 
 1. **Ajoutez le dépôt.**
-   - *Home Assistant 2026.11 et plus récent* : *Paramètres → Marketplace → Add from link* (ajouter depuis un lien, en haut à
-     droite), l'adresse `https://github.com/Axellum/vigie-api`, *Add*, et le type *Integration* s'il est demandé. La
-     première fois, il demande une connexion à GitHub (connexion par code d'appareil : Home Assistant ne voit jamais votre
-     mot de passe).
+   - *Home Assistant 2026.11 et plus récent* : *Paramètres → Marketplace → Ajouter grâce à un lien* (en haut à droite),
+     l'adresse `https://github.com/Axellum/vigie-api`, *Ajouter*, et le type *Intégration* s'il est demandé. La première
+     fois, il montre un avertissement à cocher (ce que vous ajoutez tourne dans votre Home Assistant), puis demande une
+     connexion à GitHub (connexion par code d'appareil : Home Assistant ne voit jamais votre mot de passe). Chercher
+     « Vigie » dans le Marketplace ne le trouve pas avant cette étape.
    - *Home Assistant 2026.10, avec [HACS](https://hacs.xyz)* :
      [**Ouvrir Vigie dans HACS**](https://my.home-assistant.io/redirect/hacs_repository/?owner=Axellum&repository=vigie-api&category=integration),
      puis *Add*. Sans le lien : HACS, *⋮ → Custom repositories* (dépôts personnalisés), la même adresse, catégorie
      *Integration*.
 
-2. **Installez-la.** Ouvrez « Vigie » : *Install* dans le Marketplace (une nouvelle intégration n'y demande pas de
+2. **Installez-la.** Ouvrez « Vigie » : *Installer* dans le Marketplace (une nouvelle intégration n'y demande pas de
    redémarrage), ou *Download* (télécharger) dans HACS, puis **redémarrez Home Assistant**.
 
 3. **Ajoutez l'intégration.** *Paramètres → Appareils et services → Ajouter une intégration*, cherchez « Vigie ».
@@ -64,8 +66,8 @@ Choisissez comment l'installer :
 
 ## À la main
 
-1. Copiez le dossier `custom_components/vigie` de [ce dépôt](https://github.com/Axellum/vigie-api) dans le dossier
-   `custom_components` de la configuration de Home Assistant (le dossier de `configuration.yaml` ; créez
+1. Téléchargez *Source code (zip)* de [la dernière version](https://github.com/Axellum/vigie-api/releases/latest) (sans
+   compte GitHub) et décompressez-la. Copiez son dossier `custom_components/vigie` dans le dossier `custom_components` de la configuration de Home Assistant (le dossier de `configuration.yaml` ; créez
    `custom_components` s'il n'existe pas). Le résultat est `custom_components/vigie/manifest.json`.
 2. **Redémarrez Home Assistant** : une nouvelle intégration personnalisée n'est trouvée qu'au démarrage.
 
