@@ -60,7 +60,9 @@ class StationWindComparison(BaseModel):
     speed_diff_kmh: Optional[float] = Field(
         None, description="Ours: `measure.wind_speed_kmh - model_wind_speed_kmh` (positive when the station measures stronger wind than forecast)"
     )
-    model_wind_gust_kmh: Optional[float] = Field(None, description="10 m wind gust (`wind_gusts_10m`) of the forecast at `forecast_time_utc`")
+    model_wind_gust_kmh: Optional[float] = Field(
+        None, description="Strongest 10 m wind gust (`wind_gusts_10m`) forecast for the hour that `measure.measured_utc` falls in"
+    )
     gust_diff_kmh: Optional[float] = Field(None, description="Ours: `measure.wind_gust_kmh - model_wind_gust_kmh`")
     model_wind_from_deg: Optional[int] = Field(None, description="10 m wind direction (`wind_direction_10m`) of the forecast at `forecast_time_utc`")
     model_wind_relative: Optional[Literal["offshore", "cross-shore", "onshore"]] = Field(
