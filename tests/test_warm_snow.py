@@ -96,6 +96,26 @@ def test_snow_stays_snow_near_zero_and_where_one_end_of_the_hour_is_cold() -> No
     assert cooling["daily_10d"][0].code == 85
 
 
+@pytest.mark.parametrize(("snow_codes", "code", "snow"), [([3] * 24, 80, 0.0), ([73] * 24, 85, 0.2)])
+def test_a_warm_day_and_hours_of_another_run_do_not_contradict_each_other(snow_codes: list[int], code: int, snow: float) -> None:
+    """Dry hours do not make a day of 10 mm overcast; hours still of snow, at 3.6 °C, are not denied by a minimum of 4.1 °C."""
+    day = without_warm_snow(_bundle(4.1, 85, 0.2, [3.6] * 24, snow_codes))["daily_10d"][0]
+    assert (day.code, day.snowfall_cm) == (code, snow)
+
+
+def test_the_days_of_met_norway_are_those_of_utc() -> None:
+    bundle = {**_bundle(1.8, 85, None, [1.8] * 6 + [6.0] * 18, _snowy(10, 13)), "utc_offset_s": None}
+    for key in ("code_hours", "temp_hours"):
+        bundle[key] = [(t + 3600, value) for t, value in bundle[key]]
+    bundle["medium_hours"] = []
+    assert without_warm_snow(bundle)["daily_10d"][0].code == 80
+
+
+def test_a_medium_range_hour_follows_its_own_amount() -> None:
+    hours = [HourlyWeatherPoint(time_utc=MIDNIGHT, temp_c=6.0, weather_code=85, precipitation_mm=mm) for mm in (0.0, 1.0)]
+    assert [p.weather_code for p in without_warm_snow({"medium_hours": hours})["medium_hours"]] == [3, 80]
+
+
 def test_an_unknown_temperature_proves_nothing_and_weather_without_snow_is_the_same_object() -> None:
     unknown = {**_bundle(1.0, 85, 0.2, [5.0] * 24, _snowy(10, 13)), "temp_hours": [], "medium_hours": []}
     assert without_warm_snow(unknown) == unknown
@@ -151,16 +171,17 @@ def test_a_day_that_lacks_an_hour_keeps_its_code() -> None:
 
 
 @pytest.mark.parametrize("compact", [False, True])
-@pytest.mark.parametrize(("air", "code", "snow"), [(6.0, 80, 0.0), (1.0, 85, 0.4)])
+@pytest.mark.parametrize(("air", "mm", "code", "snow"), [(6.0, 4.0, 80, 0.0), (6.0, 0.2, 3, 0.0), (1.0, 4.0, 85, 0.4), (1.0, 0.2, 85, 0.4)])
 async def test_the_answer_of_a_point_goes_through_the_rule(
-    compact: bool, air: float, code: int, snow: float, sim_clock: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    compact: bool, air: float, mm: float, code: int, snow: float, sim_clock: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sample = samples.open_meteo_payload()
     offset = sample["utc_offset_seconds"]
     today = datetime.fromtimestamp(clock.wall() + offset, tz=timezone.utc).date()
     size = len(sample["daily"]["time"])
     sample["daily"]["time"] = [(today + timedelta(days=n)).isoformat() for n in range(size)]
-    sample["daily"].update(weather_code=[85] * size, temperature_2m_min=[air] * size, snowfall_sum=[0.4] * size, precipitation_sum=[4.0] * size)
+    sample["daily"].update(weather_code=[85] * size, temperature_2m_min=[air] * size, snowfall_sum=[0.4] * size, precipitation_sum=[mm] * size)
+    sample["daily"]["precipitation_probability_max"] = [10] * size
     monkeypatch.setattr(samples, "open_meteo_payload", lambda: sample)
     payload = _open_meteo_hourly_payload(forecast_hours=336, offset_s=offset)
     hours = len(payload["hourly"]["time"])

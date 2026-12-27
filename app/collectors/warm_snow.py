@@ -41,49 +41,46 @@ class _Hours:
         self.rain.update({p.time_utc: p.precipitation_mm for p in whole if p.precipitation_mm is not None})
         self.clouds = {p.time_utc: p.cloud_cover_pct for p in whole if p.cloud_cover_pct is not None}
 
-    def told(self, t: int, code: Optional[int], temp: Optional[float]) -> Optional[int]:
-        """``code`` of the hour that starts at ``t``, or in warm air that of its rain, or of its clouds when it is dry."""
+    def told(self, t: int, code: Optional[int], temp: Optional[float], mm: Optional[float] = None) -> Optional[int]:
+        """``code`` of the hour that starts at ``t``, or in warm air that of its rain, or of its clouds when it is dry.
+        ``mm``: its own amount, where the bundle gives none for ``t``."""
         rain = rain_if_warm(code, temp, self.temps.get(t + _H))
-        return code if rain == code else code_of(rain, self.rain.get(t), self.clouds.get(t + _H))
+        return code if rain == code else code_of(rain, self.rain.get(t, mm), self.clouds.get(t + _H))
 
     def points(self, points: list[Any]) -> list[Any]:
         out = []
         for point in points:
             if isinstance(point, HourlyWeatherPoint) and point.weather_code in RAIN_FOR_SNOW:
-                code = self.told(point.time_utc, point.weather_code, point.temp_c)
+                code = self.told(point.time_utc, point.weather_code, point.temp_c, point.precipitation_mm)
                 point = point if code == point.weather_code else point.model_copy(update={"weather_code": code})
             out.append(point)
         return out
 
 
-def _day(day: Any, before: Mapping[int, int], after: Mapping[int, int], offset_s: Optional[int]) -> Any:
+def _day(day: Any, before: Mapping[int, int], after: Mapping[int, int], offset_s: int) -> Any:
     """``day`` without the snow of its warm air. ``before`` and ``after`` are the codes of its hours as given and as told.
 
-    Its icon follows its hours when those of its daytime are all known and none is of snow any more: the snow, above the rain in the order
-    of the codes, may have hidden a heavier rain. Else a day never under 4 °C takes the code of rain of the same strength. It has no
-    amount of snow when it is never under 4 °C, or when its hours, all known, had snow and have none left. The code it takes if it is dry
-    (``told_dry``) follows the same two proofs."""
-    never_cold = day.tmin is not None and day.tmin >= WARM_AIR_C
+    Its icon follows its hours when those of its daytime are all known, had snow and have none left: the snow, above the rain in the order
+    of the codes, may have hidden a heavier rain. Else a day never under 4 °C takes the code of rain of the same strength, unless an hour of
+    it is still of snow. It has no amount of snow in that same case, or when its hours, all known, had snow and have none left. The code
+    it takes if it is dry (``told_dry``) follows the same proofs."""
     code, snow = day.code, day.snowfall_cm
     dry_snow = day._code_if_dry in RAIN_FOR_SNOW
-    hours = []
-    if offset_s is not None:
-        midnight = int(datetime.fromisoformat(day.date).replace(tzinfo=timezone.utc).timestamp()) - offset_s
-        hours = [midnight + h * _H for h in range(24)]
-    told: list[Optional[int]] = []
-    none_left = False
-    if code in RAIN_FOR_SNOW or dry_snow:
-        daytime = hours[DAY_START_H:DAY_END_H]
-        told = [after.get(t) for t in daytime]
-        # Hours that never had snow come from another run than the day: in cold air they do not take its snow away.
-        had_snow = any(before.get(t) in RAIN_FOR_SNOW for t in daytime)
-        none_left = bool(told) and (never_cold or had_snow) and all(c is not None and c not in RAIN_FOR_SNOW for c in told)
+    midnight = int(datetime.fromisoformat(day.date).replace(tzinfo=timezone.utc).timestamp()) - offset_s
+    hours = [midnight + h * _H for h in range(24)]
+    # The day and its hours may come from two runs, or two sources: the minimum does not deny an hour that is served as snow.
+    never_cold = day.tmin is not None and day.tmin >= WARM_AIR_C and not any(after.get(t) in RAIN_FOR_SNOW for t in hours)
+    daytime = hours[DAY_START_H:DAY_END_H]
+    told = [after.get(t) for t in daytime]
+    # Hours that never had snow come from another run than the day: they judge neither its snow nor its rain.
+    had_snow = any(before.get(t) in RAIN_FOR_SNOW for t in daytime)
+    none_left = had_snow and all(c is not None and c not in RAIN_FOR_SNOW for c in told)
     if code in RAIN_FOR_SNOW:
         if none_left:
             code = max(c for c in told if c is not None)
         elif never_cold:
             code = RAIN_FOR_SNOW[code]
-    whole = bool(hours) and all(t in after for t in hours)
+    whole = all(t in after for t in hours)
     melted = whole and any(before.get(t) in RAIN_FOR_SNOW for t in hours) and not any(after[t] in RAIN_FOR_SNOW for t in hours)
     if snow and (never_cold or melted):
         snow = 0.0
@@ -106,10 +103,11 @@ def without_warm_snow(bundle: dict[str, Any]) -> dict[str, Any]:
     hours = bundle.get("hourly_all") or []
     later_codes = bundle.get("code_hours") or []
     days = bundle.get("daily_10d") or []
+    medium = bundle.get("medium_hours") or []
     current = bundle.get("current")
     if not (
         getattr(current, "weather_code", None) in RAIN_FOR_SNOW
-        or any(getattr(p, "weather_code", None) in RAIN_FOR_SNOW for p in hours)
+        or any(getattr(p, "weather_code", None) in RAIN_FOR_SNOW for p in (*hours, *medium))
         or any(code in RAIN_FOR_SNOW for _, code in later_codes)
         or any(day.code in RAIN_FOR_SNOW or day._code_if_dry in RAIN_FOR_SNOW or day.snowfall_cm for day in days)
     ):
@@ -122,9 +120,10 @@ def without_warm_snow(bundle: dict[str, Any]) -> dict[str, Any]:
         out["hourly_all"] = known.points(hours)
     if later_codes:
         out["code_hours"] = [(t, known.told(int(t), code, known.temps.get(int(t)))) for t, code in later_codes]
-    if bundle.get("medium_hours"):
-        out["medium_hours"] = known.points(bundle["medium_hours"])
+    if medium:
+        out["medium_hours"] = known.points(medium)
     before, after = _codes(bundle), _codes(out)
     if days:
-        out["daily_10d"] = [_day(day, before, after, bundle.get("utc_offset_s")) for day in days]
+        # An offset that is not known: the days are those of UTC (MET Norway).
+        out["daily_10d"] = [_day(day, before, after, bundle.get("utc_offset_s") or 0) for day in days]
     return out
