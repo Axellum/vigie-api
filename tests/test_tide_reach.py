@@ -6,7 +6,7 @@ import json
 from typing import Any, Optional
 
 import pytest
-from shapely.geometry import box
+from shapely.geometry import LineString, box
 from shapely.strtree import STRtree
 
 from app.services import beach_tides, beaches, sea_places
@@ -63,6 +63,29 @@ def test_the_water_of_a_lagoon_is_not_left_for_the_ocean_behind_the_bar() -> Non
     assert _way(_dug(0.2, -0.5, 1.2, 0.5), x_km=0.18) is None
 
 
+@pytest.mark.parametrize("bar_km", [0.1, 0.2, 0.3])
+def test_on_a_bar_as_near_to_the_lagoon_as_to_the_ocean_the_doubt_wins(bar_km: float) -> None:
+    lagoon = _dug(bar_km, -0.5, bar_km + 1.0, 0.5)
+    assert _way(lagoon, x_km=bar_km / 2) is None
+    # Between two waters that both reach the sea there is no doubt.
+    assert _way(lagoon, _dug(-0.1, 0.2, bar_km + 1.0, 1.0), x_km=bar_km / 2) is not None
+
+
+@pytest.mark.parametrize("shift_km", [0.0, 0.012, 0.025, 0.037])
+def test_a_thin_dike_across_the_grid_is_not_crossed(shift_km: float) -> None:
+    """A basin closed by a dike of 5 m at 45 degrees: the diagonal steps of the grid do not jump it."""
+
+    def closed(land: Any) -> Any:
+        dug = land.difference(box(COAST - 0.1 * KM, MIDDLE - 0.6 * KM, COAST + 0.6 * KM, MIDDLE + 0.6 * KM))
+        dike = LineString(
+            [(COAST + shift_km * KM, MIDDLE - 0.7 * KM), (COAST + (shift_km + 1.4) * KM, MIDDLE + 0.7 * KM)]
+        )
+        return dug.union(dike.buffer(0.0025 * KM, cap_style="flat"))
+
+    assert _way(closed, x_km=0.62, y_km=-0.4) is None  # in the corner behind the dike
+    assert _way(closed, x_km=0.62, y_km=0.4) is not None  # on its other side
+
+
 def test_no_water_near_has_no_answer() -> None:
     assert _way(x_km=0.8) is None
 
@@ -82,6 +105,7 @@ def test_what_is_looked_at() -> None:
         ("Pontaillac", 45.627, -1.05, False),
         ("Soulac", 45.51, -1.13, False),
         ("Meschers", 45.556, -0.955, True),
+        ("Saint-Nicolas, on the ocean", 45.564, -1.079, False),
         ("Le Verdon", 45.55, -1.05, True),
         ("Pauillac", 45.2, -0.74, True),
     ],
@@ -103,13 +127,13 @@ def test_the_file_names_places_that_exist_and_have_no_answer() -> None:
         assert reach.asked(place.ref, place.lat, place.lon, place.exposure), place.id
 
 
-def _near(lat: float, lon: float, km: float) -> tuple[int, int]:
-    """How many beaches and bathing sites without an answer are near a point, and how many have the tide."""
+def _near(lat: float, lon: float, km: float, kinds: tuple[Optional[str], ...] = (None,)) -> tuple[int, int]:
+    """How many beaches and bathing sites of these exposures are near a point, and how many have the tide."""
     alone = set(beach_tides.tide_without_waves())
     inside = [
         p.id
         for p in _places().values()
-        if (abs(p.lat - lat) < km * KM and abs(p.lon - lon) < km * KM * 1.4 and p.exposure is None)
+        if (abs(p.lat - lat) < km * KM and abs(p.lon - lon) < km * KM * 1.4 and p.exposure in kinds)
         and (getattr(p, "water", None) == "sea" or getattr(p, "type", None) == "bathing")
     ]
     return len(inside), len(alone.intersection(inside))
@@ -141,4 +165,5 @@ def test_the_towns_it_was_made_for_have_their_tide(name: str, lat: float, lon: f
     ],
 )
 def test_the_closed_waters_have_none(name: str, lat: float, lon: float, km: float) -> None:
-    assert _near(lat, lon, km)[1] == 0, name
+    near, held = _near(lat, lon, km, (None, "sheltered"))
+    assert near > 0 and held == 0, name

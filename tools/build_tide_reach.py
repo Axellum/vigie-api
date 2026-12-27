@@ -4,7 +4,7 @@ A beach behind a breakwater or a headland has no answer in ``tools/beach_exposur
 breakwater stops the waves, not the tide. This tool looks, for each beach and bathing site of mainland France and Corsica **without an
 answer**, for the way the water takes to the open sea:
 
-1. one starts in the water that touches the beach, never across a bar of sand;
+1. one starts in the water nearest to the beach, never across a bar of sand (between two waters as near, both must reach the sea);
 2. one goes on through water where no land is nearer than half of ``WIDTH_KM``;
 3. the tide holds when the wide sea of ``beach_exposure`` is reached within ``WAY_KM``.
 
@@ -49,7 +49,7 @@ OVERSEAS_SOUTH_OF = 41.0
 PROCESSES = 4
 # From the point between Royan and Saint-Georges-de-Didonne to the Pointe de Grave: the estuary is on the left of that line.
 GIRONDE = ((45.607, -1.005), (45.571, -1.072))
-GIRONDE_BOX = (44.9, -1.08, 45.65, -0.2)  # south, west, north, east
+GIRONDE_BOX = (44.9, -1.072, 45.65, -0.2)  # south, west, north, east
 
 # Pools and basins behind a wall, that the limit at high water does not show. By the reference of the source.
 POOLS = {
@@ -109,16 +109,26 @@ def way_to_the_sea(sea: _Sea, lat: float, lon: float) -> Optional[float]:
         return ~shapely.dwithin(land, cells, clear_km)
 
     away = np.hypot(x - at.x, y - at.y)
-    wet = water(STEP_KM / 2)
+    # Far enough from the land for a step of the grid, a diagonal one too, not to cross a thin breakwater.
+    wet = water(STEP_KM * 0.71)
     if not wet.any() or away[wet].min() > SHORE_KM + STEP_KM:
         return None
-    # The nearest water alone: that of a lagoon is not left for the ocean behind the bar.
-    first = np.where(wet & (away <= away[wet].min() + 1e-6), 0.0, np.inf)
-    start = _spread(first, wet & (away <= START_KM), START_KM)
-    way = _spread(start, water(WIDTH_KM / 2), WAY_KM)
-    reached = way[shapely.contains_xy(sea._wide, x, y)]
-    found = float(reached.min()) if reached.size else math.inf
-    return round(found, 2) if math.isfinite(found) else None
+    # The nearest water alone: that of a lagoon is not left for the ocean behind the bar. On a bar between two waters as near as each
+    # other, nothing says which is that of the beach: both must reach the sea.
+    beside = wet & (away <= away[wet].min() + STEP_KM)
+    round_it, wide = wet & (away <= START_KM), water(WIDTH_KM / 2)
+    offshore = shapely.contains_xy(sea._wide, x, y)
+    longest = 0.0
+    while beside.any():
+        first = np.full(away.shape, np.inf)
+        first.flat[np.where(beside, away, np.inf).argmin()] = 0.0
+        start = _spread(first, round_it, START_KM)
+        reached = _spread(start, wide, WAY_KM)[offshore]
+        if not np.isfinite(reached).any():
+            return None
+        longest = max(longest, float(reached.min()))
+        beside &= ~np.isfinite(start)
+    return round(longest, 2)
 
 
 def _square(job: tuple[tuple[int, int], list[BaseGeometry], list[tuple[float, float]]]) -> list[Optional[float]]:
