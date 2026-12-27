@@ -167,7 +167,7 @@ def test_in_english_and_wide() -> None:
     out = render(beach(), lang="en", width=1144)
     surf, plage = text(out["surf"]), text(out["plage"])
     assert 'class="duo"' in out["surf"] and 'class="duo"' in out["plage"]
-    assert "The beach faces NW · 296°" in surf and "The waves break about 15 m from the water’s edge , in 1.5 m of water." in surf and "Slope of the upper beach 2.2 %" in surf
+    assert "The beach faces NW · 296°" in surf and "The waves break about 15 m from the edge , in 1.5 m of water." in surf and "Slope of the upper beach 2.2 %" in surf
     assert "Day by day" in surf and "best 09:00 · 8/8" in surf
     assert "slight sea · 1.2 m" in plage and "offshore wind of 3 km/h" in plage and "Overcast · 11° feels like 9°" in plage
     assert "31 m of sand now" in plage and "The days to come" in plage and "rip currents in orange" in text(out["main"])
@@ -213,7 +213,8 @@ def test_a_small_gap_of_the_survey_is_joined_and_said_not_surveyed() -> None:
     assert out["breaks"] == [85]
     assert out["surf"].count("data-sea-gap=") == 1 and 'stroke-dasharray="4 4"/>' in out["surf"]
     assert "url(#h" not in out["surf"] and "Hachures" not in text(out["surf"])
-    assert text(out["gapSurf"]).count("non mesuré") == text(out["surf"]).count("non mesuré") + 1  # the bubble, over the title
+    assert text(out["gapSurf"]).count("non mesuré") == text(out["surf"]).count("non mesuré") + 2  # the bubble, over the title, and the legend of the detail
+    assert "Pointillé : fond non mesuré." in text(out["gapSurf"])
 
 
 def test_a_wide_gap_of_the_survey_is_hatched_and_never_said_too_shallow() -> None:
@@ -228,7 +229,7 @@ def test_a_wide_gap_of_the_survey_is_hatched_and_never_said_too_shallow() -> Non
     high = beach()
     for hour in high["forecast"]["hours"]:
         hour["swell"]["height_m"] = 9
-    assert "Les vagues cassent plus au large que le fond mesuré." in text(render(high)["surf"])
+    assert re.search(r"Les vagues cassent plus au large que le fond mesuré, à plus de \d+0 m du bord\.", text(render(high)["surf"]))
 
 
 def shifted(metres: float) -> dict[str, Any]:
@@ -249,7 +250,7 @@ def test_a_survey_without_the_edge_of_the_water_is_not_said_unsurveyed() -> None
     high = beach(seabed=shifted(-10))
     for hour in high["forecast"]["hours"]:
         hour["swell"]["height_m"] = 5
-    assert "Les vagues cassent dans 6,4 m d’eau. Le bord de l’eau n’est pas sur ce profil." in text(render(high)["surf"])
+    assert "Les vagues cassent dans environ 6,4 m d’eau. Le bord de l’eau est hors du levé." in text(render(high)["surf"])
     out = render(beach(seabed=shifted(10)), floor_tests=[[1.6, 1.1]])
     assert out["breaks"] == ["dry"] and "À cette marée, l’eau est plus loin que le fond mesuré." in text(out["surf"])
 
@@ -264,9 +265,12 @@ def test_the_edge_of_the_water_is_the_one_the_waves_reach() -> None:
         return survey
 
     rock = text(render(beach(seabed=raised(150, 200, 70)))["surf"])  # +7 m from 150 to 200 m: the edge is at its foot, 200 m
-    assert "Les vagues cassent à environ 5 m du bord" in rock
+    assert "Les vagues cassent tout au bord de l’eau." in rock
     bar = text(render(beach(seabed=raised(150, 160, 20)))["surf"])  # 0.4 m out of the water: a bar, the edge stays at 70 m
     assert "Les vagues cassent à environ 90 m du bord" in bar
+    # The Beach tab measures the sand to the first water met from the dune: behind a rock it said 1 m at Miramar. No width then.
+    assert "de sable maintenant" in render(beach())["plage"]
+    assert "de sable maintenant" not in render(beach(seabed=raised(150, 200, 70)))["plage"]
     ends = render(beach(seabed=raised(450, 500, 70)), floor_tests=[[1.6, 1.1]])
     assert ends["breaks"] == ["land"] and "bord de l’eau" in text(ends["surf"])
     assert "inconnu, ce profil finit hors de l’eau." in text(ends["surf"]) and "plus loin que" not in text(ends["surf"])
