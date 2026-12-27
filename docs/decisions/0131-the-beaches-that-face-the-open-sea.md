@@ -59,12 +59,12 @@ The bathing sites, by what the beach beside them said before point 6:
 |---|---|---|---|---|
 | `open` | 1,074 | 982 | 0 | 92 |
 | `sheltered` | 66 | 0 | 66 | 0 |
-| no answer | 345 | 18 | 2 | 325 |
+| no answer | 345 | 17 | 2 | 326 |
 | none within 300 m | 569 | 397 | 34 | 138 |
-| **all** | **2,054** | **1,397** | **102** | **555** |
+| **all** | **2,054** | **1,396** | **102** | **556** |
 
 The rule was first tried on 72 sites of the mainland and Corsica drawn at random, judged on the photograph before reading the answer. Of its 50 `open` ones, 44 were judged open, 5 arguable and one sheltered: a basin of sea water behind a dyke at La Bernerie-en-Retz.
-Its 14 `sheltered` ones were judged sheltered. One mistake in fifty was too many, so all of its 493 `open` answers without an `open` beach beside were looked at, and 78 were taken out, more than half of them overseas.
+Its 14 `sheltered` ones were judged sheltered. One mistake in fifty was too many, so all of its 493 `open` answers without an `open` beach beside were looked at, and 79 were taken out, more than half of them overseas.
 A review then found sheltered sites among those that take their answer from the beach: Loguivy in the mouth of the Trieux, Fromentine behind Noirmoutier. The 1,001 of the mainland and Corsica were looked at too, and 72 were taken out with their beach, the arguable ones included.
 A second review found beaches still `open` beside those: the beaches within 500 m of one in calm water were looked at, and 43 more taken out, 10 sites with them.
 The photographs were read by one reader, on images of half a metre to two metres a pixel: a few arguable sites may remain.

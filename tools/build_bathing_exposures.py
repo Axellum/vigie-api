@@ -35,6 +35,7 @@ OUTPUT = Path(__file__).resolve().parents[1] / "app" / "data" / "bathing-exposur
 CALM_ON_THE_PHOTOGRAPH = {
     "06029/131",  # Bijou, Cannes
     "06079/150",  # Chateau, Mandelieu-la-Napoule
+    "06079/152",  # Fuon Marina, Mandelieu-La Napoule
     "13021/405",  # Plage Fernandel, Carry-le-Rouet
     "13055/442",  # Le Fortin (Site de Corbieres), Marseille
     "13056/454",  # Les Laurons, Martigues
