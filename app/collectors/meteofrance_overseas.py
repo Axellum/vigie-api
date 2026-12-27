@@ -30,6 +30,7 @@ from app.attribution import OPEN_METEO_WEATHER, credit_text, merge_credits
 from app.collectors.base import SELF_HOSTED_CONNECTION, BaseCollector
 from app.collectors.day_code import DAYTIME
 from app.collectors.day_winds import MIN_HOURS, summarise_day
+from app.collectors.dry_code import told_dry
 from app.collectors.grid import DEFAULT_FORECAST_GRID_DEG, coord_str, snap_to_grid
 from app.models.schemas import CurrentWeather, DailyForecast, HourlyWeatherPoint
 
@@ -203,15 +204,18 @@ def daily_forecasts(raw: OverseasRaw) -> list[DailyForecast]:
         codes = [h.weather_code for h in hours[DAYTIME] if h.weather_code is not None]
         wind_deg, gust_max = summarise_day((h.wind_kmh, h.wind_gust_kmh, h.wind_deg) for h in hours)
         out.append(
-            DailyForecast(
-                date=date,
-                code=max(codes) if codes else None,
-                tmin=min(temps),
-                tmax=max(temps),
-                rain_mm=_round(sum(rains), 1) if len(rains) == 24 else None,
-                wind_max=max(winds) if len(winds) >= MIN_HOURS else None,
-                wind_deg=wind_deg,
-                gust_max=gust_max,
+            told_dry(
+                DailyForecast(
+                    date=date,
+                    code=max(codes) if codes else None,
+                    tmin=min(temps),
+                    tmax=max(temps),
+                    rain_mm=_round(sum(rains), 1) if len(rains) == 24 else None,
+                    wind_max=max(winds) if len(winds) >= MIN_HOURS else None,
+                    wind_deg=wind_deg,
+                    gust_max=gust_max,
+                ),
+                codes,
             )
         )
     return out

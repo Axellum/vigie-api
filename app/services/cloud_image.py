@@ -20,6 +20,7 @@ from typing import Optional
 import numpy as np
 
 from app import clock
+from app.collectors.dry_code import OVERCAST_PCT, sky_code
 from app.collectors.eumetsat_cloud_mask import (
     AHEAD_S,
     CLOUD,
@@ -55,17 +56,10 @@ MIST_KM = measured_fog.MAX_DISTANCE_KM
 MIST_AGE_S = measured_fog.MAX_AGE_S
 VISIBILITY_EVERY_S = 360
 KM_PER_DEGREE = 111.2
-#: From this cover on a sky is overcast: the limit of its code and of its icon.
-OVERCAST_PCT = 80
 #: The WMO codes of a sky without rain nor fog, from clear to overcast: the only ones the image can change.
 SKY_CODES = frozenset({0, 1, 2, 3})
 #: The part of a clear sky's light a covered one takes away, and how it grows with the cover: learned from the radiation measured on 20 days of 2026.
 LIGHT_LOST, LIGHT_POWER = 0.6, 2.0
-
-
-def sky_code(cover_pct: float) -> int:
-    """The WMO code of a sky by its cloud cover, at the limits of Open-Meteo, which the codes that are served already follow."""
-    return 0 if cover_pct < 20 else 1 if cover_pct < 50 else 2 if cover_pct < OVERCAST_PCT else 3
 
 
 def share_of(mask: CloudMask, lat: float, lon: float) -> Optional[float]:
