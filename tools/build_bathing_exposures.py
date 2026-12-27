@@ -40,10 +40,12 @@ CALM_ON_THE_PHOTOGRAPH = {
     "13055/442",  # Le Fortin (Site de Corbieres), Marseille
     "13056/454",  # Les Laurons, Martigues
     "13056/455",  # Carro, Martigues
+    "13096/473",  # Brise de Mer
     "17094/563",  # Plage des Boucholeurs, Châtelaillon-Plage
     "17190/577",  # La Plage, L'Houmeau
     "17225/582",  # Plage de la Palmyre, Les Mathes
     "17225/583",  # Plage des Pins du Cordouan, Les Mathes
+    "17333/613",  # Plage de la Conche Sud
     "17452/638",  # Plage de l'Embellie, La Tremblade
     "22054/704",  # Les Montiers, Erquy
     "22162/734",  # Cruckin, Paimpol
@@ -64,11 +66,16 @@ CALM_ON_THE_PHOTOGRAPH = {
     "2A215/1265",  # Plage Canicciola, Pianottoli-Caldarello
     "2A362/1312",  # Pinarello, Zonza
     "2A362/1318",  # La Pinede, Zonza
+    "33529/1572",  # La Salie Nord
     "34003/1584",  # Le Lagon, Agde
+    "34003/1587",  # Les Battus
+    "34003/1588",  # Petite Roche
+    "34192/1640",  # Rive Droite - l'Albatros
     "44012/1902",  # Plan d'Eau Maurice Giros, La Bernerie-en-Retz
     "44154/1958",  # Plage des Poilus, Saint-Brevin-les-Pins
     "44154/1959",  # Plage des Pins, Saint-Brevin-les-Pins
     "50433/2141",  # Anse de Jonville, Réville
+    "50496/2149",  # Face au Cd 241
     "56240/2309",  # Banastere, Sarzeau
     "83009/2766",  # Anse de Renecros, Bandol
     "83009/2767",  # Plage Centrale, Bandol
