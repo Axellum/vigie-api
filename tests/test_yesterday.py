@@ -1,4 +1,4 @@
-"""Today's warmest hour against yesterday's, 8:00 to 20:00 (``compared_with_yesterday`` of ``/v1/point``, ADR 0141)."""
+"""Today's warmest hour against yesterday's, 8:00 to 20:00, and the hours of both days (``compared_with_yesterday`` of ``/v1/point``, ADR 0141)."""
 
 from __future__ import annotations
 
@@ -48,15 +48,23 @@ def test_a_mild_evening_is_not_the_day_it_ends() -> None:
     assert told is not None and told.yesterday_max_c == 11.0 and told.notable
 
 
-@pytest.mark.parametrize("hour", [0, 7, 14, 19.99])
-def test_it_is_told_until_20_and_says_the_same_all_day(hour: float) -> None:
+@pytest.mark.parametrize("hour", [0, 7, 14, 19.99, 20, 23.99])
+def test_it_says_the_same_until_midnight_and_when_to_stop_announcing_it(hour: float) -> None:
     told = compared_with_yesterday(_bundle(_temps(11.0, 15.0)), MIDNIGHT + hour * H)
-    assert told is not None and told.difference_c == 4.0
+    assert told is not None and told.difference_c == 4.0 and told.until_utc == MIDNIGHT + 20 * H
 
 
-def test_nothing_is_told_from_20_on_nor_when_an_hour_or_the_time_zone_is_unknown() -> None:
+def test_the_24_hours_of_each_day_are_given_and_one_that_is_unknown_at_night_is_null() -> None:
+    temps = _temps(11.0, 15.0, evening=9.0)
+    del temps[MIDNIGHT + 23 * H], temps[MIDNIGHT - 24 * H]
+    told = compared_with_yesterday(_bundle(temps), MIDNIGHT + 7 * H)
+    assert told is not None and len(told.today_hours_c) == len(told.yesterday_hours_c) == 24
+    assert (told.today_hours_c[0], told.today_hours_c[15], told.today_hours_c[23]) == (0.0, 15.0, None)
+    assert (told.yesterday_hours_c[0], told.yesterday_hours_c[15], told.yesterday_hours_c[22]) == (None, 11.0, 9.0)
+
+
+def test_nothing_is_told_when_an_hour_compared_or_the_time_zone_is_unknown() -> None:
     temps = _temps(11.0, 15.0)
-    assert compared_with_yesterday(_bundle(temps), MIDNIGHT + 20 * H) is None
     for lost in (-16, -4, 8, 20):  # the first and the last hour of each day
         assert compared_with_yesterday(_bundle({t: c for t, c in temps.items() if t != MIDNIGHT + lost * H}), MIDNIGHT) is None
     assert compared_with_yesterday(_bundle(temps, offset=None), MIDNIGHT) is None
@@ -68,7 +76,7 @@ def test_the_hours_asked_for_it_change_no_other_series() -> None:
     points = [HourlyWeatherPoint(time_utc=BASE_UTC + h * H, temp_c=float(h)) for h in range(-ASKED_PAST_HOURS, 72)]
     out = with_day_temps({"hourly_all": points, "elevation_m": 5.0}, BASE_UTC + 1800, 24)
     assert [p.time_utc for p in out["hourly_all"]] == [BASE_UTC + h * H for h in range(-24, 72)]
-    assert out["day_temps"][0] == (BASE_UTC - 37 * H, -37.0) and out["day_temps"][-1] == (BASE_UTC + 26 * H, 26.0)
+    assert out["day_temps"][0] == (BASE_UTC - 48 * H, -48.0) and out["day_temps"][-1] == (BASE_UTC + 29 * H, 29.0)
     assert out["elevation_m"] == 5.0
     old = with_day_temps({"hourly_all": points}, BASE_UTC + 1000 * H, 24)  # not an answer of now
     assert old["hourly_all"] == points and old["day_temps"] == []
@@ -107,6 +115,7 @@ async def test_a_point_compares_two_days_of_the_source_that_gives_its_hours(
     point = await service.build_point_response(*VANNES, device_type=DeviceType.WEB, compact=False)
     told = point.compared_with_yesterday
     assert told is not None and (told.yesterday_max_c, told.today_max_c) == days
+    assert None not in told.yesterday_hours_c + told.today_hours_c
     assert len(point.pressure_history) == 24 and point.hourly[0].time_utc == BASE_UTC and len(point.hourly) == 72
     assert "past_hours" in str(gateway.requests[0].url) + str(gateway.requests[-1].url)
     # Asked with the hours already asked for: the hourly part, and GFS's freezing level, which keeps its 24 hours.

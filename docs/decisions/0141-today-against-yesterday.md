@@ -26,18 +26,19 @@ cases (1,765 stations, the same autumn).
 
 1. `/v1/point` (`compact=false`) carries `compared_with_yesterday`: the warmest of the hours 8:00 to 20:00, local time, of today and of
    yesterday, their difference, and `notable`, true from 3 °C written as a whole figure (2.5 °C). The API decides, so that
-   every client says the same thing.
+   every client says the same thing. `today_hours_c` and `yesterday_hours_c` are the 24 hours of each day, for a page that draws them.
 2. Both days come from one answer of one source, for one place and one altitude (`app/collectors/yesterday.py`). Yesterday is what the
    models have calculated, not what a station measured: a station is rarely at the place, and its own offset would be told as a change of
    weather. A client must not call it a measure.
-3. Every hour of both days must be known. Else the key is left out: overseas (AROME-OM gives no past hour) and with MET Norway.
-4. It ends at 20:00 (`until_utc`): an answer kept from the day before must not be told the next morning.
-5. The answers already asked for the hours carry 37 past hours instead of 24. The other series keep their 24.
+3. Every hour compared must be known, on both days. Else the key is left out: overseas (AROME-OM gives no past hour) and with MET Norway.
+4. The mention ends at 20:00 (`until_utc`): the day is over, and an answer kept from the day before must not be told the next morning. The
+   key stays until midnight, for the page opened to look at the two days; `date` says which day it speaks of.
+5. The answers already asked for the hours carry 48 past hours instead of 24. The other series keep their 24.
 
 ## Consequences
 
-- No request more. Read on the server on 2026-12-27, the answer of the gateway's Open-Meteo is 9 % larger and as quick; the
-  37 hours are there. The weight counted for a request is unchanged: our rule counts whole days, not past hours.
+- No request more. Read on the server on 2026-12-27, the answer of the gateway's Open-Meteo is 16 % larger (11.5 to 13.3 kB) and as
+  quick; the 48 hours are there. The key itself is about 390 bytes of `/v1/point`. The weight counted for a request is unchanged: our rule counts whole days, not past hours.
 - Outside metropolitan France, and in spring and summer, the rule is a definition, not a result.
 - On the day the clocks change, the hours of yesterday are read one hour off.
 - A client that shows another moment than now does not show it: it speaks of today.

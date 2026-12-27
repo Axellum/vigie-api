@@ -1300,7 +1300,7 @@ The chance of rain of France is asked of ECMWF by its name too, of a self-hosted
 | Forecast, as one request (before) | 10 current + 1 15-minute + 7 daily = 18 | 10 | **1.8** |
 | Forecast, "now" part (after) | 10 current + 1 15-minute = 11 | default | **1.1** |
 | Forecast, "daily" part (after) | 7 daily, then 9 daily + 1 hourly (the cloud cover), then 8 daily + 2 hourly (the weather code, by the hour instead of by the day, ADR 0127) = 10 | 10, then 14 | **1.0** |
-| Forecast, "hourly" part (`compact=false`, kept 6 hours) | 17 hourly, then 18 (the freezing level), then 17 again and GFS's freezing level in a request of its own, one per cell (ADR 0103) | 72 + 24 hours, then 14 days + 24 hours, then 14 days + 37 hours (yesterday from 8:00, ADR 0141) (the rain of `rain_hourly`, the clouds and the radiation of `sky_hourly`, the temperature of `temp_hourly`, the weather code of `code_hourly`); the freezing level 78 + 24 hours | 1.7, then 1.8, then **1.7 + 1** |
+| Forecast, "hourly" part (`compact=false`, kept 6 hours) | 17 hourly, then 18 (the freezing level), then 17 again and GFS's freezing level in a request of its own, one per cell (ADR 0103) | 72 + 24 hours, then 14 days + 24 hours, then 14 days + 48 hours (the whole of yesterday, ADR 0141) (the rain of `rain_hourly`, the clouds and the radiation of `sky_hourly`, the temperature of `temp_hourly`, the weather code of `code_hourly`); the freezing level 78 + 24 hours | 1.7, then 1.8, then **1.7 + 1** |
 | Air quality | 6 current | default | 1.0 |
 | River discharge | 3 daily | 7 | 1.0 |
 | Marine | 9 current | default | 1.0 |

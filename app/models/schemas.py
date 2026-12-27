@@ -409,13 +409,22 @@ class ComparedWithYesterday(BaseModel):
     """Today's warmest hour against yesterday's, 8:00 to 20:00 local time: ``compared_with_yesterday`` of ``/v1/point``."""
 
     date: str = Field(description="The day compared with the one before it, at the place (YYYY-MM-DD)")
-    until_utc: int = Field(description="20:00 of that day (UTC epoch seconds): the comparison is not to be told from then on")
+    until_utc: int = Field(
+        description="20:00 of that day (UTC epoch seconds). From then on the day is over: a client no longer announces the difference by itself, on a "
+        "home page or in a notification; a page opened to look at the two days still shows it"
+    )
     today_max_c: float = Field(description="Warmest hour of today, 8:00 to 20:00, as forecast now (deg C)")
     yesterday_max_c: float = Field(
         description="Warmest hour of yesterday, 8:00 to 20:00 (deg C): calculated by the same models at the same place, not measured by a station"
     )
     difference_c: float = Field(description="`today_max_c` minus `yesterday_max_c` (deg C); above 0, today is warmer")
     notable: bool = Field(description="The difference is worth a mention: 3 deg C or more once written as a whole figure, so 2.5 (ADR 0141)")
+    today_hours_c: list[Optional[float]] = Field(
+        description="Temperature at each hour of today, 0:00 to 23:00 local time (24 values, deg C), calculated then forecast; null when unknown"
+    )
+    yesterday_hours_c: list[Optional[float]] = Field(
+        description="Temperature at each hour of yesterday, 0:00 to 23:00 local time (24 values, deg C), calculated by the same models; null when unknown"
+    )
 
 
 class PressureHistoryPoint(BaseModel):
@@ -1282,7 +1291,7 @@ class PointResponse(BaseModel):
     compared_with_yesterday: Optional[ComparedWithYesterday] = Field(
         default=None,
         description="Today's warmest hour against yesterday's, 8:00 to 20:00 local time, worked out by Vigie from one answer of the source "
-        "of `hourly` (ADR 0141). With `compact=false` only; the key is left out from 20:00 on, and when an hour of either day is unknown "
+        "of `hourly`, and the hours of both days (ADR 0141). With `compact=false` only; the key is left out when one of those hours is unknown "
         "(overseas, where the model gives no past hour, and with MET Norway)",
     )
     air_hourly: Optional[list[AirHourlyPoint]] = Field(
