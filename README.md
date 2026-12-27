@@ -30,6 +30,9 @@ Assistant, on answers of the API recorded at three public places.
 
 <!-- ha-marketplace:exclude-end -->
 
+In Home Assistant, Vigie gives the official weather warnings of a place, its weather, the rain of the next hour, the earthquakes near it
+and a dashboard card.
+
 A personal project, made with the help of AI and shared in case it helps someone. It comes as is, with
 no promise of support, availability or accuracy. It is not an official warning service: follow the warnings
 of your national authorities ([before you rely on it](#before-you-rely-on-it)).
@@ -783,12 +786,14 @@ with a message otherwise; the reads always work), and on a public instance they 
 
 `custom_components/vigie` is a Home Assistant integration that connects Home Assistant to any Vigie API instance
 (the public instance `https://vigie.auxfilsdesidees.fr` is prefilled, or your own): no API key, no account and no YAML
-needed. **There is no server to install**: the API below this integration already runs on the public instance.
+needed. **There is no server to install**: the API it reads already runs on the public instance.
 
+<!-- ha-marketplace:exclude-start -->
 [![Open Vigie in the Marketplace, or in HACS before Home Assistant 2026.11](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Axellum&repository=vigie-api&category=integration)
 [![Once it is installed, add the Vigie integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=vigie)
 
 The first button adds Vigie to your Home Assistant; the second one, once it is installed, opens its form.
+<!-- ha-marketplace:exclude-end -->
 
 | Home: gauges, 5-min rain, 70 h & 14 days | Sea: waves, tides and activity verdicts | Mountain: snow depth, top/base & avalanches |
 | :---: | :---: | :---: |
