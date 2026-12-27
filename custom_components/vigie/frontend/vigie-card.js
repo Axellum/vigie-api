@@ -5002,11 +5002,17 @@ function comingRain(c, end) {
 }
 // A whole day in one sentence, from the hours its ribbon draws: "Sec toute la journée, de 7° à 12°.", "Pluie de 14 h à 18 h, 4 mm, de 7° à
 // 12°.", "Averses entre 9 h et 18 h..." when it stops and starts, then the strong gusts. '' when the rain or the temperature of one of
-// the hours is unknown: nothing is claimed of a day read in part. Without an amount, a day likelier wet than dry says its chance.
-function wholeDayWords(c, rows, chance) {
+// the hours is unknown: nothing is claimed of a day read in part. Without an amount, a day likelier wet than dry says its chance;
+// `d` given with rain or snow that wets none of its hours says its sky and amount, or its snow, never "dry" beside its drops.
+function wholeDayWords(c, rows, d) {
   if (rows.some((r) => !num(r.h?.mm) || !num(r.h?.temp))) return '';
-  const wet = rows.flatMap((r, i) => (r.h.mm >= 0.1 ? [i] : [])), n = rows.length;
+  const wet = rows.flatMap((r, i) => (r.h.mm >= 0.1 ? [i] : [])), n = rows.length, chance = d?.rain_probability_pct;
   let sky = dayRain(0, chance) === 'dry' ? c.t('day_dry') : `${c.t('day_rain_chance')} ${c.fmt(chance)}&nbsp;%`;
+  if (!wet.length && dayFalls(d)) {
+    const snows = d.snowfall_cm > 0 && !(d.code >= 51); // a trace of snow never hides freezing rain, rain or a storm
+    if (!snows && !num(d.code)) return '';
+    sky = snows ? c.t('kind_snow') : `${capital(skyWord(c, d.code))}${wetDay(d.rain_mm) && !SNOW_CODES.has(d.code) ? `, ${c.fmt(d.rain_mm)}&nbsp;mm` : ''}`;
+  }
   if (wet.length) {
     const a = wet[0], b = wet[wet.length - 1], total = sum(rows.map((r) => r.h.mm)), steady = wet.length >= 0.7 * (b - a + 1), whole = a === 0 && b === n - 1;
     const snow = wet.filter((i) => SNOW_CODES.has(rows[i].h.code)).length * 2 > wet.length;
@@ -5109,7 +5115,7 @@ function dayRibbon(c, D, index, dayWind) {
     if (known.some((v) => v >= 0.1)) {
       s += word(plain(mmText(c, total)), 8, 190, P.pluie, bold);
       mm.forEach((v, i) => { if (num(v) && v >= 0.1) { const bh = 5 + 27 * Math.sqrt(Math.min(v, top) / top); s += `<rect x="${r1(xC(i) - wd / 2)}" y="${r1(foot - bh)}" width="${r1(wd)}" height="${r1(bh)}" rx="${r1(Math.min(3, wd / 2))}" fill="${rainColour(P, v)}"/>`; } });
-    } else if (rows.every((r) => hourRain(r.h?.mm, r.h?.p, r.rains) === 'dry') && (D.day === D.today || dayRain(0, D.daily.get(D.day)?.rain_probability_pct) === 'dry')) late += word(c.t('dry'), gx + gw / 2, 185, P.t2, `${mid} ${halo}`);
+    } else if (rows.every((r) => hourRain(r.h?.mm, r.h?.p, r.rains) === 'dry') && (D.day === D.today || (!dayFalls(D.daily.get(D.day)) && dayRain(0, D.daily.get(D.day)?.rain_probability_pct) === 'dry'))) late += word(c.t('dry'), gx + gw / 2, 185, P.t2, `${mid} ${halo}`);
   }
   rows.forEach((r, i) => { const l = stormLevel(c, r.t, r.t + 3600); if (l) s += `<g transform="translate(${r1(xC(i) - 5)},150) scale(.42)"><path d="M13 2 L4 14 H11 L10 22 L20 9 H13 Z" fill="${stormColour(P, l)}"/></g>`; });
   // The wind from 0, its strongest gust, an arrow every three hours (where it goes); on a day too far for it, the wind of the day.
@@ -5144,7 +5150,7 @@ function dayFoot(c, D) {
 function pageDetails(c) {
   const W = c.W, D = dayRead(c), today = D.day === D.today, d = D.daily.get(D.day), at = D.days.indexOf(D.day);
   const st = c.point?.short_term, pr = c.point?.probabilities, rn = c.point?.rain_nowcast;
-  const words = (today ? nextHoursWords(c, D.rows) : wholeDayWords(c, D.rows, d?.rain_probability_pct)) || dailyWords(c, d);
+  const words = (today ? nextHoursWords(c, D.rows) : wholeDayWords(c, D.rows, d)) || dailyWords(c, d);
   const drawn = D.rows.some((r) => r.h), far = drawn && !D.rows.some((r) => num(r.h?.wind)), whole = D.rows.every((r) => num(r.h?.wind) && num(r.h?.gust));
   // The wind of the day: in the ribbon when no hour has one, over it when some have none, or a stronger one would be kept silent.
   const wind = today || whole ? '' : dayWindWords(c, d, D.rows), lanes = Math.max(0, ...D.rows.map((r) => warningsAt(c, r.t).length));
@@ -9164,6 +9170,8 @@ const WET_HOUR_MM = 0.1, LIKELY_PCT = 50;
 const dryOrChance = (mm, p) => (!num(mm) ? null : num(p) && p >= LIKELY_PCT ? 'chance' : 'dry');
 const hourRain = (mm, p, measured) => (num(mm) && mm >= WET_HOUR_MM ? 'amount' : measured ? 'raining' : dryOrChance(mm, p));
 const dayRain = (mm, p) => (wetDay(mm) ? 'amount' : dryOrChance(mm, p));
+// Whether a day of `daily` is given with rain or snow, whatever its hours say (the website's rule).
+const dayFalls = (d) => wetDay(d?.rain_mm) || d?.snowfall_cm > 0;
 // The rain of a day in a tile: "2 mm", "dry", or its chance alone ("98 %"); '' unknown.
 function dayRainText(c, d) {
   const said = dayRain(d.rain_mm, d.rain_probability_pct);
