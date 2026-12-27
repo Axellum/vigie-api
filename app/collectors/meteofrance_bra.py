@@ -288,7 +288,7 @@ def parse_bra_xml(data: bytes, now_utc: datetime, *, region_name: Optional[str] 
     written_raw = (root.get("DATEBULLETIN") or "").strip()
     if not code.isdigit() or not written_raw:
         danger = root.find("CARTOUCHERISQUE/RISQUE")
-        if danger is not None and _ratings(danger):  # a danger is there, but not where or when: no "no bulletin"
+        if danger is not None and (_ratings(danger) or _level(danger.get("RISQUEMAXI")) is not None):  # a danger is there, but not where or when: no "no bulletin"
             raise UnreadableBulletin("BRA answer has a danger and no massif code or no date")
         return None
     valid_from = _parse_paris(written_raw)
@@ -379,10 +379,26 @@ class MeteoFranceBRACollector(BaseCollector[BRAMassifBulletin]):
             super()._record_failure(error_msg, cache_key)
 
     def _can_attempt_network(self, cache_key: str = "global") -> bool:
+        return self._unreadable_until(cache_key) is None and super()._can_attempt_network(cache_key)
+
+    def _unreadable_until(self, cache_key: str) -> Optional[float]:
+        """Until when a massif whose bulletin could not be read waits, or ``None``."""
         since = self._unreadable_since.get(cache_key)
-        if since is not None and clock.monotonic() - since < UNREADABLE_RETRY_S:
-            return False
-        return super()._can_attempt_network(cache_key)
+        until = None if since is None else since + UNREADABLE_RETRY_S
+        return until if until is not None and clock.monotonic() < until else None
+
+    def _quiet_until(self, cache_key: str) -> Optional[float]:
+        until = self._unreadable_until(cache_key)
+        return super()._quiet_until(cache_key) if until is None else until
+
+    def _circuit_token(self, cache_key: str) -> Any:
+        since = self._unreadable_since.get(cache_key)
+        return super()._circuit_token(cache_key) if since is None else since
+
+    def _circuit_open_message(self, cache_key: str) -> str:
+        if self._unreadable_until(cache_key) is not None:
+            return f"{self.name}: the last bulletin of {cache_key} could not be read, it is asked again within {UNREADABLE_RETRY_S / 60:.0f} minutes"
+        return super()._circuit_open_message(cache_key)
 
     async def fetch_massif(self, code: int, allow_stale_on_error: bool = True):  # type: ignore[no-untyped-def]
         """The bulletin of massif ``code`` (cached ``BRA_TTL_SECONDS``)."""

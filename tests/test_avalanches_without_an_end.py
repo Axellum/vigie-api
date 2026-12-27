@@ -84,12 +84,17 @@ def test_one_undated_bulletin_holds_as_long_as_its_neighbours() -> None:
     assert not any(is_bulletin_active(f.bulletin, late) for f in parse_slf_geojson(slf, late).features)
 
 
-def test_one_undated_bulletin_of_the_euregio_ends_with_its_neighbours() -> None:
+def test_one_undated_bulletin_of_the_euregio_ends_with_its_neighbours_while_the_source_is_down() -> None:
     euregio = json.loads((FIXTURES / "euregio_winter_caaml_en.json").read_text(encoding="utf-8"))
+    ends = [b.valid_until for b in parse_euregio_json(euregio, WRITTEN).bulletins if b.valid_until is not None]
     undated(euregio["bulletins"][0])
-    feed = parse_euregio_json(euregio, WRITTEN + timedelta(days=400))
-    assert not any(is_bulletin_active(b, WRITTEN + timedelta(days=400)) for b in feed.bulletins)
-    assert not any(is_bulletin_active(b, WRITTEN + timedelta(days=400)) for items in feed.by_region.values() for b in items)
+    held = parse_euregio_json(euregio, min(ends) - timedelta(hours=1))  # one good read, held while the source is down
+    region = held.bulletins[0].regions[0].region_id
+    assert [is_bulletin_active(b, min(ends) - timedelta(hours=1)) for b in held.match_regions([region])] == [True]
+    late = max(ends) + timedelta(hours=1)
+    assert not any(is_bulletin_active(b, late) for b in held.match_regions([region]))
+    assert all(b.is_expired for b in refresh_expiry_flags(held.match_regions([region]), late))
+    assert "held_until" not in held.bulletins[0].model_dump_json()
 
 
 def test_the_publication_stands_for_a_missing_start() -> None:
@@ -121,7 +126,7 @@ async def test_a_massif_that_cannot_be_read_does_not_cut_the_others(sim_clock: S
 
     collector = MeteoFranceBRACollector("mf_bra_token_1234567890abcdef==", http_client=httpx.AsyncClient(transport=httpx.MockTransport(answer)))
     for _ in range(30):  # half an hour, asked every minute
-        with pytest.raises(CollectorUnavailableError):
+        with pytest.raises(CollectorUnavailableError, match="(?i)read"):
             await collector.fetch_massif(3)
         sim_clock.advance(60)
     assert asked.count("3") == 2
@@ -144,3 +149,5 @@ async def test_the_bulletin_held_serves_while_the_new_one_cannot_be_read(sim_clo
 def test_an_empty_shell_without_a_danger_is_no_bulletin() -> None:
     shell = b'<BULLETINS_NEIGE_AVALANCHE ID="3"><CARTOUCHERISQUE><RISQUE RISQUEMAXI="" RISQUE1=""/></CARTOUCHERISQUE></BULLETINS_NEIGE_AVALANCHE>'
     assert parse_bra_xml(shell, WRITTEN) is None
+    with pytest.raises(ValueError, match="no date"):  # its levels by altitude are lost, not the one of the massif
+        parse_bra_xml(shell.replace(b'RISQUEMAXI=""', b'RISQUEMAXI="3" ALTITUDE="2000"'), WRITTEN)

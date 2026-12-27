@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PrivateAttr
 
 from app.models.stale_answer import StaleAge
 
@@ -138,6 +138,16 @@ class AvalancheBulletin(BaseModel):
     )
     bulletin_url: Optional[str] = Field(default=None, description="Official public bulletin page URL.")
     attribution: str = Field(..., description="Required attribution line and licence for this bulletin.")
+
+    # For a bulletin without any date: the latest end of its neighbours. Not served: the source did not give it.
+    _held_until: Optional[datetime] = PrivateAttr(default=None)
+
+    @property
+    def held_until(self) -> Optional[datetime]:
+        return self._held_until
+
+    def hold_until(self, end: datetime) -> None:
+        self._held_until = end
 
 
 class AvalancheStatus(StaleAge):

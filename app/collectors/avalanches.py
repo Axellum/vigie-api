@@ -279,18 +279,20 @@ def _parse_bulletin_dict(
         bulletin_url=bulletin_url,
         attribution=attribution,
     )
-    return bulletin.model_copy(update={"is_expired": _is_over(bulletin, now_utc)})
+    return bulletin.model_copy(update={"is_expired": _end_of(bulletin) is not None and _is_over(bulletin, now_utc)})
 
 
-def _without_old_undated(bulletins: list[AvalancheBulletin], now_utc: datetime) -> list[AvalancheBulletin]:
-    """The bulletins of one answer without those that have no date, when nothing says that they are of today.
+def _bound_undated(bulletins: Sequence[AvalancheBulletin]) -> None:
+    """Give the bulletins of one answer that have no date the latest end of their neighbours, for ``_is_over`` only: left out at once,
+    their regions would read "no bulletin in force"; without a limit, they would hold for ever.
 
-    Raises when none has a date: the dates have changed their name. When some have one, those without are taken for as old as their
-    neighbours: kept while one of these holds (left out, their regions would read "no bulletin in force"), left out once all have ended."""
-    dated = [b for b in bulletins if b.valid_from or b.valid_until or b.publication_time]
-    if bulletins and not dated:
+    Raises when no bulletin has a date: the dates have changed their name, and nothing says that a level is of today."""
+    ends = [end for end in map(_end_of, bulletins) if end is not None]
+    if bulletins and not ends:
         raise ValueError("no bulletin has a date that can be read")
-    return dated if all(_is_over(b, now_utc) for b in dated) else bulletins
+    for bulletin in bulletins:
+        if _end_of(bulletin) is None:
+            bulletin.hold_until(max(ends))
 
 
 def _bulletin_subdivision(bulletin: AvalancheBulletin) -> Optional[str]:
@@ -305,12 +307,18 @@ def _bulletin_subdivision(bulletin: AvalancheBulletin) -> Optional[str]:
 NO_END_VALID_FOR = timedelta(hours=26)
 
 
-def _is_over(bulletin: AvalancheBulletin, now_utc: datetime) -> bool:
-    """Whether the bulletin has ended, by its own end or, without one, by ``NO_END_VALID_FOR``."""
+def _end_of(bulletin: AvalancheBulletin) -> Optional[datetime]:
+    """The bulletin's own end or, without one, ``NO_END_VALID_FOR`` after it begins; ``None`` when it has no date at all."""
     if bulletin.valid_until is not None:
-        return now_utc > bulletin.valid_until
+        return bulletin.valid_until
     begins = bulletin.valid_from or bulletin.publication_time
-    return begins is not None and now_utc > begins + NO_END_VALID_FOR
+    return None if begins is None else begins + NO_END_VALID_FOR
+
+
+def _is_over(bulletin: AvalancheBulletin, now_utc: datetime) -> bool:
+    """Whether the bulletin has ended (``_end_of``, else the end of its neighbours). Nothing says that one without either still holds."""
+    end = _end_of(bulletin) or bulletin.held_until
+    return end is None or now_utc > end
 
 
 def is_bulletin_active(bulletin: AvalancheBulletin, now_utc: datetime) -> bool:
@@ -494,8 +502,8 @@ def parse_slf_geojson(payload: dict[str, Any], now_utc: datetime) -> SLFFeed:
             continue
         features.append(_SLFFeature(bulletin=bulletin, geom=geom, prep=prep(geom)))
 
-    kept = {b.bulletin_id for b in _without_old_undated([f.bulletin for f in features], now_utc)}
-    return _slf_feed([f for f in features if f.bulletin.bulletin_id in kept], now_utc)
+    _bound_undated([f.bulletin for f in features])
+    return _slf_feed(features, now_utc)
 
 
 def _slf_feed(features: list[_SLFFeature], fetched_utc: datetime) -> SLFFeed:
@@ -556,11 +564,10 @@ def parse_euregio_json(
         if bulletin is None:
             continue
         bulletins.append(bulletin)
-
-    bulletins = _without_old_undated(bulletins, now_utc)
-    for bulletin in bulletins:
         for region in bulletin.regions:
             by_region_mut.setdefault(region.region_id, []).append(bulletin)
+
+    _bound_undated(bulletins)
     by_region = {rid: tuple(items) for rid, items in by_region_mut.items()}
     return EuregioFeed(bulletins=tuple(bulletins), by_region=by_region, fetched_utc=now_utc)
 
