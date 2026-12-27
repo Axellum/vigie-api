@@ -11,7 +11,7 @@ to a point. Only a place that a source answers for, with nothing found and nothi
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -330,6 +330,20 @@ class VigieData:
     def has_data(self) -> bool:
         """A source answered (even with its last answer, `stale`) for this place."""
         return any(item.status != "unavailable" for item in self.coverage)
+
+    def aged(self, seconds: int) -> VigieData:
+        """This answer ``seconds`` after it was read, for who shows it while the reads since then fail: each source answered that much
+        longer ago, and a warning past its end is no longer in force."""
+        coverage = tuple(
+            replace(item, status="stale", fetched_age_s=seconds)
+            if item.status == "ok"
+            else replace(item, fetched_age_s=item.fetched_age_s + seconds)
+            if item.fetched_age_s is not None
+            else item
+            for item in self.coverage
+        )
+        active = tuple(v for v in self.vigilances if v.is_active(self.server_utc + seconds))
+        return replace(self, coverage=coverage, vigilances=active)
 
     @property
     def warnings_read(self) -> bool:
