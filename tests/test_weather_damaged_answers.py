@@ -182,6 +182,28 @@ def test_one_impossible_hour_of_met_norway_does_not_make_the_minimum_of_the_day(
     assert all(day.tmin is None or day.tmin > -100 for day in days)
 
 
+def test_one_impossible_hour_of_rain_makes_the_day_of_met_norway_unknown_not_wetter() -> None:
+    def step(hour: int, amount: float) -> dict[str, Any]:
+        rain = {"next_1_hours": {"details": {"precipitation_amount": amount}}, "next_6_hours": {"details": {"precipitation_amount": 12.0}}}
+        return {"time": f"2026-12-27T{hour:02d}:00:00Z", "data": {"instant": {"details": {"air_temperature": 5.0}}, **rain}}
+
+    def day(*amounts: float) -> Any:
+        return MetNorwayCollector.parse_response({"properties": {"timeseries": [step(h, a) for h, a in enumerate(amounts)]}})["daily_10d"][0]
+
+    assert day(*[2.0] * 24).rain_mm == 48.0
+    assert day(*[2.0] * 10, FILLER, *[2.0] * 13).rain_mm is None
+
+
+@pytest.mark.parametrize("bad", [-99.0, -99.9, -999.0, 9999.0])
+def test_the_usual_fillers_are_no_temperature_and_no_freezing_level(bad: float) -> None:
+    payload = _hourly_payload()
+    payload["hourly"]["temperature_2m"] = [bad] * 3
+    payload["hourly"]["freezing_level_height"] = [bad if abs(bad) > 100 else FILLER] * 3
+    hour = OpenMeteoCollector.parse_hourly(payload)["hourly_all"][0]
+    assert hour.temp_c is None and hour.freezing_level_m is None
+    assert OpenMeteoCollector.parse_freezing_levels(payload)["levels"] == []
+
+
 def test_met_norway_in_another_unit_is_refused() -> None:
     payload = copy.deepcopy(samples.metno_payload())
     payload["properties"]["meta"] = {"units": {"air_temperature": "fahrenheit"}}

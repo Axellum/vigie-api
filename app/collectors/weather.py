@@ -460,7 +460,7 @@ def code_hourly_of(bundle: Optional[Mapping[str, Any]], reference_utc: int) -> O
 
 # What no weather can be: a filler value (-9999) or a change of unit is not clamped to 0, which reads as "calm, dry, clear sky", nor
 # served as it came. Bounds of ours, wider than the records measured on Earth (-89.2 and 56.7 °C, 870 and 1085 hPa, a gust of 408 km/h).
-TEMPERATURE_BOUNDS_C = (-100.0, 70.0)
+TEMPERATURE_BOUNDS_C = (-95.0, 65.0)
 FELT_TEMPERATURE_BOUNDS_C = (-150.0, 100.0)
 PRESSURE_BOUNDS_HPA = (850.0, 1100.0)
 MAX_WIND_KMH = 500.0
@@ -469,7 +469,7 @@ MAX_DAILY_RAIN_MM = 2500.0
 MAX_DAILY_SNOW_CM = 400.0
 MAX_UV_INDEX = 50.0
 MAX_RADIATION_WM2 = 2000.0
-FREEZING_LEVEL_BOUNDS_M = (-1000.0, 10000.0)
+FREEZING_LEVEL_BOUNDS_M = (-500.0, 8000.0)
 ROUNDING = 0.5  # a model's rounding goes this little below 0, or over 100 %: such a value is clamped
 
 # The units the parsers read the values in. An answer that names another one is refused.
@@ -1685,7 +1685,7 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
                     )
 
             entry = by_day.setdefault(
-                day_key, {"temps": [], "winds": [], "rain": None, "codes": [], "day_codes": []}
+                day_key, {"temps": [], "winds": [], "rain": None, "rain_unknown": False, "codes": [], "day_codes": []}
             )
             t_val = _temperature(inst.get("air_temperature"))
             if t_val is not None:
@@ -1693,11 +1693,15 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
             w_val = _metno_wind_kmh(inst.get("wind_speed"))
             if w_val is not None:
                 entry["winds"].append(w_val)
-            rain_val = _amount((n1.get("details") or {}).get("precipitation_amount"), MAX_HOURLY_RAIN_MM, 2)
-            if rain_val is None:
-                rain_val = _amount((n6.get("details") or {}).get("precipitation_amount"), MAX_DAILY_RAIN_MM, 2)
-            if rain_val is not None:
-                entry["rain"] = (entry["rain"] or 0.0) + rain_val
+            rain_raw, most = optional_float((n1.get("details") or {}).get("precipitation_amount")), MAX_HOURLY_RAIN_MM
+            if rain_raw is None:
+                rain_raw, most = optional_float((n6.get("details") or {}).get("precipitation_amount")), MAX_DAILY_RAIN_MM
+            if rain_raw is not None:
+                rain_val = _within(rain_raw, -ROUNDING, most)
+                if rain_val is None:  # the sum of the other steps would pass for the rain of the day
+                    entry["rain_unknown"] = True
+                else:
+                    entry["rain"] = (entry["rain"] or 0.0) + max(0.0, rain_val)
             code = _wmo_from_metno_symbol(
                 (n6.get("summary") or {}).get("symbol_code") or (n1.get("summary") or {}).get("symbol_code")
             )
@@ -1719,7 +1723,7 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
                     code=max(vals["day_codes"] or vals["codes"], default=None),
                     tmin=round(min(vals["temps"]), 1) if vals["temps"] else None,
                     tmax=round(max(vals["temps"]), 1) if vals["temps"] else None,
-                    rain_mm=None if vals["rain"] is None else round(vals["rain"], 1),
+                    rain_mm=None if vals["rain"] is None or vals["rain_unknown"] else round(vals["rain"], 1),
                     rain_probability_pct=None,
                     wind_max=round(max(vals["winds"]), 1) if vals["winds"] else None,
                     uv_max=None,
