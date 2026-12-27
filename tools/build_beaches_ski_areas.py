@@ -107,6 +107,13 @@ SEA_KM = 1.0
 # Gâvres, a long beach of the ocean whose next one, 1.1 km away, is by the sea.
 SEA_FARTHER = {"osm:relation/15787524"}
 FARTHER_SHORE_KM = 2.0  # how far the shore of those is looked for
+# Beaches the shape of the coast says nothing sure of, and that two readers, apart, both saw facing the open sea on the aerial
+# photographs (2026-12-27), by ``source:ref``.
+OPEN_ON_THE_PHOTOGRAPH = {
+    "ign:PAIOROGR0000000076159216",  # Plage de la Banche, Binic
+    "osm:way/181316768",  # Plagette du Grand Nid, Sausset-les-Pins
+    "osm:way/839836573",  # Plage Pointe des Douaniers (Ouest), Cap-d'Ail
+}
 # Beaches that the shape of the coast calls open and that have, or may have, calm water all the same: a reef or a bank that is not in
 # OpenStreetMap, breakwaters that leave a view between them, a harbour, a pond behind a bar of shingle. Seen on the IGN's aerial photographs
 # on 2026-12-26 and 27, every open beach of the catalogue; these, by ``source:ref``, have no exposure.
@@ -790,7 +797,10 @@ def set_exposures(
     ]
     coast = [[(lon, lat) for lat, lon in line] for line in coast_lines]
     for beach, exposure in zip(by_the_sea, exposures(asked, coast, reef_lines(reefs)), strict=True):
-        if exposure is not None and f"{beach['source']}:{beach['ref']}" not in CALM_ON_THE_PHOTOGRAPH:
+        key = f"{beach['source']}:{beach['ref']}"
+        if exposure is None and key in OPEN_ON_THE_PHOTOGRAPH:
+            exposure = "open"
+        if exposure is not None and key not in CALM_ON_THE_PHOTOGRAPH:
             beach["exposure"] = exposure
 
 

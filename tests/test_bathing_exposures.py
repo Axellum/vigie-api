@@ -135,6 +135,14 @@ def test_a_site_seen_in_calm_water_has_no_answer_whatever_the_rule_says() -> Non
     assert tool.site_exposure(ref, "open", beach("open"), set()) is None
 
 
+def test_a_site_two_readers_saw_open_is_open_unless_the_rule_or_its_beach_says_otherwise() -> None:
+    assert not tool.CALM_ON_THE_PHOTOGRAPH & tool.OPEN_ON_THE_PHOTOGRAPH
+    assert {by_ref()[ref].exposure for ref in tool.OPEN_ON_THE_PHOTOGRAPH} == {"open"}
+    ref = min(tool.OPEN_ON_THE_PHOTOGRAPH)
+    assert tool.site_exposure(ref, None, None, set()) == "open"
+    assert tool.site_exposure(ref, "sheltered", None, set()) == "sheltered"
+
+
 def test_a_new_open_site_waits_for_somebody_to_look_at_it() -> None:
     def site(id: str, beside: NearBeach | None) -> CommuneBathing:
         return CommuneBathing(

@@ -29,8 +29,17 @@ from tools.build_beaches_ski_areas import OSM_TIMEOUT_S, WFS_COAST, lines_of, wf
 
 OUTPUT = Path(__file__).resolve().parents[1] / "app" / "data" / "bathing-exposures.json"
 
+# The sites the shape of the coast says nothing sure of, and that two readers, apart, both saw facing the open sea on the aerial
+# photographs (2026-12-27). By the reference of the source.
+OPEN_ON_THE_PHOTOGRAPH = {
+    "56186/2281",  # Grande Plage, Quiberon
+    "66182/2524",  # Plage du 4Eme Epi, Sainte-Marie-la-Mer
+    "66182/2526",  # Plage du 1Er Epi, Sainte-Marie-la-Mer
+}
+
 # The sites the shape of the coast calls `open` and where the aerial photograph of the IGN shows, or may show, calm water: behind a
-# reef or a breakwater, in a basin, a harbour or the mouth of a river. By the reference of the source. Every site the rule alone calls
+# reef or a breakwater, in a basin, a harbour or the mouth of a river; or the beach beside says it and the site was doubted. By the
+# reference of the source. Every site the rule alone calls
 # `open` was looked at (December 2026).
 CALM_ON_THE_PHOTOGRAPH = {
     "06029/131",  # Bijou, Cannes
@@ -50,6 +59,7 @@ CALM_ON_THE_PHOTOGRAPH = {
     "17333/613",  # Plage de la Conche Sud
     "17452/638",  # Plage de l'Embellie, La Tremblade
     "22054/704",  # Les Montiers, Erquy
+    "22055/711",  # Piscine du Quai, Binic
     "22162/734",  # Cruckin, Paimpol
     "22198/766",  # Landrellec, Pleumeur-Bodou
     "22201/767",  # Chateau Serein, Plévenon
@@ -142,6 +152,8 @@ def site_exposure(ref: str, own: Optional[str], beach: Optional[NearBeach], calm
     """The answer for a site, from the rule at the site (``own``) and the beach beside it (``calm_beaches``: ids); None in doubt."""
     if ref in CALM_ON_THE_PHOTOGRAPH or (beach and beach.id in calm_beaches):
         return None
+    if own is None and ref in OPEN_ON_THE_PHOTOGRAPH:
+        own = "open"
     beside = beach.exposure if beach else None
     if own and beside and own != beside:
         return None
@@ -156,6 +168,7 @@ def not_seen_yet(sites: list[CommuneBathing], found: dict[str, str], known: dict
         if found.get(s.place.id) == "open"
         and not (s.beach and s.beach.exposure == "open")
         and known.get(s.place.id) != "open"
+        and s.place.ref not in OPEN_ON_THE_PHOTOGRAPH
     ]
 
 
