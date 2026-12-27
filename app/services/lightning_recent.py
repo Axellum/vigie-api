@@ -39,6 +39,7 @@ COLUMNS = ["lon", "lat", "age_min", "radius_km"]
 class ServedDwdLightningCollector(DwdLightningCollector):
     """The same when the flashes are served: in the public lists of the sources."""
 
+    shown_as = "DWD lightning seen by Meteosat (maps.dwd.de)"
     listed = True
 
 
@@ -60,7 +61,7 @@ def thinned(flashes: Iterable[Flash], now: float) -> list[tuple[float, float, fl
         cell = (int(lat // CELL_LAT), int(lon // CELL_LON), flash.time_utc // SLOT_S)
         if cell not in seen:
             seen.add(cell)
-            rows.append((round(lon, 3), round(lat, 3), round(age / 60, 1), round(flash.radius_km)))
+            rows.append((round(lon, 3), round(lat, 3), round(age / 60, 1), math.ceil(flash.radius_km)))
     return rows
 
 
@@ -70,6 +71,7 @@ class LightningRecent:
     def __init__(self) -> None:
         self._flashes: dict[tuple[int, int], Flash] = {}
         self._image_utc: Optional[int] = None
+        self._known_to = 0.0  # the time of the image, or of its read when the image is dated later than it
         self._complete = True
         self._failed = False
         self._made: Optional[tuple[float, bytes]] = None
@@ -78,7 +80,8 @@ class LightningRecent:
 
     def read(self, read: LightningRead) -> None:
         self._flashes.update({(flash.flash_id, flash.time_utc): flash for flash in read.flashes})
-        oldest = clock.wall() - WINDOW_S
+        self._known_to = min(clock.wall(), read.layer_utc)
+        oldest = self._known_to - WINDOW_S  # the time of the image too: a clock that jumps ahead does not empty the hour
         self._flashes = {key: flash for key, flash in self._flashes.items() if flash.time_utc >= oldest}
         self._image_utc, self._complete, self._failed = read.layer_utc, read.complete, False
         self._changed()
@@ -100,7 +103,7 @@ class LightningRecent:
         return "source_stopped" if self._complete else "catching_up"
 
     def _head(self, now: float) -> dict[str, Any]:
-        delay = None if self._image_utc is None else max(0, int(now) - self._image_utc)
+        delay = None if self._image_utc is None else max(0, int(now - self._known_to))
         status = "unknown" if delay is None or delay > UNKNOWN_S else "late" if delay > LATE_S else "ok"
         south, west, north, east = BOX
         return {

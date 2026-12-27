@@ -96,7 +96,7 @@ class LightningShadowPilot:
                 self.recent.failed()
             raise
         if self.recent is not None:
-            self.recent.read(read)  # before the file: a full disk does not hide what was read
+            self.recent.read(read)  # before the file: a full disk does not hide this read
         await clock.run_blocking(self._store, int(now), read, time.perf_counter() - started)
         self._read_to = read.layer_utc - (OVERLAP_S if read.complete else 0)
         self._known |= {(flash.flash_id, flash.time_utc) for flash in read.flashes}

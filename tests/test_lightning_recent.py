@@ -61,8 +61,8 @@ async def test_a_flash_has_its_age_and_its_place_under_the_cloud(layer: Layer, p
     await pilot.check()
     body = await said(pilot)
     assert body["columns"] == ["lon", "lat", "age_min", "radius_km"]
-    # The frame of the fixture: 40.54725 N, 3.0402 E, 6.42 km; brought back 8.9 km to the south and 3.1 km to the west.
-    assert body["flashes"] == [[3.004, 40.467, 2.5, 6], [3.004, 40.467, 30.5, 6]]
+    # The frame of the fixture: 40.54725 N, 3.0402 E, 6.42 km, rounded up; brought back 8.9 km to the south and 3.1 km to the west.
+    assert body["flashes"] == [[3.004, 40.467, 2.5, 7], [3.004, 40.467, 30.5, 7]]
     assert body["shift_km"] == {"south": 8.9, "west": 3.1}
 
 
@@ -81,6 +81,25 @@ async def test_an_old_image_is_late_then_unknown(layer: Layer, pilot: ls.Lightni
     await pilot.check()
     body = await said(pilot)
     assert (body["status"], body["reason"], body["delay_s"]) == (status, None if status == "ok" else "source_stopped", late)
+
+
+async def test_an_image_dated_ahead_is_not_younger_than_its_read(layer: Layer, pilot: ls.LightningShadowPilot) -> None:  # noqa: F811
+    layer.stuck_at = START + 600
+    await pilot.check()
+    assert (await said(pilot))["delay_s"] == 0
+    layer.clock.advance(601)
+    body = await said(pilot)
+    assert (body["status"], body["delay_s"], body["image_utc"]) == ("late", 601, START + 600)
+
+
+async def test_a_clock_that_jumps_ahead_does_not_empty_the_hour(layer: Layer, pilot: ls.LightningShadowPilot) -> None:  # noqa: F811
+    layer.flashes = [(1, START - 120)]
+    layer.stuck_at = START
+    await pilot.check()
+    layer.clock.advance(2 * 3600)
+    await pilot.check()
+    layer.clock.advance(-2 * 3600)
+    assert [row[2] for row in (await said(pilot))["flashes"]] == [2.5]
 
 
 async def test_a_source_that_fails_is_never_a_quiet_sky(layer: Layer, pilot: ls.LightningShadowPilot) -> None:  # noqa: F811
@@ -191,12 +210,20 @@ def test_off_every_answer_is_the_same_to_the_byte(tmp_path: Path) -> None:
     assert not off["served"] and not alone["served"]
 
 
+def test_on_the_application_has_the_route(tmp_path: Path) -> None:
+    on = started(tmp_path, VIGIE_LIGHTNING="1", VIGIE_LIGHTNING_SHADOW="1")
+    assert on["served"] and on["/v1/lightning/recent"][0] == 200
+    assert on["/openapi.json"] != started(tmp_path)["/openapi.json"]
+
+
 def test_on_the_route_the_credit_and_the_source_are_public(monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock) -> None:
     monkeypatch.setattr(main.aggregator, "_attached", list(main.aggregator._attached))
     monkeypatch.setenv(ls.ENV_FLAG, "1")
     monkeypatch.setenv(lr.ENV_FLAG, "1")
     pilot = main._make_lightning_shadow_pilot()  # built, not started: nothing is read
-    assert pilot is not None and "dwd_lightning" in TestClient(main.app).get("/v1/providers").text
+    assert pilot is not None
+    names = {row["provider_id"]: row["name"] for row in TestClient(main.app).get("/v1/providers").json()}
+    assert "in shadow" not in names["dwd_lightning"]  # it is served
     application = FastAPI()
     main._add_lightning_route(application, pilot.recent)
     client = TestClient(application)

@@ -1,6 +1,7 @@
 # 0064. The lightning seen by Meteosat, read from the DWD, in shadow first
 
-- Status: accepted. Point 1 amended by [ADR 0137](0137-the-lightning-of-the-last-hour-for-the-map.md): the flashes can be served, off by default
+- Status: accepted. Points 1, 2 and 4 amended by [ADR 0137](0137-the-lightning-of-the-last-hour-for-the-map.md): the flashes can be served, off by default;
+  the source is then in the public lists, and the places given are moved
 - Date: 2026-12-23
 - Relates to: [ADR 0001](0001-two-repos-no-fabricated-data-frame-format.md), [ADR 0055](0055-lightning-forecast-from-arome.md), [ADR 0113](0113-learned-rain-in-shadow.md)
 

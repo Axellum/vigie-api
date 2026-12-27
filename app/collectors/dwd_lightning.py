@@ -157,12 +157,13 @@ def parse_read(content: bytes, since: int, layer: int) -> LightningRead:
 class DwdLightningCollector(BaseCollector[LightningRead]):
     """The flashes over France and around since a given time."""
 
+    shown_as = "DWD lightning seen by Meteosat (maps.dwd.de), in shadow"
     listed = False  # read in shadow, it is counted in the metrics only (ADR 0064)
 
     def __init__(self, http_client: Optional[httpx.AsyncClient] = None) -> None:
         super().__init__(
             provider_id="dwd_lightning",
-            name="DWD lightning seen by Meteosat (maps.dwd.de), in shadow",
+            name=self.shown_as,
             domain="weather",
             ttl_seconds=READ_EVERY_S,
             timeout_seconds=TIMEOUT,
