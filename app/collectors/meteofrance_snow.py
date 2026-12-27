@@ -172,13 +172,15 @@ def parse_posts(content: bytes, *, since: str) -> list[PostReading]:
         post, day = row["NUM_POSTE"].strip(), row["AAAAMMJJ"].strip()
         if day < since or row["NEIGETOT06"].strip() in MISSING or row["QNEIGETOT06"].strip() == DOUBTFUL:
             continue
+        if float(row["NEIGETOT06"]) > MAX_DEPTH_CM:  # a filler: the day before stands
+            continue
         if post not in newest or newest[post][0] < day:
             newest[post] = (day, row)
     readings = []
     for day, row in newest.values():
-        depth = _depth_cm(round(float(row["NEIGETOT06"])))
-        if depth is None:
-            continue
+        depth = round(float(row["NEIGETOT06"]))
+        if depth < 0:
+            raise ValueError("a depth of snow is negative")
         observed = datetime(int(day[:4]), int(day[4:6]), int(day[6:]), 6, tzinfo=UTC)
         readings.append(
             PostReading(
