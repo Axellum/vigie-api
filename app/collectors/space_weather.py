@@ -63,7 +63,7 @@ class NOAASWPCCollector(BaseCollector[SpaceWeatherStatus]):
         resp.raise_for_status()
         status = self.parse_kp_json(resp.json())
         if status.measured_utc is not None and clock.wall() - status.measured_utc > MAX_KP_AGE_S:
-            raise ValueError("the latest Kp of NOAA SWPC is old")
+            return SpaceWeatherStatus()  # unknown, and an answer: a failure would be asked again at once, for the same file
         return status
 
     @staticmethod

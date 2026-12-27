@@ -35,8 +35,6 @@ SWPC_SERVICES = "https://services.swpc.noaa.gov"
 # The OVATION grid: longitudes 0 to 359 and latitudes -90 to 90, one degree apart.
 OVATION_LONGITUDES = 360
 OVATION_LATITUDES = 181
-# The grid is whole in every answer read; a hundredth of it may be missing before the answer is refused.
-OVATION_MIN_CELLS = OVATION_LONGITUDES * OVATION_LATITUDES * 99 // 100
 # The most the solar wind can be, ours and wide (the fastest storms known reached about 3,000 km/s): past it, or a speed of zero or
 # less, a number is a gap of the instrument (-9999, 99999).
 MAX_SPEED_KM_S = 5000.0
@@ -202,7 +200,7 @@ class SWPCOvationCollector(_SWPCFileCollector):
             values[cell] = int(round(value))
             read[cell] = 1
         seen = sum(read)
-        if seen < OVATION_MIN_CELLS:  # a cell that was not read is 0 in the grid: a missing part would say "no aurora" there
+        if seen < len(values):  # the grid is whole in the answers read; a cell that was not read is 0 here and would say "no aurora"
             raise ValueError(f"OVATION payload has only {seen} readable cells")
         return OvationGrid(observation, forecast, bytes(values), max(values))
 

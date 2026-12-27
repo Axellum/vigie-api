@@ -12,7 +12,6 @@ import pytest
 
 from app import clock
 from app.collectors.aurora import SWPCKpForecastCollector, SWPCOvationCollector, SWPCSolarWindCollector
-from app.collectors.base import CollectorUnavailableError
 from app.collectors.space_weather import NOAASWPCCollector
 from tests.helpers import Provider
 
@@ -35,11 +34,9 @@ def test_a_number_that_is_no_kp_is_not_a_storm_nor_a_calm(value: float) -> None:
 async def test_a_kp_of_two_days_ago_is_not_the_kp_now(age_h: int, kp: Any) -> None:
     start = datetime.fromtimestamp(clock.wall() - age_h * 3600, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
     collector = NOAASWPCCollector(Provider([{"time_tag": start, "Kp": 6.33}]).client())
-    if kp is None:
-        with pytest.raises(CollectorUnavailableError, match="old"):
-            await collector.fetch()
-    else:
-        assert (await collector.fetch()).solar_kp == kp
+    status = await collector.fetch()
+    assert status.solar_kp == kp and (status.solar_storm_level is None) == (kp is None)
+    assert collector.consecutive_failures == 0
 
 
 def test_an_interval_of_the_forecast_that_is_no_kp_is_left_out() -> None:
@@ -57,6 +54,12 @@ def test_a_grid_without_the_north_is_refused_and_not_a_night_without_aurora() ->
     assert max(whole.value_at(65, lon) for lon in range(360)) > 0
     with pytest.raises(ValueError, match="readable cells"):
         SWPCOvationCollector.parse({**OVATION, "coordinates": [row for row in OVATION["coordinates"] if row[1] < 30]})
+
+
+@pytest.mark.parametrize("gone", [lambda row: row[1] == 65, lambda row: (row[0], row[1]) == (10, 65)])
+def test_a_grid_with_any_cell_missing_is_refused(gone: Any) -> None:
+    with pytest.raises(ValueError, match="readable cells"):
+        SWPCOvationCollector.parse({**OVATION, "coordinates": [row for row in OVATION["coordinates"] if not gone(row)]})
 
 
 def test_a_grid_that_repeats_its_south_is_not_whole() -> None:
