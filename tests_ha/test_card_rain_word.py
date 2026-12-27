@@ -84,6 +84,18 @@ def test_a_likely_hour_and_a_likely_day_are_not_said_dry() -> None:
     assert ">sec</text>" not in out["hours"][0]["ribbon"]
 
 
+@pytest.mark.parametrize(("fields", "said"), [
+    ({"rain_mm": 1.0, "code": 51}, "Bruine faible, de 1° à 20°, 1 mm."),
+    ({"rain_mm": 0.2, "code": 71}, "Neige faible, de 1° à 20°."),
+])  # fmt: skip
+def test_a_day_with_rain_or_snow_that_wets_no_hour_is_not_said_dry(fields: dict[str, Any], said: str) -> None:
+    point = answer()
+    point["daily"][2].update(fields)
+    out = day(point, asked="2026-12-24", at=(12,))
+    assert sentence(out).replace("\u00a0", " ") == said
+    assert ">sec</text>" not in out["hours"][0]["ribbon"]
+
+
 @pytest.mark.parametrize("style", ["clouds", "classic", "sky"])
 def test_the_tile_of_a_likely_day_gives_its_chance_in_the_place_of_dry(style: str) -> None:
     point = answer()
