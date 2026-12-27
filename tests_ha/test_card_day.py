@@ -420,4 +420,6 @@ def test_a_day_drawn_with_snow_ice_or_a_storm_is_not_said_dry(code: int, chance:
     """However little falls (0.2 mm), its icon has it; a drizzle is no longer drawn on a dry day."""
     point = rain(answer(), 1, {})
     point["daily"][1].update(code=code, rain_mm=0.2, rain_probability_pct=chance, snowfall_cm=None)
-    assert sentence(day(point, asked="2026-12-23")).startswith(words)
+    out = day(point, asked="2026-12-23")
+    assert sentence(out).startswith(words)
+    assert (">sec</text>" in out["page"]) == words.startswith("Sec")  # the ribbon under it says the same

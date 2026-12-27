@@ -769,6 +769,228 @@
 				"23": 60
 			},
 			"wetHours": {}
+		},
+		{
+			"name": "an hour with an amount is no likely hour: its quarters say when",
+			"now": 1795424400,
+			"fact": {
+				"kind": "dry",
+				"until": 1795428900
+			},
+			"fr": "Sec jusqu’à 11 h 15.",
+			"chances": {
+				"11": 80
+			},
+			"wetHours": {
+				"11": [
+					2,
+					61
+				]
+			},
+			"quarters": [
+				{
+					"end": 1795425300,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795426200,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795427100,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795428000,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795428900,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795429800,
+					"kind": "rain",
+					"mm": 1
+				},
+				{
+					"end": 1795430700,
+					"kind": "rain",
+					"mm": 1
+				},
+				{
+					"end": 1795431600,
+					"kind": "rain",
+					"mm": 1
+				}
+			]
+		},
+		{
+			"name": "nor where its quarters are all dry",
+			"now": 1795424400,
+			"fact": {
+				"kind": "dry",
+				"until": null
+			},
+			"fr": "Sec ces 12 prochaines heures.",
+			"chances": {
+				"11": 80
+			},
+			"wetHours": {
+				"11": [
+					1,
+					61
+				]
+			},
+			"quarters": [
+				{
+					"end": 1795425300,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795426200,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795427100,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795428000,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795428900,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795429800,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795430700,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795431600,
+					"kind": "none",
+					"mm": 0
+				}
+			]
+		},
+		{
+			"name": "snow by the quarter hour alone, after a likely hour",
+			"now": 1795424400,
+			"fact": {
+				"kind": "dry",
+				"until": 1795434300
+			},
+			"fr": "Sec jusqu’à 11 h, puis pluie possible (60 %), neige vers 12 h 45.",
+			"chances": {
+				"11": 60
+			},
+			"wetHours": {},
+			"quarters": [
+				{
+					"end": 1795425300,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795426200,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795427100,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795428000,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795428900,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795429800,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795430700,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795431600,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795432500,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795433400,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795434300,
+					"kind": "none",
+					"mm": 0
+				},
+				{
+					"end": 1795435200,
+					"kind": "snow",
+					"mm": 1
+				}
+			]
+		},
+		{
+			"name": "five minutes of a likely hour past the hour of the radar are not said",
+			"now": 1795427700,
+			"fact": {
+				"kind": "dry",
+				"until": null
+			},
+			"fr": "Sec ces 12 prochaines heures.",
+			"chances": {
+				"11": 60
+			},
+			"wetHours": {},
+			"radar": [
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0
+			]
 		}
 	],
 	"windOfTheDay": [

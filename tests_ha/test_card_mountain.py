@@ -329,5 +329,17 @@ def test_a_dry_day_at_the_top_ends_where_rain_is_likely() -> None:
         return text(render(data)["page"])
 
     assert "Sec pour 24 h" in said({}) and "Sec pour 24 h" in said({3: 49})
-    assert "Sec jusqu’à 0 h" in said({3: 77}) and "Sec pour 24 h" not in said({3: 77})
+    assert "Sec jusqu’à demain 0 h" in said({3: 77}) and "Sec pour 24 h" not in said({3: 77})
     assert "Chance de pluie 90 %" in said({0: 90})
+    assert "Sec jusqu’à demain 20 h" in said({23: 77})  # an hour gone by today: its day is said
+
+
+def test_a_day_with_likely_rain_is_not_the_fine_day() -> None:
+    data = station()
+    for spot in (data["top"], data["base"]):
+        for h in spot["hourly"]:
+            h["precipitation_mm"], h["precipitation_probability_pct"] = 0.0, 90 if h["time_utc"] // 3600 == EVENING // 3600 else 0
+        for d in spot["daily"]:
+            d["code"] = 0
+    words = text(render(data)["page"])
+    assert "grand beau demain" in words and "grand beau aujourd’hui" not in words
