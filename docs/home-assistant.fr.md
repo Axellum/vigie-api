@@ -256,7 +256,7 @@ passage n'a donné aucun niveau pour aujourd'hui, et **indisponible** quand l'in
 que le lieu n'est pas en Turquie (422). Il lit l'instance toutes les 30 minutes (deux passages par jour) et ne change
 jamais les entités de vigilance. Son identifiant d'entité se termine par `_pre_alert_experimental_unofficial`.
 
-### Météo du lieu (entité météo et trois capteurs, seulement si son option est cochée)
+### Météo du lieu (entité météo et quatre capteurs, seulement si son option est cochée)
 
 Les valeurs sont celles de `GET /v1/point`, telles que l'instance les donne : en France les modèles de Météo-France (AROME,
 ARPEGE, AROME Outre-mer), ailleurs Open-Meteo, ce que dit l'attribut standard `attribution`. Une valeur que la réponse ne
