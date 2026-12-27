@@ -792,7 +792,12 @@ et `/v1/simulate`. Détails, chiffres et ce qui n'est pas vérifié : [`docs/dat
 
 `custom_components/vigie` est une intégration Home Assistant qui relie Home Assistant à une instance de l'API Vigie
 (l'instance publique `https://vigie.auxfilsdesidees.fr` est pré-remplie, ou votre propre instance) : sans clé d'API,
-sans compte et sans YAML.
+sans compte et sans YAML. **Il n'y a pas de serveur à installer** : l'API que lit l'intégration tourne déjà sur l'instance publique.
+
+[![Ouvrir Vigie dans le Marketplace, ou dans HACS avant Home Assistant 2026.11](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Axellum&repository=vigie-api&category=integration)
+[![Une fois installée, ajouter l'intégration Vigie](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=vigie)
+
+Le premier bouton ajoute Vigie à votre Home Assistant ; le second, une fois l'intégration installée, ouvre son formulaire.
 
 | Accueil : jauges, pluie 5 min, 70 h et 14 jours | Mer : vagues, marée et créneaux d'activités | Montagne : neige au sol, haut/bas et avalanches |
 | :---: | :---: | :---: |
@@ -806,8 +811,8 @@ Ce que l'intégration fournit pour chaque lieu surveillé (une entrée par lieu)
   Météo-France pour les cartes existantes ([ADR 0046](docs/decisions/0046-home-assistant-meteo-france-format-sensors.md), en anglais).
 - **Séismes proches** : un capteur du séisme le plus fort et une entité événement `new_earthquake` (USGS et EMSC),
   séparés des vigilances météo officielles.
-- **Météo du lieu** (activée par défaut, désactivable) : une entité `weather` et quatre capteurs — pluie dans l'heure
-  (pas de 5 minutes PIAF en France métropolitaine), rafale la plus forte des prochaines heures, prochaine pleine mer et
+- **Météo du lieu** (activée par défaut, désactivable) : une entité `weather` et cinq capteurs — pluie dans l'heure
+  (pas de 5 minutes PIAF en France métropolitaine), prochaine pluie, rafale la plus forte des prochaines heures, prochaine pleine mer et
   écart du jour à la normale du mois ([ADR 0042](docs/decisions/0042-home-assistant-weather-of-the-place-and-card.md), en anglais).
 - **Carte de tableau de bord embarquée (`vigie-card`)** : livrée avec l'intégration et chargée automatiquement sans
   ressource manuelle à ajouter ([ADR 0044](docs/decisions/0044-home-assistant-card-as-a-dashboard-resource.md), en anglais).

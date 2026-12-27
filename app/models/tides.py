@@ -238,7 +238,7 @@ class CoastalTideFeature(BaseModel):
 
 class CoastalTidesMetadata(BaseModel):
     generated_utc: int
-    model: str
+    model: str = Field(..., description="`FES2022b`, or `FES2022b + REFMAR` when a gauge's constants serve some of the points")
     bbox: list[float] = Field(..., description="west, south, east, north (degrees)")
     spacing_deg: float = Field(..., description="At most one point per square of this side: the coast is thinned to stay under `limit`")
     count: int = Field(..., description="The points returned")

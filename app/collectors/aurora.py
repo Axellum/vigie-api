@@ -35,6 +35,11 @@ SWPC_SERVICES = "https://services.swpc.noaa.gov"
 # The OVATION grid: longitudes 0 to 359 and latitudes -90 to 90, one degree apart.
 OVATION_LONGITUDES = 360
 OVATION_LATITUDES = 181
+# The most the solar wind can be, ours and wide (the fastest storms known reached about 3,000 km/s): past it, or a speed of zero or
+# less, a number is a gap of the instrument (-9999, 99999).
+MAX_SPEED_KM_S = 5000.0
+MAX_DENSITY_CM3 = 1000.0
+MAX_FIELD_NT = 1000.0
 
 
 @dataclass(frozen=True)
@@ -104,6 +109,11 @@ class SpaceWeatherMessages:
     """Every message of ``alerts.json`` that could be read."""
 
     messages: list[SpaceWeatherMessage] = field(default_factory=list)
+
+
+def _between(value: Any, least: float, most: float) -> Optional[float]:
+    number = optional_float(value)
+    return None if number is None or not least <= number <= most else number
 
 
 def _swpc_utc(value: Any) -> Optional[int]:
@@ -177,18 +187,20 @@ class SWPCOvationCollector(_SWPCFileCollector):
         if not isinstance(coordinates, list) or not coordinates:
             raise ValueError("OVATION payload has no coordinates")
         values = bytearray(OVATION_LONGITUDES * OVATION_LATITUDES)
-        seen = 0
+        read = bytearray(len(values))
         for row in coordinates:
             if not isinstance(row, list) or len(row) < 3:
                 continue
             lon, lat, value = optional_float(row[0]), optional_float(row[1]), optional_float(row[2])
-            if lon is None or lat is None or value is None or not (-90 <= lat <= 90):
-                continue
+            if lon is None or lat is None or value is None or not (-90 <= lat <= 90) or not 0 <= value <= 255:
+                continue  # an intensity: SWPC states no highest value, 255 is what a cell holds here
             lon_index = int(round(lon)) % OVATION_LONGITUDES
             lat_index = int(round(lat)) + 90
-            values[lon_index * OVATION_LATITUDES + lat_index] = max(0, min(255, int(round(value))))
-            seen += 1
-        if seen < OVATION_LONGITUDES * OVATION_LATITUDES // 2:
+            cell = lon_index * OVATION_LATITUDES + lat_index
+            values[cell] = int(round(value))
+            read[cell] = 1
+        seen = sum(read)
+        if seen < len(values):  # the grid is whole in the answers read; a cell that was not read is 0 here and would say "no aurora"
             raise ValueError(f"OVATION payload has only {seen} readable cells")
         return OvationGrid(observation, forecast, bytes(values), max(values))
 
@@ -230,9 +242,11 @@ class SWPCKpForecastCollector(_SWPCFileCollector):
             kind = str(row.get("observed") or "").strip().lower()
             if start is None or kp is None or kind not in ("observed", "estimated", "predicted"):
                 continue
+            if not 0 <= kp <= 9:
+                continue  # not a Kp
             scale = row.get("noaa_scale")
             intervals.append(
-                KpInterval(start, round(min(9.0, max(0.0, kp)), 2), kind, scale if isinstance(scale, str) and scale else None)
+                KpInterval(start, round(kp, 2), kind, scale if isinstance(scale, str) and scale else None)
             )
         if not intervals:
             raise ValueError("Kp forecast payload has no readable interval")
@@ -267,15 +281,15 @@ class SWPCSolarWindCollector(_SWPCFileCollector):
             row = dict(zip(header, raw, strict=False))
             measured = _swpc_utc(row.get("time_tag"))
             speed = optional_float(row.get("speed"))
-            if measured is None or speed is None:
+            if measured is None or speed is None or not 0 < speed <= MAX_SPEED_KM_S:
                 continue
             return SolarWind(
                 measured_utc=measured,
                 propagated_utc=_swpc_utc(row.get("propagated_time_tag")),
                 speed_km_s=round(speed, 1),
-                density_cm3=optional_float(row.get("density")),
-                bt_nt=optional_float(row.get("bt")),
-                bz_nt=optional_float(row.get("bz")),
+                density_cm3=_between(row.get("density"), 0.0, MAX_DENSITY_CM3),
+                bt_nt=_between(row.get("bt"), 0.0, MAX_FIELD_NT),
+                bz_nt=_between(row.get("bz"), -MAX_FIELD_NT, MAX_FIELD_NT),
             )
         raise ValueError("Solar wind payload has no row with a time and a speed")
 

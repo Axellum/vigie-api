@@ -67,6 +67,7 @@ def test_an_hour_served_has_one_story(mm: float, hour_code: int) -> None:
         (None, 0.0, 51, 2),  # the hours come without their rain: the total of the day tells they are dry
         (None, 0.2, 51, 51),
         (None, None, 51, 51),
+        (-5.0, -5.0, 51, 51),  # cannot be true: unknown
         (0.0, 0.0, 71, 71),
     ],
 )

@@ -40,6 +40,8 @@ def codes_of_block(hourly: dict[str, Any], dry: Sequence[bool] = ()) -> list[Any
     for i, value in enumerate(codes):
         code = optional_float(value)
         mm = optional_float(rain[i]) if i < len(rain) else None
+        if mm is not None and mm < -0.5:  # ``ROUNDING`` of weather.py: it cannot be true, the amount is unknown
+            mm = None
         if mm is None and i < len(dry) and dry[i]:
             mm = 0.0
         cloud = optional_float(clouds[i]) if i < len(clouds) else None

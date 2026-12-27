@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from datetime import timedelta
 from pathlib import Path
 
 import yaml
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE, CONF_URL
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
@@ -28,7 +30,7 @@ def documented_automation(marker: str = "automation") -> dict:
 
 
 async def test_the_documented_automation_notifies_for_orange_and_red_only(
-    hass: HomeAssistant, mock_instance: Callable[..., None], no_stream: None
+    hass: HomeAssistant, mock_instance: Callable[..., None], no_stream: None, freezer: FrozenDateTimeFactory
 ) -> None:
     calls = async_mock_service(hass, "notify", "notify")
     assert await async_setup_component(hass, "automation", {"automation": documented_automation()})
@@ -55,6 +57,14 @@ async def test_the_documented_automation_notifies_for_orange_and_red_only(
     assert len(calls) == 1
     await read(vigilance("c", phenomenon="rain", original="Rain", level="RED"))  # new, red
     assert len(calls) == 2 and calls[1].data["title"] == "Vigie: red"
+
+    freezer.tick(timedelta(minutes=10))
+    mock_instance(response([]), status=503)  # a cut of the instance: the event comes back as it was, which is no new warning
+    await entry.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get("event.vigie_home_vigilance").state == "unavailable"
+    await read(vigilance("c", phenomenon="rain", original="Rain", level="RED"))
+    assert len(calls) == 2
 
 
 async def test_the_documented_earthquake_automation_notifies_from_magnitude_5_5(

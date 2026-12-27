@@ -2,6 +2,7 @@
   "domain": "vigie",
   "name": "Vigie",
   "after_dependencies": ["frontend", "http", "lovelace"],
+  "categories": ["weather_alerts.forecasts", "weather_alerts.public_warnings"],
   "codeowners": ["@Axellum"],
   "config_flow": true,
   "dependencies": ["websocket_api"],

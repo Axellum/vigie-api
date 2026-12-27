@@ -75,7 +75,7 @@ Then steps 3 to 5 above. Each update asks for the same copy and restart.
 
 Everything else is in [the full documentation of the integration](home-assistant.md): its
 [options](home-assistant.md#configure) (poll interval, river and earthquake radius, the weather), every
-[entity](home-assistant.md#entities) and the rule « unknown is not none », an automation example, the
+[entity](home-assistant.md#entities) and the rule « unknown is not none », [automations to import](home-assistant.md#ready-made-automations), the
 [dashboard card](home-assistant.md#the-dashboard-card) and its pages, and the [limits](home-assistant.md#limits).
 
 The screenshots come from the repository's own test: a Home Assistant that never ran, with a test user, where the `install`

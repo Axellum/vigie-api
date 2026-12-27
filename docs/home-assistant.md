@@ -168,6 +168,7 @@ The events come from comparing each read of the instance with the one before. Th
 
 Example, verified by the tests (`tests_ha/test_documentation.py` plays it): a notification when a warning of at least
 orange appears or goes up. The entity id is the one of an entry named "Vigie Home".
+The first line of the condition matters: after a restart or a cut of the instance, the event comes back as it was, which is no new warning.
 
 <!-- example:automation -->
 ```yaml
@@ -178,7 +179,8 @@ triggers:
 conditions:
   - condition: template
     value_template: >-
-      {{ trigger.to_state.attributes.event_type in ['new', 'upgraded']
+      {{ now() - as_datetime(trigger.to_state.state, now() - timedelta(days=1)) < timedelta(minutes=1)
+         and trigger.to_state.attributes.event_type in ['new', 'upgraded']
          and trigger.to_state.attributes.level in ['orange', 'red'] }}
 actions:
   - action: notify.notify
@@ -222,7 +224,8 @@ triggers:
 conditions:
   - condition: template
     value_template: >-
-      {{ trigger.to_state.attributes.event_type == 'new_earthquake'
+      {{ now() - as_datetime(trigger.to_state.state, now() - timedelta(days=1)) < timedelta(minutes=1)
+         and trigger.to_state.attributes.event_type == 'new_earthquake'
          and trigger.to_state.attributes.magnitude | float(0) >= 5.5 }}
 actions:
   - action: notify.notify
@@ -547,6 +550,20 @@ Weather Plus Card finds both by itself; in the card of HACF, set `rainForecastEn
 These words stay in French whatever the language of Home Assistant, as in Météo-France's integration: the cards compare them.
 For automations, prefer the maximum level and the rain of the next hour, which keep the API's values.
 
+## Ready-made automations
+
+Four automations to import with a button, then fill in without YAML: *Settings → Automations → Blueprints*. You choose what they do (a
+notification, a cover, a valve). They ship with the integration's files but are not added on their own.
+
+| Automation | What it does | |
+| --- | --- | --- |
+| **Laundry before the rain** | Acts when rain is expected within the minutes you choose, at most once every two hours. | [![Import: Laundry before the rain](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FAxellum%2Fvigie-api%2Fblob%2Fmain%2Fcustom_components%2Fvigie%2Fblueprints%2Fautomation%2Flaundry_before_rain.yaml) |
+| **Awning before the gusts** | Acts when the strongest gust forecast for the next 6 hours reaches your limit. A forecast, not a measure: keep the wind sensor of the awning. | [![Import: Awning before the gusts](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FAxellum%2Fvigie-api%2Fblob%2Fmain%2Fcustom_components%2Fvigie%2Fblueprints%2Fautomation%2Fawning_before_gusts.yaml) |
+| **Orange or red warning** | Acts when an official warning appears at the place or goes up, at the levels you choose. | [![Import: Orange or red warning](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FAxellum%2Fvigie-api%2Fblob%2Fmain%2Fcustom_components%2Fvigie%2Fblueprints%2Fautomation%2Forange_or_red_warning.yaml) |
+| **Watering unless it rains** | At the time you choose, waters only if too little rain is forecast for the next hours. It does not know the rain that has fallen. | [![Import: Watering unless it rains](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FAxellum%2Fvigie-api%2Fblob%2Fmain%2Fcustom_components%2Fvigie%2Fblueprints%2Fautomation%2Fwatering_unless_rain.yaml) |
+
+None of them is a safety device: a forecast can be wrong, and when the instance is down nothing is said (the garden is watered).
+
 ## The dashboard card
 
 The weather, the warnings, the sea and the normals of the place, on pages one swipes or picks in a bar, in the spirit of the
@@ -652,8 +669,9 @@ same 72 hours and scroll the same way.
 or case, and follows the name of each stormy day, in the colour of its level: AROME's lightning over the hours it forecasts
 (France, about two days), and past them or outside France a weather code of storm (95 to 99), counted as likely; no bolt when
 neither gives one. The temperatures take their colour from one scale for the whole card: from 0 °C down, colours of their own,
-lavender to violet, then magenta as it gets colder; a figure written "0°" or below takes them, one written "1°" the ramp of the
-milder days. The curves of the clouds and of the drawn sky mark 0 °C with a dashed
+lavender to violet, then magenta as it gets colder; a figure written "0°" or below takes them. From 1 °C up: blue, white at 14 °C,
+green from 18 to 20, yellow up to 24, then red at 35, in darker tones on a light theme (`docs/temperature-scale.json`, the reference of
+every Vigie display). The curve of the days writes one low a night and one high a day, at their hour. The curves of the clouds and of the drawn sky mark 0 °C with a dashed
 line when they go through it, which gives way to the figures written across it. The feels-like and the water of the sea are
 coloured as the air. Each figure reads at 4.5:1 at least where it is written: on the card and the tiles, on the columns of the
 clouds style (through their tint at the height of the figure, under the whole figure: across the edge of a night or of two days,

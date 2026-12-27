@@ -250,7 +250,7 @@ const VERDICT_COLOUR = { good: 'vert', possible: 'jaune', poor: 'rouge' };
 // translated from the English: its file is read only on a screen in that language, and a text it does not have is said in English.
 // `LANG_FILES`: the languages there are, with the digest of their file (scripts/card_languages.mjs writes them). `OPEN_LANGS`: those
 // a card may be shown in; the others stay hidden, in English.
-const LANG_FILES = { de: 'a7fa2efef142', es: 'cc692248611c', it: '993f11ddf3e4', nl: '4c7f41f64f52' };
+const LANG_FILES = { de: '5c6163480586', es: 'f7c961e5d674', it: '2674401a418c', nl: '7760098c2e42' };
 const OPEN_LANGS = [];
 const THOUSANDS = { fr: '&nbsp;', en: ',', de: '.', es: '&nbsp;', it: '.', nl: '.' };
 // North, east, south, west: the "O" of the French west is the east of a German or a Dutch compass.
@@ -310,7 +310,7 @@ const TEXT = {
     sf_rising: 'montante', sf_falling: 'descendante', sf_bottom_k: 'Fond', sf_b_sand: 'Sable', sf_b_rock: 'Roche', sf_b_gravel: 'Gravier', sf_b_mixed: 'Mixte', sf_b_mud: 'Vase',
     sf_survey_d: 'levé {y}', sf_survey_d_any: 'levé du fond', sf_cut_k: 'Coupe du fond', sf_calc: 'calculé', sf_cut_label: 'COUPE · LEVÉ {y}', sf_cut_label_any: 'COUPE DU FOND',
     sf_breaks_at: 'Déferle à \u2248\u00A0{m}\u00A0m', sf_breaks_line: 'La vague casse à environ {m}\u00A0m du spot, par {h}\u00A0m de fond (estimation).',
-    sf_breaks_none: 'La houle ne trouve pas assez de fond pour déferler sur ce profil.', sf_breaks_unknown: 'Hauteur de la houle inconnue : pas de déferlement estimé.',
+    sf_breaks_none: 'Aucun point de déferlement trouvé sur ce profil.', sf_breaks_unknown: 'Hauteur de la houle inconnue : pas de déferlement estimé.',
     sf_ind_k: 'Ce que dit le profil', sf_slope: 'Pente du haut de plage', sf_shore: 'Trait de côte (0 m IGN69)', sf_at_m: 'à {m}\u00A0m',
     sf_bar: 'Barre de sable', sf_bar_v: '{a}\u00A0m, crête à {d}\u00A0m', sf_bar_none: 'non repérée', sf_deep300: 'Profondeur à 300\u00A0m',
     sf_nofloor: 'Pas de levé du fond pour cette plage : la houle et le vent sont donnés, pas la coupe.',
@@ -635,7 +635,7 @@ const TEXT = {
     sf_rising: 'rising', sf_falling: 'falling', sf_bottom_k: 'Bottom', sf_b_sand: 'Sand', sf_b_rock: 'Rock', sf_b_gravel: 'Gravel', sf_b_mixed: 'Mixed', sf_b_mud: 'Mud',
     sf_survey_d: 'surveyed {y}', sf_survey_d_any: 'sea floor surveyed', sf_cut_k: 'Sea floor in section', sf_calc: 'worked out', sf_cut_label: 'SECTION · SURVEY {y}', sf_cut_label_any: 'SECTION OF THE SEA FLOOR',
     sf_breaks_at: 'Breaks at \u2248\u00A0{m}\u00A0m', sf_breaks_line: 'The wave breaks about {m}\u00A0m from the spot, in {h}\u00A0m of water (estimate).',
-    sf_breaks_none: 'The swell finds too little depth to break on this profile.', sf_breaks_unknown: 'Swell height unknown: no breaking point estimated.',
+    sf_breaks_none: 'No breaking point found on this profile.', sf_breaks_unknown: 'Swell height unknown: no breaking point estimated.',
     sf_ind_k: 'What the profile says', sf_slope: 'Slope of the upper beach', sf_shore: 'Shoreline (0 m IGN69)', sf_at_m: 'at {m}\u00A0m',
     sf_bar: 'Sand bar', sf_bar_v: '{a}\u00A0m, crest at {d}\u00A0m', sf_bar_none: 'none found', sf_deep300: 'Depth at 300\u00A0m',
     sf_nofloor: 'No survey of the sea floor for this beach: the swell and the wind are given, not the section.',
@@ -1102,17 +1102,20 @@ const mix = (a, b, t) => { const x = hexRgb(a), y = hexRgb(b); return '#' + x.ma
 const alpha = (hex, a) => hex + Math.round(a * 255).toString(16).padStart(2, '0');
 // The bounds of the steps of `SCALES.temp` (#393: its legend and tests_ha/test_card_table_colours.py); the colour of each degree
 // is `TEMP_SCALE`'s (`tempColour`).
-const REP = [-10, 0, 12, 24, 36];
+const REP = [-10, 0, 14, 19, 24, 35];
 // The colours of the temperature: ONE table for the whole card. Every figure, curve, gauge, pin and pill of every page takes the
 // colour of its degree from it (`tempColour`), mixed between the two marks around it; change a colour here and every page follows,
 // in both themes. The frost has its own colours, from 0 °C down, deeper as it gets colder, and a break at the freezing point: a
 // value written "0°" or below is frost, one written "1°" is not (the owner, 2026-12-20: "a very distinct colour code below 0, the
 // freezing point well marked, a gradient to show how cold"). `frost` and `above` are [°C, colour] marks, from the coldest.
+// Above 0, the owner's scale of 2026-12-27: blue, white at 14 °C, green from 18 to 20, yellow up to 24, then red at 35. White does
+// not read on a light ground: a warm grey stands for it there, and the yellow is dark. The website, the Android app and Meridien
+// follow the same marks: `docs/temperature-scale.json` is the reference, this table a copy held to it by a test.
 const TEMP_SCALE = {
   dark: { frost: [[-30, '#FF6FB8'], [-20, '#D86BF2'], [-10, '#A57CFF'], [-5, '#B39BFF'], [0, '#D4C6FF']],
-    above: [[0, '#5CD6FF'], [12, '#7BE495'], [24, '#FFC94A'], [36, '#FF6B4A']] },
+    above: [[1, '#2F6BFF'], [5, '#5A7BFF'], [14, '#FFFFFF'], [18, '#1FE05A'], [20, '#1FE05A'], [22, '#FFE600'], [24, '#FFE600'], [35, '#FF0000']] },
   light: { frost: [[-30, '#B5176F'], [-20, '#9D1AA6'], [-10, '#7024B8'], [-5, '#6232C8'], [0, '#6D4FD1']],
-    above: [[0, '#0A88B8'], [12, '#2E9E55'], [24, '#C77A00'], [36, '#D0391E']] },
+    above: [[1, '#0074C8'], [14, '#6A6259'], [18, '#0B7A2E'], [20, '#0B7A2E'], [22, '#7A6500'], [24, '#7A6500'], [35, '#BE1E2D']] },
 };
 // The grounds the colours are read on: the card (its own, Home Assistant's default, black) and, on each, a day's tile and a
 // night's. Each degree is made to read at 4.5:1 or more on all of them (`readableOn`), once per theme. Not the columns of the
@@ -1133,7 +1136,7 @@ function tempTable(theme) {
     return marks[marks.length - 1][1];
   };
   const out = [];
-  for (let d = TEMP_FROM; d <= TEMP_TO; d++) out.push(readableOn(at(d <= 0 ? frost : above, d), grounds));
+  for (let d = TEMP_FROM; d <= TEMP_TO; d++) out.push(readableOn(at(d <= 0 ? frost : above, d), grounds, 4.52)); // a hair over 4.5: the colours are written in whole steps
   return out;
 }
 // The colour of a temperature, as written with `digits` decimals: a look in the table of its theme, at its degree. Frost is what
@@ -2588,6 +2591,25 @@ function dayCurve(c, list) {
     daily.push({ i: top, top: true, day: j });
     if (dip !== top) daily.push({ i: dip, top: false, day: j });  // a day of a single hour (the series ends with it): its figure once
   }
+  // One low a night and one high a day (the owner, 2026-12-27: "a single low temperature a night"), at their hour, as the API tells
+  // them (ADR 0142): a night cold at 23:00 and colder at 3:00 was written twice. Never the temperature of now. They replace the peaks
+  // and dips and the two figures of each date; an API from before them keeps those. A day to come left without one (an unknown hour),
+  // or whose low comes before the curve starts (the sky style starts tomorrow), takes that of its own hours: the lowest before noon,
+  // the highest from 8:00 to 20:00. Both at the same hour (a day that only gets colder): the high alone.
+  if (list.some((d) => num(d.night_low?.time_utc) || num(d.day_high?.time_utc))) {
+    const figures = [], put = (i, top) => { if (i >= 0 && pts[i].t > c.now && !figures.some((f) => f.i === i)) figures.push({ i, top, day: Math.floor((pts[i].t - start) / 86400) }); };
+    const own = (a, b, top) => pts.reduce((m, p, i) => (p.t < a || p.t > b || (m >= 0 && (top ? p.v <= pts[m].v : p.v >= pts[m].v)) ? m : i), -1);
+    list.slice(0, k).forEach((d, j) => {
+      const a = start + j * 86400;
+      for (const [x, top, from, to] of [[d.day_high, true, 8, 20], [d.night_low, false, 0, 11]]) {
+        const i = num(x?.time_utc) ? pts.findIndex((p) => p.t === x.time_utc) : -1;
+        put(i < 0 && a > c.now ? own(a + from * 3600, a + to * 3600, top) : i, top);
+      }
+    });
+    figures.sort((a, b) => a.i - b.i);
+    turns.splice(0, turns.length, ...figures);
+    daily.splice(0, daily.length, ...figures);
+  }
   const co = c.point?.coordinates, nights = [];
   if (num(co?.lat) && num(co?.lon)) for (let j = 0; j < k; j++) if (ext[j]) nights.push(...nightsOf(co.lat, co.lon, start + j * 86400, start + (j + 1) * 86400));
   return { start, k, pts, ext, turns, daily, nights };
@@ -2706,10 +2728,17 @@ function oneCurve(c, C, list, g) {
 // written). `cut`: flatter curves, that many px less (at most 52); `rest`: px still missing with the curves at their flattest,
 // which leaves out the line of the gusts. Since 2026-12-12 ("less crowded, like Meridien"): wider columns (`dayCols`), 2 px
 // between them, a larger day (15 px), icon (34 px) and temperatures (16 and 14 px).
+// The low of the night that ends in the morning of a day and the high of its daylight (`night_low` and `day_high`, ADR 0142 of the
+// API), in place of those of its 24 hours: a day written on its own then never contradicts the curve, which has one low a night. Not
+// once the night (the day) has begun: what is left of it is not the figure of the day. An answer from before them stays as it is.
+const nightAndDay = (d) => {
+  const of = (x, v) => (x?.whole === true && num(x.temp_c) ? x.temp_c : v);
+  return d.night_low || d.day_high ? { ...d, tmin: of(d.night_low, d.tmin), tmax: of(d.day_high, d.tmax) } : d;
+};
 // The days of the answer from today that have a high and a low (both styles of the days draw these).
 function forecastDays(c) {
   const today = c.dayKey(c.now);
-  return (Array.isArray(c.point?.daily) ? c.point.daily : []).filter((d) => d && typeof d.date === 'string' && d.date >= today && num(d.tmax) && num(d.tmin));
+  return (Array.isArray(c.point?.daily) ? c.point.daily : []).filter((d) => d && typeof d.date === 'string' && d.date >= today && num(d.tmax) && num(d.tmin)).map(nightAndDay);
 }
 // As many of them as the card asks for (`home_days`), all of them unless it says.
 const daysShown = (c, list) => (DAY_COUNTS.includes(Number(c.config?.home_days)) ? list.slice(0, Number(c.config.home_days)) : list);
@@ -6118,7 +6147,7 @@ function mountainHours(c, top, base, w) {
 // answer cover the day).
 function mountainDays(c, top, w) {
   const P = c.P, today = c.dayKey(c.now);
-  const list = (Array.isArray(top?.daily) ? top.daily : []).filter((d) => d && typeof d.date === 'string' && d.date >= today && num(d.tmax) && num(d.tmin)).slice(0, 7);
+  const list = (Array.isArray(top?.daily) ? top.daily : []).filter((d) => d && typeof d.date === 'string' && d.date >= today && num(d.tmax) && num(d.tmin)).slice(0, 7).map(nightAndDay);
   if (list.length < 2) return '';
   const hourly = hoursFrom(c, top), tight = w / list.length < 40, hasSnow = list.some((d) => num(d.snowfall_cm));
   const cellsHtml = list.map((d, i) => {
