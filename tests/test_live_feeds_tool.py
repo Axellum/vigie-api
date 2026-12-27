@@ -97,6 +97,16 @@ METNO_HEADERS = {
 }
 
 
+def metno_of_now() -> dict[str, Any]:
+    """The sample answer of MET Norway, its times moved so that the first is the hour in progress, as in a live one."""
+    payload = samples.metno_payload()
+    steps = payload["properties"]["timeseries"]
+    shift = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0) - datetime.fromisoformat(steps[0]["time"])
+    for step in steps:
+        step["time"] = (datetime.fromisoformat(step["time"]) + shift).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return payload
+
+
 def full_vigicrues_flow() -> bytes:
     """The recorded subset (31 sections) repeated up to the size of the real flow (341 sections), under other codes."""
     payload = json.loads(national.national_fixture("vigicrues", "InfoVigiCru_subset.geojson"))
@@ -244,7 +254,7 @@ def good_answers() -> dict[str, Callable[[httpx.Request], httpx.Response]]:
         "archive-api.open-meteo.com": eclipse_clouds_answer,
         "flood-api.open-meteo.com": lambda r: httpx.Response(200, json=GOOD_FLOOD),
         "air-quality-api.open-meteo.com": lambda r: httpx.Response(200, json=GOOD_AIR),
-        "api.met.no": lambda r: httpx.Response(200, json=samples.metno_payload(), headers=METNO_HEADERS),
+        "api.met.no": lambda r: httpx.Response(200, json=metno_of_now(), headers=METNO_HEADERS),
         "api.rainviewer.com": lambda r: httpx.Response(200, json=GOOD_RADAR),
         "gibs.earthdata.nasa.gov": lambda r: (
             httpx.Response(200, content=(Path(__file__).parent / "fixtures" / "nasa_gibs_imerg" / "domains-2026-11-22.xml").read_bytes())
@@ -822,7 +832,7 @@ async def test_the_tsunami_centres_fail_on_a_list_or_a_message_they_cannot_read(
 @pytest.mark.asyncio
 async def test_met_norway_without_cache_headers_is_a_failure() -> None:
     """The terms make us use Expires and Last-Modified: an answer without them needs a change of the collector."""
-    results = await run({"api.met.no": lambda r: httpx.Response(200, json=samples.metno_payload())})
+    results = await run({"api.met.no": lambda r: httpx.Response(200, json=metno_of_now())})
     assert results["met_norway_fallback"].outcome == "FAIL"
     assert "Expires" in results["met_norway_fallback"].detail
 

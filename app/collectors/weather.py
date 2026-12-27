@@ -498,6 +498,10 @@ MET_NORWAY_UNITS = {
 }
 
 
+# An answer whose current weather is older than this is not the weather of now (ours: the sources give a time of the last hour).
+CURRENT_MAX_AGE_S = 6 * 3600
+
+
 def _check_units(units: Any, expected: dict[str, str]) -> None:
     """Raise ``ValueError`` when ``units`` names another unit than the one a value is read in. A unit not given is not judged, nor is
     ``undefined``, Open-Meteo's word for a variable the model asked does not have."""
@@ -552,6 +556,20 @@ def _metno_wind_kmh(value: Any) -> Optional[float]:
     """A wind of MET Norway (m/s) in km/h, one decimal, or ``None`` when it is missing or cannot be true."""
     number = _within(value, -ROUNDING, MAX_WIND_KMH / 3.6)
     return None if number is None else round(max(0.0, number) * 3.6, 1)
+
+
+def _refuse_old_current(epoch: Optional[int]) -> None:
+    """Raise ``ValueError`` when the time a source gives to its current weather is hours ago; a time not given is not judged."""
+    if epoch is not None and clock.wall() - epoch > CURRENT_MAX_AGE_S:
+        raise ValueError("the current weather of the answer is too old")
+
+
+def refuse_old_open_meteo(payload: dict[str, Any]) -> None:
+    """``_refuse_old_current`` for an Open-Meteo answer that just came: a server or a proxy may replay an old one. The current weather
+    is served without its time; the days and the hours carry theirs, and are not judged here."""
+    current = payload.get("current")
+    if isinstance(current, dict):
+        _refuse_old_current(_parse_local_or_utc_epoch(current.get("time"), optional_float(payload.get("utc_offset_seconds"))))
 
 
 def _sunshine_hours(seconds: Any) -> Optional[float]:
@@ -1160,6 +1178,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         )
         resp.raise_for_status()
         payload = resp.json()
+        refuse_old_open_meteo(payload)
         if part == "daily":
             return self.parse_daily(payload)
         if part == "hourly":
@@ -1578,7 +1597,11 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
         )
         if not fetched.stale:
             return fetched.value
-        return {**as_stale_bundle(fetched.value), "current_age_s": fetched.age_s, "daily_age_s": fetched.age_s}
+        # A ``304`` renews the entry, not the weather: the age is that of the hour the file tells first, when it is older than the last read.
+        hours = fetched.value.get("hourly_all")
+        told = int(clock.wall()) - hours[0].time_utc if hours else 0
+        age_s = max(told, fetched.age_s or 0) if told > 0 else fetched.age_s
+        return {**as_stale_bundle(fetched.value), "current_age_s": age_s, "daily_age_s": age_s}
 
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Collected[dict[str, Any]]:
         """Ask MET Norway as its terms require: a conditional request, and the answer valid until ``Expires``.
@@ -1603,12 +1626,17 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
         if resp.status_code == 304:
             if previous is None:
                 raise ValueError("MET Norway answered 304 Not Modified to a request that was not conditional")
+            hours = previous.value.get("hourly_all")
+            _refuse_old_current(hours[0].time_utc if hours else None)  # a file that has stopped is "not modified" too
             return Collected(previous.value, fresh_for_s=lifetime, validators=previous.validators)
         resp.raise_for_status()
 
         last_modified = resp.headers.get("Last-Modified")
+        payload = resp.json()
+        series = (payload.get("properties") or {}).get("timeseries") or [{}]
+        _refuse_old_current(_parse_local_or_utc_epoch(series[0].get("time"), None))  # the first time is the hour in progress
         return Collected(
-            self.parse_response(resp.json(), utc_offset_s=kwargs.get("utc_offset_s")),
+            self.parse_response(payload, utc_offset_s=kwargs.get("utc_offset_s")),
             fresh_for_s=lifetime,
             validators={"Last-Modified": last_modified} if last_modified else None,
         )

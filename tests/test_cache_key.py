@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -70,7 +71,8 @@ async def test_point_profiles_share_the_cache_entry(tmp_path: Path) -> None:
 
 
 @pytest.mark.asyncio
-async def test_met_norway_key_has_no_number_of_days() -> None:
+async def test_met_norway_key_has_no_number_of_days(day_of: Callable[[str], None]) -> None:
+    day_of("2026-10-20T14:10+00:00")
     provider = Provider(samples.metno_payload())
     collector = MetNorwayCollector(http_client=provider.client())
 

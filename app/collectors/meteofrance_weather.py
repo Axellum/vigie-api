@@ -53,7 +53,7 @@ from app.collectors.grid import (
 from app.collectors.meteo_gateway import in_piaf_box
 from app.collectors.meteofrance_uv import UvGrids, uv_now
 from app.collectors.rain_chance import credit_of_corrected_hours
-from app.collectors.weather import MAX_FORECAST_DAYS, SEAM_FADE_HOURS, OpenMeteoCollector
+from app.collectors.weather import MAX_FORECAST_DAYS, SEAM_FADE_HOURS, OpenMeteoCollector, refuse_old_open_meteo
 from app.collectors.yesterday import ASKED_PAST_HOURS, with_day_temps
 from app.models.schemas import CurrentWeather, DailyForecast, HourlyWeatherPoint
 
@@ -419,6 +419,7 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
         payload = response.json()
         if not isinstance(payload, dict):
             raise ValueError("gateway answer is not an object")
+        refuse_old_open_meteo(payload)
         if part == "daily":
             parsed = OpenMeteoCollector.parse_daily(payload)
             days = [day for day in parsed["daily_10d"] if day.tmax is not None and day.tmin is not None]
