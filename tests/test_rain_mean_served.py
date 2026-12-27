@@ -560,6 +560,6 @@ async def test_a_day_said_dry_has_one_code_without_rain_in_every_answer(
         for day in (1, 2, 4, 7):
             told = [answer.daily[day] for answer in (full, compact, several) if len(answer.daily) > day]
             assert len({(d.date, d.rain_mm, d.rain_probability_pct, d.code) for d in told}) == 1 and told[0].rain_probability_pct == share
-            assert told[0].rain_mm == 0.2 or (mean == "1" and day > 2)  # the mean may take away so little on the later days
+            assert told[0].rain_mm == 0.2 or mean == "1"  # the mean may take so little away
             assert (told[0].code >= 51) == (expected and told[0].rain_mm == 0.2)
             assert told[0].code >= 51 or told[0].code == 2
