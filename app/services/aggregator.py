@@ -2380,6 +2380,12 @@ class AggregatorService:
         """Whether the position is in no country's borders, nor in the gap the simplified borders leave between two countries. Offline."""
         return not self._on_land(lat, lon) and len(self.vigilances.countries.countries_for_point(lat, lon)) < 2
 
+    def _on_uncovered_ground(self, lat: float, lon: float) -> bool:
+        """Whether the bundled borders hold the position in a country VigiEau does not cover, and in none it covers. Offline."""
+        countries = self.vigilances.countries
+        holding = [c for c in countries.countries_for_point(lat, lon) if countries.distance_to_country_deg(c, lat, lon) == 0.0]
+        return bool(holding) and not any(code in VIGIEAU_COUNTRIES for code in holding)
+
     def _cell_reaches_the_sea(self, lat: float, lon: float, cell: float) -> bool:
         """Whether a node of VigiEau's grid in the cell of width ``cell`` around ``(lat, lon)``, or the position itself, is in the water.
         Offline."""
@@ -2404,18 +2410,28 @@ class AggregatorService:
         say "unavailable", which the collector keeps five minutes only. It is remembered only when the node was asked in the same
         minute and says "no restriction": an older answer says nothing of the health of VigiEau now, and an empty answer of a bad
         moment would hide a zone for an hour. When the part of the cell cannot be read, a node on the ground keeps its answer; for a
-        node in the water the failure is raised, never "no restriction"."""
+        node in the water the failure is raised, never "no restriction".
+
+        A cell finer than VigiEau's grid (0.01°, the Android app) holds no other node of that grid than the one already asked: it is read
+        at the nodes one step around that one. The cells that share a node share what was found around it, so that neighbours do not
+        each ask again. A cell on the ground of a country VigiEau does not cover (Monaco) borrows nothing."""
         asked_at = clock.monotonic()
         fetched = await self.vigieau.fetch_point(lat, lon)
-        if cell is None or fetched.value.zones or not self._cell_reaches_the_sea(lat, lon, cell):
+        if cell is None or fetched.value.zones:
             return None, fetched
-        key = (lat, lon, cell)
+        node = snap_to_grid(lat, lon, self.vigieau.grid_step_deg)
+        small = cell < self.vigieau.grid_step_deg
+        if small and self._on_uncovered_ground(lat, lon):
+            return None, fetched
+        key = (*node, 2.0 * self.vigieau.grid_step_deg) if small else (lat, lon, cell)
+        if not self._cell_reaches_the_sea(*key):
+            return None, fetched
         if not fetched.stale and self._cells_in_no_zone.get(key) is fetched.value:
             return None, fetched
         try:
-            found = await self._drought_of_cell_part(lat, lon, cell, old_none_is_a_failure=True)
+            found = await self._drought_of_cell_part(*key, old_none_is_a_failure=True, asked=node if small else None)
         except CollectorUnavailableError:
-            if self._in_the_water(*snap_to_grid(lat, lon, self.vigieau.grid_step_deg)):
+            if self._in_the_water(*node):
                 raise
             return None, fetched
         if found is not None:
@@ -2445,14 +2461,15 @@ class AggregatorService:
         return [DroughtCellPart(lat=node_lat, lon=node_lon, country=country) for _, node_lat, node_lon, country in found]
 
     async def _drought_of_cell_part(
-        self, lat: float, lon: float, cell: float, *, old_none_is_a_failure: bool = False
+        self, lat: float, lon: float, cell: float, *, old_none_is_a_failure: bool = False, asked: Optional[tuple[float, float]] = None
     ) -> Optional[tuple[DroughtCellPart, Fetched[VigiEauZonesResult]]]:
         """VigiEau's answer in the covered part of the cell of a node outside its territories, or in the water: at the nearest nodes of its grid there
         (``CELL_PART_MAX_NODES`` at most, each asked alone), the first VigiEau places in a zone. An answer without a zone
         is never taken: VigiEau says the same of a point outside France, so it would turn "not known" into "no restriction". None when
         no node is in a zone; a request that fails raises, as for a position, and with ``old_none_is_a_failure`` so does one whose old
-        answer without a zone is served in its place."""
-        for part in self.drought_cell_nodes(lat, lon, cell)[:CELL_PART_MAX_NODES]:
+        answer without a zone is served in its place. ``asked`` is a node whose answer is known already: it is left out."""
+        parts = [part for part in self.drought_cell_nodes(lat, lon, cell) if (part.lat, part.lon) != asked]
+        for part in parts[:CELL_PART_MAX_NODES]:
             fetched = await self.vigieau.fetch_point(part.lat, part.lon, with_commune=False)
             if fetched.value.zones:
                 return part, fetched

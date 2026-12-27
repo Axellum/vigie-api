@@ -1615,7 +1615,7 @@ async def get_point_weather_and_hazards(
     cell: Optional[float] = Query(
         default=None,
         description=CELL_DESCRIPTION + " When the node is outside VigiEau's territories and its cell reaches into one, or "
-        "is in no zone in a cell of the coast, `drought` is VigiEau's in that part of the cell, with `drought.cell_part`.",
+        "is in no zone in a cell of the coast, `drought` is VigiEau's in that part of the cell (within 0.03° for a `cell` of 0.01), with `drought.cell_part`.",
     ),
     forecast_grid: Optional[float] = Query(
         default=None,
@@ -3606,7 +3606,7 @@ async def get_drought(
     cell: Optional[float] = Query(
         default=None,
         description=CELL_DESCRIPTION + " With `lat`/`lon` only. When the node is outside VigiEau's territories and its cell reaches into "
-        "one, or is in no zone in a cell of the coast, the answer is VigiEau's in that part of the cell, with `cell_part`.",
+        "one, or is in no zone in a cell of the coast, the answer is VigiEau's in that part of the cell (within 0.03° for a `cell` of 0.01), with `cell_part`.",
     ),
 ) -> DroughtResponse:
     """French drought restriction zones, decrees, and usage rules from VigiEau."""

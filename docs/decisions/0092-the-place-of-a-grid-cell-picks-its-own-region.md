@@ -111,5 +111,25 @@ an hour. When another client had the same node read earlier, nothing is remember
 zone are read every five minutes meanwhile. When the part of the cell cannot be read, or only an old answer without a zone stands in for it, a node on the ground keeps its answer, and a node in the water has none: it never says "no
 restriction".
 
-Left as it is: a client that sends a cell of 0.01 degree, which mostly holds no other node of VigiEau's grid (the Android app), and a
-position sent without `cell`.
+Left as it is: a client that sends a cell of 0.01 degree, which mostly holds no other node of VigiEau's grid (the Android app; see the
+next amendment), and a position sent without `cell`.
+
+## Amendment (2026-12-27): the small cell of the Android app, on the coast
+
+The app sends a cell of 0.01 degree, as the site does for a kept place. VigiEau's grid here is 0.02 degree: the position is read at the
+nearest of its nodes, which may be in the water while the place is on the ground, and the small cell holds no other node to read
+instead. On the coast, such a cell is therefore read at the nodes one step (0.02 degree, about 2 km) around the node already asked, by
+the rule of the amendment above: three nodes at most, those on the ground first, the first in a zone is the answer, with `cell_part`,
+which may lie outside the small cell. A cell on the ground of a country VigiEau does not cover (Monaco, as far as its
+simplified border goes) borrows nothing. The avalanches
+keep the cell as sent, and so does a node outside VigiEau's territories.
+
+Around a node without any zone, what was found is remembered per node of VigiEau's grid, not per cell: two neighbours read every five
+minutes cost five requests an hour together (36 when it was remembered per cell). As above, nothing is remembered when another client,
+without `cell` or with one of 0.05, had the node read more than a minute before (37 requests that hour).
+
+Read against VigiEau on 2026-12-27, at the town hall and at the point the site's search gives, for the 25 towns of the amendment
+above: 41 of the 49 points were right before, 49 after. At the point of the search, the one the app keeps, four towns were wrong:
+Perros-Guirec (alert), Roscoff, Douarnenez and Lorient (vigilance, which the app does not show: it speaks from an alert on). For 85
+other towns, nearly all on the coast: 156 of 170 before, 167 after. The three left: Agde (two points), wrong before and after, and one
+point of Port-Vendres, right before, wrong after. A place free of any restriction may read its neighbour's zone, as above.
