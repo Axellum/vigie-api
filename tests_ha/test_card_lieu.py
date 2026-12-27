@@ -121,6 +121,40 @@ def test_a_tab_with_nothing_to_show_is_not_in_the_menu() -> None:
     assert "Vigilances inconnues" in text(gone["page"]) and "Vigilances inconnues" in text(gone["old"]["alerts"])
 
 
+def _unread(place: str, **drought: Any) -> dict[str, Any]:
+    """The place with a drought VigiEau could not be read for, as the API says it."""
+    base = copy.deepcopy(demo(place))
+    base["data"]["point"]["drought"] = {
+        "status": "unavailable", "max_level": None, "restrictions_in_force": None, "zones": [], "availability": {}, "cell_part": None,
+        "attribution": "Source: VigiEau, Ministère de la Transition écologique (https://vigieau.gouv.fr). Licence Ouverte 2.0", **drought,
+    }  # fmt: skip
+    return base
+
+
+@pytest.mark.parametrize("width", [374, 720])
+def test_a_drought_that_was_not_read_is_said_with_why_and_a_link(width: int) -> None:
+    out = render(_unread("biarritz"), width=width)
+    summary, water = text(out["by_tab"]["summary"]), text(out["by_tab"]["water"])
+    assert "Sécheresse : inconnue" in summary
+    assert "Sécheresse Inconnue VigiEau n\u2019a pas répondu" in water and "Des restrictions d\u2019eau sont possibles." in water
+    assert "Vérifier sur VigiEau" in water and 'href="https://vigieau.gouv.fr"' in out["by_tab"]["water"]
+    assert "Drought: not known" in text(render(_unread("biarritz"), width=width, lang="en")["by_tab"]["summary"])
+
+
+def test_an_unread_drought_alone_opens_the_water_tab() -> None:
+    bare = _unread("chamonix")
+    bare["place"] = None
+    bare["data"]["soil_moisture"] = None
+    assert "water" in render(bare)["tabs"]
+
+
+def test_a_drought_not_read_is_not_said_where_it_is_known_or_does_not_concern_the_place() -> None:
+    # Read: the level, or nothing. Tokyo with the unread French part of a cell (a place across the border): nothing either.
+    for base in (_unread("biarritz", status="confirmed_none"), demo("chamonix"), _unread("tokyo", cell_part={"lat": 50.78, "lon": 3.12, "country": "FR"})):
+        for page in render(base)["by_tab"].values():
+            assert "Sécheresse : inconnue" not in text(page) and "Vérifier sur VigiEau" not in text(page)
+
+
 def test_the_page_stays_with_the_card_choosing_a_view_that_is_not_there() -> None:
     # A tab asked that is not in the menu (the page changed under the card) opens the first one.
     assert text(render(view="sargassum")["page"]) == text(render(view="summary")["page"])
