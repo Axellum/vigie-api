@@ -563,3 +563,24 @@ async def test_a_day_said_dry_has_one_code_without_rain_in_every_answer(
             assert told[0].rain_mm == 0.2 or mean == "1"  # the mean may take so little away
             assert (told[0].code >= 51) == (expected and told[0].rain_mm == 0.2)
             assert told[0].code >= 51 or told[0].code == 2
+
+
+async def test_the_code_of_a_dry_day_follows_the_hours_the_mean_changes(
+    switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nine small rains under an overcast sky go: the day is overcast as its hours, not nearly clear as the other ones were."""
+
+    plain = block
+
+    def drawn(rain: Rain, labels: range) -> dict[str, Any]:
+        mm = amounts(rain, labels)
+        return {**plain(rain, labels), "weather_code": [61 if x else 1 for x in mm], "cloud_cover": [100 if x else 30 for x in mm]}
+
+    monkeypatch.setitem(globals(), "block", drawn)
+    small = at(*((1, hour, 0.2) for hour in (8, 9, 10, 11, 13, 15, 16, 17, 18, 19)))
+    others = at((1, 13, 1.0))
+    world = World(served=small, best=small, ecmwf_ifs=others, ncep_gfs013=others, dwd_icon_eu=others)
+    world.share = 40
+    for compact in (False, True):
+        day = (await point_of(world, tmp_path, compact=compact)).daily[1]
+        assert day.rain_mm < 0.5 and day.code == 3

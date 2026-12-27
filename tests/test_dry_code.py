@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
 
 import pytest
 
 from app.collectors.dry_code import code_of, daytime_of_block, told_dry, with_dry_days
+from app.collectors.meteofrance_overseas import OverseasHour, OverseasRaw, merge_overseas_bundle
+from app.collectors.named_models import with_named_daily
 from app.collectors.weather import OpenMeteoCollector
 from app.models.schemas import CurrentWeather, DailyForecast, HourlyWeatherPoint, RainNowcast
 from app.services.aggregator import _with_rain_in_progress
@@ -150,3 +152,31 @@ def test_a_day_of_the_shared_cases_is_served_with_its_sky(case: dict[str, Any]) 
     assert served == case["servedCode"]
     if case["word"] == "dry":
         assert served < 51
+
+
+def _days(day: str, code_at: dict[int, int], other: int) -> dict[str, Any]:
+    """A day of 0.3 mm and 30 % by Open-Meteo, its hours drawn ``other`` but those of ``code_at``."""
+    first = datetime.fromisoformat(day)
+    return OpenMeteoCollector.parse_daily(
+        {
+            "utc_offset_seconds": 0,
+            "daily": {"time": [day], "precipitation_sum": [0.3], "precipitation_probability_max": [30], "temperature_2m_min": [1], "temperature_2m_max": [9]},
+            "hourly": {
+                "time": [(first + timedelta(hours=i + 1)).strftime("%Y-%m-%dT%H:%M") for i in range(24)],
+                "weather_code": [code_at.get(i, other) for i in range(24)],
+            },
+        }
+    )
+
+
+def test_overseas_a_day_taken_from_open_meteo_keeps_the_sky_of_its_whole_day() -> None:
+    """In the evening the model has only the end of today, clear here, and no day of it: the day and its sky are both Open-Meteo's."""
+    now = datetime(2026, 12, 27, 22, tzinfo=timezone.utc)
+    hours = tuple(OverseasHour(int((now + timedelta(hours=i)).timestamp()), 27.0, 80, 10, 20, 90, 1015, 5.0, 0.0) for i in range(30))
+    bundle = merge_overseas_bundle(OverseasRaw(0, -14400, hours), _days("2026-12-27", {15: 51}, 3), now.timestamp())
+    assert bundle is not None and [day.code for day in with_dry_days(bundle)["daily_10d"]][0] == 3
+
+
+def test_a_day_of_a_model_asked_by_name_has_the_sky_of_that_model() -> None:
+    bundle = with_named_daily(_days(DAY, {15: 51}, 45), _days(DAY, {15: 51}, 1))
+    assert with_dry_days(bundle)["daily_10d"][0].code == 1
