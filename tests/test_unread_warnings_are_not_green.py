@@ -19,7 +19,7 @@ from app.collectors.dwd import DWDCollector
 from app.collectors.kept import attach_kept_answers
 from app.collectors.meteofrance import DEPARTMENTS, MAP_URL, MeteoFranceVigilanceCollector, parse_vigilance
 from app.collectors.meteofrance_overseas_vigilance import FEED_URLS, MeteoFranceOverseasVigilanceCollector
-from app.models.vigilance import VigilancePhenomenon
+from app.models.vigilance import SeverityLevel, VigilancePhenomenon
 from app.services.vigilance import FollowedPoint, VigilanceService
 from tests import vigilance_samples as samples
 from tests.helpers import SimClock
@@ -139,6 +139,12 @@ async def test_a_coast_missing_alone_does_not_list_the_warnings_of_its_departmen
     answer = await service.for_country("FR")
     here = [(v.source, v.phenomenon) for v in answer.vigilances if v.area.description == "Pyrénées-Atlantiques"]
     assert sorted(here) == [("meteoalarm", VigilancePhenomenon.COASTAL), ("meteofrance", VigilancePhenomenon.WIND)]
+    # A copy that is stronger than what the map tells is not the same warning: it stays.
+    upstream.feeds["france"] = atom_feed(atom_entry("c", kind="Wind", level="Red", **entry))
+    service.meteoalarm._cache.clear()
+    answer = await service.for_country("FR")
+    here = [(v.source, v.level) for v in answer.vigilances if v.area.description == "Pyrénées-Atlantiques"]
+    assert ("meteoalarm", SeverityLevel.RED) in here
 
 
 async def test_a_long_failure_asks_meteoalarm_after_three_hours_and_drops_the_old_map_after_a_day(

@@ -53,7 +53,7 @@ from tests.helpers import SimClock, make_service, unavailable_client
 from tests.test_nhc import Server as NHCServer
 from tests.test_nhc import collector_for as nhc_for
 from tests.test_storm_dedup import gdacs_storm
-from tests.vigilance_upstream import Upstream, renewed
+from tests.vigilance_upstream import Upstream, atom_entry, atom_feed, renewed
 from tests.vigilance_upstream import make_service as vigilance_service
 
 HOUR = 3600
@@ -153,6 +153,19 @@ async def test_a_copy_served_stops_being_served_once_past_the_maximum_age(
     sim_clock.advance(5 * HOUR + 1)
     later = await service.for_country("DE")
     assert statuses(later) == [("dwd", "unavailable"), ("meteoalarm", "unavailable")] and later.vigilances == []
+
+
+@pytest.mark.asyncio
+async def test_a_copy_stays_when_the_warnings_of_meteoalarm_have_no_shape_here(
+    germany_read: tuple[Path, Any], upstream: Upstream, sim_clock: SimClock
+) -> None:
+    """A restart during a failure does not take a warning in force away from its place (ADR 0140)."""
+    db, before = germany_read
+    upstream.feeds["germany"] = atom_feed(atom_entry("c", code="DE999", name="Nirgendwo"))
+    sim_clock.advance(600)
+    place = before.vigilances[0].shape.representative_point()
+    after = await started(upstream, db).for_point(place.y, place.x)
+    assert before.vigilances[0].id in [v.id for v in after.vigilances] and statuses(after) == [("dwd", "stale")]
 
 
 @pytest.mark.asyncio

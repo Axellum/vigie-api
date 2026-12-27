@@ -982,23 +982,28 @@ class VigilanceService:
         as the national source did without a copy, or serves its own last answer and that answer is more recent than the copy (the newest
         answer wins); it stays when MeteoAlarm has nothing more recent.
 
-        A national answer that is only old stays too when some of MeteoAlarm's copies have no shape here: at a point, its warnings would
+        A national answer, old or read back, stays too when some of MeteoAlarm's copies have no shape here: at a point, its warnings would
         go and nothing would stand in for them.
         """
         if data.unread_codes and not _too_old_to_tell(data) and not data.restored:
             fallback = await self._stand_in(country)
             missing = set(data.unread_codes)
-            told = {key for v in data.vigilances for key in _same_warning(v)}  # a department whose coast alone is missing
+            told: dict[Any, int] = {}  # what the map does tell of these departments: the coast alone, or the next day, may be missing
+            for v in data.vigilances:
+                for key in _same_warning(v):
+                    told[key] = max(told.get(key, -1), level_rank(v.level))
             fallback.vigilances = [
-                v for v in fallback.vigilances if any(code.value in missing for code in v.area.geocodes) and not _same_warning(v) & told
+                v
+                for v in fallback.vigilances
+                if any(code.value in missing for code in v.area.geocodes)
+                and not any(key in told and told[key] >= level_rank(v.level) for key in _same_warning(v))
             ]
             fallback.note = "Used for the areas that the answer of the national service does not tell."
             return [data, fallback]
         if not _too_old_to_tell(data) and not data.restored:
             return [data]
         fallback = await self._stand_in(country)
-        gives_way = data.restored or not fallback.partial
-        if data.coverage.status == "unavailable" or (gives_way and _more_recent(fallback, data)):
+        if data.coverage.status == "unavailable" or (not fallback.partial and _more_recent(fallback, data)):
             return [self._giving_way(data), fallback]
         return [data]
 
@@ -1013,7 +1018,8 @@ class VigilanceService:
         fallback.note = f"{words} {fallback.note}" if fallback.note else words
         coverage = fallback.coverage
         if coverage.status != "unavailable" and any(localization_of(v, self.geometries) == "none" for v in fallback.vigilances):
-            fallback.partial, fallback.read_now, fallback.age_s = True, coverage.status == "ok", coverage.fetched_age_s
+            if not fallback.partial:
+                fallback.partial, fallback.read_now, fallback.age_s = True, coverage.status == "ok", coverage.fetched_age_s
             coverage.status, coverage.fetched_age_s = "stale", None
         return fallback
 

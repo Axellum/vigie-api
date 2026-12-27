@@ -42,6 +42,8 @@ Vigicrues, MeteoAlarm and the five national services read before MeteoAlarm. KNM
 
 - Not bounded by their own date, which was not studied: KNMI, ECCC, MetService, the NWS and the services of the WMO registry. An alert of the NWS that cannot be read is
   still left out without a word.
+- A country that MeteoAlarm alone serves is still `ok` when some of its warnings have no shape here (`warnings_not_matchable` counts them): a place there may be
+  said to be without warning while one of them is in force.
 - Of the 12 services of the WMO registry read by default, Mexico's lists six documents that do not load (Argentina's, 50 at a first read): these
   countries say "not known" instead of "nothing in force" as long as it lasts, and still show their warnings.
 - If Météo-France adds or renames a department or a coast, the map tells one less than expected and its area says "not known": the table is to be updated.
