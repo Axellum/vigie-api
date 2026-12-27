@@ -1,0 +1,1 @@
+- The tide corrected by a tide gauge leaves the spikes of the gauge out of the gap: one minute at 999 m raised the tide by 1.3 m.
