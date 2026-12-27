@@ -7,7 +7,7 @@ import gzip
 import json
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import httpx
 import pytest
@@ -16,12 +16,14 @@ from app.collectors.meteofrance_snow import (
     MeteoFranceNivoCollector,
     MeteoFranceSnowModelCollector,
     MeteoFranceSnowPostsCollector,
+    NivoObservation,
+    PostReading,
     parse_nivo,
     parse_posts,
     parse_snow_model,
 )
 from app.services import ski_snow_summary
-from app.services.snow import levels_between, model_too_old, nearest_station, query_snow_depth
+from app.services.snow import levels_between, measures_near, model_too_old, nearest_station, query_snow_depth
 from tests.helpers import Provider, SimClock
 
 FIXTURES = Path(__file__).parent / "fixtures" / "meteofrance_snow"
@@ -111,6 +113,53 @@ def test_the_station_is_the_nearest_that_measured_lately_between_the_base_and_th
     # Out of the altitudes of the place (300 m of margin): Chamonix's valley station (1,043 m) is not a measure of 1,600 to 2,500 m.
     found = nearest_station(stations, lat=45.9306, lon=6.8758, base_m=1600, top_m=2500, now_utc=NOVEMBER_29)
     assert found is not None and found.name != "CHAMONIX-OBS"
+
+
+def _place(name: str, km_north: float = 1.0, elevation_m: int = 1500, age_s: int = 3600) -> dict[str, Any]:
+    """What a station or a post measured ``km_north`` km north of 45 N, 6 E."""
+    lat = 45.0 + km_north / 111.195
+    return {"name": name, "lat": lat, "lon": 6.0, "elevation_m": elevation_m, "observed_utc": int(NOVEMBER_29) - age_s, "depth_cm": 50}
+
+
+def _nearest(*places: dict[str, Any]) -> Optional[str]:
+    stations = [NivoObservation(**place, fresh_cm=None) for place in places]
+    found = nearest_station(stations, lat=45.0, lon=6.0, base_m=1200, top_m=2000, now_utc=NOVEMBER_29)
+    return None if found is None else found.name
+
+
+def _measures(*places: dict[str, Any]) -> list[str]:
+    readings = [PostReading(**place) for place in places]
+    return [m.name for m in measures_near(readings, lat=45.0, lon=6.0, base_m=1200, top_m=2000, now_utc=NOVEMBER_29)]
+
+
+def test_the_nearest_station_wins_whatever_the_order_of_the_file() -> None:
+    near, far = _place("near", 2.0), _place("far", 9.0)
+    assert _nearest(near, far) == _nearest(far, near) == "near"
+
+
+@pytest.mark.parametrize(
+    ("limit", "over"),
+    [
+        ({"km_north": 14.9}, {"km_north": 15.1}),
+        ({"elevation_m": 900}, {"elevation_m": 899}),  # 300 m under the base
+        ({"elevation_m": 2300}, {"elevation_m": 2301}),  # 300 m above the top
+    ],
+)
+def test_a_station_and_a_post_are_read_up_to_the_limits_and_not_past_them(limit: dict[str, Any], over: dict[str, Any]) -> None:
+    assert _nearest(_place("limit", **limit)) == "limit" and _nearest(_place("over", **over)) is None
+    assert _measures(_place("limit", **limit), _place("over", **over)) == ["limit"]
+
+
+def test_a_measure_grows_too_old() -> None:
+    hour = 3600
+    assert _nearest(_place("36 h", age_s=36 * hour)) == "36 h" and _nearest(_place("later", age_s=36 * hour + 1)) is None
+    # The posts are read once a day: three days back are kept (at 9:00 on the 29th, all of the 26th), not the fourth.
+    assert _measures(_place("the 26th", age_s=81 * hour), _place("the 25th", age_s=81 * hour + 1)) == ["the 26th"]
+
+
+def test_only_the_three_nearest_posts_are_given_the_highest_first() -> None:
+    posts = [_place("4", 8.0, 1900), _place("3", 6.0, 1400), _place("1", 1.0, 1300), _place("2", 3.0, 1800)]
+    assert _measures(*posts) == ["2", "3", "1"]
 
 
 @pytest.mark.asyncio
