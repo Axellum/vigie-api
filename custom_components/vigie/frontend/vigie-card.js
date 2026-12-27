@@ -5009,17 +5009,20 @@ function comingRain(c, end) {
 // The first hours in a row, of a time said dry from `from` to `to`, where rain is likelier than not: {from, to, pct}, their highest
 // chance; null for none. The amount and the chance come from different models (Chamonix, 2026-12-27: 0 mm and 77 % at 9:00). The
 // website and the app cut a dry spell there too. An hour that has an amount (`wetMm`) is no such hour: a finer source said it dry. Nor is
-// the end of an hour, under a quarter of one.
+// a time shorter than a quarter of an hour.
 function likelyRain(hours, from, to, wetMm = WET_HOUR_MM) {
   let run = null;
   for (const h of hours) {
     const a = Math.max(h.time_utc, from), b = Math.min(h.time_utc + 3600, to), p = h.precipitation_probability_pct;
     if (b <= a) continue;
     const likely = num(p) && p >= LIKELY_PCT && !(h.precipitation_mm >= wetMm);
-    if (run && (!likely || a > run.to)) break;
-    if (likely && (run || b - a >= 900)) run = { from: run ? run.from : a, to: b, pct: Math.max(run ? run.pct : 0, p) };
+    if (run && (!likely || a > run.to)) {
+      if (run.to - run.from >= 900) break;
+      run = null;
+    }
+    if (likely) run = { from: run ? run.from : a, to: b, pct: Math.max(run ? run.pct : 0, p) };
   }
-  return run;
+  return run && run.to - run.from >= 900 ? run : null;
 }
 // The dry spell from now to `wet`, the first rain with an amount, or to `end`: "Sec jusqu'à 17 h, puis pluie possible (55 %), pluie vers
 // 18 h". The hour the radar sees dry is left to it.

@@ -991,6 +991,34 @@
 				0,
 				0
 			]
+		},
+		{
+			"name": "the last ten minutes of a likely hour count with the hour after it",
+			"now": 1795427400,
+			"fact": {
+				"kind": "dry",
+				"until": null
+			},
+			"fr": "Pluie possible (90 % au plus) jusqu’à 12 h.",
+			"chances": {
+				"10": 90,
+				"11": 90
+			},
+			"wetHours": {}
+		},
+		{
+			"name": "alone they are not said, the likely hour after them is",
+			"now": 1795427400,
+			"fact": {
+				"kind": "dry",
+				"until": null
+			},
+			"fr": "Sec jusqu’à 13 h, puis pluie possible (60 %).",
+			"chances": {
+				"10": 90,
+				"13": 60
+			},
+			"wetHours": {}
 		}
 	],
 	"windOfTheDay": [
