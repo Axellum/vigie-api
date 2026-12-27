@@ -26,7 +26,7 @@ from app import clock
 from app.callers import for_everyone
 from app.collectors.base import BaseCollector, Collected, optional_float
 from app.collectors.official_tides import DAY_S, NotCovered, OfficialTide, until_tomorrow, window
-from app.collectors.sea_level_networks import position
+from app.collectors.sea_level_networks import metres, position
 
 STATIONS_URL = "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json"
 PREDICTIONS_URL = "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter"
@@ -90,16 +90,16 @@ def parse_prediction(curve: Any, hilo: Any, station: Station) -> OfficialTide:
     """The heights (``interval=6``) and the high and low waters (``interval=hilo``) of a station as one ``OfficialTide``."""
     heights: dict[int, float] = {}
     for row in _rows(curve):
-        when, metres = _utc(row.get("t")), optional_float(row.get("v"))
-        if when is not None and metres is not None:
-            heights[when] = round(metres, 3)
+        when, height = _utc(row.get("t")), metres(optional_float(row.get("v")), 1.0)
+        if when is not None and height is not None:
+            heights[when] = height
     if len(heights) < 2:
         raise ValueError("CO-OPS answer holds fewer than two predicted heights")
     extremes: dict[int, tuple[int, str, float]] = {}
     for row in _rows(hilo):
-        when, metres, kind = _utc(row.get("t")), optional_float(row.get("v")), KINDS.get(str(row.get("type")))
-        if when is not None and metres is not None and kind is not None:
-            extremes[when] = (when, kind, round(metres, 3))
+        when, height, kind = _utc(row.get("t")), metres(optional_float(row.get("v")), 1.0), KINDS.get(str(row.get("type")))
+        if when is not None and height is not None and kind is not None:
+            extremes[when] = (when, kind, height)
     return OfficialTide(
         source=SOURCE,
         place_lat=station.lat,
