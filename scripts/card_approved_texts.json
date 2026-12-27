@@ -1,0 +1,22 @@
+[
+  "A measure of the air near the shore, not a forecast of strandings.",
+  "Computed tide{m}, relative to mean sea level. Not for navigation.",
+  "Danger of the mountain bulletin (BRA), not the warning",
+  "Floods: {level}",
+  "Heights relative to mean sea level, not to the chart datum. Not for navigation.",
+  "Never look at the Sun without eclipse glasses.",
+  "Open-sea tide computed by Vigie, not for navigation; inside a bay the real tide can come an hour or more later.",
+  "Orange",
+  "Red",
+  "Rules of Vigie, not for safety nor navigation",
+  "The avalanche bulletin is about off-piste. On open runs, safety is the ski area’s: follow its signs. Vigie does not know whether a run is open.",
+  "The breaking point is an estimate and the rating is worked out by Vigie: neither replaces safety advice.",
+  "The rating is worked out by Vigie: it does not replace safety advice.",
+  "Tide worked out by Vigie, not for navigation. The baine currents follow the site’s rule (3 hours before to 3 hours after low water): they are not observed. Vigie replaces neither the lifeguards’ advice nor the official warnings.",
+  "Vigicrues: {level} warning",
+  "Yellow",
+  "not for navigation",
+  "orange",
+  "red",
+  "{level} warning"
+]

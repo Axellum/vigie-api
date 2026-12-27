@@ -21,7 +21,8 @@ node scripts/card_languages.mjs --json out.json  # every text to translate
 ```
 
 The levels of the official warnings, the sentences that limit what a value may be used for and what is said of personal data are
-not translated before the owner of the project approves their words: the check refuses them (`HELD_KEYS`, `HELD_TEXTS`).
+not translated before the owner of the project approves their words: the check refuses them (`HELD_KEYS`, `HELD_TEXTS`), but those of
+`scripts/card_approved_texts.json`, listed by their English text. One whose English changes since waits again.
 
 **To open a language**: its code in `OPEN_LANGS` of the card, and the texts of the integration in
 `custom_components/vigie/translations/<code>.json`, which Home Assistant shows as soon as the file is there.

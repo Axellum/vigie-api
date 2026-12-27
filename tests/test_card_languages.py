@@ -18,14 +18,14 @@ pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is
 
 def node(code: str) -> Any:
     head = f"const m = await import({json.dumps(SCRIPT.as_uri())}); const card = m.openCard();\n"
-    result = subprocess.run(["node", "--input-type=module", "-e", head + code], capture_output=True, encoding="utf-8", check=False)
+    result = subprocess.run(["node", "--input-type=module", "-e", head + code], capture_output=True, encoding="utf-8", check=False, cwd=ROOT)
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
 
 
 def test_nothing_is_broken_in_the_languages_of_the_card() -> None:
     """Lost variables and tags, empty and held texts, characters past Latin-1, digests of the files. A missing text is no fault."""
-    result = subprocess.run(["node", str(SCRIPT)], capture_output=True, encoding="utf-8", check=False)
+    result = subprocess.run(["node", str(SCRIPT)], capture_output=True, encoding="utf-8", check=False, cwd=ROOT)
     assert result.returncode == 0, result.stdout + result.stderr
 
 
@@ -58,17 +58,32 @@ def test_a_word_agrees_with_its_count() -> None:
 
 
 def test_the_check_sees_the_faults_it_is_there_for() -> None:
-    said = node("""const texts = [{ en: 'at {name}', key: 'at' }, { en: 'Red', key: 'level_red' }, { en: 'Red', key: 'run' }, { en: '<b>x</b> day', key: 'd' }];
+    said = node("""const texts = [{ en: 'at {name}', key: 'at' }, { en: 'Violet', key: 'level_red' }, { en: 'Violet', key: 'run' }, { en: '<b>x</b> day', key: 'd' }];
       const faults = (words) => m.faults(words, texts).length;
-      console.log(JSON.stringify([faults({ 'at {name}': 'in {name}' }), faults({ 'at {name}': 'in Name' }), faults({ Red: 'Rot' }),
-        faults({ 'run \\u00a6 Red': 'Rot' }), faults({ '<b>x</b> day': 'x Tag' }), faults({ 'at {name}': '' }), faults({ 'coef. ': 'Koeff.' }),
+      console.log(JSON.stringify([faults({ 'at {name}': 'in {name}' }), faults({ 'at {name}': 'in Name' }), faults({ Violet: 'Violett' }),
+        faults({ 'run \\u00a6 Violet': 'Violett' }), faults({ '<b>x</b> day': 'x Tag' }), faults({ 'at {name}': '' }), faults({ 'coef. ': 'Koeff.' }),
         faults({ '{n} h': '{n} [Stunde|Stunden]' }), faults({ '{n} h': '{n} [Stunde]Stunden' })]));""")
     assert said == [0, 1, 1, 0, 1, 1, 1, 0, 1]
 
 
 def test_what_limits_the_use_of_a_value_is_held() -> None:
-    held = node("""console.log(JSON.stringify(m.cardTexts(card).filter(m.isHeld).map((t) => t.key)));""")
-    assert {"sf_note", "runs_safety", "ecl_safety", "aval_note", "level_red"} <= set(held)
+    """Those of the card were approved: one of them whose English changes, or a new one, is held."""
+    held = node("""const changed = m.cardTexts(card).map((t) => ({ ...t, en: `${t.en} Now.` }));
+      console.log(JSON.stringify([m.cardTexts(card).filter(m.isHeld).length, changed.filter(m.isHeld).map((t) => t.key)]));""")
+    assert held[0] == 0
+    assert {"sf_note", "runs_safety", "ecl_safety", "aval_note", "level_red"} <= set(held[1])
+
+
+def test_the_warning_of_the_header_names_its_level_as_the_country_does() -> None:
+    said = node("""const out = {};
+      const { default: es } = await import('./custom_components/vigie/frontend/lang/es.js'), { default: de } = await import('./custom_components/vigie/frontend/lang/de.js');
+      card.holdWords('es', es); card.holdWords('de', de);
+      for (const lang of ['fr', 'en', 'de', 'es']) {
+        const T = card.tables.TEXT[lang], c = { lang, t: (k, v) => Object.entries(v || {}).reduce((s, [n, x]) => s.replace(`{${n}}`, x), T[k]) };
+        out[lang] = [card.warningWords(c, card.tables.PHENOMENON[lang].wind, T.level_red), card.warningWords(c, null, T.level_red)];
+      }
+      console.log(JSON.stringify(out));""")
+    assert said == {"fr": ["Vent rouge", "Vigilance rouge"], "en": ["Red wind", "Red warning"], "de": ["Wind · Rot", "Warnstufe Rot"], "es": ["Viento · rojo", "Aviso rojo"]}
 
 
 def loading(file: str) -> Any:

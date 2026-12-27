@@ -250,7 +250,7 @@ const VERDICT_COLOUR = { good: 'vert', possible: 'jaune', poor: 'rouge' };
 // translated from the English: its file is read only on a screen in that language, and a text it does not have is said in English.
 // `LANG_FILES`: the languages there are, with the digest of their file (scripts/card_languages.mjs writes them). `OPEN_LANGS`: those
 // a card may be shown in; the others stay hidden, in English.
-const LANG_FILES = { de: '9191cb30b7fc', es: '6b4e40fc2201', it: '495cb3e9460b', nl: 'f47626e36e2f' };
+const LANG_FILES = { de: '32ebcb8f162b', es: 'da34c3e92828', it: '2a6c66206201', nl: '1c408b371351' };
 const OPEN_LANGS = [];
 const THOUSANDS = { fr: '&nbsp;', en: ',', de: '.', es: '&nbsp;', it: '.', nl: '.' };
 // North, east, south, west: the "O" of the French west is the east of a German or a Dutch compass.
@@ -1653,6 +1653,8 @@ function warningGroups(c) {
 // one), or some of them have no level or no place. Nothing on the card may then tell that there is no warning.
 const unreadWarnings = (c) => { const w = c.data?.warnings; return !!w && !w.note && (w.max_level === null || w.warnings_read === false); };
 const unreadPill = (c, size) => `<button class="pastille petite" data-go="alerts" style="background:transparent;color:${c.P.t2};padding:0;font-weight:500${size ? `;font-size:${size}px` : ''}">${glyph('info', 13, c.P.t3, 2.2)}${c.t('warnings_unknown')}</button>`;
+// "Orange wind", "Vent orange"; in the other languages "Tormentas \u00B7 rojo", a colour that has no word to agree with.
+const warningWords = (c, phen, said) => (!phen ? c.t('warning', { level: said }) : c.lang === 'fr' || c.lang === 'en' ? c.t('warning_of', { p: c.lang === 'fr' ? phen : phen.toLowerCase(), level: said }) : `${phen} \u00B7 ${said}`);
 function header(c, onAlerts) {
   const w = c.data?.warnings;
   const level = w?.max_level;
@@ -1661,7 +1663,7 @@ function header(c, onAlerts) {
   let right, two;
   if (LEVEL_COLOUR[level]) {
     const col = c.P[LEVEL_COLOUR[level]], top = warningGroups(c)[0], phen = top && top.level === level ? PHENOMENON[c.lang][top.phenomenon] : null;
-    const words = (said) => (phen ? c.t('warning_of', { p: c.lang === 'fr' ? phen : inSentence(c.lang, phen), level: said }) : c.t('warning', { level: said }));
+    const words = (said) => warningWords(c, phen, said);
     const pill = (inside) => `<button class="pastille" data-go="alerts" style="background:${col};color:${c.P.sur};font-size:${c.wide ? 17 : 14}px">${glyph('danger', 16, c.P.sur, 2.4)}${inside}</button>`;
     right = pill(words(c.t(`level_${level}`)));
     two = pill(`<span class="sur2">${words(`<span>${c.t(`level_${level}`)}</span>`)}</span>`); // the level on a line of its own (`clockTop`)
