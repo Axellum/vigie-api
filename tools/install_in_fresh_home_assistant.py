@@ -97,10 +97,17 @@ def add_the_integration(page: Page, ha: str, instance: str, steps: Steps) -> lis
     form = page.locator("step-flow-form")
     # the one address field of the form (a URL text selector; its label is not tied to its input for Playwright)
     address = form.locator('input[type="url"]')
+    advanced = form.get_by_text("Advanced", exact=True)
     try:
+        advanced.first.wait_for(timeout=30_000)
+        page.wait_for_timeout(500)
+        steps.shot("formulaire")  # what a person sees: the name and the place, the address folded
+        if address.first.is_visible():
+            raise Stuck("the address of the instance is in sight, it was expected folded under Advanced")
+        advanced.first.click()
         address.first.wait_for(timeout=30_000)
     except PlaywrightTimeout as err:
-        raise Stuck(f"the form of the integration has no address field ({err.message.splitlines()[0]})") from err
+        raise Stuck(f"the form of the integration has no address field under Advanced ({err.message.splitlines()[0]})") from err
     if address.count() != 1:
         raise Stuck(f"the form of the integration has {address.count()} address fields, one was expected")
     suggested = address.input_value()
@@ -108,7 +115,7 @@ def add_the_integration(page: Page, ha: str, instance: str, steps: Steps) -> lis
     problems = [] if suggested == PUBLIC_INSTANCE else [f"the form suggests {suggested!r}, the documentation says {PUBLIC_INSTANCE}"]
     address.fill(instance)
     page.wait_for_timeout(500)
-    steps.shot("formulaire")
+    steps.shot("formulaire_avance")
     button(page, "dialog-data-entry-flow", "submit").click(timeout=30_000)
     try:
         page.locator("step-flow-create-entry").wait_for(timeout=60_000)
