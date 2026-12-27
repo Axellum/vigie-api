@@ -55,10 +55,10 @@ const other = new Card();
 other.setConfig({ spot: 'none' });
 out.other_spot_before = drawn(other);
 
-// 5. A request that fails shows its error, not the answer kept.
+// 5. A request that fails for good shows its error, not the answer kept (a Home Assistant not ready yet: `test_card_restart.py`).
 const failing = new Card();
 failing.setConfig({ spot: 'auto' });
-failing.hass = hass(async () => { throw { code: 'not_found' }; });
+failing.hass = hass(async () => { throw { code: 'weather_off' }; });
 await tick();
 out.failed_after = drawn(failing);
 
