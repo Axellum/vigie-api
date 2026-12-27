@@ -1,0 +1,99 @@
+blueprint:
+  name: "Vigie: watering unless it rains · arrosage sauf pluie"
+  description: >-
+    At the time you choose, adds up the rain forecast for the next hours and waters only if there is too little. When the forecast is not
+    known, it waters. It does not know the rain that has already fallen.
+
+
+    À l'heure choisie, additionne la pluie prévue dans les prochaines heures et n'arrose que s'il y en a trop peu. Si la prévision n'est
+    pas connue, il arrose. Il ne connaît pas la pluie déjà tombée.
+  domain: automation
+  author: Vigie
+  homeassistant:
+    min_version: 2026.10.0
+  source_url: https://github.com/Axellum/vigie-api/blob/main/custom_components/vigie/blueprints/automation/watering_unless_rain.yaml
+  input:
+    weather:
+      name: "Weather · Météo"
+      selector:
+        entity:
+          filter:
+            integration: vigie
+            domain: weather
+    at:
+      name: "Time · Heure"
+      default: "06:00:00"
+      selector:
+        time: {}
+    hours:
+      name: "Hours to look at · Heures à regarder"
+      default: 24
+      selector:
+        number:
+          min: 3
+          max: 48
+          step: 1
+          unit_of_measurement: h
+    enough:
+      name: "Enough rain · Pluie suffisante"
+      description: "In the unit of your weather, millimetres for most. · Dans l'unité de votre météo, en général le millimètre."
+      default: 5
+      selector:
+        number:
+          min: 0.5
+          max: 50
+          step: 0.5
+    only_if:
+      name: "Only if · Seulement si"
+      description: "For example the season, or the days. · Par exemple la saison, ou les jours."
+      default: []
+      selector:
+        condition: {}
+    water:
+      name: "Water · Arroser"
+      selector:
+        action: {}
+    skipped:
+      name: "When it is skipped · Quand il est sauté"
+      description: >-
+        Optional. The variable rain holds the rain forecast. · Facultatif. La variable rain donne la pluie prévue.
+      default: []
+      selector:
+        action: {}
+
+variables:
+  weather: !input weather
+  hours: !input hours
+  enough: !input enough
+
+triggers:
+  - trigger: time
+    at: !input at
+
+conditions: !input only_if
+
+actions:
+  - action: weather.get_forecasts
+    target:
+      entity_id: !input weather
+    data:
+      type: hourly
+    response_variable: answer
+    continue_on_error: true
+  - variables:
+      # none unless every hour to look at is there with its rain: a hole is not a dry hour
+      rain: >-
+        {% set all = ((answer | default({}, true)).get(weather) or {}).get('forecast') or [] %}
+        {% set ns = namespace(sum=0, known=0) %}
+        {% for h in all[:hours | int] if h.precipitation is number %}
+          {% set ns.sum = ns.sum + h.precipitation %}
+          {% set ns.known = ns.known + 1 %}
+        {% endfor %}
+        {{ ns.sum | round(1) if ns.known == hours | int else none }}
+  - if:
+      - condition: template
+        value_template: "{{ rain is number and rain >= enough }}"
+    then: !input skipped
+    else: !input water
+
+mode: single

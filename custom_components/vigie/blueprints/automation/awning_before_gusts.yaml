@@ -1,0 +1,67 @@
+blueprint:
+  name: "Vigie: awning before the gusts · store avant les rafales"
+  description: >-
+    Acts when the strongest gust forecast for the next 6 hours reaches your limit. It is a forecast for the area, not a measure: a gust
+    can come without being forecast. Keep the wind sensor of the awning if it has one, and never count on this alone.
+
+
+    Agit quand la plus forte rafale prévue dans les 6 prochaines heures atteint votre limite. C'est une prévision pour le secteur, pas
+    une mesure : une rafale peut arriver sans être prévue. Gardez le capteur de vent du store s'il en a un, et ne comptez jamais sur
+    cette seule automatisation.
+  domain: automation
+  author: Vigie
+  homeassistant:
+    min_version: 2026.10.0
+  source_url: https://github.com/Axellum/vigie-api/blob/main/custom_components/vigie/blueprints/automation/awning_before_gusts.yaml
+  input:
+    gust:
+      name: "Strongest gust · Rafale la plus forte"
+      description: >-
+        The sensor "Strongest gust, next hours" of Vigie. · Le capteur « Rafale la plus forte, prochaines heures » de Vigie.
+      selector:
+        entity:
+          filter:
+            integration: vigie
+            domain: sensor
+            device_class: wind_speed
+    limit:
+      name: "Limit · Limite"
+      description: "In the unit your sensor shows. · Dans l'unité qu'affiche votre capteur."
+      default: 40
+      selector:
+        number:
+          min: 10
+          max: 150
+          step: 5
+    only_if:
+      name: "Only if · Seulement si"
+      description: "For example the awning is out. · Par exemple le store est déployé."
+      default: []
+      selector:
+        condition: {}
+    actions:
+      name: "What to do · Que faire"
+      description: >-
+        For example fold the awning. The variable gust_speed holds the gust. · Par exemple replier le store. La variable gust_speed donne
+        la rafale.
+      selector:
+        action: {}
+
+variables:
+  gust: !input gust
+  gust_speed: "{{ states(gust) | float(0) | round(0) }}"
+
+trigger_variables:
+  gust: !input gust
+  limit: !input limit
+
+triggers:
+  - trigger: template
+    value_template: "{{ states(gust) | float(-1) >= limit }}"
+
+conditions: !input only_if
+
+actions: !input actions
+
+mode: single
+max_exceeded: silent
