@@ -142,7 +142,9 @@ async def test_when_the_dwd_does_not_answer_meteoalarm_stands_in_and_says_so(
     upstream.dwd = 503
     service = make_service(upstream, national=True)
     response = await service.for_country("DE")
-    assert [(c.source, c.status) for c in response.coverage] == [("dwd", "unavailable"), ("meteoalarm", "ok")]
+    # Its German areas have no shape here: it lists the warnings, and does not say that a place has none.
+    assert [(c.source, c.status) for c in response.coverage] == [("dwd", "unavailable"), ("meteoalarm", "stale")]
+    assert response.coverage[1].fetched_age_s is None and response.coverage[1].warnings_not_matchable == 6
     assert "gave no answer" in (response.coverage[0].note or "")
     assert "national service gave no answer" in (response.coverage[1].note or "")
     assert {v.source for v in response.vigilances} == {"meteoalarm"} and len(response.vigilances) == 6

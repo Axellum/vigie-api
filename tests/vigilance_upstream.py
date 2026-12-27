@@ -5,6 +5,8 @@ the recorded answers of 2026-10-20 by default, whatever a test puts in ``feeds``
 from __future__ import annotations
 
 import hashlib
+import re
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 import httpx
@@ -67,6 +69,15 @@ def atom_feed(*entries: str) -> bytes:
         'xmlns:cap="urn:oasis:names:tc:emergency:cap:1.2">\n<updated>2026-10-20T10:00:00Z</updated>\n'
     )
     return (head + "".join(entries) + "</feed>\n").encode()
+
+
+def renewed(slug: str, when_utc: float) -> bytes:
+    """The recorded feed of a country (the empty one where none was recorded), as MeteoAlarm would publish it at ``when_utc``."""
+    content = samples.fixture(SLUG_FILES.get(slug, "atom_empty.xml")).decode()
+    updated = datetime.fromtimestamp(when_utc, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    dated, count = re.subn(r"<updated>[^<]*</updated>", f"<updated>{updated}</updated>", content, count=1)
+    assert count == 1
+    return dated.encode()
 
 
 class Upstream:

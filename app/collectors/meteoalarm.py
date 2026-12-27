@@ -147,6 +147,7 @@ class MeteoAlarmFeed:
     updated_utc: Optional[int]
     vigilances: tuple[Vigilance, ...]
     skipped: int = 0  # entries that could not be read (a test, an exercise, or a broken one)
+    broken: int = 0  # of those, the broken ones: a warning may be missing
 
 
 @dataclass(frozen=True)
@@ -294,6 +295,7 @@ def parse_feed(content: bytes, country: str) -> MeteoAlarmFeed:
         updated_utc=parse_iso_utc(_text(root, ATOM + "updated")),
         vigilances=tuple(vigilances),
         skipped=skipped + broken,
+        broken=broken,
     )
 
 

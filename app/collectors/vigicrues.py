@@ -132,6 +132,8 @@ def parse_flow(payload: Any) -> VigicruesFlow:
     features = payload.get("features") if isinstance(payload, dict) else None
     if not isinstance(features, list) or len(features) > MAX_FEATURES:
         raise ValueError("Vigicrues answer has no usable 'features' list")
+    if not features:
+        raise ValueError("Vigicrues answer holds no river section: every section is in the flow, the green ones too")
     updated_text = payload.get("DtHrInfoVigiCru") if isinstance(payload.get("DtHrInfoVigiCru"), str) else None
     reference = payload.get("RefInfoVigiCru") if isinstance(payload.get("RefInfoVigiCru"), str) else None
     updated = parse_iso_utc(updated_text)
