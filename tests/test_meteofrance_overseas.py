@@ -178,6 +178,15 @@ def test_a_day_holds_the_values_of_its_own_hours_from_midnight_to_midnight() -> 
         assert day.rain_mm == sum(h.precipitation_mm for h in own)
 
 
+def test_a_day_needs_its_own_midnight_and_not_the_next_one() -> None:
+    midnight = local_midnight_hour() - 1
+    without_its_own = [hour(midnight + k) for k in range(1, 25)]
+    assert daily_forecasts(parse_gateway_overseas(payload(without_its_own))) == []
+    without_the_next = [hour(midnight + k, temp=20.0 + k, rain=1.0) for k in range(24)]
+    (day,) = daily_forecasts(parse_gateway_overseas(payload(without_the_next)))
+    assert (day.tmin, day.tmax, day.rain_mm) == (20.0, 43.0, None)  # the rain of its last hour is not known: no total
+
+
 def test_only_the_days_whose_24_hours_are_all_there_are_given_and_their_values_are_the_hours() -> None:
     start = local_midnight_hour()
     # one full local day and a few hours of the next: the full day is given, the partial one is not

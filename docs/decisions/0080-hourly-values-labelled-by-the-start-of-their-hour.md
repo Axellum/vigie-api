@@ -63,3 +63,9 @@ of the ski areas, `tools/measure_forecast_models.py`).
   an instance from before `sky_hourly`, which labels the radiation by the end of its hour. Every instance with this change gives `sky_hourly`
   whenever `hourly` has a radiation, so these fallbacks stay right.
 - `tests/test_hour_labels.py` holds the rule for each source: the rain of 14:00-15:00 is at the label 14:00.
+
+## Amendment (2026-12-27): the days of AROME-OM are made of the hours served
+
+"AROME-OM's days, which already group each step with the day of its middle" was right for the rain and the gust, and wrong for the
+temperature and the wind: those of midnight, an instant, went to the day before. A day is now worked out from the hours of `hourly`,
+00:00 to 23:00, so it needs the step of its own midnight; without the step that closes it, its rain total is not the model's.
