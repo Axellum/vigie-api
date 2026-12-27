@@ -50,7 +50,7 @@
   "Red": {
     "de": "2207deb6",
     "es": "49bfb899",
-    "it": "43d4876d",
+    "it": "14cfbadb",
     "nl": "49976dba"
   },
   "Rules of Vigie, not for safety nor navigation": {
@@ -78,21 +78,21 @@
     "nl": "462e2266"
   },
   "Tide worked out by Vigie, not for navigation. The baine currents follow the site’s rule (3 hours before to 3 hours after low water): they are not observed. Vigie replaces neither the lifeguards’ advice nor the official warnings.": {
-    "de": "2de57135",
-    "es": "0c13f405",
-    "it": "c21a2778",
+    "de": "1255a6e7",
+    "es": "d03feb90",
+    "it": "40db3503",
     "nl": "758261d4"
   },
   "Vigicrues: {level} warning": {
     "de": "2249abd8",
     "es": "fddeb6be",
-    "it": "64e63e57",
+    "it": "26c38ebc",
     "nl": "378073bd"
   },
   "Yellow": {
     "de": "5fa3188c",
     "es": "e07198ba",
-    "it": "f0b69c2b",
+    "it": "3ad21c62",
     "nl": "733f4f22"
   },
   "not for navigation": {
@@ -110,13 +110,13 @@
   "red": {
     "de": "2207deb6",
     "es": "49bfb899",
-    "it": "43d4876d",
+    "it": "14cfbadb",
     "nl": "49976dba"
   },
   "{level} warning": {
     "de": "03dca3ff",
     "es": "495948ca",
-    "it": "237ff81f",
+    "it": "23fd85e2",
     "nl": "78d08368"
   }
 }

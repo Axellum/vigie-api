@@ -111,3 +111,15 @@ def test_the_file_of_an_open_language_is_read_once_then_the_card_drawn_again() -
 def test_a_file_that_cannot_be_read_leaves_the_card_in_english(file: str) -> None:
     said = loading(file)
     assert said == {"before": ["en"] * 3, "after": "en", "asked": ["lang/de.js?v"], "drawn": 0, "rain": None}
+
+
+def test_a_language_the_card_is_shown_in_lacks_nothing() -> None:
+    """A hidden language may lack texts, an open one is checked whole: opened with a text less, the check fails."""
+    said = node(f"""const fs = await import('node:fs');
+      const source = fs.readFileSync({json.dumps(str(CARD))}, 'utf8').replace('const OPEN_LANGS = [];', "const OPEN_LANGS = ['de'];");
+      const opened = m.openCard(source), texts = m.cardTexts(opened);
+      const {{ words }} = (await m.languages()).find((l) => l.lang === 'de');
+      const less = {{ ...words }};
+      delete less.Rain;
+      console.log(JSON.stringify([m.lacking('de', less, texts, opened.OPEN_LANGS).length, m.lacking('de', less, texts, []).length]));""")
+    assert said == [1, 0]

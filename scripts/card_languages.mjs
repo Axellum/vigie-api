@@ -84,6 +84,10 @@ export function coverage(words, texts) {
 }
 
 /** The languages there are: their code, their words and the digest of their file. */
+/** What an open language lacks: the card says everything in its own words there; a hidden one may lack some. */
+export const lacking = (lang, words, texts, open) =>
+  open.includes(lang) ? coverage(words, texts).missing.map((t) => `${t.key}: open, and no words for ${JSON.stringify(t.en)}`) : [];
+
 export async function languages() {
   return Promise.all(readdirSync(LANG_FOLDER).filter((f) => f.endsWith('.js')).sort().map(async (file) => {
     const path = join(LANG_FOLDER, file), source = readFileSync(path);
@@ -98,10 +102,11 @@ async function main(args) {
   const line = /^const LANG_FILES = .*;$/m;
   if (args.includes('--write') && source.match(line)[0] !== langFiles(langs)) writeFileSync(CARD, (source = source.replace(line, langFiles(langs))));
   if (source.match(line)[0] !== langFiles(langs)) { wrong += 1; console.error('ERROR the digests of the card are not those of the files: node scripts/card_languages.mjs --write'); }
-  const texts = cardTexts(openCard(source));
+  const opened = openCard(source), texts = cardTexts(opened), { OPEN_LANGS } = opened;
   if (args.includes('--json')) writeFileSync(args[args.indexOf('--json') + 1], JSON.stringify({ texts: texts.filter((t) => !isHeld(t)), held: texts.filter(isHeld) }, null, 1));
   for (const { lang, words, source: file } of langs) {
     const { total, missing, unused } = coverage(words, texts), bad = faults(words, texts, lang);
+    bad.push(...lacking(lang, words, texts, OPEN_LANGS));
     if (/[^\u0000-\u00ff]/.test(file)) bad.push('a character past Latin-1: write its escape (\\u2019)');
     wrong += bad.length;
     console.log(`${lang}: ${total - missing.length} of ${total} texts, ${missing.length} said in English, ${unused.length} unused`);
