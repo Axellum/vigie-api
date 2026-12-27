@@ -5,10 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
+from app import LICENCE, SOURCE_CODE_URL
 from app.attribution import CREDITS
 from app.collectors.budget import QUOTAS
 from app.collectors.swic_terms import EXCLUDED, TERMS, SwicTerms
+from app.main import app
 from scripts.fragments import sources_page_text
 from tests.helpers import make_service
 
@@ -37,10 +40,23 @@ def test_sources_page_says_what_it_does_not_know() -> None:
     assert "GDACS alerts are automatic and do not replace official warnings" in SOURCES_PAGE
 
 
-def test_the_licence_file_is_mit_and_the_page_says_the_data_is_not() -> None:
-    licence = (Path(__file__).resolve().parents[1] / "LICENSE").read_text(encoding="utf-8")
-    assert licence.startswith("MIT License") and "Axel Duviella" in licence
-    assert "MIT" in SOURCES_PAGE and "data" in SOURCES_PAGE and "belongs to" in SOURCES_PAGE
+def test_the_code_is_agpl_the_integration_mit_and_the_page_says_the_data_is_neither() -> None:
+    root = Path(__file__).resolve().parents[1]
+    assert "GNU AFFERO GENERAL PUBLIC LICENSE" in (root / "LICENSE").read_text(encoding="utf-8").splitlines()[0]
+    # Home Assistant copies this folder alone: its licence must be in it.
+    integration = (root / "custom_components" / "vigie" / "LICENSE").read_text(encoding="utf-8")
+    assert integration.startswith("MIT License") and "Axel Duviella" in integration  # vie-privee-ok
+    assert f'license = "{LICENCE}"' in (root / "pyproject.toml").read_text(encoding="utf-8")
+    assert f'image.licenses="{LICENCE} AND ' in (root / "Dockerfile").read_text(encoding="utf-8")
+    assert "GNU AGPL" in SOURCES_PAGE and "data" in SOURCES_PAGE and "belongs to" in SOURCES_PAGE
+
+
+def test_the_service_says_where_its_source_is() -> None:
+    """AGPL, section 13: whoever uses the service over a network is offered its source."""
+    assert SOURCE_CODE_URL in app.openapi()["info"]["description"]
+    assert app.openapi()["info"]["license"]["identifier"] == LICENCE
+    page = TestClient(app).get("/dashboard").text
+    assert f'<a href="{SOURCE_CODE_URL}"' in page and LICENCE in page and "<!--SOURCE-->" not in page
 
 
 @pytest.mark.parametrize("terms", TERMS, ids=lambda terms: terms.source_id)

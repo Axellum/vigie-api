@@ -60,7 +60,9 @@ class StationWindComparison(BaseModel):
     speed_diff_kmh: Optional[float] = Field(
         None, description="Ours: `measure.wind_speed_kmh - model_wind_speed_kmh` (positive when the station measures stronger wind than forecast)"
     )
-    model_wind_gust_kmh: Optional[float] = Field(None, description="10 m wind gust (`wind_gusts_10m`) of the forecast at `forecast_time_utc`")
+    model_wind_gust_kmh: Optional[float] = Field(
+        None, description="Strongest 10 m wind gust (`wind_gusts_10m`) forecast for the hour that `measure.measured_utc` falls in (a measure at 12:00 ends the hour from 11:00)"
+    )
     gust_diff_kmh: Optional[float] = Field(None, description="Ours: `measure.wind_gust_kmh - model_wind_gust_kmh`")
     model_wind_from_deg: Optional[int] = Field(None, description="10 m wind direction (`wind_direction_10m`) of the forecast at `forecast_time_utc`")
     model_wind_relative: Optional[Literal["offshore", "cross-shore", "onshore"]] = Field(
@@ -91,7 +93,7 @@ class SpotStationReading(BaseModel):
     comparable: bool = Field(False, description="the station is within `max_comparable_km` of the spot: a setting of ours, not a fact")
     measure: Optional[StationMeasure] = None
     comparison: Optional[StationWindComparison] = Field(
-        None, description="Comparison of `measure` with the hourly wind forecast of the spot at the nearest hour, when `compare=true` and `status` is `ok`"
+        None, description="Comparison of `measure` with the hourly wind forecast of the spot (the wind at the nearest hour, the gust of the hour it falls in), when `compare=true` and `status` is `ok`"
     )
     stale: bool = Field(False, description="the observation comes from a cache that could not be refreshed")
     max_age_hours: float

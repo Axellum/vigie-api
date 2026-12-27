@@ -1,6 +1,6 @@
 # Notice: `surf-spots.json`
 
-This file is a bundled coastal database derived from **OpenStreetMap**, **GIP Littoral**, and **Shom**. The OpenStreetMap extract and attributes are shared under **ODbL 1.0**, and the derived file as a whole preserves share-alike under **ODbL 1.0** alongside **Licence Ouverte 2.0** attributions for GIP Littoral and Shom. The Python code in this repository stays under MIT.
+This file is a bundled coastal database derived from **OpenStreetMap**, **GIP Littoral**, and **Shom**. The OpenStreetMap extract and attributes are shared under **ODbL 1.0**, and the derived file as a whole preserves share-alike under **ODbL 1.0** alongside **Licence Ouverte 2.0** attributions for GIP Littoral and Shom. The Python code in this repository keeps its own licence.
 
 | | |
 | --- | --- |

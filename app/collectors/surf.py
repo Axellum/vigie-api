@@ -51,11 +51,33 @@ DAYLIGHT_VARIABLES = ("sunrise", "sunset")
 MARINE_MODEL = "meteofrance_wave"
 FORECAST_DAYS = 7
 
+# The most a value can be and the unit it is read in, by the end of the variable's name. The bounds are ours, and wide: past them, or
+# under zero, a number is a gap of the provider. A hair under zero (``UNDER_ZERO``) is a flat sea that an interpolation took below it.
+BOUNDS: dict[str, tuple[float, str]] = {
+    "_height": (30.0, "m"),
+    "_period": (40.0, "s"),
+    "_direction": (360.0, "°"),
+    "_direction_10m": (360.0, "°"),
+    "_speed_10m": (450.0, "km/h"),
+    "_gusts_10m": (450.0, "km/h"),
+}
+UNDER_ZERO = -0.1
+
 
 def _series(block: Mapping[str, Any], name: str, length: int) -> list[Optional[float]]:
     """The values of one variable, as numbers or ``None``, padded with ``None`` to ``length``."""
     values = [optional_float(v) for v in (block.get(name) or [])][:length]
     return values + [None] * (length - len(values))
+
+
+def _possible(payload: Mapping[str, Any], name: str, length: int) -> list[Optional[float]]:
+    """``_series`` of an hourly variable, ``None`` for a value it cannot have, or for all when the answer gives another unit."""
+    most, unit = next(bound for ending, bound in BOUNDS.items() if name.endswith(ending))
+    units = payload.get("hourly_units")
+    if isinstance(units, Mapping) and units.get(name, unit) != unit:
+        return [None] * length
+    values = _series(payload.get("hourly") or {}, name, length)
+    return [None if v is None or not UNDER_ZERO <= v <= most else max(0.0, v) for v in values]
 
 
 def _times(block: Mapping[str, Any]) -> list[int]:
@@ -69,7 +91,7 @@ def parse_swell(payload: Mapping[str, Any]) -> dict[str, Any]:
     """The hourly swell of an Open-Meteo Marine answer (``timeformat=unixtime``). Raises when it holds no swell height."""
     hourly = payload.get("hourly") or {}
     times = _times(hourly)
-    series = {name: _series(hourly, name, len(times)) for name in SWELL_VARIABLES}
+    series = {name: _possible(payload, name, len(times)) for name in SWELL_VARIABLES}
     if not any(h is not None for h in series["swell_wave_height"]) and not any(h is not None for h in series["wave_height"]):
         raise ValueError("Open-Meteo Marine answer has no wave or swell height")
     return {
@@ -86,7 +108,7 @@ def parse_wind(payload: Mapping[str, Any]) -> dict[str, Any]:
     daily = payload.get("daily") or {}
     times = _times(hourly)
     days = len(daily.get("time") or [])
-    series = {name: _series(hourly, name, len(times)) for name in WIND_VARIABLES}
+    series = {name: _possible(payload, name, len(times)) for name in WIND_VARIABLES}
     if not any(v is not None for v in series["wind_speed_10m"]):
         raise ValueError("Open-Meteo answer has no wind")
     return {

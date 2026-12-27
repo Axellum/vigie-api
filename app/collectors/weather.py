@@ -72,6 +72,7 @@ from app.collectors.named_models import (
 from app.collectors.open_meteo_hosts import get_for_a_shadow, get_open_meteo, public_fallback_withheld
 from app.collectors.rain_chance import RainChanceReader, with_rain_chance_of_days, with_rain_chance_of_hours
 from app.collectors.weights import open_meteo_weight
+from app.collectors.yesterday import ASKED_PAST_HOURS, with_day_temps
 from app.models.schemas import (
     CodeHourly,
     CurrentWeather,
@@ -885,7 +886,12 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             named_value = _fresh(named)
             if named_value is not None:
                 # The hours of the model asked by its name replace those of ``best_match``; GFS's freezing levels are set on them below.
-                hourly = {**hourly, "hourly_all": named_hours(hourly.get("hourly_all") or [], named_value.get("hourly_all") or [])}
+                # The two days compared are that model's alone, never one day of each (ADR 0141).
+                hourly = {
+                    **hourly,
+                    "hourly_all": named_hours(hourly.get("hourly_all") or [], named_value.get("hourly_all") or []),
+                    "day_temps": named_value.get("day_temps") or [],
+                }
         # After the series, never with it: a series that cannot be had costs no request of GFS.
         return with_freezing_levels(hourly, await self.fetch_freezing_levels(lat, lon))
 
@@ -1036,7 +1042,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             params["hourly"] = OpenMeteoCollector.HOURLY_DETAIL_VARIABLES
             params["forecast_days"] = str(OpenMeteoCollector.HOURLY_RAIN_DAYS)
             params["forecast_hours"] = str(OpenMeteoCollector.HOURLY_RAIN_DAYS * 24)
-            params["past_hours"] = str(OpenMeteoCollector.HOURLY_PAST_HOURS)
+            params["past_hours"] = str(ASKED_PAST_HOURS)
         elif part == "freezing":
             # One model, whatever ``model`` is, and asked by its callers without an altitude (ADR 0103).
             params["models"] = OpenMeteoCollector.FREEZING_MODEL
@@ -1084,7 +1090,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             return self.parse_daily(payload)
         if part == "hourly":
             # Without the freezing levels: ``fetch_hourly`` sets them from their own entry (ADR 0103).
-            series = self.parse_hourly(payload)
+            series = with_day_temps(self.parse_hourly(payload), clock.wall(), self.HOURLY_PAST_HOURS)
             # A model asked by its name may have no value here (its hours are there, all null); ``best_match`` has some everywhere.
             if not series["hourly_all"] and (model is None or not _has_hours(payload)):
                 raise ValueError("Open-Meteo response has no hour of forecast")
