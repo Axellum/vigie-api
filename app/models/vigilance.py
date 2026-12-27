@@ -206,6 +206,13 @@ class VigilanceCoverage(BaseModel):
             "last answer when it is known"
         ),
     )
+    copy_age_s: Optional[int] = Field(
+        default=None,
+        description=(
+            "Only when a part of the answer could not be read (`stale` with a null `fetched_age_s`): the age of what the rest of the answer "
+            "holds (seconds). The warnings it lists are that old, not of an unknown age"
+        ),
+    )
     note: Optional[str] = None
 
 
