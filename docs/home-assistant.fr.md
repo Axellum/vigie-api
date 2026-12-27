@@ -41,11 +41,11 @@ tourné, comme le disent « Installer » et « Configurer » plus bas, sur l
 
 ## Installer
 
-**Depuis le Marketplace** (Home Assistant 2026.11 et plus récent, où il a remplacé HACS ; le dépôt est public) : Settings
-(paramètres), Marketplace, **Add from link** (ajouter depuis un lien, en haut à droite), l'adresse de ce dépôt
-(`https://github.com/Axellum/vigie-api`), **Add**, et le type *Integration* s'il est demandé. Ajouter un dépôt depuis un
+**Depuis le Marketplace** (Home Assistant 2026.11 et plus récent, où il a remplacé HACS ; le dépôt est public) : Paramètres,
+Marketplace, **Ajouter grâce à un lien** (en haut à droite), l'adresse de ce dépôt
+(`https://github.com/Axellum/vigie-api`), **Ajouter**, et le type *Intégration* s'il est demandé. Ajouter un dépôt depuis un
 lien demande une fois une connexion à GitHub (une connexion par code d'appareil : Home Assistant ne voit jamais votre mot de
-passe). Ouvrez ensuite « Vigie » dans le Marketplace et **Install** : sa boîte de dialogue montre la version qu'elle
+passe). Ouvrez ensuite « Vigie » dans le Marketplace et **Installer** : sa boîte de dialogue montre la version qu'elle
 installe (on peut en choisir une autre ; les préversions seulement si vous les autorisez). Une nouvelle intégration n'y
 demande pas de redémarrage ; une mise à jour, oui
 ([documentation du Marketplace](https://www.home-assistant.io/integrations/marketplace/) (en anglais),
@@ -59,12 +59,12 @@ Les deux installent et mettent à jour le dossier `custom_components/vigie` ; l
 
 **À la main** :
 
-1. Copiez le dossier `custom_components/vigie` de ce dépôt dans le dossier `custom_components` de la configuration de Home
-   Assistant (créez `custom_components` s'il n'existe pas). Le dossier de configuration de Home Assistant est celui qui
-   contient `configuration.yaml`. Le résultat est `custom_components/vigie/manifest.json`.
+1. Copiez le dossier `custom_components/vigie` de [la dernière version](https://github.com/Axellum/vigie-api/releases/latest)
+   (*Source code (zip)*) dans le dossier `custom_components` de la configuration de Home Assistant (créez `custom_components`
+   s'il n'existe pas). Le dossier de configuration de Home Assistant est celui qui contient `configuration.yaml`. Le résultat est `custom_components/vigie/manifest.json`.
 2. **Redémarrez Home Assistant** (une nouvelle intégration personnalisée n'est trouvée qu'au démarrage).
 
-Ensuite : Settings (paramètres), Devices & services (appareils et services), Add integration (ajouter une intégration), « Vigie ».
+Ensuite : Paramètres, Appareils et services, Ajouter une intégration, « Vigie ».
 
 ## Configurer
 
