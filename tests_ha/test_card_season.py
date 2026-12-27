@@ -127,6 +127,26 @@ def test_pollen_from_one_grain_per_cubic_metre_from_today_on() -> None:
     assert [item["id"] for item in render(point)["items"]] == ["drought"]
 
 
+def test_a_forest_fire_danger_not_read_is_said_with_the_alerts_not_on_the_home_page() -> None:
+    unread = forest_fire(None, None, reference_time=None, status="unavailable")
+    out = render(ANGOULEME, forest=unread)
+    assert out["items"] == [{"id": "drought", "tone": "orange"}] and "Feux de forêt" not in text(out["home"])
+    alerts = text(out["alerts"])
+    assert "Feux de forêt Non lu Le danger de feux de forêt de Météo-France n’a pas pu être lu. Un danger est possible." in alerts
+    assert "Département : Aude" in alerts and "Données : Météo-France, VigiEau" in alerts
+    english = text(render(ANGOULEME, forest=unread, lang="en")["alerts"])
+    assert "Forest fires Not read The forest fire danger of Météo-France could not be read. A danger is possible." in english
+    # Alone, it opens the block of the season; without a department, no empty line.
+    alone = text(render(recorded("point_biarritz_2026-11-22.json"), forest={**unread, "department": None})["alerts"])
+    assert "Feux de forêt Non lu" in alone and "Département" not in alone
+
+
+def test_a_forest_fire_danger_that_does_not_concern_the_place_is_not_said_unread() -> None:
+    quiet = [forest_fire(None, None, reference_time=None, status=s) for s in ("out_of_season", "not_configured", "outside_coverage")]
+    for answer in (None, *quiet, forest_fire(1, 1)):
+        assert "Feux de forêt" not in text(render(ANGOULEME, forest=answer)["alerts"])
+
+
 def test_forest_fires_from_a_moderate_danger() -> None:
     out = render(ANGOULEME, forest=forest_fire(2, 1))
     assert out["items"] == [{"id": "drought", "tone": "orange"}, {"id": "fire", "tone": "jaune"}]

@@ -752,7 +752,7 @@ official page:
 | Pollen, in metropolitan France and Corsica | the index of the commune (Atmo France, levels 1 to 6) is "low" (2) or more today or the next days; the line gives each day and the taxa | 2 green, 3 yellow, 4 orange, 5 and 6 red |
 | Pollen, elsewhere in Europe | a species reaches 1 grain/m³ over the next days (CAMS model) | neutral: the model gives no health threshold |
 | Soil | the moisture of the soil over 10 days is not "around normal" for the time of year (Météo-France, 1991-2020); the line says how often a soil like this comes back | dry: yellow, orange, red; wet: neutral (the scale in blue) |
-| Forest fires | the danger of the department is moderate (2 of 4) or more tomorrow or the day after (Météo-France, June to September) | 2 yellow, 3 orange, 4 red |
+| Forest fires | the danger of the department is moderate (2 of 4) or more tomorrow or the day after (Météo-France, June to September). When it could not be read, the Place page says "Forest fires: not read", with the alerts; the home page says nothing | 2 yellow, 3 orange, 4 red |
 | Sargassum, in Martinique | the H2S of Madininair's last bulletin (mean of the 24 hours before noon) is "medium" (3 of 5) or more at a site of a commune within 10 km; the line gives the nearest communes, how many of their sensors and their highest value | 3 yellow, 4 orange, 5 red |
 | Eclipse | a solar eclipse the place sees comes within 30 days (NASA's catalogue, computed by Vigie); the line gives the share of the Sun hidden, the times, the height of the Sun and the clouds of the hour of the maximum (past years, then the ECMWF ensemble, then the hourly forecast) | neutral |
 

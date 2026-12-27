@@ -250,7 +250,7 @@ const VERDICT_COLOUR = { good: 'vert', possible: 'jaune', poor: 'rouge' };
 // translated from the English: its file is read only on a screen in that language, and a text it does not have is said in English.
 // `LANG_FILES`: the languages there are, with the digest of their file (scripts/card_languages.mjs writes them). `OPEN_LANGS`: those
 // a card may be shown in; the others stay hidden, in English.
-const LANG_FILES = { de: 'dd528ee196a6', es: '16104e8d83c1', it: 'b14f46c1f9cc', nl: '24f3b4ce87f3' };
+const LANG_FILES = { de: '7ee54bb33a8a', es: 'ab126253ba45', it: 'd2f83665a281', nl: '1c70896bcd34' };
 const OPEN_LANGS = [];
 const THOUSANDS = { fr: '&nbsp;', en: ',', de: '.', es: '&nbsp;', it: '.', nl: '.' };
 // North, east, south, west: the "O" of the French west is the east of a German or a Dutch compass.
@@ -594,7 +594,8 @@ const TEXT = {
     ecl_uncertain: 'Plusieurs jours avant, la prévision des nuages reste incertaine : les scénarios se contredisent souvent.',
     ecl_safety: 'Ne jamais regarder le Soleil sans lunettes d\u2019éclipse.', ecl_elsewhere: '{k} ailleurs sur sa bande',
     fire: 'Feux de forêt', fire_word: ['', 'faible', 'modéré', 'élevé', 'très élevé'], fire_pill: 'Feux de forêt · danger {w}',
-    fire_note: 'Météo des forêts : un danger pour tout le département, publié de juin à septembre.', dept: 'Département : {n}',
+    fire_note: 'Météo des forêts : un danger pour tout le département, publié de juin à septembre.', fire_unread: 'non lu',
+    fire_why: 'Le danger de feux de forêt de Météo-France n\u2019a pas pu être lu. Un danger est possible.', dept: 'Département : {n}',
     dir_from: ['du nord', 'du nord-est', 'd\u2019est', 'du sud-est', 'du sud', 'du sud-ouest', 'd\u2019ouest', 'du nord-ouest'],
     dir_to: ['au nord', 'au nord-est', 'à l\u2019est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\u2019ouest', 'au nord-ouest'],
     sea_say: 'Mer {w}, vagues de {h}\u00a0m', sea_say_high: 'pleine mer à {t}', sea_say_low: 'basse mer à {t}',
@@ -915,7 +916,8 @@ const TEXT = {
     ecl_uncertain: 'Several days ahead, the cloud forecast stays uncertain: the scenarios often disagree.',
     ecl_safety: 'Never look at the Sun without eclipse glasses.', ecl_elsewhere: '{k} elsewhere along its path',
     fire: 'Forest fires', fire_word: ['', 'low', 'moderate', 'high', 'very high'], fire_pill: 'Forest fires · {w} danger',
-    fire_note: 'Météo des forêts: a danger for the whole department, published from June to September.', dept: 'Department: {n}',
+    fire_note: 'Météo des forêts: a danger for the whole department, published from June to September.', fire_unread: 'not read',
+    fire_why: 'The forest fire danger of Météo-France could not be read. A danger is possible.', dept: 'Department: {n}',
     dir_from: ['from the north', 'from the north-east', 'from the east', 'from the south-east', 'from the south', 'from the south-west', 'from the west', 'from the north-west'],
     dir_to: ['to the north', 'to the north-east', 'to the east', 'to the south-east', 'to the south', 'to the south-west', 'to the west', 'to the north-west'],
     sea_say: '{w} sea, waves of {h}\u00a0m', sea_say_high: 'high tide at {t}', sea_say_low: 'low tide at {t}',
@@ -2069,6 +2071,16 @@ function droughtUnread(c) {
   return {
     id: 'drought', tone: 'neutre', glyph: 'secheresse', name: c.t('drought'), word: cap(c.t('drought_unknown')), attribution: dr.attribution,
     lines: [c.t('drought_why')], link: ['https://vigieau.gouv.fr', c.t('drought_check')],
+  };
+}
+// The forest fire danger that could not be read (the API says `unavailable`): said with the alerts, never on the home page, where a
+// low danger shows nothing either. The other statuses say nothing; an outage in winter is said too once the API holds no "out of season".
+function fireUnread(c) {
+  const ff = c.data?.forest_fire;
+  if (!(ff && ff.status === 'unavailable')) return null;
+  return {
+    id: 'fire', tone: 'neutre', glyph: 'flamme', name: c.t('fire'), word: cap(c.t('fire_unread')), attribution: ff.attribution,
+    lines: [c.t('fire_why'), ff.department?.name ? c.t('dept', { n: esc(ff.department.name) }) : ''],
   };
 }
 // The line of the soil moisture (SIM2): out of the season line while it is around the normal, unless `all` (the Water & Soil tab).
@@ -5187,7 +5199,7 @@ function alertsParts(c, skip = []) {
       : `<div class="t2" style="font-size:14px">${c.t(!w || w.rivers_read === false ? 'pl_vigicrues_unread' : 'no_river')}</div>`);
   }
   // The lines of the season: under the warnings on a wall screen (the side keeps the rivers), after the rivers on a phone.
-  const items = seasonItems(c).filter((it) => !skip.includes(it.id));
+  const items = [...seasonItems(c), fireUnread(c)].filter((it) => it && !skip.includes(it.id));
   if (items.length && c.wide) main += sep('18px 0 14px') + seasonBlock(c, items, Math.floor(((c.W - 26) * 1.2) / 2.2));
   else if (items.length) side += (side ? sep() : '') + seasonBlock(c, items, c.W);
   if (qs.length) {
