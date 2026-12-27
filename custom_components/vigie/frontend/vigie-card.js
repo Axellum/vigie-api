@@ -320,7 +320,7 @@ const TEXT = {
     pl_sand_now: 'de sable maintenant', pl_sand_high: 'à pleine mer', pl_sand_low: 'à basse mer', pl_cut_label: 'PLAGE EN COUPE · LEVÉ {y}', pl_cut_label_any: 'PLAGE EN COUPE',
     pl_sand_of: '\u2248\u00A0{m}\u00A0m de sable', pl_high_level: 'pleine mer {v}\u00A0m', pl_low_level: 'basse mer {v}\u00A0m', pl_tide_now: '{v}\u00A0m maintenant',
     pl_cut_survey: 'Le sable est celui du profil levé en {y}.', pl_cut_survey_any: 'Le sable est celui du profil levé.', pl_cut_note: 'La marée de Vigie est posée sur l\u2019IGN69 comme si c\u2019était le niveau moyen : l\u2019écart n\u2019est pas calculé. Pied de dune : repère à +4\u00A0m IGN69.',
-    pl_rain_k: 'Pluie', pl_dry: 'Sec', pl_this_hour: 'cette heure', pl_dry_day: 'sec', pl_fish_d: 'marée basse', pl_baines_key: 'baïnes en orange',
+    pl_rain_k: 'Pluie', pl_dry: 'Sec', pl_this_hour: 'cette heure', pl_fish_d: 'marée basse', pl_baines_key: 'baïnes en orange',
     pl_hours_k: 'Les heures qui viennent', pl_hours_d: 'ciel, pluie, vent km/h', pl_days_k: 'Les jours qui viennent', pl_days_d: 'ciel, pluie, vent, mer',
     pl_note: 'Marée calculée par Vigie, pas pour la navigation. Les courants de baïne suivent la règle du site (de 3 h avant à 3 h après la basse mer) : ils ne sont pas observés. Vigie ne remplace ni les consignes des sauveteurs ni la vigilance officielle.',
     page_place: 'Lieu', pl_water: 'Eau &amp; Sols', pl_risks: 'Risques', pl_sargassum: 'Sargasses', pl_eclipse: 'Éclipse', pl_swipe: 'glisser', pl_groundwater: 'Nappe', pl_natural: 'Naturels', pl_technological: 'Technologiques',
@@ -365,7 +365,7 @@ const TEXT = {
     mp_uv_max: 'UV max {v}', mp_ski_top: 'Sommet', mp_ski_foot: 'Pied', mp_ski_snow: 'Neige : {top} en haut, {foot} en bas', mp_ski_snow_one: 'Neige : {v}',
     mp_ski_no_alt: 'Ce domaine n\u2019a pas d\u2019altitude connue.', mp_own_no_alt: 'Pas de domaine skiable connu à moins de {km} km : ni altitudes, ni neige.',
     mp_icon_adds: 'Plage ajoute la mer et la marée à sa fiche, Montagne les altitudes et la neige du domaine skiable proche.',
-    mp_dry: 'sec', mp_humidity: 'humidité {n}&nbsp;%', mp_rain_mm: 'pluie {v} mm',
+    mp_humidity: 'humidité {n}&nbsp;%', mp_rain_mm: 'pluie {v} mm',
     mp_point: 'Point choisi', mp_saved_place: 'Lieu gardé', mp_point_loading: 'Lecture de la météo de ce point\u2026', mp_town_loading: 'Lecture de la météo de cette ville\u2026', mp_town_failed: 'La météo de cette ville n\u2019a pas pu être lue.',
     mp_point_failed: 'La météo de ce point n\u2019a pas pu être lue.', mp_keep_place: 'Garder ce lieu', mp_all_weather: 'Toute sa météo',
     mp_rename: 'Renommer', mp_remove: 'Retirer', mp_remove_ask: 'Retirer «&nbsp;{n}&nbsp;» de vos lieux&nbsp;?', mp_cancel: 'Annuler', mp_keep_ok: 'Garder',
@@ -645,7 +645,7 @@ const TEXT = {
     pl_sand_now: 'of sand now', pl_sand_high: 'at high water', pl_sand_low: 'at low water', pl_cut_label: 'BEACH IN SECTION \u00B7 SURVEY {y}', pl_cut_label_any: 'BEACH IN SECTION',
     pl_sand_of: '\u2248\u00A0{m}\u00A0m of sand', pl_high_level: 'high water {v}\u00A0m', pl_low_level: 'low water {v}\u00A0m', pl_tide_now: '{v}\u00A0m now',
     pl_cut_survey: 'The sand is that of the profile surveyed in {y}.', pl_cut_survey_any: 'The sand is that of the profile surveyed.', pl_cut_note: 'Vigie\u2019s tide is laid on IGN69 as if it were the mean level: the gap is not worked out. Dune foot: the mark at +4\u00A0m IGN69.',
-    pl_rain_k: 'Rain', pl_dry: 'Dry', pl_this_hour: 'this hour', pl_dry_day: 'dry', pl_fish_d: 'low tide', pl_baines_key: 'rip currents in orange',
+    pl_rain_k: 'Rain', pl_dry: 'Dry', pl_this_hour: 'this hour', pl_fish_d: 'low tide', pl_baines_key: 'rip currents in orange',
     pl_hours_k: 'The hours to come', pl_hours_d: 'sky, rain, wind km/h', pl_days_k: 'The days to come', pl_days_d: 'sky, rain, wind, sea',
     pl_note: 'Tide worked out by Vigie, not for navigation. The baine currents follow the site\u2019s rule (3 hours before to 3 hours after low water): they are not observed. Vigie replaces neither the lifeguards\u2019 advice nor the official warnings.',
     page_place: 'Place', pl_water: 'Water &amp; Soil', pl_risks: 'Risks', pl_sargassum: 'Sargassum', pl_eclipse: 'Eclipse', pl_swipe: 'swipe', pl_groundwater: 'Groundwater', pl_natural: 'Natural', pl_technological: 'Technological',
@@ -690,7 +690,7 @@ const TEXT = {
     mp_uv_max: 'UV max {v}', mp_ski_top: 'Top', mp_ski_foot: 'Foot', mp_ski_snow: 'Snow: {top} at the top, {foot} at the foot', mp_ski_snow_one: 'Snow: {v}',
     mp_ski_no_alt: 'This ski area has no known altitude.', mp_own_no_alt: 'No ski area known within {km} km: neither altitudes nor snow.',
     mp_icon_adds: 'Beach adds the sea and the tide to its sheet, Mountain the altitudes and the snow of the ski area nearby.',
-    mp_dry: 'dry', mp_humidity: 'humidity {n}&nbsp;%', mp_rain_mm: 'rain {v} mm',
+    mp_humidity: 'humidity {n}&nbsp;%', mp_rain_mm: 'rain {v} mm',
     mp_point: 'Point chosen', mp_saved_place: 'Kept place', mp_point_loading: 'Reading the weather of this point\u2026', mp_town_loading: 'Reading the weather of this town\u2026', mp_town_failed: 'The weather of this town could not be read.',
     mp_point_failed: 'The weather of this point could not be read.', mp_keep_place: 'Keep this place', mp_all_weather: 'All its weather',
     mp_rename: 'Rename', mp_remove: 'Remove', mp_remove_ask: 'Remove \u201C{n}\u201D from your places?', mp_cancel: 'Cancel', mp_keep_ok: 'Keep',
@@ -5039,7 +5039,7 @@ function dayHour(c, D, r, lanes, far) {
   }
   const temp = `${num(h.code) ? icon(P, atNight(wmoKind(h.code), !r.night), 32) : ''}${num(h.temp) ? `<b style="color:${tempColour(P, h.temp)}">${degOf(c, h.temp)}</b>` : ''}`;
   const said = hourRain(h.mm, h.p, r.rains), falls = said === 'amount' || said === 'raining';
-  const words = said === 'amount' ? mmText(c, h.mm) : said === 'raining' ? inSentence(c.lang, c.t(SNOW_CODES.has(h.code) ? 'snow_now' : 'rain_now')) : said === 'chance' ? `${c.fmt(h.p)}&nbsp;%` : c.t('dry');
+  const words = said === 'amount' ? mmText(c, h.mm) : said === 'raining' ? inSentence(c.lang, c.t(SNOWY.includes(kindAt(c, c.now)) ? 'snow_now' : 'rain_now')) : said === 'chance' ? `${c.fmt(h.p)}&nbsp;%` : c.t('dry');
   const rain = said ? `${drop(15, P.pluie)}<span${falls ? ` style="color:${P.pluie}"` : ''}>${words}</span>` : '';
   const under = said === 'raining' ? c.t('day_radar') : said === 'chance' ? inSentence(c.lang, c.t('day_rain_chance')) : num(h.p) ? c.t('day_chance', { n: c.fmt(h.p) }) : '';
   const gust = num(h.gust) ? `${c.t('gusts_abbr')}&nbsp;${c.spd(h.gust)}` : '';
@@ -8040,7 +8040,8 @@ function plageParts(c) {
   const uv = hour.uv_index ?? cur.uv_index;
   if (num(uv)) { const n = notch(UV_FROM, uv); tiles.push(beachTile(c, 'UV', c.fmt(uv, 1), c.t('uv_words')[n], P[UV_TONE[n]])); }
   const mm = hour.precipitation_mm;
-  if (num(mm)) tiles.push(beachTile(c, c.t('pl_rain_k'), mm >= 0.1 ? `${c.fmt(mm, 1)}&nbsp;mm` : c.t('pl_dry'), c.t('pl_this_hour'), mm >= 0.1 ? P.pluie : P.texte));
+  const said = hourRain(mm, hour.precipitation_probability_pct);
+  if (said) tiles.push(beachTile(c, c.t(said === 'chance' ? 'day_rain_chance' : 'pl_rain_k'), said === 'amount' ? `${c.fmt(mm, 1)}&nbsp;mm` : said === 'chance' ? `${c.fmt(hour.precipitation_probability_pct)}&nbsp;%` : c.t('pl_dry'), c.t('pl_this_hour'), said === 'amount' ? P.pluie : P.texte));
   const nx = extremesOf(B).find((e) => e.time_utc > c.now);
   if (!sand && num(tn)) tiles.unshift(beachTile(c, c.t('tide'), `${tn > 0 ? '+' : ''}${c.fmt(tn, 1)}&nbsp;m`, nx ? c.t(nx.kind === 'high' ? 'high_at' : 'low_at', { t: c.hm(nx.time_utc) }) : ''));
   const tilesHtml = tiles.length ? `<div class="bts">${tiles.join('')}</div>` : '';
@@ -8067,7 +8068,7 @@ function plageDays(c, X, hours, w) {
     const k = d.date, kind = wmoKind(d.code), rain = wetDay(d.rain_mm);
     return `<span class="pld"><b style="color:${k === today ? P.accent : P.t2}">${k === today ? c.t('today_short') : c.dayName(k)}</b>${icon(P, kind, 28)}` +
       `<span class="pltmp" style="color:${num(d.tmax) ? tempColour(P, d.tmax) : P.t3}">${num(d.tmax) ? `${c.deg(d.tmax)}°` : '&nbsp;'}</span><span class="t3">${num(d.tmin) ? `${c.deg(d.tmin)}°` : '&nbsp;'}</span>` +
-      `<span style="color:${rain ? P.pluie : P.t3}">${rain ? `${c.fmt(d.rain_mm)}&nbsp;mm` : c.t('pl_dry_day')}</span>` +
+      `<span style="color:${rain ? P.pluie : P.t3}">${rain ? `${c.fmt(d.rain_mm)}&nbsp;mm` : dayRainText(c, d) || '&nbsp;'}</span>` +
       `<span class="t3">${num(d.wind_max) ? c.spd(d.wind_max) : '&nbsp;'}</span>` +
       `<span style="color:${P.pluie}">${sea.has(k) ? `${c.fmt(sea.get(k), 1)}&nbsp;m` : '&nbsp;'}</span></span>`;
   };
@@ -9513,7 +9514,7 @@ function pointWeather(c, lat, lon, weather) {
   }).join('');
   const today = (point.daily || []).find((d) => d && d.date === tc.dayKey(tc.now));
   const day = today && num(today.tmax) ? `<div class="tday"><span>${c.t('mp_today')}</span><b style="color:${tempColour(P, today.tmax)}">${c.deg(today.tmax)}°</b>` +
-    `<span style="color:${tempColour(P, today.tmin)}">${c.deg(today.tmin)}°</span><span class="mm">${wetDay(today.rain_mm) ? `${c.fmt(today.rain_mm, 1)} mm` : c.t('mp_dry')}</span></div>` : '';
+    `<span style="color:${tempColour(P, today.tmin)}">${c.deg(today.tmin)}°</span><span class="mm">${wetDay(today.rain_mm) ? `${c.fmt(today.rain_mm, 1)} mm` : dayRainText(c, today)}</span></div>` : '';
   return { html: `${now}${rain}${hours ? `<div class="thrs">${hours}</div>` : ''}${day}`, tc };
 }
 

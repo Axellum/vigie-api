@@ -161,8 +161,8 @@ def test_a_pill_its_drop_its_gust_and_its_width() -> None:
 
 def test_a_day_under_half_a_millimetre_is_dry_on_its_pill_and_in_the_sheet_as_on_the_strips() -> None:
     """The strips said "sec" under 0.5 mm, the sheet of the same town "0,3 mm" and its pill drew a drop from 0.2 mm."""
-    def of(mm: float) -> dict[str, Any]:
-        weather = {**BIARRITZ, "daily": [{**d, "rain_mm": mm} for d in BIARRITZ["daily"]]}
+    def of(mm: float | None, chance: int = 20) -> dict[str, Any]:
+        weather = {**BIARRITZ, "daily": [{**d, "rain_mm": mm, "rain_probability_pct": chance} for d in BIARRITZ["daily"]]}
         out = run("""
           const c = makeContext('fr', true, 480, { point: null }, { type: 'custom:vigie-card' });
           const r = townReadAt(i.w, { kind: 'day', days: 2 }, i.now_ms / 1000);
@@ -178,6 +178,8 @@ def test_a_day_under_half_a_millimetre_is_dry_on_its_pill_and_in_the_sheet_as_on
     assert 'class="rn"' in dry["hours"]  # the 3 hours of a moment keep their 0.2 mm
     today = f"Aujourd’hui {round(BIARRITZ['daily'][0]['tmax'])}° {round(BIARRITZ['daily'][0]['tmin'])}°"
     assert f"{today} sec" in dry["sheet"] and f"{today} 0,5 mm" in wet["sheet"]
+    likely, unknown = of(0.4, 98)["sheet"].replace("\u00a0", " "), of(None)["sheet"]
+    assert f"{today} 98 %" in likely and f"{today} sec" not in likely and f"{today} sec" not in unknown
 
 
 def test_the_sheet_of_a_town() -> None:

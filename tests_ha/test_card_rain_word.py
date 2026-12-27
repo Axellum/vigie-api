@@ -60,6 +60,10 @@ def test_the_hour_in_progress_says_it_rains_when_the_radar_sees_it() -> None:
     assert "il neige" in reading(snow)
     old = day(answer(rain_nowcast=radar(age=1500), current={"temp_c": 9.0, "weather_code": 61}), at=(0,))
     assert "il pleut" not in reading(old)  # an image over 20 minutes old says nothing of now
+    flakes = answer(rain_nowcast=radar(), current={"temp_c": 0.0, "weather_code": 61})
+    flakes["short_term"] = {"interval_minutes": 15, "steps": [{"time_utc": NOW - NOW % 900 + 900, "precipitation": "snow", "precipitation_mm": 0.2}]}
+    out = day(flakes, at=(0,))
+    assert "Il neige" in sentence(out) and "il neige" in reading(out)  # the hour and the sentence say the same
     more = day(rain(wet, 0, {15: 1.2}), at=(0,))
     assert "1,2 mm" in reading(more) and "il pleut" not in reading(more)
 
@@ -70,6 +74,9 @@ def test_a_likely_hour_and_a_likely_day_are_not_said_dry() -> None:
     hour = day(point, at=(2,))
     assert "60 %" in reading(hour) and "chance de pluie" in reading(hour) and "sec" not in reading(hour)
     assert ">sec</text>" not in hour["hours"][0]["ribbon"] and ">sec</text>" in day(at=(0,))["hours"][0]["ribbon"]
+    point = answer()
+    point["daily"][0]["rain_probability_pct"] = 98  # the likely part of today can be over: its hours left say it
+    assert ">sec</text>" in day(point, at=(0,))["hours"][0]["ribbon"]
     point = answer()
     point["daily"][2]["rain_probability_pct"] = 98
     out = day(point, asked="2026-12-24", at=(12,))
