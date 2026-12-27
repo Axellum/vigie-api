@@ -23,6 +23,7 @@ were given the tide of the ocean outside, and the maps showed its waves with it.
    The other way round, a beach or a site the rule says nothing sure of is `open` when two readers, apart, both saw it face the open sea (`OPEN_ON_THE_PHOTOGRAPH`, in the two tools: 3 beaches and 3 sites). It never overrules a `sheltered`.
 5. `GET /v1/beaches/tides` gives a curve to the `open` beaches only. The website, the card and the released app show the waves of a beach with its tide and neither without it, so they need no new version.
    For the same reason a `sheltered` beach has no tide, even near a gauge: it would bring back the waves of the ocean.
+   Since [ADR 0139](0139-the-tide-without-the-waves.md) the same answer names, apart, the beaches without an answer where the tide holds.
 6. **The bathing sites have an answer of their own** (`exposure` of `GET /v1/sea/places` and of the places of `GET /v1/sea/communes`). It was that of the beach beside the site, and 569 of the 2,054 sites have no beach within 300 m, Le Tréport among them.
    Now it is that of the beach beside when it has one, else that of the same rule asked at the site itself; nothing when the two contradict each other. The file is `app/data/bathing-exposures.json` (`tools/build_bathing_exposures.py`).
    Where the rule cannot tell at the site and the beach beside is `open`, the site is `open` (all looked at).

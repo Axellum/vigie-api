@@ -1,6 +1,6 @@
 # Notice: `surf-seabed-profiles.json.gz`
 
-This file is a bundled set of sea-floor profiles in front of the surf spots of Nouvelle-Aquitaine, read once in **Litto3D Nouvelle-Aquitaine 2020-2022** (Shom - IGN) and rebuilt only by `tools/build_seabed_profiles.py`. It is not served by the API yet. The Python code stays under MIT; this data is under the **Licence Ouverte 2.0** of its producers.
+This file is a bundled set of sea-floor profiles in front of the surf spots of Nouvelle-Aquitaine, read once in **Litto3D Nouvelle-Aquitaine 2020-2022** (Shom - IGN) and rebuilt only by `tools/build_seabed_profiles.py`. It is not served by the API yet. The Python code keeps its own licence; this data is under the **Licence Ouverte 2.0** of its producers.
 
 | | |
 | --- | --- |

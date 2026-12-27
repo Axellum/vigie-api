@@ -1,6 +1,6 @@
-# Notice: `sea-places.json.gz` and `bathing-exposures.json`
+# Notice: `sea-places.json.gz`, `bathing-exposures.json` and `tide-without-waves.json`
 
-This file is a **database made from OpenStreetMap, completed with two French open datasets**. It is **not** under the MIT licence of
+This file is a **database made from OpenStreetMap, completed with two French open datasets**. It is **not** under the licence of
 the code of this repository: the part made from OpenStreetMap is under the licence of the database it comes from, and any copy or
 adaptation of it must be too. The other two sources are under the Licence Ouverte and need only their credit.
 
@@ -14,6 +14,7 @@ adaptation of it must be too. The other two sources are under the Licence Ouvert
 | **What was taken** | The Sandre ports with a "Plaisance" activity, in metropolitan France and within 2 km of the coastline; the OpenStreetMap elements above under the same two conditions; the coastal bathing sites with a class of metropolitan France and of the five overseas departments (Guadeloupe, Martinique, Guyane, La Réunion, Mayotte), the only kind of place kept overseas |
 | **What was added** | The choice and the merge of the places (a slipway or an anchorage closer than a few hundred metres to another is one; a marina next to a Sandre port is that port), the distance to the coastline test, the name of the nearest locality (`near`), the identifier (`id`) and the tidy lower-case writing of the names of the bathing sites, and the position of one site the file puts 35 km from its commune (`MOVED`): named in `derived` or explained in `tools/build_places.py` |
 | **The second file** | `bathing-exposures.json` says by the `id` of a bathing site whether it faces the open sea, worked out by `tools/build_bathing_exposures.py` from the land and sea limit of the IGN's BD TOPO (**Licence Ouverte 2.0**, read on its `ign_read_utc`) and the reefs of OpenStreetMap (**ODbL 1.0**, of its `osm_data_utc`). It is under the ODbL as the first one is |
+| **The third file** | `tide-without-waves.json` names the bathing sites, and the beaches of `beaches.json.gz`, where the tide of the open sea holds although their waves are not known, worked out by `tools/build_tide_reach.py` from the same limit of the IGN (read on its `ign_read_utc`). It is under the ODbL too |
 | **Endorsement** | None. The OpenStreetMap Foundation and its contributors, the Sandre, TACCT and the ministry did not make, check or endorse this file or the API that uses it |
 | **Warranty** | None. It says where places are, not whether they can be used or whether the water is safe today |
 
@@ -22,7 +23,7 @@ adaptation of it must be too. The other two sources are under the Licence Ouvert
 - **This file** (and every database made from it) is ODbL 1.0 for what comes from OpenStreetMap; the Sandre and bathing-site rows keep
   their Licence Ouverte, which asks for the source and the date and, as the project reads it, lets them travel in the same file. Whoever
   receives the file receives this notice.
-- **The code** of the API that reads it is a separate work under the MIT licence; the answers of `GET /v1/sea/places` carry the credits
+- **The code** of the API that reads it is a separate work under its own licence; the answers of `GET /v1/sea/places` carry the credits
   of the sources of the places they hold. That reading of the licences is the project's, **not a lawyer's advice**.
 
 ## What is not in the file

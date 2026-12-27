@@ -42,8 +42,8 @@ What Vigie works out (``derived`` in the answers):
   no height (``null``), never a guess. An area across the border counts its French lifts only (the IGN's).
 
 What is **not** in the files, because no open source gives it here: whether a beach is monitored or open, the water of today, whether
-a ski area is open, its snow and its pistes. A beach has no locality: its name and its distance are what a phone shows. The code stays
-MIT; the files are databases made with OpenStreetMap, **ODbL 1.0**, which is why each carries its own notice.
+a ski area is open, its snow and its pistes. A beach has no locality: its name and its distance are what a phone shows. The code keeps
+its own licence; the files are databases made with OpenStreetMap, **ODbL 1.0**, which is why each carries its own notice.
 """
 
 from __future__ import annotations

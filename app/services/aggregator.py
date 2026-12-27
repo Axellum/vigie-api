@@ -207,6 +207,7 @@ from app.collectors.vigieau import (
     departments_now,
     point_status_of,
     result_now,
+    unread_point_status,
 )
 from app.collectors.vigieau import (
     filter_zones as filter_vigieau_zones,
@@ -228,6 +229,7 @@ from app.collectors.weather import (
     split_hourly_series,
     temp_hourly_of,
 )
+from app.collectors.yesterday import compared_with_yesterday
 from app.models.activities import ActivitiesForecast
 from app.models.avalanches import (
     AvalancheCellRegion,
@@ -2106,6 +2108,7 @@ class AggregatorService:
                     "rain_hours": hourly_res.get("rain_hours") or [],
                     "sky_hours": hourly_res.get("sky_hours") or [],
                     "temp_hours": hourly_res.get("temp_hours") or [],
+                    "day_temps": hourly_res.get("day_temps") or [],
                     "code_hours": hourly_res.get("code_hours") or [],
                     "medium_hours": hourly_res.get("medium_hours") or [],
                     "daily_10d": with_day_winds(bundle.get("daily_10d") or [], hourly_res.get("wind_days") or []),
@@ -2372,21 +2375,33 @@ class AggregatorService:
     async def get_drought_safe(self, lat: float, lon: float, cell: Optional[float] = None) -> Optional[DroughtStatus]:
         """The compact drought block of ``/v1/point``: VigiEau's at the position inside its territories; with ``cell``, for a node outside
         them whose cell reaches into one, or for the node of a cell of the coast in no zone, VigiEau's in that part of the cell
-        (``cell_part``, ADR 0092); else none."""
+        (``cell_part``, ADR 0092); else none. An outage or a spent budget is said (``unavailable``), never left out as outside France."""
         if not self.is_in_vigieau_coverage(lat, lon):
             if cell is None:
                 return None
-            found = await _or_none(self._drought_of_cell_part(lat, lon, cell))
+            try:
+                found = await self._drought_of_cell_part(lat, lon, cell)
+            except Exception as exc:
+                self._log_unread_drought(exc)
+                parts = self.drought_cell_nodes(lat, lon, cell)  # only here: every node abroad would pay for it twice
+                return unread_point_status().model_copy(update={"cell_part": parts[0]}) if parts else None
             if found is None:
                 return None
             part, fetched = found
             return point_status_of(fetched).model_copy(update={"cell_part": part})
-        read = await _or_none(self._drought_at_node(lat, lon, cell))
-        if read is None:
-            return None
-        coast_part, fetched = read
+        try:
+            coast_part, fetched = await self._drought_at_node(lat, lon, cell)
+        except Exception as exc:
+            self._log_unread_drought(exc)
+            return unread_point_status()
         status = point_status_of(fetched)
         return status if coast_part is None else status.model_copy(update={"cell_part": coast_part})
+
+    @staticmethod
+    def _log_unread_drought(exc: Exception) -> None:
+        """An outage is counted by its collector; anything else is a fault of ours, said in the log by its kind only (no position)."""
+        if not isinstance(exc, CollectorUnavailableError):
+            log.warning("The drought of a point could not be read: %s", type(exc).__name__)
 
     def _on_land(self, lat: float, lon: float) -> bool:
         """Whether the bundled borders hold the position itself, without the margins of ``countries_for_point``. Offline."""
@@ -3354,6 +3369,7 @@ class AggregatorService:
         rain_hourly = None
         sky_hourly = None
         temp_hourly = None
+        against_yesterday = None
         code_hourly = None
         moon = None
         daily = list(weather_bundle.get("daily_10d") or [])[:days_count] if weather_bundle else []
@@ -3381,6 +3397,7 @@ class AggregatorService:
             rain_hourly = rain_hourly_of(weather_bundle, now_wall)
             sky_hourly = sky_hourly_of(weather_bundle, now_wall)
             temp_hourly = temp_hourly_of(weather_bundle, now_wall)
+            against_yesterday = compared_with_yesterday(weather_bundle, now_wall)
             code_hourly = code_hourly_of(weather_bundle, now_wall)
             if weather_bundle:
                 daily = with_night_rain(daily, weather_bundle.get("utc_offset_s"), now_wall, rain_hourly, code_hourly)
@@ -3429,6 +3446,7 @@ class AggregatorService:
             rain_hourly=rain_hourly,
             sky_hourly=sky_hourly,
             temp_hourly=temp_hourly,
+            compared_with_yesterday=against_yesterday,
             code_hourly=code_hourly,
             moon=moon,
             marine=marine_conditions,

@@ -1,6 +1,6 @@
 # Notice: `gem-active-faults.geojson.gz`
 
-This file is an **adaptation** of the GEM Global Active Faults Database. It is **not** under the MIT licence of the code of this
+This file is an **adaptation** of the GEM Global Active Faults Database. It is **not** under the licence of the code of this
 repository: it stays under the licence of the database it comes from, and any copy or adaptation of this file must too.
 
 | | |
@@ -15,7 +15,7 @@ repository: it stays under the licence of the database it comes from, and any co
 ## Share-alike, and what it means for this repository
 
 - **This file** (and every file made from it) is CC BY-SA 4.0. Whoever receives it receives the licence, the credit and this notice.
-- **The code** of the API that reads it is a separate work under the MIT licence. Reading a CC BY-SA file does not make the code
+- **The code** of the API that reads it is a separate work under its own licence. Reading a CC BY-SA file does not make the code
   that reads it share-alike; the *adapted data* does. That reading of the licence is the project's, **not a lawyer's advice**.
 - **The responses**: a hazard whose `near_places` names a fault carries the credit in its `attribution`
   (`app/attribution.py`, key `gem_faults`). The name and the distance are facts about the database's content; they are credited
