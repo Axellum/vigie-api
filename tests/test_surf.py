@@ -158,6 +158,33 @@ def test_the_rating_gives_each_criterion_its_points_and_leaves_out_the_unknown()
 # ------------------------------------------------------------------------------------------------------------- the forecast
 
 
+@pytest.mark.parametrize("value", [-9999.0, 1e6])
+def test_an_impossible_swell_or_wind_is_unknown_and_not_rated(value: float, spot_file: dict[str, Any]) -> None:
+    spot = surf.find_spot("hossegor-plage-centrale")
+    sea = {**SWELL, "hourly": {**SWELL["hourly"], **{n: [value] * len(SWELL["hourly"]["time"]) for n in ("swell_wave_height", "swell_wave_period", "swell_wave_direction")}}}
+    air = {**WIND, "hourly": {**WIND["hourly"], "wind_gusts_10m": [value] * len(WIND["hourly"]["time"])}}
+    first = surf.build_forecast(spot, parse_swell(sea), parse_wind(air), 1, NOW).hours[0]
+    assert (first.swell.height_m, first.swell.period_s, first.swell.from_deg, first.swell_power_kw_m) == (None, None, None, None)
+    assert first.rating is None and first.wind.gust_kmh is None
+    assert first.waves.height_m is not None and first.wind.speed_kmh is not None  # the others are kept
+
+
+def test_one_impossible_hour_leaves_the_others() -> None:
+    heights = [*SWELL["hourly"]["wave_height"]]
+    heights[3] = -9999.0
+    read = parse_swell({**SWELL, "hourly": {**SWELL["hourly"], "wave_height": heights}})
+    whole = parse_swell(SWELL)
+    assert read["wave_height"][3] is None
+    assert read["wave_height"][:3] + read["wave_height"][4:] == whole["wave_height"][:3] + whole["wave_height"][4:]
+
+
+def test_a_swell_or_a_wind_in_another_unit_is_not_read() -> None:
+    read = parse_swell({**SWELL, "hourly_units": {**SWELL["hourly_units"], "swell_wave_height": "ft"}})
+    assert not any(h is not None for h in read["swell_wave_height"]) and any(h is not None for h in read["wave_height"])
+    with pytest.raises(ValueError, match="no wind"):
+        parse_wind({**WIND, "hourly_units": {**WIND["hourly_units"], "wind_speed_10m": "kn"}})
+
+
 def test_the_forecast_of_hossegor(spot_file: dict[str, Any]) -> None:
     spot = surf.find_spot("hossegor-plage-centrale")
     forecast = surf.build_forecast(spot, parse_swell(SWELL), parse_wind(WIND), 3, NOW)
