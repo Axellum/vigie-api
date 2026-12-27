@@ -116,6 +116,42 @@ def test_paris_is_hundreds_of_kilometres_from_any_section_above_green() -> None:
     assert min(line_distance_km(*samples.PARIS, v.shape) for v in samples.vigicrues_flow().vigilances) > 400  # type: ignore[arg-type]
 
 
+# ---------------------------------------------------------------- the names of the fields
+
+
+def renamed_payload() -> dict[str, Any]:
+    """Three sections of the flow of 2026-12-27 (``LbEntCru``, ``CdEntSup_1``), all green that day: the Vistre is set to yellow here."""
+    payload = json.loads(samples.national_fixture("vigicrues", "InfoVigiCru_2026-12-27_subset.geojson"))
+    for feature in payload["features"]:
+        if feature["properties"]["CdEntCru"] == "GA32":
+            feature["properties"]["NivInfViCr"] = 2
+    return payload
+
+
+def test_the_name_and_the_territory_are_read_as_the_flow_writes_them_now() -> None:
+    before = next(v for v in samples.vigicrues_flow().vigilances if v.id == "vigicrues:GA32")
+    [now] = parse_flow(renamed_payload()).vigilances
+    # The name is what a follower of the site is told once by: without it each bulletin of one flood was told again.
+    assert now.area.description == before.area.description == "Vistre"
+    assert now.area.geocodes == before.area.geocodes and now.web == before.web
+
+
+def test_the_case_of_a_field_does_not_matter() -> None:
+    payload = renamed_payload()
+    for feature in payload["features"]:
+        feature["properties"] = {name.upper(): value for name, value in feature["properties"].items()}
+    assert parse_flow(payload).vigilances == parse_flow(renamed_payload()).vigilances
+
+
+def test_the_sections_without_a_name_or_a_territory_are_counted_the_green_ones_too() -> None:
+    assert samples.vigicrues_flow().unnamed == parse_flow(renamed_payload()).unnamed == 0
+    payload = renamed_payload()
+    for feature in payload["features"]:
+        feature["properties"]["Libelle"] = feature["properties"].pop("LbEntCru")
+    flow = parse_flow(payload)
+    assert (flow.sections, flow.unnamed, flow.skipped) == (3, 3, 0)  # the level is still told
+
+
 # ---------------------------------------------------------------- the table and the readings
 
 

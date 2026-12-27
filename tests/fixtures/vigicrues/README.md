@@ -6,6 +6,7 @@ network).
 | File | From | Kept |
 | --- | --- | --- |
 | `InfoVigiCru_subset.geojson` | `https://www.vigicrues.gouv.fr/services/InfoVigiCru.geojson` | 31 of the 337 sections, **re-serialized** (the whole flow is 2.2 MB; its order of keys and spaces are not kept, its values are): the envelope (`RefInfoVigiCru` `20102026_10`, `DtHrInfoVigiCru` `2026-10-20T07:55:15+00:00`), the **19 sections above green** that day (17 yellow, 2 orange: the Vistre `GA32` and the Vidourle `GA6`) and 12 green ones |
+| `InfoVigiCru_2026-12-27_subset.geojson` | the same address, on 2026-12-27 in the evening (`RefInfoVigiCru` `27122026_16`) | 3 of its 348 sections, re-serialized, all green as the whole flow was: the name and the territory are written `LbEntCru` and `CdEntSup_1` since (`lbentcru` and `cdensup_1` before) |
 | `InfoVigiCru.headers.txt` | the response headers | `Cache-Control: max-age=120`; no `ETag`, no `Last-Modified`, no compression |
 | `img_france.headers.txt` | `HEAD https://www.vigicrues.gouv.fr/ftp/img_france.png` at 13:35 UTC, the national map the publication regenerates | `Last-Modified: Tue, 20 Oct 2026 07:55:36 GMT` and an `ETag`: 21 seconds after the recorded flow (`DtHrInfoVigiCru` 07:55:15). The collector asks this instead of the flow |
 

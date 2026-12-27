@@ -7,8 +7,10 @@ come. One public GeoJSON flow carries all of them, with the line of every sectio
 ``https://www.vigicrues.gouv.fr/services/InfoVigiCru.geojson`` (documented at https://www.vigicrues.gouv.fr/services/v1.1,
 section "GeoJson", as ``/services/1/InfoVigiCru.geojson``, which redirects to the address above). Its envelope holds
 ``RefInfoVigiCru`` (the reference of the bulletin, ``20102026_10``) and ``DtHrInfoVigiCru`` (when it was published); each
-feature is a section with ``CdEntCru`` (its code), ``lbentcru`` (its name), ``cdensup_1`` (the code of its territory, a
-Service de prévision des crues area), ``CdTCC`` (the basin) and ``NivInfViCr`` (the level, 1 to 4).
+feature is a section with ``CdEntCru`` (its code), ``LbEntCru`` (its name), ``CdEntSup_1`` (the code of its territory, a
+Service de prévision des crues area), ``CdTCC`` (the basin) and ``NivInfViCr`` (the level, 1 to 4). The name and the
+territory were written ``lbentcru`` and ``cdensup_1`` on 2026-10-20 and changed without a notice before 2026-12-27: the
+fields are read whatever their case.
 
 The levels: 1 green, 2 yellow, 3 orange, 4 red. The flow itself carries only the number; the colours are the ones of the
 official local bulletins, which were compared on 2026-10-20 (the sections Vistre and Vidourle at level 3 are "orange" in
@@ -104,6 +106,7 @@ class VigicruesFlow:
     vigilances: tuple[Vigilance, ...]
     sections: int = 0  # all the sections of the flow, green ones included
     skipped: int = 0  # sections above green that could not be read (no valid line or level)
+    unnamed: int = 0  # sections without a name or a territory, green ones included: a field may have been renamed
 
 
 def derive_level(value: Any) -> Optional[SeverityLevel]:
@@ -141,28 +144,30 @@ def parse_flow(payload: Any) -> VigicruesFlow:
     attribution = f"{credit} | Last update of the flow: {updated_text}" if updated_text else credit
 
     vigilances: list[Vigilance] = []
-    skipped = 0
+    skipped = unnamed = 0
     for feature in features:
-        props = feature.get("properties") if isinstance(feature, dict) else None
-        if not isinstance(props, dict):
+        raw = feature.get("properties") if isinstance(feature, dict) else None
+        if not isinstance(raw, dict):
             skipped += 1
             continue
-        level = derive_level(props.get("NivInfViCr"))
+        props = {str(field).lower(): value for field, value in raw.items()}
+        name, territory = props.get("lbentcru"), props.get("cdentsup_1", props.get("cdensup_1"))
+        if not isinstance(name, str) or not name or territory in (None, ""):
+            unnamed += 1
+        level = derive_level(props.get("nivinfvicr"))
         if level is SeverityLevel.GREEN:
             continue
-        code = props.get("CdEntCru")
+        code = props.get("cdentcru")
         line = _line(feature.get("geometry"))
         if level is None or not isinstance(code, str) or not code or line is None:
             skipped += 1
             continue
-        territory = props.get("cdensup_1")
-        basin = props.get("CdTCC")
+        basin = props.get("cdtcc")
         geocodes = [VigilanceGeocode(scheme="VIGICRUES_SECTION", value=code)]
         if territory not in (None, ""):
             geocodes.append(VigilanceGeocode(scheme="VIGICRUES_TERRITORY", value=str(territory)))
         if basin not in (None, ""):
             geocodes.append(VigilanceGeocode(scheme="VIGICRUES_BASIN", value=str(basin)))
-        name = props.get("lbentcru")
         vigilance = Vigilance(
             id=f"vigicrues:{code}",
             source="vigicrues",
@@ -171,10 +176,10 @@ def parse_flow(payload: Any) -> VigicruesFlow:
             identifier=f"{reference}:{code}" if reference else code,
             sent_utc=updated,
             level=level,
-            level_original=str(props.get("NivInfViCr")),
+            level_original=str(props.get("nivinfvicr")),
             phenomenon=VigilancePhenomenon.FLOOD,
             area=VigilanceArea(
-                description=name if isinstance(name, str) else None,
+                description=name if isinstance(name, str) and name else None,
                 geocodes=geocodes,
                 has_polygon=False,
             ),
@@ -189,6 +194,7 @@ def parse_flow(payload: Any) -> VigicruesFlow:
         vigilances=tuple(vigilances),
         sections=len(features),
         skipped=skipped,
+        unnamed=unnamed,
     )
 
 
