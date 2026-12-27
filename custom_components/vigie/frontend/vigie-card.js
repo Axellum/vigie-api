@@ -2438,9 +2438,10 @@ function hoursBlock(c, w, cut = 0, give = 0) {
     return mm >= 0.05 ? `<span class="pc" style="color:${stripTone(P, 'rain', Math.max(0.1, ...mine.map((q) => q.r)))};font-weight:700">${mmText(c, mm)}</span>` : '';
   });
   // The chance on its own line: on one line, "0,2 mm" beside "68 %" had to be read twice (three reviews of 2026-12-27). On a page
-  // where nothing else gives back, the amounts alone.
-  const odds = list.map((x) => (num(x.p) && x.p >= 10 ? `<span class="pc" style="color:${stripTone(P, 'chance', x.p) || P.t3}">${x.p}&nbsp;%</span>` : ''));
-  const hasA = said.some(Boolean), hasP = odds.some(Boolean) && !(hasA && give > 0), two = hasA && hasP;
+  // short of room (`c.oneLine`, see `pageHome`), the chance only of the hours without an amount, on the line of the amounts.
+  const odds = list.map((x, i) => (num(x.p) && x.p >= 10 && !(c.oneLine && said[i]) ? `<span class="pc" style="color:${stripTone(P, 'chance', x.p) || P.t3}">${x.p}&nbsp;%</span>` : ''));
+  const hasA = said.some(Boolean), hasP = odds.some(Boolean), two = hasA && hasP && !c.oneLine;
+  if (two) c.twoLines = 13;
   // Under the header (`hh`) the body of the strip: the rain (`zone`), its amount or its chance (`yA`), the wind (`yWind`).
   // The rain and the wind in the ways of the card (`rain_style`, `wind_style`): the veil and the figures unless it says others.
   const RW = c.rainOf('clouds'), WW = c.windOf('clouds'), thin = CLOUD_ZONE[RW] === 1 ? Math.min(10, give) : 0;
@@ -2970,7 +2971,9 @@ function hoursClassic(c, w, cut = 0) {
   // of the tiles (`H0` the tiles' figures, then the rain, then the wind, which has the gusts in it).
   const RW = c.rainOf('classic'), WW = c.windOf('classic'), [RZ, rz] = CLASSIC_ZONE[RW], WZ = WW === 'figures' ? 0 : WIND_H[WW] + 4;
   const gusty = (x) => num(x.gust) && num(x.wind) && x.gust >= x.wind + 5, hasG = WW === 'figures' && cut <= 14 && list.some(gusty);
-  const hasA = list.some((x) => num(x.mm) && x.mm >= 0.1), hasP = list.some((x) => num(x.p) && x.p >= 10); // each on its line, as in the clouds
+  // Each on its line, as in the clouds; on a page short of room, one line of both.
+  const hasA = list.some((x) => num(x.mm) && x.mm >= 0.1), hasP = !c.oneLine && list.some((x) => num(x.p) && x.p >= 10);
+  if (hasA && hasP) c.twoLines = 14;
   const base = (hasG ? 156 : 142) + (hasA && hasP ? 14 : 0) + (hasUv ? 14 : 0) - (WZ ? 16 : 0), H0 = Math.max(base - 26, base - cut), H = H0 + RZ + WZ;
   const legend = `<span class="klg">${drop(10, stripTone(P, 'rain', 1))}mm<i class="sw" style="background:linear-gradient(to right,${SCALES.wind.from.map((v) => stripTone(P, 'wind', v)).join(',')})"></i>${c.t('kmh')}</span>`;
   let s = opensDay(c, 'h', c.t('hours_each', { n: 1, h: n * S.step }), legend) + `<div class="defil"${stripCols(c, list.map((x) => x.ts), cw)} data-defil="h"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
@@ -2982,7 +2985,7 @@ function hoursClassic(c, w, cut = 0) {
   });
   s += `<div class="gr kl" style="top:${hh}px;height:${H0 - hh}px;grid-template-columns:repeat(${n},minmax(0,1fr))">` + list.map((x) => {
     const wet = num(x.mm) && x.mm >= 0.1, col = wet ? stripTone(P, 'rain', x.mm) : null;
-    const rain = (hasA || !hasP ? `<span class="kp"${wet ? ` style="color:${col}">${drop(10, col)}${c.fmt(x.mm, x.mm < 9.95 ? 1 : 0)}` : '>'}</span>` : '') +
+    const rain = (hasA || !hasP ? `<span class="kp"${wet ? ` style="color:${col}">${drop(10, col)}${c.fmt(x.mm, x.mm < 9.95 ? 1 : 0)}` : c.oneLine && num(x.p) && x.p >= 10 ? ` style="color:${stripTone(P, 'chance', x.p) || P.t3};font-weight:500">${x.p}&nbsp;%` : '>'}</span>` : '') +
       (hasP ? (num(x.p) && x.p >= 10 ? `<span class="kp" style="color:${stripTone(P, 'chance', x.p) || P.t3};font-weight:500">${x.p}&nbsp;%</span>` : '<span class="kp"></span>') : '');
     const u = x.day ? uv.get(x.ts) : null, uvs = hasUv ? `<span class="kuvl">${uvChip(c, u)}</span>` : '';
     const gc = num(x.gust) ? stripTone(P, 'gust', x.gust) : null, wc = num(x.wind) ? stripTone(P, 'wind', x.wind) : null;
@@ -3925,7 +3928,7 @@ function daysSky(c, w, nMax, cut = 0, rest = 0) {
   });
   let svg = skyPaint(c, M, { id, t0: start, pps, wa, top: hh, hs, g, clip, rain: steps, sun: { base, h: band, refs: true }, bottom: H, under: skyRainUnder(c, c.skyRain === 'columns' ? byThree(shown, start) : shown, xOf, base, band - 6, `${id}u`, 2), fall: falls.s ? `<g mask="url(#${id}fm)">${falls.s}</g>` : '' });
   if (rib) svg += list.map((d, i) => `<rect x="${r1(cw * i + 2)}" y="${r1(base + 6)}" width="${r1(cw - 4)}" height="7" fill="#1B2537"/>`).join('') + `<g clip-path="url(#${id}k)">${rainRibbon(shown, xOf, base + 6, 7)}</g>`;
-  const share = list.map((d) => { const light = num(d.sunshine_h) ? daylightHours(c, d.date) : null; return light > 0 ? clamp(d.sunshine_h / light, 0, 1) : null; });
+  const share = list.map((d) => { const light = num(d.sunshine_h) ? daylightHours(c, d.date) : null; return goldOf(d, light > 0 ? clamp(d.sunshine_h / light, 0, 1) : null); });
   svg += list.map((d, i) => `<rect x="${r1(cw * i + 2)}" y="0" width="${r1(cw - 4)}" height="${hh - 4}" rx="8" fill="${headGlass(share[i])}"/>`).join('');
   const wind = skyWind(c, list.map((d, i) => ({ v: d.wind_max, g: info[i].gust, deg: info[i].deg, day: true })), (i) => cw * i, () => cw, yWind, (i) => cw * (i + 0.5));
   svg += wind.svg;
@@ -4726,7 +4729,7 @@ function pageHome(c) {
   if (!c.homeFull) return pageHomeWorld(c);
   const W = c.W, on = (b) => c.blocks.includes(b), sH = c.styles.hours, sD = c.styles.days, hoursOn = on('hours'), daysOn = on('days');
   const season = on('season') ? seasonPill(c, 13, 18, true, '7px 12px') || quakePill(c, 13, 18, '7px 12px') : '';
-  const less = c.short ? 0 : (season && !c.wide ? 38 : 0) + (c.squeeze || 0); // a short card cuts nothing
+  const less = c.short ? 0 : (season && !c.wide ? 38 : 0) + (c.squeeze || 0) - (c.oneLine || 0); // a short card cuts nothing
   let cutH = hoursOn ? Math.max(-32, Math.min(sH === 'sky' ? 10 : 26, daysOn ? Math.round(less / 3) : less)) : 0;
   if (cutH < 0 && sH !== 'classic') cutH = 0;  // only the classic grows into the room left
   let cutD = daysOn ? Math.max(-64, Math.min(sD === 'sky' ? 18 : 52, less - cutH)) : 0;
@@ -4756,6 +4759,12 @@ function pageHome(c) {
   const give = sH === 'clouds' && hoursOn ? Math.min(18, Math.max(0, deep - closer * gaps - flat)) : sun;
   const H = { clouds: hoursBlock, classic: hoursClassic, sky: hoursSky }[sH] || hoursBlock, D = { clouds: daysBlock, classic: daysClassic, sky: daysSky }[sD] || daysBlock;
   const hours = hoursOn ? H(c, W, cutH, give) : '', strip = daysOn ? D(c, W, dayCols(W), cutD + flat, rest) : '';
+  // The chances of rain on their own line are the first thing given back past the curves: drawn again without it, on the room that
+  // was missing then.
+  if (rest > 0 && c.twoLines && !c.oneLine) {
+    c.oneLine = c.twoLines; delete c.lineFrom; delete c.snugFrom;
+    return pageHome(c);
+  }
   // The line of a measured fog on the fullest page (snow in the hour and the pill of the avalanches, 4 to 20 px over, 2026-12-25), and
   // that of the heavy rains of the nights: when nothing else gives back, the band of the sky leaves its place for as long as one of
   // them is said (the page of the day has the sun too).

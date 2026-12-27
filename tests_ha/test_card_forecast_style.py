@@ -32,11 +32,11 @@ ANGOULEME = recorded("point_angouleme_2026-11-22.json")
 SOURCE = CARD_FILE.read_text(encoding="utf-8")
 
 
-def home(point: dict[str, Any] = ANGOULEME, config: dict[str, Any] | None = None, *, lang: str = "fr", width: int = 412) -> str:
+def home(point: dict[str, Any] = ANGOULEME, config: dict[str, Any] | None = None, *, lang: str = "fr", width: int = 412, squeeze: int = 0) -> str:
     data = {"point": point, "forest_fire": None, "warnings": None, "earthquakes": None, "tides": None, "normals": None}
     result = subprocess.run(
         ["node", str(HARNESS), str(CARD_FILE)],
-        input=json.dumps({"lang": lang, "width": width, "now_ms": EVENING * 1000, "data": data, "config": config or {}}),
+        input=json.dumps({"lang": lang, "width": width, "now_ms": EVENING * 1000, "data": data, "config": config or {}, "squeeze": squeeze}),
         capture_output=True, text=True, encoding="utf-8", check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -132,6 +132,23 @@ def test_the_amounts_and_the_chances_of_the_hours_are_on_two_lines(style: str) -
     assert strip.count("70&nbsp;%") == len(tiles(page(0.6, 70), "h") if style == "classic" else re.findall("70&nbsp;%", strip)) > 10
 
 
+@pytest.mark.parametrize("style", ["clouds", "classic"])
+def test_a_page_short_of_room_gives_back_the_line_of_the_chances_and_keeps_those_of_the_dry_hours(style: str) -> None:
+    """The first recording of the change lost every chance of the clouds and the sky band with a fog (Chamonix, 2026-12-27): short of
+    room, one line has the amount of an hour, else its chance, as before; the band of the sky is not given back for the second line."""
+    point = copy.deepcopy(ANGOULEME)
+    point.pop("rain_hourly", None)
+    for i, hour in enumerate(point["hourly"]):
+        hour["precipitation_mm"], hour["precipitation_probability_pct"] = 0.6 if i % 2 else 0.0, 70
+
+    def hours(squeeze: int) -> str:
+        page = home(point, {"forecast_style": style}, squeeze=squeeze)
+        return page[page.index('data-defil="h"'): page.index('data-defil="d"')]
+
+    roomy, tight = hours(0).count("70&nbsp;%"), hours(100).count("70&nbsp;%")
+    assert 10 < tight < roomy
+
+
 def test_the_gold_of_a_day_fades_with_its_rain() -> None:
     """7 hours of sunshine with 36 mm looked like a fine day (2026-12-27): no gold from 10 mm, all of it up to 2; the hours stay said."""
     def sunny(rain: float) -> str:
@@ -144,6 +161,16 @@ def test_the_gold_of_a_day_fades_with_its_rain() -> None:
         return "".join(re.findall(r"#[0-9A-Fa-f]{6}", heads[: heads.index('class="gr kl"')]))
 
     assert sunny(0) == sunny(2) != sunny(6) != sunny(36) == sunny(10)
+
+    def sky(rain: float) -> list[str]:
+        """The glass of the headers of the days in the drawn sky."""
+        point = copy.deepcopy(ANGOULEME)
+        for day in point["daily"]:
+            day["sunshine_h"], day["rain_mm"] = 8, rain
+        page = home(point, {"forecast_style": "sky"})
+        return re.findall(r'<rect x="[\d.]+" y="0" width="[\d.]+" height="\d+" rx="8" fill="(#[0-9a-fA-F]{6})"/>', page[page.index('data-defil="d"'):])
+
+    assert len(sky(0)) > 5 and sky(0) == sky(2) != sky(10) == sky(36) and len(set(sky(36))) == 1
 
 
 def test_a_day_says_its_temperatures_its_rain_or_snow_and_its_wind() -> None:
