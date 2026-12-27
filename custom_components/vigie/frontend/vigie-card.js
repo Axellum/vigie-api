@@ -4902,7 +4902,7 @@ const degOf = (c, v) => `${c.deg(v)}°`;
 const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 // The next 12 hours in one sentence: "Sec ces 12 prochaines heures.", "Sec jusqu'à 18 h, rafales fortes vers 21 h."; '' when the rain is
 // unknown somewhere before the first one (nothing is said dry without data). Twelve hours from now, not from the round hour: at 10:30 it said
-// them dry up to 22:00 alone. The cases are those of the site and of the app (`tests_ha/fixtures/rain-sentence.json`). It reads what the tile of the home page that opens this page reads, in the
+// them dry up to 22:00 alone. The cases are those of the site and of the app (`tests_ha/rain-sentence.json`). It reads what the tile of the home page that opens this page reads, in the
 // same order: the storm, the radar, then the slots of `rainSlots` (the radar, AROME-PI's quarter hours, the hours), never the hours
 // alone, which would say dry under "Pluie dans environ 15 min", or rain at 16:00 where the radar sees none before 16:20.
 function nextHoursWords(c, rows) {

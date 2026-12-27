@@ -145,7 +145,8 @@ def test_the_sentence_of_today_is_the_next_twelve_hours() -> None:
     assert sentence(day(rain(answer(), 0, {}, gust={15: 62.0, 17: 55.0}), lang="en")).startswith("Dry for the next 12 hours, strong gusts until ")
 
 
-SHARED = json.loads((FIXTURES / "rain-sentence.json").read_text(encoding="utf-8"))
+# made up, not recorded: the cases of the sentence of the next twelve hours and of the wind of a day, shared by the website, the app and the card
+SHARED = json.loads((FIXTURES.parent / "rain-sentence.json").read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize("case", SHARED["cases"], ids=lambda case: case["name"])
