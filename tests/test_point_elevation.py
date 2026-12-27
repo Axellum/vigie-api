@@ -63,7 +63,7 @@ def open_meteo_router(hourly: dict[str, Any] | None = None, freezing: dict[str, 
             return httpx.Response(200, json=f_payload)
         if "past_hours" in params:
             return httpx.Response(200, json=h_payload)
-        body: dict[str, Any] = {"utc_offset_seconds": base["utc_offset_seconds"]}
+        body: dict[str, Any] = {"utc_offset_seconds": base["utc_offset_seconds"], "elevation": 1036.0}
         body.update({block: base[block] for block in ("current", "minutely_15", "daily") if block in params})
         return httpx.Response(200, json=body)
 
@@ -214,6 +214,7 @@ async def test_a_world_point_at_an_elevation_asks_every_part_there_and_says_so(s
 
     high = await service.build_point_response(*CHAMONIX, device_type=DeviceType.GENERIC, compact=False, elevation_m=2400)
     assert high.coordinates.elevation_m == 2400
+    assert high.forecast_elevation_m == 2400
     assert high.current is not None and high.daily and high.hourly
     assert len(provider.requests) == 4  # now, daily, hourly, and the freezing levels of GFS of the cell
     weather = [r for r in provider.requests if not is_freezing_request(r)]
@@ -225,6 +226,7 @@ async def test_a_world_point_at_an_elevation_asks_every_part_there_and_says_so(s
 
     plain = await service.build_point_response(*CHAMONIX, device_type=DeviceType.GENERIC, compact=False)
     assert plain.coordinates.elevation_m is None
+    assert plain.forecast_elevation_m == 1036  # the ground of the node, as Open-Meteo says it with the days (ADR 0027)
     # Its own entries for the weather, asked again at the cell's altitude; the freezing levels are the cell's, read once (ADR 0103).
     assert len(provider.requests) == 7
     assert all("elevation" not in r.url.params and not is_freezing_request(r) for r in provider.requests[4:])
@@ -237,7 +239,7 @@ async def test_a_point_in_france_at_an_elevation_asks_the_gateway_there_and_take
 ) -> None:
     # The gateway answers the hours it is asked: 72 and one more for the rain of the 72nd (ADR 0080).
     mf_hourly = _open_meteo_hourly_payload(past_hours=24, forecast_hours=HOURLY_ASKED_HOURS, offset_s=3600, include_uv_and_prob=False)
-    daily_with_hourly = {**gateway_daily(), "hourly": mf_hourly["hourly"]}
+    daily_with_hourly = {**gateway_daily(), "hourly": mf_hourly["hourly"], "elevation": 23.4}
 
     def gw_answer(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json=gateway_now() if "current" in request.url.params else daily_with_hourly)
@@ -261,9 +263,15 @@ async def test_a_point_in_france_at_an_elevation_asks_the_gateway_there_and_take
     assert point.hourly[0].freezing_level_m == 1320  # the hour of now: 24 past hours of 5 m each above GFS's 1 200 m
     assert point.weather_attribution is not None and credit_text("open_meteo") in point.weather_attribution
 
+    # Without an altitude asked, the one of the gateway's terrain is said, the compact profile included (ADR 0027).
+    for compact in (False, True):
+        assert (await service.build_point_response(*VANNES, compact=compact)).forecast_elevation_m == 23
+    assert point.forecast_elevation_m == 1350
+    asked = len(public.with_param("past_hours"))
+
     # The compact profile has no hours: neither Open-Meteo's hourly part nor the freezing levels are asked.
     await service.build_point_response(*VANNES, compact=True)
-    assert len(public.with_param("past_hours")) == 2
+    assert len(public.with_param("past_hours")) == asked
 
 
 # The two places of the study of 2026-12-20 (ADR 0103), at the node of the forecast grid where their ski area falls, the top and the

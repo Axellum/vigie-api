@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -28,6 +29,7 @@ from app.collectors.meteofrance_overseas import (
 )
 from app.collectors.weather import OpenMeteoCollector
 from app.models.schemas import DailyForecast
+from tests import samples
 from tests.helpers import Provider, SimClock, forecast_provider, make_service
 
 FORT_DE_FRANCE = (14.61, -61.07)
@@ -293,6 +295,20 @@ async def test_a_point_in_martinique_is_served_by_the_model_and_credited(sim_clo
     assert point.weather_attribution is not None and credit_text("meteofrance_overseas") in point.weather_attribution
     assert "worked out by Vigie" in point.weather_attribution
     assert provider.count == 1
+
+
+@pytest.mark.parametrize("hours", [AsyncMock(return_value={"elevation_m": 57.4}), AsyncMock(side_effect=CollectorUnavailableError("down"))])
+async def test_the_altitude_of_the_forecast_comes_from_open_meteo_its_hours_failing_or_not(
+    sim_clock: SimClock, tmp_path: Path, hours: AsyncMock
+) -> None:
+    """AROME-OM says no altitude: the node's comes from Open-Meteo's terrain, for the normals of the climate (ADR 0027)."""
+    base = samples.open_meteo_payload()
+    public = Provider(answer=lambda request: httpx.Response(200, json={**base, "elevation": 57.4}))
+    service = _service(tmp_path, gateway(), public)
+    service.open_meteo.fetch_hourly = hours
+    full = await service.build_point_response(*FORT_DE_FRANCE, compact=False)
+    assert full.weather_provider == "Météo-France (AROME Outre-mer)" and full.forecast_elevation_m == 57
+    assert (await service.build_point_response(*FORT_DE_FRANCE)).forecast_elevation_m == 57  # the compact profile reads no hours
 
 
 async def test_a_point_in_metropolitan_france_or_the_world_never_asks_for_the_overseas_weather(sim_clock: SimClock, tmp_path: Path) -> None:

@@ -1227,7 +1227,9 @@ CLIMATE_NORMALS_DESCRIPTION = (
     "farther, `status` is `outside_coverage` and nothing is estimated. Give `tmax`, `tmin` (°C) or `rain_mm` (one day) to get "
     "`comparison`: the difference with the normal of the month and whether the value goes past the record of the month. A normal "
     "is the mean of the whole month, not of one day, and a station at another altitude than the position can differ by several "
-    "degrees: `station` says where it is. ADR 0027."
+    "degrees: `station` says where it is. Give `elevation`, the altitude of the place (`forecast_elevation_m` of `/v1/point`), to get "
+    "the nearest station within 200 m of it first; when none is, the nearest answers with `station.altitude_near` false and no "
+    "temperature is compared. ADR 0027."
 )
 
 
@@ -1248,11 +1250,21 @@ async def get_climate_normals(
     tmax: Optional[float] = Query(default=None, ge=-90.0, le=70.0, description="A maximum temperature (°C) to set against the month"),
     tmin: Optional[float] = Query(default=None, ge=-90.0, le=70.0, description="A minimum temperature (°C) to set against the month"),
     rain_mm: Optional[float] = Query(default=None, ge=0.0, le=2000.0, description="Rain of one day (mm) to set against the record"),
+    elevation: Optional[float] = Query(
+        default=None, ge=-500.0, le=9000.0, description="Altitude of the place (m): a station near that altitude is chosen first"
+    ),
 ) -> ClimateNormalsResponse:
     """Normals and records of the month at the nearest Météo-France station, and the values given set against them."""
     result = await clock.run_blocking(
         lambda: query_climate_normals(
-            lat=lat, lon=lon, month=month, max_distance_km=max_distance_km, tmax=tmax, tmin=tmin, rain_mm=rain_mm
+            lat=lat,
+            lon=lon,
+            month=month,
+            max_distance_km=max_distance_km,
+            tmax=tmax,
+            tmin=tmin,
+            rain_mm=rain_mm,
+            elevation_m=elevation,
         )
     )
     response.headers["Cache-Control"] = "public, max-age=86400"

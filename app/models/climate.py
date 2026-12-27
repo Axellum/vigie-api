@@ -24,6 +24,11 @@ class ClimateStation(BaseModel):
         description="Last day the records of the station cover (ISO); a station that stopped measuring keeps its old records",
     )
     active: bool = Field(description="True when the records run to the latest edition of the sheets (the station still measures)")
+    altitude_near: Optional[bool] = Field(
+        default=None,
+        description="Whether the station is within 200 m of the altitude given (`elevation`), so that a temperature of the place may be "
+        "set against it; false when no station that still measures is; null when no altitude was given",
+    )
 
 
 class ClimateNormal(BaseModel):
