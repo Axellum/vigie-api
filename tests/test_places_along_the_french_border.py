@@ -23,9 +23,9 @@ from tools import build_geometries as tool
 @pytest.mark.parametrize(
     ("place", "lat", "lon", "neighbour"),
     [
-        ("Menton, plage Hawaï (Garavan)", 43.7848, 7.5243, "IT"),
-        ("Cap-d'Ail, the commune", 43.7256, 7.4008, "MC"),
-        ("Cap-d'Ail, plage Mala", 43.7229, 7.3899, "MC"),
+        ("Menton, plage Hawaï (Garavan)", 43.7848, 7.5243, "IT"),  # vie-privee-ok
+        ("Cap-d'Ail, the commune", 43.7256, 7.4008, "MC"),  # vie-privee-ok
+        ("Cap-d'Ail, plage Mala", 43.7229, 7.3899, "MC"),  # vie-privee-ok
         ("Châtel, Super-Châtel", 46.264, 6.8565, "CH"),
         ("Bray-Dunes, Le Perroquet", 51.089, 2.544, "BE"),
         ("Mondorff, the commune", 49.504, 6.2571, "LU"),
@@ -46,7 +46,7 @@ def test_every_commune_of_metropolitan_france_is_in_france() -> None:
 
 
 def test_the_natural_disasters_of_cap_d_ail_are_answered() -> None:
-    answer = query_catnat_history(lat=43.7256, lon=7.4008)
+    answer = query_catnat_history(lat=43.7256, lon=7.4008)  # vie-privee-ok
     assert answer.status == "available"
     assert answer.commune is not None and answer.commune.name == "Cap-d'Ail"
 
@@ -54,14 +54,14 @@ def test_the_natural_disasters_of_cap_d_ail_are_answered() -> None:
 @pytest.mark.parametrize(
     ("place", "lat", "lon", "countries"),
     [
-        ("Ventimiglia", 43.7912, 7.6076, ["IT"]),
-        ("Geneva, the lake front", 46.2100, 6.1500, ["CH"]),
-        ("Tournai", 50.6071, 3.3893, ["BE"]),
-        ("Figueres", 42.2667, 2.9610, ["ES"]),
-        ("the middle of Lake Geneva, off Évian: French water, no department", 46.4300, 6.5800, ["FR"]),
-        ("5 km off Bray-Dunes", 51.1300, 2.4800, ["FR"]),
-        ("off Cerbère", 42.4600, 3.2000, ["FR"]),
-        ("Brest, a coast far from any border", 48.3900, -4.4900, ["FR"]),
+        ("Ventimiglia", 43.7912, 7.6076, ["IT"]),  # vie-privee-ok
+        ("Geneva, the lake front", 46.2100, 6.1500, ["CH"]),  # vie-privee-ok
+        ("Tournai", 50.6071, 3.3893, ["BE"]),  # vie-privee-ok
+        ("Figueres", 42.2667, 2.9610, ["ES"]),  # vie-privee-ok
+        ("the middle of Lake Geneva, off Évian: French water, no department", 46.4300, 6.5800, ["FR"]),  # vie-privee-ok
+        ("5 km off Bray-Dunes", 51.1300, 2.4800, ["FR"]),  # vie-privee-ok
+        ("off Cerbère", 42.4600, 3.2000, ["FR"]),  # vie-privee-ok
+        ("Brest, a coast far from any border", 48.3900, -4.4900, ["FR"]),  # vie-privee-ok
     ],
 )
 def test_the_country_of_the_other_places_does_not_change(place: str, lat: float, lon: float, countries: list[str]) -> None:
@@ -71,7 +71,7 @@ def test_the_country_of_the_other_places_does_not_change(place: str, lat: float,
 def test_what_changes_beyond_the_border_is_the_margin_and_the_nearest_coast() -> None:
     """The 2 km margin now starts at the true border: a town abroad within it gets both countries. At sea, the nearest coast answers."""
     countries = default_countries()
-    assert set(countries.countries_for_point(49.4960, 5.9851)) == {"LU", "FR"}  # Esch-sur-Alzette
+    assert set(countries.countries_for_point(49.4960, 5.9851)) == {"LU", "FR"}  # Esch-sur-Alzette vie-privee-ok
     assert countries.countries_for_point(43.70, 7.56) == ["FR"]  # off Menton: it was Italy's
 
 
