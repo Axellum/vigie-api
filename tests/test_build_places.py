@@ -165,6 +165,52 @@ def test_a_bathing_site_the_file_puts_far_from_its_commune_is_put_back() -> None
     assert (place["lat"], place["lon"], place["near"]) == (*at, near)
 
 
+def commune_square(code: str, south: float, west: float) -> dict[str, Any]:
+    ring = [[west, south], [west + 0.1, south], [west + 0.1, south + 0.1], [west, south + 0.1], [west, south]]
+    return {"properties": {"code": code}, "geometry": {"type": "Polygon", "coordinates": [ring]}}
+
+
+def test_a_bathing_site_out_of_its_commune_goes_to_the_only_beach_of_its_name_there() -> None:
+    outlines = tool.outlines_of({"features": [commune_square("33009", 45.0, 0.0)]})  # 11 km by 8, its north at 45.1
+    assert tool.out_of_km(outlines["33009"], (45.05, 0.05)) == 0.0
+    assert tool.out_of_km(outlines["33009"], (45.11, 0.05)) == pytest.approx(1.11, abs=0.01)
+    beaches = [
+        {"name": "Plage de l'Anse Rouge", "lat": 45.02, "lon": 0.03},
+        {"name": "Anse Rouge", "lat": 45.4, "lon": 0.05},  # the beach of the same name of another commune, beside the wrong position
+        {"name": "Plage des Dunes", "lat": 45.01, "lon": 0.02},
+        {"name": "Les Dunes", "lat": 45.09, "lon": 0.08},  # not the same name: "Les" is part of it
+        {"name": "Plage du Port", "lat": 45.01, "lon": 0.02},
+        {"name": "Port", "lat": 45.09, "lon": 0.08},  # two beaches of the name in the commune: which one is not known
+    ]
+    sites = tool.read_bathing([
+        bathing_row(1, "ANSE ROUGE", 45.401, 0.05),  # 33 km out
+        bathing_row(2, "PLAGE DES DUNES", 45.11, 0.05),  # 1.1 km out, off the shore: kept where it is
+        bathing_row(3, "PLAGE DU PORT", 45.5, 0.05),
+        bathing_row(4, "PLAGE INCONNUE", 45.5, 0.05),
+    ])  # fmt: skip
+    kept, left_out = tool.put_back(sites, outlines, beaches)
+    assert {s["ref"]: s["at"] for s in kept} == {"33009/1": (45.02, 0.03), "33009/2": (45.11, 0.05)}
+    assert [s["ref"] for s in left_out] == ["33009/3", "33009/4"]
+    # the locality beside it is asked again, where it now is; that of a site that did not move is kept as it was
+    localities = tool.Grid()
+    localities.add(45.021, 0.031, "Le Bourg")
+    old = {"places": [{"type": "bathing", "ref": f"33009/{i}", "near": "Ailleurs"} for i in (1, 2)]}
+    assert {s["ref"]: s["near"] for s in tool.with_new_bathing(old, kept, localities)} == {
+        "33009/1": "Le Bourg", "33009/2": "Ailleurs",
+    }  # fmt: skip
+
+
+def test_the_two_sites_the_file_puts_out_of_their_commune_are_at_their_beach_in_the_shipped_catalogue() -> None:
+    with gzip.open(tool.OUTPUT, "rt", encoding="utf-8") as handle:
+        places = {p["ref"]: p for p in json.load(handle)["places"] if p["type"] == "bathing"}
+    with gzip.open(tool.BEACHES, "rt", encoding="utf-8") as handle:
+        beaches = {b["ref"]: b for b in json.load(handle)["beaches"]}
+    # Marigot of Pointe-Noire (Guadeloupe), put 11 km away in Vieux-Habitants, and Tahiti Plage of Sada (Mayotte), 7 km away in Tsingoni
+    for ref, beach, near in (("97121/3176", "way/481960649", "Pointe-Noire"), ("97616/3339", "PAIOROGR0000001600001366", "Sada")):
+        site, there = places[ref], beaches[beach]
+        assert (site["lat"], site["lon"], site["near"]) == (there["lat"], there["lon"], near)
+
+
 def test_only_the_bathing_sites_are_kept_overseas() -> None:
     assert tool.read_ports({"features": [port("4", "port lointain", 14.6, -61.07, "Plaisance")]}) == []
     marina = node(10, 14.6, -61.07, leisure="marina", name="Marina du Marin")

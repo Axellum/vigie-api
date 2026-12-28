@@ -17,8 +17,8 @@ class Beach(BaseModel):
     lon: float
     water: Literal["sea", "inland"] = Field(
         description="`sea` when the beach is within 1 km of the coastline, `inland` (a lake, a river) otherwise (worked out by Vigie). "
-        "In France the distance is from the beach's point to the IGN's land and sea limit at high water; elsewhere from the beach's "
-        "outline to OpenStreetMap's coastline"
+        "In France the distance is from the beach's point to the IGN's land and sea limit at high water, which goes up the rivers with "
+        "the tide: a beach on a lake more than 300 m from it is `inland`; elsewhere from the beach's outline to OpenStreetMap's coastline"
     )
     exposure: Optional[Literal["open", "sheltered"]] = Field(
         None,

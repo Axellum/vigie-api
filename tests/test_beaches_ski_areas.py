@@ -81,6 +81,35 @@ def test_the_beaches_of_a_lake_are_inland() -> None:
     assert answer.count >= 3 and all(b.water == "inland" for b in answer.beaches)
 
 
+def test_what_is_no_beach_is_not_listed_and_the_real_ones_beside_a_lake_or_a_river_are() -> None:
+    """The scenery of a theme park, a riding track, a field, a beach that is no more (ADR 0049, corrected on 2026-12-28)."""
+    france = {(b["source"], b["ref"]): b for b in beaches._read(beaches.BEACHES_FILE)["beaches"]}
+    names = {b["name"] for b in france.values()}
+    assert ("osm", "node/11551971751") not in france  # Cannonball Cove, in a theme park east of Paris
+    assert not names & {
+        "Cannonball Cove",
+        "Bussy Plage",
+        "Valence Plage",
+        "Zone de Pêche",
+        "Dunes du Crohot Noir",
+        "la Grévière",
+        "Plage des naufragés",
+        "Ancienne Plage de Médan",
+    }
+    assert not [n for n in names if "n'existe plus" in n.lower().replace("’", "'")]
+    # east of Paris: the lake of Jablines, the Marne; and a pool of a river in Ardèche, no official site near it, where one swims
+    assert {"Plage Nord", "Plage Sud", "Meaux plage", "site de baignade de Puanson"} <= names
+    near_paris = beaches.search_beaches((48.9, 2.75), 15, None, None, None, 20, 0)
+    assert near_paris.count >= 3 and all(b.water == "inland" for b in near_paris.beaches)
+    # a lake beside a river with a tide: the IGN's sea limit goes up the Garonne and the Loire
+    assert (
+        france[("osm", "node/9399118364")]["water"] == "inland" and "exposure" not in france[("osm", "node/9399118364")]
+    )
+    abroad = {b["ref"]: b["name"] for b in beaches._read(beaches.BEACHES_ABROAD_FILE)["beaches"]}
+    assert "way/162398299" not in abroad  # Plaza de Toros
+    assert "way/827012307" not in abroad  # Beachvolleybalterrein Drogenbrood
+
+
 def test_the_water_the_box_and_the_word_narrow_the_answer() -> None:
     inland = beaches.search_beaches(None, 10, None, None, "inland", 500, 0)
     assert inland.count > 100 and all(b.water == "inland" for b in inland.beaches)

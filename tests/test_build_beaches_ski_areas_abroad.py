@@ -280,11 +280,12 @@ def test_a_relation_without_its_members_takes_the_one_with_its_outline(
         tool.country_query("NO"): answered(bare, chair, river_beach),
         tool.coastline_query("NO"): answered(),
         tool.outlines_query([7]): answered(whole),
+        tool.dry_query(["relation/9"]): answered(),
     }
     answer, dates, _ = tool.ask_country(
         "NO", tmp_path, offline=False, ask=lambda query, cache, timeout_s: answers[query]
     )
-    assert [a.get("members") for a in answer["areas"]] == [[outer]] and len(dates) == 3
+    assert [a.get("members") for a in answer["areas"]] == [[outer]] and len(dates) == 4
     assert answer["beaches"] == [river_beach]
     assert tool.area_shape(bare) is None and tool.area_shape(answer["areas"][0]) is not None
     areas, outside = tool.build_ski_areas({"NO": answer["areas"]}, tool.osm_lifts(answer["lifts"]), set())
@@ -306,15 +307,19 @@ def test_a_country_asked_by_parts_puts_them_together_and_keeps_a_place_two_parts
         tool.coastline_query("US-WA"): answered(area),
     }
     asked: list[str] = []
+    others = {
+        tool.coast_query((44.0, -124.0, 46.0, -122.0)): answered(sea(1)),  # Cannon Beach is by the sea
+        tool.dry_query(["way/2"]): answered(),
+    }
 
     def ask(query: str, cache: Path, timeout_s: float) -> dict[str, Any]:
         asked.append(query)
-        return answers.get(query) or answered(sea(1))  # a box of the coast: Cannon Beach is by the sea
+        return {**answers, **others}[query]
 
     answer, dates, line = tool.ask_country("US", tmp_path, offline=False, ask=ask)
-    assert asked[:4] == list(answers) and asked[4:] == [tool.coast_query((44.0, -124.0, 46.0, -122.0))]
+    assert asked == [*answers, *others]
     assert [b["id"] for b in answer["beaches"]] == [1, 2] and [a["id"] for a in answer["areas"]] == [12]
-    assert answer["sea"] == {"way/1"} and len(dates) == 5
+    assert answer["sea"] == {"way/1"} and len(dates) == 6
     assert "2 named beach elements, 1 near the coastline" in line and "asked in 2 parts" in line
     assert {b["ref"]: (b["country"], b["water"]) for b in tool.country_beaches(answer, "US")} == {
         "way/1": ("US", "sea"),
@@ -391,6 +396,48 @@ def test_an_answer_is_sorted_out_by_tags_and_an_element_that_comes_twice_is_kept
 # --------------------------------------------------------------------------------------------------------------------- beaches
 
 
+def test_the_water_question_names_the_beaches_and_the_kinds_of_water_it_looks_for() -> None:
+    query = tool.dry_query(["way/12", "relation/3", "way/2"])
+    assert "(relation(id:3);way(id:2,12);)->.b;" in query
+    assert all(kind in query for kind in ('"natural"="water"', '"waterway"', '"natural"="coastline"'))
+    assert (
+        query.count(f"around.b:{tool.DRY_M}") == 5 and "ditch" not in query and query.endswith("(.b; - .wet;);out ids;")
+    )
+
+
+def test_a_beach_drawn_as_an_outline_far_from_any_water_is_left_out_and_a_point_is_kept(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tool.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(tool, "DRY_BATCH", 2)
+    places = answered(
+        beach(1, "Blankenberge", 51.31, 3.13),
+        beach(2, "Piste hippique", 50.55, 4.15),  # the sand of a riding school
+        beach(3, "Hofstade", 50.99, 4.5),
+        beach(4, "Renipont", 50.7, 4.4, kind="relation"),
+        beach(5, "Lac", 50.2, 5.9, kind="node"),  # a point: not asked about
+    )
+    coast_way = {"type": "way", "id": 5, "bounds": {"minlat": 51.1, "minlon": 2.6, "maxlat": 51.4, "maxlon": 3.4}}
+    answers = {
+        tool.country_query("BE"): places,
+        tool.coastline_query("BE"): answered(coast_way),
+        tool.coast_query((50.0, 2.0, 52.0, 4.0)): answered(sea(1)),
+        tool.coast_query((50.0, 4.0, 52.0, 6.0)): answered(),
+        tool.dry_query(["relation/4", "way/2"]): answered({"type": "way", "id": 2}),  # not way/1, by the sea
+        tool.dry_query(["way/3"]): answered(),
+    }
+    answer, _, line = tool.ask_country(
+        "BE", tmp_path, offline=False, ask=lambda query, cache, timeout_s: answers[query]
+    )
+    assert answer["dry"] == {"way/2"} and "1 with no water beside them left out" in line
+    assert {b["ref"] for b in tool.country_beaches(answer, "BE")} == {"way/1", "way/3", "relation/4", "node/5"}
+    half = {**answered(), "remark": "runtime error: Query timed out"}
+    with pytest.raises(RuntimeError, match="not whole"):
+        tool.dry_refs(places["elements"], {"way/1"}, tmp_path, offline=False, ask=lambda query, cache, timeout_s: half)
+    with pytest.raises(FileNotFoundError):  # offline, a question never asked is an error, not a beach kept or left out
+        tool.dry_refs(places["elements"], {"way/1"}, tmp_path, offline=True)
+
+
 def test_a_beach_near_the_coastline_is_a_sea_beach_and_each_has_its_country() -> None:
     answer = answer_of(beach(1, "Playa de la Concha", 43.32, -1.99), sea(1), beach(2, "Lago Beach", 42.0, -3.0))
     found = {b["ref"]: b for b in tool.country_beaches(answer, "ES")}
@@ -417,7 +464,9 @@ def test_a_place_of_a_territory_with_a_code_of_its_own_is_left_out_not_given_the
         ski(3, "SnowWorld Landgraaf", square(50.89, 6.02, 50.9, 6.04)),
         lift(4, "drag_lift", (50.892, 6.025), (50.895, 6.03)),
     )
-    answers = {tool.country_query("NL"): places, tool.coastline_query("NL"): answered()}
+    answers = {
+        tool.country_query("NL"): places, tool.coastline_query("NL"): answered(), tool.dry_query(["way/1"]): answered(),
+    }  # fmt: skip
     answer, _, line = tool.ask_country(
         "NL", tmp_path, offline=False, ask=lambda query, cache, timeout_s: answers[query]
     )

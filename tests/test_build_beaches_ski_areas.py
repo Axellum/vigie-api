@@ -18,6 +18,14 @@ from tools import build_beaches_ski_areas as tool
 COAST = [[(45.0, 0.0), (45.0, 0.5)]]  # a coast running east-west for about 39 km, as ``lines_of`` gives it
 
 
+def no_water(at: tuple[float, float]) -> list[tool.Water]:
+    return []
+
+
+def a_lake(at: tuple[float, float]) -> list[tool.Water]:
+    return [(0.0, 50_000.0, "Lac")]
+
+
 def ign_beach(ref: str, name: str | None, lat: float, lon: float) -> dict[str, Any]:
     return {
         "properties": {"cleabs": ref, "nature": "Plage", "toponyme": name},
@@ -106,13 +114,178 @@ def test_a_beach_by_the_coastline_is_a_sea_beach_and_one_away_from_it_is_inland(
             ign_beach("B3", "Plage du Milieu", 45.005, 0.25),  # by the middle of a long segment, far from both of its ends
         ]
     })  # fmt: skip
-    beaches = {b["ref"]: b for b in tool.build_beaches(ign, [], COAST)}
+    kept, dry = tool.build_beaches(
+        ign, [], COAST, surfaces=lambda at: a_lake(at) if at[0] > 45.04 else [], streams=no_water
+    )
+    beaches = {b["ref"]: b for b in kept}
+    assert dry == []
     assert [beaches[r]["water"] for r in ("B1", "B2", "B3")] == ["sea", "inland", "sea"]
     assert beaches["B1"]["id"].startswith("beach-plage-du-bourg-")
     assert tool.beach_record(beaches["B1"]) == {
         "id": beaches["B1"]["id"], "name": "Plage du Bourg", "lat": 45.005, "lon": 0.2, "water": "sea", "source": "ign",
         "ref": "B1",
     }  # fmt: skip
+
+
+def test_a_name_that_says_the_beach_is_no_more_or_closed_is_left_out() -> None:
+    names = ["Ancienne Plage de Médan", "ancienne base nautique", "Hondartza (Vers 1970 - N'existe plus aujourd'hui)",
+             "Plage des Salins - Accès Règlementé", "Colony Beach (closed)"]  # fmt: skip
+    kept = ["Plage de l'Ancien Port", "Ancien Moulin", "Plage privée des Marines", "Old Orchard Beach"]
+    osm = tool.osm_beaches([osm_beach(i, name, 45.0, 0.1) for i, name in enumerate(names + kept, 1)])
+    assert [b["name"] for b in osm] == kept
+    ign = tool.ign_beaches({"features": [ign_beach(name, name, 45.0, 0.1) for name in names + kept]})
+    assert sorted(b["name"] for b in ign) == sorted(kept)
+
+
+@pytest.mark.parametrize(
+    ("surfaces", "streams", "in_a_park", "beside"),
+    [
+        ([], [], False, False),  # a field, a garden: nothing within 150 m
+        ([(114.0, 970_000.0, "Plan d'eau de gravière")], [], False, True),  # the middle of a large strand by a lake
+        ([(151.0, 970_000.0, "Lac")], [], False, False),  # a meadow by a river, the water too far
+        ([(120.0, 4_089.0, "Retenue")], [], False, False),  # the sand of a riding school, a pond farther on
+        ([(4.0, 900.0, "Retenue")], [(30.0, 0.0, "")], False, True),  # the pool of a small river
+        ([], [(15.0, 0.0, "Ecoulement naturel")], False, True),  # a stream the BD TOPO draws as a line only
+        ([], [(60.0, 0.0, "Ecoulement naturel")], False, False),
+        ([(0.0, 7_771.0, "Retenue")], [(5.0, 0.0, "")], True, False),  # the pirates' cove of a theme park
+        ([(20.0, 850_000.0, "Lac")], [], True, True),  # the beach of a lake inside a leisure park
+    ],
+)
+def test_a_beach_that_is_not_by_the_sea_is_kept_only_beside_water(
+    surfaces: list[tool.Water], streams: list[tool.Water], in_a_park: bool, beside: bool
+) -> None:
+    osm = tool.osm_beaches([osm_beach(1, "Plage A", 45.2, 0.1)])  # 22 km from the coast
+    kept, dry = tool.build_beaches(
+        [],
+        osm,
+        COAST,
+        surfaces=lambda at: surfaces,
+        streams=lambda at: streams,
+        parks={"way/1"} if in_a_park else set(),
+    )
+    assert ([b["water"] for b in kept], [b["ref"] for b in dry]) == ((["inland"], []) if beside else ([], ["way/1"]))
+
+
+@pytest.mark.parametrize(
+    ("surfaces", "streams", "site_km", "tags", "kept"),
+    [
+        ([(4.0, 11_900.0, "Retenue")], [], 5.4, {}, False),  # the pond of a town, deck chairs three weeks a year (Bussy Plage)
+        ([(10.0, 13_300.0, "Réservoir-bassin"), (90.0, 9_000.0, "Mare")], [], None, {}, False),  # the ponds of a park
+        ([(4.0, 11_900.0, "Retenue")], [], 0.9, {}, True),  # the ministry watches its water
+        ([(4.0, 700.0, "Retenue")], [], 6.6, {"sport": "swimming"}, True),  # a pool of a river where one swims
+        ([(4.0, 700.0, "Retenue")], [], 6.6, {"sport": "volleyball"}, False),
+        ([(4.0, 700.0, "Retenue")], [(40.0, 0.0, "")], None, {}, True),  # a river beside it
+        ([(4.0, 14_100.0, "Ecoulement naturel")], [], None, {}, True),  # a river itself
+        ([(4.0, 11_900.0, "Retenue"), (140.0, 970_000.0, "Lac")], [], None, {}, True),  # a lake a little farther
+        ([(4.0, 32_000.0, "Retenue")], [], None, {}, True),  # a small lake
+    ],
+)
+def test_a_pond_makes_a_beach_only_where_something_says_that_one_bathes(
+    surfaces: list[tool.Water], streams: list[tool.Water], site_km: float | None, tags: dict[str, str], kept: bool
+) -> None:
+    osm = tool.osm_beaches([osm_beach(1, "Plage A", 45.2, 0.1, **tags)])
+    rows = [{"latitude": "", "longitude": ""}]  # a site without a position is passed over
+    if site_km is not None:
+        rows.append({"latitude": str(45.2 + site_km / 111.195), "longitude": "0.1"})
+    found, left_out = tool.build_beaches(
+        [], osm, COAST, surfaces=lambda at: surfaces, streams=lambda at: streams, bathing=tool.official_sites(rows, at_least=0)
+    )
+    assert [b["ref"] for b in found] == (["way/1"] if kept else [])
+    assert [b["why"] for b in left_out] == ([] if kept else ["only a pond beside it, and no bathing site"])
+    assert not kept or "swimming" not in tool.beach_record(found[0])
+
+
+def test_a_file_of_the_official_sites_cut_short_is_refused() -> None:
+    rows = [{"latitude": "45.0", "longitude": "0.1"}] * (tool.OFFICIAL_MIN - 1) + [{"latitude": "", "longitude": ""}]
+    with pytest.raises(RuntimeError, match="2999 with a position, 3000 at least expected"):
+        tool.official_sites(rows)
+    assert tool.official_sites([*rows, rows[0]]).nearest((45.0, 0.1), 0.1) is not None
+
+
+def test_a_beach_on_the_shore_is_kept_without_asking_for_its_water() -> None:
+    def never(at: tuple[float, float]) -> list[tool.Water]:
+        raise AssertionError("asked")
+
+    kept, dry = tool.build_beaches([], tool.osm_beaches([osm_beach(1, "Plage A", 45.002, 0.1)]), COAST, never, never)
+    assert [b["water"] for b in kept] == ["sea"] and dry == []
+
+
+@pytest.mark.parametrize(
+    ("water", "said"),
+    [
+        ([(0.0, 70_806.0, "Réservoir-bassin")], "inland"),  # a lake behind the quays of a tidal river
+        ([(0.0, 900.0, "Mare")], "sea"),  # a pond in the dunes
+        ([(80.0, 70_806.0, "Retenue")], "sea"),  # a lake behind the beach
+        ([(0.0, 9e8, "Estuaire")], "sea"),
+        ([], "sea"),  # a wide beach at low tide
+    ],
+)
+def test_a_beach_on_a_lake_less_than_a_kilometre_from_the_tide_is_not_by_the_sea(
+    water: list[tool.Water], said: str
+) -> None:
+    osm = tool.osm_beaches([osm_beach(1, "Plage A", 45.005, 0.1)])  # 0.56 km from the limit at high water
+    [beach], dry = tool.build_beaches([], osm, COAST, surfaces=lambda at: water, streams=no_water)
+    assert beach["water"] == said and dry == []
+
+
+def test_the_waters_are_measured_in_metres_from_the_point_nearest_first() -> None:
+    def square_of(west: float, south: float, side: float) -> dict[str, Any]:
+        ring = [[west, south], [west + side, south], [west + side, south + side], [west, south + side], [west, south]]
+        return {"type": "Polygon", "coordinates": [ring]}
+
+    features = [
+        {"properties": {"nature": "Lac"}, "geometry": square_of(0.001, 45.0, 0.001)},
+        {
+            "properties": {"nature": None},
+            "geometry": {"type": "LineString", "coordinates": [[0.0, 45.0005, 12.5], [0.1, 45.0005, 9.0]]},
+        },
+        {"properties": {"nature": "Mare"}, "geometry": square_of(-0.0005, 44.9995, 0.001)},  # around the point (vie-privee-ok)
+    ]
+    pond, stream, lake = tool.waters_at(features, (45.0, 0.0))
+    assert pond[0] == 0.0 and pond[2] == "Mare" and stream[1] == 0.0 and stream[2] == ""
+    assert stream[0] == pytest.approx(55.6, abs=0.1) and lake[0] == pytest.approx(78.6, abs=0.1)
+    assert lake[1] == pytest.approx(78.6 * 111.2, rel=0.01)  # its area in m²
+
+
+def test_an_answer_of_overpass_cut_short_is_refused_before_anything_is_built(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def overpass(query: str, *args: object, **kwargs: object) -> dict[str, object]:
+        return {"elements": [], **({"remark": "runtime error: Query timed out"} if "theme_park" in query else {})}
+
+    monkeypatch.setattr(tool, "wfs", lambda *args: {})
+    (tmp_path / "qsb.csv").write_text("nom_site;latitude;longitude\n", encoding="utf-8")  # there already: not downloaded
+    monkeypatch.setattr("tools.build_beaches_ski_areas_abroad.overpass_gently", overpass)
+    out = [tmp_path / "beaches.json.gz", tmp_path / "ski-areas.json.gz"]
+    with pytest.raises(RuntimeError, match="parks: Overpass says .*timed out.*not whole"):
+        tool.main(["--cache-dir", str(tmp_path), "--beaches", str(out[0]), "--ski-areas", str(out[1])])
+    assert not any(f.exists() for f in out)
+
+
+def test_the_waters_around_a_point_are_asked_of_the_bd_topo_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[str] = []
+
+    def download(url: str, path: Path, params: dict[str, str]) -> Path:
+        asked.append(params["CQL_FILTER"])
+        path.parent.mkdir(parents=True, exist_ok=True)
+        lake = {"type": "Polygon", "coordinates": [[[0.1, 45.2], [0.11, 45.2], [0.11, 45.21], [0.1, 45.2]]]}
+        feature = {"properties": {"nature": "Lac"}, "geometry": lake}
+        path.write_text(
+            json.dumps({"features": [feature], "numberMatched": 1, "timeStamp": "2026-12-28T08:00:00Z"}),
+            encoding="utf-8",
+        )
+        return path
+
+    monkeypatch.setattr(tool, "download", download)
+    found = tool.ask_waters(tool.WFS_WATERS, "ign-waters", tmp_path, offline=False)((45.2, 0.1))
+    assert [w[2] for w in found] == ["Lac"] and asked == [
+        "DWITHIN(geometrie,POINT(45.2 0.1),150,meters)"
+    ]  # latitude first
+    assert (
+        tool.ask_waters(tool.WFS_WATERS, "ign-waters", tmp_path, offline=True)((45.2, 0.1)) == found and len(asked) == 1
+    )
 
 
 def test_only_the_beaches_of_the_territories_the_bd_topo_covers_are_kept() -> None:
@@ -122,7 +295,8 @@ def test_only_the_beaches_of_the_territories_the_bd_topo_covers_are_kept() -> No
         osm_beach(3, "Plage de Matira", -16.54, -151.73),  # French Polynesia: no IGN coastline there
         osm_beach(4, "Baie des Citrons", -22.30, 166.44),  # New Caledonia: neither
     ])  # fmt: skip
-    assert [b["ref"] for b in tool.build_beaches([], osm, [])] == ["way/2", "way/1"]  # sorted by name
+    kept, dry = tool.build_beaches([], osm, [], surfaces=a_lake, streams=no_water)
+    assert [b["ref"] for b in kept] == ["way/2", "way/1"] and dry == []  # sorted by name
 
 
 def test_the_lines_of_the_coast_are_read_from_lines_and_multilines() -> None:

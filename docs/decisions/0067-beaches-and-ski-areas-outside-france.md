@@ -5,7 +5,8 @@
   the United States). France keeps its files and its sources. The weather at a beach, and a surf verdict outside France, are **not**
   decided here.
 - Date: 2026-11-30 (the first nine countries); 2026-12-01 (six more, the outlines drawn as relations, the territories, the names in other
-  scripts; the five areas the files of France now hold; the United States)
+  scripts; the five areas the files of France now hold; the United States); corrected on 2026-12-28 (the beaches with no water beside them, at
+  the end)
 
 ## Context
 
@@ -161,3 +162,16 @@ abroad, run again from its cache, leaves them out (the counts above are those of
 Champoussin – Morgins, Espace Liberté and Les Portes du Soleil (`CH`, 2, 32, 18 and 52 lifts) and Candanchú (`ES`, 24 lifts). Nothing
 else of the files changed; 76 lifts of Switzerland and Spain are now in no named area of this file. Champéry and Candanchú lose their
 lifts, as Grandvalira: the French file counts the IGN's lifts of France only.
+
+## Corrected on 2026-12-28: a beach drawn far from any water
+
+The known error above (horse tracks and sports grounds tagged `natural=beach`) is settled by the water instead of by a tag, as in France
+(ADR 0049). One more question a country, by the identifiers of its beaches (`dry_query`, 400 at a time): **a beach that is not by the sea and is
+drawn as an outline is left out when OpenStreetMap has no water within 150 m of it** (a surface, a river, a canal, a bathing area; a ditch is not
+one). A beach that is a point only is kept: 79 of the 102 beaches with no water near were such points, and many are real, put roughly or beside a
+reservoir drawn at another level. The names that say a beach is closed or no more are left out too, as in France.
+
+Built from the same data (the answer about the water read on 2026-12-28; the ski areas file is the same bytes): **20,872 beaches** (20,896
+before), 16,320 by the sea as before and 4,552 inland. 23 outlines are left out (7 in Belgium, 7 in Germany, 7 in the United States, 1 in
+Spain, 1 in Croatia): riding tracks, sports grounds, a bullring, bars and pools; and one name, "Colony Beach (closed)". **Still there**: a
+sand pit tagged as a beach within 150 m of a river or a pond, and the beaches inside theme parks (13 of them; some are real beaches of a lake).

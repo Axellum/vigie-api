@@ -2,7 +2,8 @@
 
 - Status: accepted. Point 6 is amended by [ADR 0059](0059-heights-of-the-ski-areas-from-the-rge-alti.md) (the heights). Amends point 2 of [ADR 0021](0021-sea-places-catalogue-from-open-data.md): generic beaches are now listed, in a
   catalogue of their own and not among the places of the coast. The weather at a beach or at the top of a ski area is **not** decided here.
-- Date: 2026-11-28; corrected on 2026-12-01 (the ski areas drawn as relations, at the end)
+- Date: 2026-11-28; corrected on 2026-12-01 (the ski areas drawn as relations) and on 2026-12-28 (the beaches with no water beside them), at
+  the end
 
 ## Context
 
@@ -117,3 +118,44 @@ the outlines asked of the VK Maps instance on 2026-12-01 (15 relations of 15 wit
 - **Known**: Chamrousse is listed twice, because OpenStreetMap draws it twice (the relation "Chamrousse" and the way "Domaine Skiable
   Chamrousse", the same 17 lifts). An area may hold others, whose lifts it counts too: Le Grand Massif holds Flaine and Villages, Les
   Portes du Soleil holds Avoriaz, Espace Liberté and Champéry, as Les 3 Vallées holds Val Thorens.
+
+## Corrected on 2026-12-28: a beach is beside water
+
+Point 4 said "a lake, a river" of every beach far from the sea, and nothing looked whether there was one: the map of the site showed
+« Cannonball Cove », a scenery of a theme park, as a beach in the fields east of Paris. The 431 beaches said on a lake or a
+river were measured against the waters of the BD TOPO, and the 51 doubtful ones looked at on the aerial photographs of the IGN. What a beach
+now needs, in `tools/build_beaches_ski_areas.py`:
+
+- **A beach that is not by the sea has water beside its point**: a surface of 1 ha or more within 150 m, or any surface or river within
+  50 m (`surface_hydrographique` and `troncon_hydrographique` of the BD TOPO). Real beaches stand back from their lake (67 m at Bellecin,
+  114 m at Seltz) and none of those looked at was lost. In a theme park of OpenStreetMap (`tourism=theme_park`) only a surface of 1 ha or
+  more counts: the ponds there are part of the scenery.
+- **Beside a pond and nothing else, someone says that people bathe there**: a still water under 3 ha with no river within 50 m makes a beach
+  only when the file of the bathing sites watched by the ministry in charge of health ("Qualité des sites de baignade", already read for the
+  sea) has one within 1 km, or when OpenStreetMap says `sport=swimming`. « Bussy Plage », in a town east of Paris, is a summer event of three
+  weeks beside a pond of 1.2 ha. The rule stops at ponds: of the 416 beaches on a lake or a river, 105 are more than 1 km from an official
+  site, and most of those are real beaches of a river or of a large lake that nobody watches.
+- **A name that says there is no beach any more, or none open to all, is not a beach** ("Ancienne plage de…", "N'existe plus aujourd'hui",
+  "Accès réglementé").
+- **`water` is `inland` beside a lake, even near the sea limit**: the IGN's limit goes up the rivers with a tide, and a lake a few hundred
+  metres from such a river was "by the sea". A beach more than 300 m from the limit and within 50 m of a lake or a pond of 1 ha or more is on
+  that lake.
+
+Built from the same data (OpenStreetMap of 2026-11-28 16:04 UTC, the IGN read the same day; the waters and the theme parks read on
+2026-12-28; the ski areas file is the same bytes): **3,604 beaches** (3,625 before), 2,260 of the IGN and 1,344 of OpenStreetMap; 3,192 by the
+sea and 412 on a lake or a river.
+
+- **12 beaches had no water beside them**: four fields and a forest the BD TOPO names a beach (la Carrière, la Grévière, l'Île aux Bœufs,
+  l'Île Thibaud, the Dunes du Crohot Noir) and one in the lagoon of Mayotte (Chalé); two riding tracks, a garden, a campsite and two sceneries
+  of theme parks (Cannonball Cove, Plage des naufragés) of OpenStreetMap.
+- **5 names** said it themselves: two of the IGN, three of OpenStreetMap.
+- **4 beaches had a pond only**: Bussy Plage, the Zone de Pêche (a fishing pond) and the Ponton ARBL of OpenStreetMap, and the Valence Plage of
+  the IGN (the ponds of a park). The site of Puanson, a pool of a river in Ardèche, is kept by its `sport=swimming`.
+- **1 beach went from the sea to a lake**: Bègles Plage, beside the Garonne (the Ponton ARBL, beside the Loire, was "by the sea" too).
+
+They were errors of the sources for the 21 left out, and of our rule for what was said by the sea. The list of the towns (ADR 0095) follows: 7,686 rows,
+3,603 beaches, 4,875 nodes of the weather grid, 50 requests a read as before.
+
+The errors named under "Result" are settled: the Dunes du Crohot Noir (in the forest), the beach of the Salins du Midi (closed to the public)
+and Chalé (in the lagoon, 5 km off) are left out. **Not checked**: that the water beside a beach is one where people bathe, nor that bathing is
+allowed there.

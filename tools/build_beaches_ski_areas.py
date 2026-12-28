@@ -27,11 +27,19 @@ abroad; ``--overpass-url`` names the instance to ask).
 What Vigie works out (``derived`` in the answers):
 
 - ``water``: a beach within ``SEA_KM`` of the IGN's land and sea limit at high water (BD TOPO ``limite_terre_mer`` of level ``Plus
-  hautes eaux``) is a ``sea`` beach; any other one is on a lake or a river (``inland``);
+  hautes eaux``) is a ``sea`` beach, unless it lies on a lake and not on that limit (``on_a_lake``: the limit follows the tide up the
+  rivers, past the lakes beside them); any other one is on a lake or a river (``inland``);
+- whether a beach that is not by the sea is a beach at all (``beside_water``): the BD TOPO must hold a water beside it (its
+  ``surface_hydrographique``, then its ``troncon_hydrographique``). ``natural=beach`` of OpenStreetMap is also given to the sand of a
+  riding school, of a garden or of a theme park, and the nature ``Plage`` of the BD TOPO to a few fields. Beside a pond and nothing else
+  (``only_a_pond``), someone must also say that people bathe there: a bathing site of the file of the ministry in charge of health
+  ("Qualité des sites de baignade", the one ``build_places.py`` reads) within ``OFFICIAL_KM``, or ``sport=swimming`` in OpenStreetMap. A
+  town that sets deck chairs beside the pond of a park three weeks a year is no beach;
 - ``exposure``: whether a ``sea`` beach faces the open sea (``open``) or lies in sheltered water (``sheltered``: a marine lake, a lagoon, a
   ria), from the shape of the same limit and the reefs of OpenStreetMap; left out when it is neither for sure (``tools/beach_exposure.py``);
-- what is not a beach: a beach tagged private or disused in OpenStreetMap, and a name of a whole stretch of coast (``NOT_A_BEACH``: "Côte
-  d'Opale", "Plages du Débarquement"), which the BD TOPO files as a beach;
+- what is not a beach: a beach tagged private or disused in OpenStreetMap, a name of a whole stretch of coast (``NOT_A_BEACH``: "Côte
+  d'Opale", "Plages du Débarquement"), which the BD TOPO files as a beach, and a name that says itself that the beach is no more or is
+  not open to all (``GONE_OR_CLOSED``: "Ancienne plage", "N'existe plus", "Accès réglementé");
 - the merge of the two sources of beaches: a beach of OpenStreetMap is dropped when an IGN beach of the same name is within
   ``SAME_NAME_KM`` or any IGN beach within ``MERGE_KM`` (the IGN's point is kept); two beaches of OpenStreetMap of the same name closer
   than ``SAME_NAME_KM`` are one (a long beach drawn in pieces). The name is compared without "Plage de", accents or capitals;
@@ -49,18 +57,22 @@ its own licence; the files are databases made with OpenStreetMap, **ODbL 1.0**, 
 from __future__ import annotations
 
 import argparse
+import csv
 import gzip
 import hashlib
 import json
+import math
 import re
 import sys
 import time
 from functools import partial
 from itertools import pairwise
 from pathlib import Path
-from typing import Any, Callable, Iterable, Optional
+from typing import Any, Callable, Container, Iterable, Optional
 
-from shapely.geometry import LineString, Polygon, mapping
+from shapely import transform
+from shapely.geometry import LineString, Point, Polygon, mapping
+from shapely.geometry import shape as geojson_shape
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import polygonize, unary_union
 from shapely.strtree import STRtree
@@ -70,7 +82,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from tools.beach_exposure import SHORE_KM, exposures, reef_lines, reefs_query  # noqa: E402
 from tools.build_geometries import download  # noqa: E402
-from tools.build_places import Grid, clean  # noqa: E402
+from tools.build_places import QSB_SHA256, QSB_URL, Grid, check_pinned, clean  # noqa: E402
 from tools.build_spots import FRANCE, OVERPASS_URLS, distance_km, osm_ref, position, slug  # noqa: E402
 
 BEACHES_OUTPUT = REPO_ROOT / "app" / "data" / "beaches.json.gz"
@@ -82,6 +94,9 @@ WFS_LIFTS = {"TYPENAMES": "BDTOPO_V3:transport_par_cable", "CQL_FILTER": "etat_d
 WFS_COAST = {
     "TYPENAMES": "BDTOPO_V3:limite_terre_mer", "CQL_FILTER": "niveau='Plus hautes eaux'", "PROPERTYNAME": "cleabs,geometrie",
 }  # fmt: skip
+# The waters on land: their surfaces (lakes, ponds, wide rivers), and the lines of the watercourses, down to the streams.
+WFS_WATERS = {"TYPENAMES": "BDTOPO_V3:surface_hydrographique", "PROPERTYNAME": "cleabs,nature,geometrie"}
+WFS_STREAMS = {"TYPENAMES": "BDTOPO_V3:troncon_hydrographique", "PROPERTYNAME": "cleabs,nature,geometrie"}
 WFS_PAGE = 5000
 
 ALTI_URL = "https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json"
@@ -570,12 +585,35 @@ CALM_ON_THE_PHOTOGRAPH = {
     "osm:way/973669937",  # Plage des Cigales
     "osm:way/97901801",  # Plage de l'Aiglon
 }
+# How far the water of a beach that is not by the sea may be from its point. Settings of ours, read on the IGN's aerial photographs on
+# 2026-12-28 for the 51 beaches a doubt was left on. The point of a beach is often the middle of a large strand: a lake or a river of
+# ``LARGE_WATER_M2`` may be ``LARGE_WATER_M`` away (the beach of the campsite of Seltz: 114 m), any other water, a stream or a pond, must
+# be within ``ANY_WATER_M`` (the ponds beside the sand of a riding school or of a theme park are 85 and 120 m away).
+LARGE_WATER_M2 = 10_000.0
+LARGE_WATER_M = 150.0
+ANY_WATER_M = 50.0
+# A beach this close to the sea is by the sea whatever other water is beside it; farther (up to ``SEA_KM``), a lake it lies on decides.
+ON_THE_SHORE_KM = 0.3
+# The IGN's kinds (``nature``) of still water on land. An estuary, a river ("Ecoulement naturel") or a lagoon is not one of them.
+LAKES = {"Lac", "Mare", "Plan d'eau de gravière", "Réservoir-bassin", "Retenue", "Retenue-barrage", "Retenue-digue"}
+# A still water smaller than this is a pond: the ponds of the four places it leaves out are 0.5 to 2.4 ha, and the smallest still water
+# of a beach kept with neither an official bathing site nor `sport=swimming` is 3.2 ha (le Banc de Grès). A setting of ours, read on the
+# photographs on 2026-12-28.
+POND_M2 = 30_000.0
+OFFICIAL_KM = 1.0  # how far the point of the official bathing site of a beach may be from the point of the beach
+OFFICIAL_MIN = 3000  # fewer sites with a position than this is a file cut short (3,340 in that of 2026): the real beaches would go
+PARK_M = 2000  # how far from a beach the outline of the theme park around it is looked for
 SAME_NAME_KM = 1.5
 MERGE_KM = 0.2
 CLOSED_ACCESS = {"private", "no"}
 # The BD TOPO files the names of whole stretches of coast under ``Plage`` (Côte d'Opale, Côte Fleurie, the Plages du Débarquement): they
 # are not beaches one goes to, and their point is often kilometres inland.
 NOT_A_BEACH = re.compile(r"^(?:côtes? |plages du débarquement$)", re.IGNORECASE)
+# A name that says itself that there is no beach any more, or none that anyone may go to. "Plage privée" is not one: the sand of a beach
+# concession is still walked on.
+GONE_OR_CLOSED = re.compile(
+    r"^ancien(?:ne)?s? (?:plage|base|baignade)|n['’]existe plus|\(closed\)|acc[eè]s r[eéè]glement[eé]", re.IGNORECASE
+)
 # The IGN's kinds of lifts (``nature``) and the kind written in the file; a kind left out is not a lift for skiers.
 LIFT_KINDS = {
     "Téléski": "drag",
@@ -602,6 +640,11 @@ def osm_queries() -> dict[str, str]:
         "ski": q(
             '(way["landuse"="winter_sports"]["name"](area.fr);relation["landuse"="winter_sports"]["name"](area.fr););',
             " geom tags",
+        ),
+        "parks": q(
+            f'nwr["natural"="beach"]["name"](area.fr)->.b;wr["tourism"="theme_park"](around.b:{PARK_M})->.p;'
+            ".p map_to_area->.parks;nwr.b(area.parks);",
+            " ids",
         ),
     }
 
@@ -704,7 +747,7 @@ def ign_beaches(geojson: dict[str, Any]) -> list[dict[str, Any]]:
     for feature in geojson["features"]:
         props, (lon, lat) = feature["properties"], feature["geometry"]["coordinates"][:2]
         name = clean(props.get("toponyme"))
-        if name and not NOT_A_BEACH.match(name):
+        if name and not NOT_A_BEACH.match(name) and not GONE_OR_CLOSED.search(name):
             found.append({"name": name, "at": (float(lat), float(lon)), "source": "ign", "ref": props["cleabs"]})
     return sorted(found, key=lambda b: b["ref"])
 
@@ -714,11 +757,14 @@ def osm_beaches(elements: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     for element in elements:
         tags = element.get("tags", {})
         at, name = position(element), clean(tags.get("name"))
-        if at is None or not name or NOT_A_BEACH.match(name):
+        if at is None or not name or NOT_A_BEACH.match(name) or GONE_OR_CLOSED.search(name):
             continue
         if tags.get("access") in CLOSED_ACCESS or tags.get("disused") == "yes":
             continue
-        found.append({"name": name, "at": at, "source": "osm", "ref": osm_ref(element)})
+        beach = {"name": name, "at": at, "source": "osm", "ref": osm_ref(element)}
+        if "swimming" in tags.get("sport", "").split(";"):
+            beach["swimming"] = True
+        found.append(beach)
     return sorted(found, key=lambda b: b["ref"])
 
 
@@ -771,20 +817,110 @@ def coast_near(beaches: list[dict[str, Any]], coast: Iterable[list[tuple[float, 
     return grid
 
 
+Water = tuple[float, float, str]  # its distance from the point (m), its area (m², 0 for a watercourse) and its nature
+Waters = Callable[[tuple[float, float]], list[Water]]
+
+
+def waters_at(features: Iterable[dict[str, Any]], at: tuple[float, float]) -> list[Water]:
+    """The waters of GeoJSON features (surfaces or lines) seen from the point, nearest first, on a plane laid at the point."""
+    metres = (111_195.0 * math.cos(math.radians(at[0])), 111_195.0)
+    found = []
+    for feature in features:
+        plane = transform(geojson_shape(feature["geometry"]), lambda lonlat: (lonlat - (at[1], at[0])) * metres)
+        found.append((plane.distance(Point(0.0, 0.0)), plane.area, feature["properties"].get("nature") or ""))
+    return sorted(found)
+
+
+def ask_waters(source: dict[str, str], name: str, cache: Path, offline: bool) -> Waters:
+    """What asks the BD TOPO for its waters within ``LARGE_WATER_M`` of a point, one question a point, each answer kept in the cache."""
+
+    def ask(at: tuple[float, float]) -> list[Water]:
+        lat, lon = round(at[0], 5), round(at[1], 5)
+        near = f"DWITHIN(geometrie,POINT({lat} {lon}),{LARGE_WATER_M:g},meters)"  # latitude first, as the WFS reads it
+        params = {**source, "CQL_FILTER": near}
+        return waters_at(wfs(params, cache / name, f"{lat},{lon}", offline)["features"], at)
+
+    return ask
+
+
+def beside_water(at: tuple[float, float], surfaces: Waters, streams: Waters, in_a_park: bool = False) -> bool:
+    """Whether a water on land is beside the point: a large one within ``LARGE_WATER_M``, or any one within ``ANY_WATER_M``. In a theme
+    park only a large one counts: the ponds there are part of the scenery (the pirates' cove of a park near Paris)."""
+    around = surfaces(at)
+    if any(distance <= LARGE_WATER_M and area >= LARGE_WATER_M2 for distance, area, _ in around):
+        return True
+    if in_a_park:
+        return False
+    return any(distance <= ANY_WATER_M for distance, _, _ in around) or any(d <= ANY_WATER_M for d, _, _ in streams(at))
+
+
+def only_a_pond(at: tuple[float, float], surfaces: Waters, streams: Waters) -> bool:
+    """Whether the water beside the point is still and small, with no river: the pond of a park, more often than a place to bathe."""
+    around = [(area, nature) for distance, area, nature in surfaces(at) if distance <= LARGE_WATER_M]
+    return (
+        bool(around)
+        and all(area < POND_M2 and nature in LAKES for area, nature in around)
+        and not any(distance <= ANY_WATER_M for distance, _, _ in streams(at))
+    )
+
+
+def official_sites(rows: Iterable[dict[str, str]], at_least: int = OFFICIAL_MIN) -> Grid:
+    """Every bathing site of the official file, by the sea, on a lake or on a river, whatever the class of its water; a file with
+    fewer than ``at_least`` is refused."""
+    grid, count = Grid(), 0
+    for row in rows:
+        if row["latitude"] and row["longitude"]:
+            grid.add(float(row["latitude"]), float(row["longitude"]))
+            count += 1
+    if count < at_least:
+        raise RuntimeError(f"the official bathing sites: {count} with a position, {at_least} at least expected: not the whole file")
+    return grid
+
+
+def on_a_lake(at: tuple[float, float], surfaces: Waters) -> bool:
+    return any(d <= ANY_WATER_M and area >= LARGE_WATER_M2 and nature in LAKES for d, area, nature in surfaces(at))
+
+
 def build_beaches(
-    ign: list[dict[str, Any]], osm: list[dict[str, Any]], coast_lines: Iterable[list[tuple[float, float]]]
-) -> list[dict[str, Any]]:
-    beaches = [b for b in merge_beaches(ign, osm) if in_territory(b["at"])]
-    coast = coast_near(beaches, coast_lines)
+    ign: list[dict[str, Any]],
+    osm: list[dict[str, Any]],
+    coast_lines: Iterable[list[tuple[float, float]]],
+    surfaces: Waters,
+    streams: Waters,
+    parks: Container[str] = frozenset(),
+    bathing: Optional[Grid] = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The beaches, and those left out (``why``) because no water is beside them, or only a pond where nothing says that one bathes.
+    ``surfaces`` and ``streams`` give the waters around a point (``ask_waters``); ``parks`` are the beaches of OpenStreetMap (``ref``)
+    inside a theme park; ``bathing`` the official bathing sites (``official_sites``)."""
+    official = bathing if bathing is not None else Grid()
+    beaches, dry = [], []
+    found = [b for b in merge_beaches(ign, osm) if in_territory(b["at"])]
+    coast = coast_near(found, coast_lines)
     ids: dict[str, dict[str, Any]] = {}
-    for beach in beaches:
-        by_the_sea = f"{beach['source']}:{beach['ref']}" in SEA_FARTHER or coast.nearest(beach["at"], SEA_KM) is not None
+    for beach in found:
+        by_the_sea = f"{beach['source']}:{beach['ref']}" in SEA_FARTHER or (
+            coast.nearest(beach["at"], SEA_KM) is not None
+            and (coast.nearest(beach["at"], ON_THE_SHORE_KM) is not None or not on_a_lake(beach["at"], surfaces))
+        )
+        if not by_the_sea and not beside_water(beach["at"], surfaces, streams, beach["ref"] in parks):
+            dry.append({**beach, "why": "no water beside it"})
+            continue
+        if (
+            not by_the_sea
+            and not beach.get("swimming")
+            and official.nearest(beach["at"], OFFICIAL_KM) is None
+            and only_a_pond(beach["at"], surfaces, streams)
+        ):
+            dry.append({**beach, "why": "only a pond beside it, and no bathing site"})
+            continue
+        beaches.append(beach)
         beach["water"] = "sea" if by_the_sea else "inland"
         beach["id"] = f"beach-{slug(beach['name']) or 'unnamed'}-{_hash(beach['source'] + ':' + beach['ref'])}"
         if beach["id"] in ids:
             raise ValueError(f"two beaches with the id {beach['id']}: {beach['ref']} and {ids[beach['id']]['ref']}")
         ids[beach["id"]] = beach
-    return sorted(beaches, key=lambda b: (slug(b["name"]), b["id"]))
+    return sorted(beaches, key=lambda b: (slug(b["name"]), b["id"])), dry
 
 
 def set_exposures(
@@ -976,6 +1112,13 @@ def write(path: Path, data: dict[str, Any]) -> None:
     print(f"wrote {path}: {path.stat().st_size / 1024:.0f} KiB gzipped")
 
 
+def whole(name: str, answer: dict[str, Any]) -> dict[str, Any]:
+    """An answer of Overpass, refused when it says it was cut short: a theme park missing from it would bring its beach back."""
+    if answer.get("remark"):
+        raise RuntimeError(f"{name}: Overpass says {answer['remark']!r}: the answer is not whole")
+    return answer
+
+
 def main(argv: Optional[list[str]] = None) -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument(
@@ -1002,6 +1145,7 @@ def main(argv: Optional[list[str]] = None) -> None:
     ign_lift_data = wfs(WFS_LIFTS, cache, "ign-lifts", args.offline)
     ign_coast_data = wfs(WFS_COAST, cache, "ign-coast", args.offline)
     queries = {**osm_queries(), "reefs": reefs_query(OSM_TIMEOUT_S)}
+    qsb_path = cache / "qsb.csv"
     if args.offline:
         missing = [
             n
@@ -1010,7 +1154,12 @@ def main(argv: Optional[list[str]] = None) -> None:
         ]
         if missing:
             parser.error(f"--offline: no Overpass answer in the cache for {', '.join(missing)}")
-    raw = {name: ask(query, cache, timeout_s=OSM_TIMEOUT_S + 60) for name, query in queries.items()}
+        if not qsb_path.exists():
+            parser.error("--offline: qsb.csv must be in the cache directory")
+    else:
+        download(QSB_URL, qsb_path)
+    check_pinned(qsb_path, QSB_SHA256)
+    raw = {name: whole(name, ask(query, cache, timeout_s=OSM_TIMEOUT_S + 60)) for name, query in queries.items()}
     try:
         ski, outline_dates, line = ski_elements(raw["ski"], cache, args.offline, ask)
     except FileNotFoundError as exc:
@@ -1019,8 +1168,21 @@ def main(argv: Optional[list[str]] = None) -> None:
     osm_data_utc = min([a["osm3s"]["timestamp_osm_base"] for a in raw.values()] + outline_dates)
     ign_read_utc = min(ign_beach_data["timeStamp"], ign_lift_data["timeStamp"], ign_coast_data["timeStamp"])
 
+    with open(qsb_path, encoding="utf-8", newline="") as handle:
+        bathing = official_sites(csv.DictReader(handle, delimiter=";"))
+
     coast_lines = lines_of(ign_coast_data["features"])
-    beaches = build_beaches(ign_beaches(ign_beach_data), osm_beaches(raw["beach"]["elements"]), coast_lines)
+    beaches, dry = build_beaches(
+        ign_beaches(ign_beach_data),
+        osm_beaches(raw["beach"]["elements"]),
+        coast_lines,
+        surfaces=ask_waters(WFS_WATERS, "ign-waters", cache, args.offline),
+        streams=ask_waters(WFS_STREAMS, "ign-streams", cache, args.offline),
+        parks={osm_ref(e) for e in raw["parks"]["elements"]},
+        bathing=bathing,
+    )
+    for beach in dry:
+        print(f"{beach['why']}, left out: {beach['name']} {beach['at']} {beach['source']}:{beach['ref']}")
     set_exposures(beaches, coast_lines, raw["reefs"]["elements"])
     counts = {
         "ign": sum(1 for b in beaches if b["source"] == "ign"), "osm": sum(1 for b in beaches if b["source"] == "osm"),
