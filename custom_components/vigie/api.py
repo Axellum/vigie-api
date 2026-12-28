@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 import re
 import time
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import quote
 
@@ -43,6 +43,11 @@ POINT_PATH = "/v1/point"
 # The rain of now, read again between two reads of the weather (ADR 0063 and 0082 of the API).
 RAIN_SOON_PATH = "/v1/rain/soon"
 TIDES_PATH = "/v1/tides"
+# The window asked: two days ahead, as the instance gives without being asked, and the hours before now. The answer has the
+# coefficients of its window alone, and that of the tide under way is the one of a high water of Brest up to fifteen hours ago
+# (before a low water at Dunkerque); a longer fall is allowed for.
+TIDES_BACK = timedelta(hours=18)
+TIDES_AHEAD = timedelta(days=2)
 TIDE_FIELD_PATH = "/v1/tides/field"
 TIDE_FIELD_GRID_PATH = "/v1/tides/field/grid"
 NORMALS_PATH = "/v1/climate/normals"
@@ -331,8 +336,11 @@ class VigieClient:
         return await self._get_tagged(TOWNS_WEATHER_PATH, None, TOWNS_WEATHER_TIMEOUT_S, etag)
 
     async def tides(self, lat: float, lon: float) -> Any:
-        """``GET /v1/tides`` at a point. Inland the instance answers 404 (``VigieNotFoundError``)."""
-        return await self._get_json(TIDES_PATH, self._position(lat, lon), WEATHER_TIMEOUT_S)
+        """``GET /v1/tides`` at a point, from ``TIDES_BACK`` before the hour under way to ``TIDES_AHEAD`` after it. Inland the instance
+        answers 404 (``VigieNotFoundError``)."""
+        start = datetime.fromtimestamp(time.time() // 3600 * 3600, tz=UTC) - TIDES_BACK
+        window = {"start": start.strftime("%Y-%m-%dT%H:%M"), "days": str((TIDES_BACK + TIDES_AHEAD) / timedelta(days=1))}
+        return await self._get_json(TIDES_PATH, {**self._position(lat, lon), **window}, WEATHER_TIMEOUT_S)
 
     async def tide_field(self) -> Any:
         """``GET /v1/tides/field``: metadata and astronomical arguments for the open-ocean tide grid (ADR 0104)."""

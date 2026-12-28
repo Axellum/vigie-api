@@ -5430,8 +5430,8 @@ function beachTideWords(c, B, H0) {
   const parts = [];
   if (trend) parts.push(c.t(trend === 'rising' ? 'sea_rising' : 'sea_falling'));
   if (next) parts.push(c.t(next.kind === 'high' ? 'high_at' : 'low_at', { t: c.hm(next.time_utc) }));
-  const coefs = (Array.isArray(B?.activities?.tide?.coefficients_estimated) ? B.activities.tide.coefficients_estimated : []).filter((k) => k && num(k.brest_high_water_utc) && num(k.value));
-  if (coefs.length) parts.push(c.t('coef', { c: [...coefs].sort((a, b) => Math.abs(a.brest_high_water_utc - c.now) - Math.abs(b.brest_high_water_utc - c.now))[0].value }));
+  const coef = turnCoefficient(B?.activities?.tide?.coefficients_estimated, next);
+  if (coef !== null) parts.push(c.t('coef', { c: coef }));
   return parts;
 }
 function beachHead(c, B, name, H0) {
@@ -5684,11 +5684,10 @@ function pageSeaHome(c) {
 function tideBlock(c, w) {
   const tides = c.data?.tides;
   const trend = tides?.now?.trend === 'rising' ? c.t('sea_rising') : tides?.now?.trend === 'falling' ? c.t('sea_falling') : c.t('tide');
-  let coef = '';
-  if (c.inFrance && Array.isArray(tides?.coefficients_estimated) && tides.coefficients_estimated.length) {
-    const best = tides.coefficients_estimated.filter((k) => num(k.brest_high_water_utc) && num(k.value)).sort((a, b) => Math.abs(a.brest_high_water_utc - c.now) - Math.abs(b.brest_high_water_utc - c.now))[0];
-    if (best) coef = `<span class="t2" style="font-size:14px">${c.t('coef', { c: best.value })}</span>`;
-  }
+  // the tide that rises or falls now: that of its next high or low water
+  const next = (Array.isArray(tides?.extremes) ? tides.extremes : []).find((e) => e && num(e.time_utc) && e.time_utc > c.now);
+  const value = c.inFrance ? turnCoefficient(tides?.coefficients_estimated, next) : null;
+  const coef = value === null ? '' : `<span class="t2" style="font-size:14px">${c.t('coef', { c: value })}</span>`;
   const curve = tideCurve(c, tides, w, c.wide ? 150 : 116);
   return `<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="b" style="font-size:${c.wide ? 28 : 24}px">${trend}</span>${coef}</div>` +
     (curve ? `<div style="height:6px"></div>${curve}` : '') + `<div class="note" style="margin-top:6px">${c.t('tide_note')}</div>`;
@@ -9656,9 +9655,9 @@ function beachPart(c, t) {
   const next = weak ? [] : ['high', 'low'].map((k) => turns.find((e) => e && e.kind === k && num(e.time_utc) && e.time_utc > tc.now))
     .filter(Boolean).sort((a, b) => a.time_utc - b.time_utc);
   const tide = next.map((e) => `${c.t(e.kind === 'high' ? 'high_short' : 'low_short')} <b>${hours.hm(e.time_utc)}</b>`);
-  const coef = (frenchCoefficient(t.lat, t.lon) && Array.isArray(x.tides?.coefficients_estimated) ? x.tides.coefficients_estimated : []).filter((k) => num(k.brest_high_water_utc) && num(k.value))
-    .sort((a, b) => Math.abs(a.brest_high_water_utc - tc.now) - Math.abs(b.brest_high_water_utc - tc.now))[0];
-  if (tide.length && coef) tide.push(c.t('coef', { c: coef.value }));
+  // that of the high water said, as on the map of the app
+  const coef = frenchCoefficient(t.lat, t.lon) ? turnCoefficient(x.tides?.coefficients_estimated, next.find((e) => e.kind === 'high') || next[0]) : null;
+  if (coef !== null) tide.push(c.t('coef', { c: coef }));
   if (weak) tide.push(`<b>${c.t('mp_beach_weak')}</b>`);
   return (sea.length ? `<div class="fpart">${sea.join(' · ')}</div>` : '') + (tide.length ? `<div class="fpart">${c.t('tide')}${sep}${tide.join(' · ')}</div>` : '') + quality;
 }
@@ -11044,6 +11043,16 @@ function coefficientOf(list, t) {
 function coefficientAt(list, t) {
   const best = list.reduce((b, x) => (!b || Math.abs(x.t - t) < Math.abs(b.t - t) ? x : b), null);
   return best && Math.abs(best.t - t) < 86400 ? best.value : null;
+}
+// The coefficient written beside a high or low water (`turn`): that of its own tide, not of the high water nearest to now, which just
+// after a low water is still the last one. A low water has that of the high water it falls from, a quarter past six hours before it.
+// `/v1/activities` drops a coefficient six hours after its high water at Brest: before a low water that comes later than that (from
+// the north of Brittany to Dunkerque), the nearest one left is the next tide's, as in the app (`SeaBoard.coefficient`).
+const TIDE_FALLS_S = 22350;
+function turnCoefficient(list, turn) {
+  if (!turn || !Array.isArray(list)) return null;
+  const read = list.filter((k) => k && num(k.brest_high_water_utc) && num(k.value)), high = turn.time_utc - (turn.kind === 'low' ? TIDE_FALLS_S : 0);
+  return coefficientOf(read, high) ?? coefficientAt(read.map((k) => ({ t: k.brest_high_water_utc, value: k.value })), turn.time_utc);
 }
 const tideForce = (coefficient) => (coefficient >= 95 ? 'great' : coefficient >= 70 ? 'strong' : coefficient >= 50 ? 'modest' : 'small');
 

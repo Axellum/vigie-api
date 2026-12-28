@@ -223,6 +223,25 @@ async def test_inland_the_tide_is_unknown_and_not_asked_again_for_hours(
     assert len(point_calls(aioclient_mock)) == 2 and len(point_calls(aioclient_mock, "/v1/tides")) == 1  # the weather again, not the tide
 
 
+async def test_the_tide_is_asked_from_before_now_for_the_coefficient_of_the_tide_under_way(
+    hass: HomeAssistant,
+    mock_instance: Callable[..., None],
+    mock_entry: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    no_stream: None,
+) -> None:
+    """The API gives the coefficients of the window asked, which began at the hour under way: that of the tide that falls was never
+    there. Eighteen hours before the hour, and the end of the window as it was, two days after it."""
+    mock_instance()
+    await setup_entry(hass, mock_entry)
+    query = point_calls(aioclient_mock, "/v1/tides")[-1].query
+    start = datetime.fromisoformat(query["start"]).replace(tzinfo=UTC)
+    hour = datetime.fromisoformat(NOW).replace(minute=0, second=0, microsecond=0)
+    assert hour - start == timedelta(hours=18)
+    assert start + timedelta(days=float(query["days"])) == hour + timedelta(days=2)
+    assert query["lat"] == "45.00000"
+
+
 async def test_an_instance_without_weather_leaves_the_warnings_alone(
     hass: HomeAssistant, mock_instance: Callable[..., None], mock_entry: MockConfigEntry, no_stream: None
 ) -> None:

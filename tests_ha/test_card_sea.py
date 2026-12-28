@@ -19,6 +19,7 @@ from typing import Any
 
 import pytest
 
+from custom_components.vigie.api import TIDES_BACK
 from custom_components.vigie.card import CARD_FILE
 from custom_components.vigie.weather_data import bathing_site, beach_activities, beach_forecast, beach_water
 
@@ -49,7 +50,7 @@ context.__input = input;
 process.stdout.write(vm.runInContext(`(() => {
   const i = __input;
   const config = { type: 'custom:vigie-card', _pages: PAGE_IDS, _beach: i.index || 0, ...(i.config || {}) };
-  const data = { point: i.home, warnings: null, tides: null, normals: null, spot: i.spot || null, activities: null };
+  const data = { point: i.home, warnings: null, tides: i.tides || null, normals: null, spot: i.spot || null, activities: null };
   const c = makeContext(i.lang, true, i.width, data, config);
   c.beach = i.beach;
   c.beachError = i.error || null;
@@ -120,6 +121,50 @@ def test_the_page_of_a_beach_as_the_sketch_draws_it() -> None:
     assert "Les prochaines heures toutes les 3 h" in words and "Vagues m" in words and "Période s" in words and "Vent km/h" in words
     for name in ("Open-Meteo", "Copernicus", "EOT20", "OpenStreetMap", "GIP Littoral", "Shom", "ministère de la Santé (data.gouv.fr)"):
         assert name in words.split("Données :")[1]
+
+
+def coefficients_said(at: int, turns: list[dict[str, Any]], coefs: list[tuple[int, int]] | None) -> tuple[str | None, str | None]:
+    """The coefficients in the head of the beach and in the tide of the place (the page of before) at ``at``, each from what its own
+    answer keeps: six hours back in ``/v1/activities`` (the beach), the window the integration asks in ``/v1/tides`` (the place)."""
+
+    def kept(back_h: int) -> list[dict[str, int]] | None:
+        return None if coefs is None else [{"brest_high_water_utc": t, "value": value} for t, value in coefs if t >= at // 3600 * 3600 - back_h * 3600]
+
+    answer = beach()
+    answer["activities"]["tide"].update({"extremes": turns, "coefficients_estimated": kept(6)})
+    back = int(TIDES_BACK.total_seconds() // 3600)
+    out = render(answer, now=at, extra={"tides": {"extremes": turns, "coefficients_estimated": kept(back), "now": {"trend": "rising"}}})
+    head = re.search(r'<div class="bh">(.*?)</span>', out["page"])
+    assert head and "La mer monte" in text(out["home"])
+    found = [re.search(r"coef\. (\d+) \(estimé\)", text(part)) for part in (head.group(1), out["home"])]
+    return found[0] and found[0].group(1), found[1] and found[1].group(1)
+
+
+def water(kind: str, at: int) -> dict[str, Any]:
+    return {"kind": kind, "time_utc": at, "height_m": 0.0}
+
+
+def test_the_coefficient_is_that_of_the_water_said_not_of_the_nearest_one() -> None:
+    """At Hossegor on 2026-12-28 at 13:55, the high water of 8:00 (94) was nearer than that of 20:00 (84), which was the one said:
+    « pleine mer 20 h · coef. 94 » in the app, whose rule and cases these are (vigie-web `SeaBoardTest`)."""
+    turns = [water("high", NOW - 21_300), water("low", NOW - 1_200), water("high", NOW + 21_900), water("low", NOW + 42_960)]
+    coefs = [(NOW - 19_900, 94), (NOW + 23_280, 84), (NOW + 67_680, 73)]
+    assert coefficients_said(NOW, turns, coefs) == ("84", "84")
+    # Before the low water: the tide that falls, from the high water of 8:00.
+    assert coefficients_said(NOW - 3_600, turns, coefs) == ("94", "94")
+    # The low water of the night falls from the high water of 20:00.
+    assert coefficients_said(NOW + 42_000, turns, coefs) == ("84", "84")
+    # Nothing without a coefficient, nor without a water said.
+    assert coefficients_said(NOW, turns, []) == coefficients_said(NOW, turns, None) == coefficients_said(NOW, [], coefs) == (None, None)
+
+
+def test_the_coefficient_of_a_low_water_long_after_the_high_water_of_brest() -> None:
+    """Six and a half hours after its high water at Brest (Saint-Malo), a coefficient is gone from the answer of the beach: the next
+    tide's, as in the app. That of the place has it, up to Dunkerque, whose low water comes after the next high water of Brest."""
+    saint_malo = [water("high", NOW - 16_200), water("low", NOW + 9_000)]
+    assert coefficients_said(NOW, saint_malo, [(NOW - 23_400, 94), (NOW + 21_300, 84)]) == ("84", "94")
+    dunkerque = [water("high", NOW - 21_600), water("low", NOW + 1_800)]
+    assert coefficients_said(NOW, dunkerque, [(NOW - 50_400, 94), (NOW - 5_700, 84), (NOW + 39_000, 73)])[1] == "94"
 
 
 def test_the_state_of_the_sea_is_the_scale_of_the_wmo_a_bound_taking_the_lower_state() -> None:

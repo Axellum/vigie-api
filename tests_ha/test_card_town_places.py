@@ -302,7 +302,8 @@ def test_the_sheet_of_a_beach_has_its_weather_its_sea_its_tide_its_uv_and_its_ba
     today = next(d for d in point["daily"] if d["date"] == datetime.fromtimestamp(SEA_NOW + offset, tz=UTC).date().isoformat())
     assert f"{sea} · UV max {round(today['uv_max'])}" in words
     ahead = sorted((next(e for e in tides["extremes"] if e["kind"] == k and e["time_utc"] > SEA_NOW) for k in ("high", "low")), key=lambda e: e["time_utc"])
-    coef = min(tides["coefficients_estimated"], key=lambda k: abs(k["brest_high_water_utc"] - SEA_NOW))["value"]
+    high = next(e["time_utc"] for e in ahead if e["kind"] == "high")
+    coef = min(tides["coefficients_estimated"], key=lambda k: abs(k["brest_high_water_utc"] - high))["value"]
     tide = " · ".join(("PM " if e["kind"] == "high" else "BM ") + hm(e["time_utc"], offset) for e in ahead)
     assert f"Marée : {tide} · coef. {coef} (estimé)" in words
     assert "Qualité de l’eau : Excellente · Grande Plage" in words
@@ -317,6 +318,14 @@ def test_the_sheet_of_a_beach_says_the_turns_of_its_pill_and_a_lake_has_neither_
     words = text(render(town=beach(extra=SEA, turns=turns, sea=True), now_ms=SEA_NOW * 1000)["page"])
     offset = point["utc_offset_s"]
     assert f"Marée : PM {hm(SEA_NOW + 3600, offset)} · BM {hm(SEA_NOW + 7 * 3600, offset)} · coef." in words
+    # the coefficient is that of the high water said, not of the nearest one: just after a low water (94 is the last tide's), and
+    # before it, when the high water said is the second one
+    coefs = [{"brest_high_water_utc": SEA_NOW + d, "value": value} for d, value in ((-19_900, 94), (23_280, 84), (67_680, 73))]
+    tides = {**SEA["tides"], "coefficients_estimated": coefs}
+    for low in (-1_200, 1_200):
+        around = [{"t": SEA_NOW + d, "kind": k, "h": m} for d, k, m in ((-21_300, "high", 1.4), (low, "low", -1.2), (21_900, "high", 1.4), (42_960, "low", -1.3))]
+        said = text(render(town=beach(extra={**SEA, "tides": tides}, turns=around, sea=True), now_ms=SEA_NOW * 1000)["page"])
+        assert f"PM {hm(SEA_NOW + 21_900, offset)}" in said and "coef. 84 (estimé)" in said
     # beside the sea, a lake: the API gives the waves and the tide of the sea near it
     lake = text(render(town=beach(extra=SEA, sea=False), now_ms=SEA_NOW * 1000)["page"])
     assert "Vagues" not in lake and "Marée" not in lake and "UV max" in lake
