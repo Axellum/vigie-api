@@ -70,7 +70,9 @@ FISHING_WINDOW_S = 2 * HOUR
 COEFFICIENT_SMALL_BELOW = 50
 COEFFICIENT_GOOD_FROM = 70
 COEFFICIENT_BIG_FROM = 100  # the SNSM: "100 or more = danger"
-TIDE_LEAD_S = 12 * HOUR  # the tide is read this long before the first hour and after the last
+TIDE_LEAD_S = 18 * HOUR  # the tide is read this long before the first hour
+TIDE_TAIL_S = 12 * HOUR  # and this long after the last
+EXTREMES_BACK_S = 6 * HOUR  # the answer has the high and low waters from this long before the first hour
 BREST_LAG_S = 7 * HOUR  # a low water takes the coefficient of the Brest high water nearest in time, if within this
 # Lower bound of each Beaufort force, in knots (the scale as ECCC and the Met Office give it).
 BEAUFORT_LOWER_KN = (0, 1, 4, 7, 11, 17, 22, 28, 34, 41, 48, 56, 64)
@@ -403,11 +405,12 @@ def warnings_read(answer: VigilancesResponse) -> bool:
 
 
 def tide_context(spot: SurfSpot, first_hour: int, days: int, now_unix: float) -> Optional[TideContext]:
-    """The high and low waters from 12 hours before ``first_hour`` to 12 hours after the last hour, and the coefficient of each low water.
+    """The high and low waters from ``TIDE_LEAD_S`` before ``first_hour`` to ``TIDE_TAIL_S`` after the last hour, and the coefficient of
+    each low water.
 
     ``None`` where the tide model has no cell near the spot or does not reach these dates."""
     try:
-        response = tides.tides_at(spot.lat, spot.lon, first_hour - TIDE_LEAD_S, days + 1.0, 720, now_unix)
+        response = tides.tides_at(spot.lat, spot.lon, first_hour - TIDE_LEAD_S, days + (TIDE_LEAD_S + TIDE_TAIL_S) / (24 * HOUR), 720, now_unix)
     except (tides.NoTideHere, ValueError):
         return None
     lows = sorted(e.time_utc for e in response.extremes if e.kind == "low")
@@ -546,8 +549,10 @@ def build(
     if context is not None:
         first = forecast.hours[0].time_utc if forecast.hours else now_hour
         activity_tide = ActivityTide(
-            extremes=[e for e in context.extremes if e.time_utc >= first - 6 * HOUR],
-            coefficients_estimated=[c for c in context.coefficients if c.brest_high_water_utc >= first - 6 * HOUR],
+            extremes=[e for e in context.extremes if e.time_utc >= first - EXTREMES_BACK_S],
+            # All those read: the tide that falls comes from a high water of Brest up to fifteen hours and a half ago (before a low
+            # water at Dunkerque). Cut at six hours, its coefficient was gone while the sea still fell.
+            coefficients_estimated=list(context.coefficients),
             note=f"{NOT_FOR_NAVIGATION} {COEFFICIENT_NOTE}",
         )
     return ActivitiesForecast(

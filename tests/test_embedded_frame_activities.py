@@ -22,6 +22,7 @@ from app.services.embedded_frame import (
     MAX_COEFFICIENTS,
     MAX_TIDE_EXTREMES,
     TIDE_AFTER_S,
+    TIDE_BEFORE_S,
     activities_lines,
     serialize_embedded_frame,
     verify_embedded_frame_crc,
@@ -109,7 +110,9 @@ def test_the_sea_line_says_the_spot_the_time_frame_the_sun_and_the_tide() -> Non
     assert forecast.tide is not None
     wanted = [e for e in forecast.tide.extremes if e.time_utc <= NOW_HOUR + TIDE_AFTER_S]
     assert sea[12].split(",") == [f"{'H' if e.kind == 'high' else 'L'}:{e.time_utc}:{e.height_m:.2f}" for e in wanted]
-    assert sea[13].split(",") == [f"{c.brest_high_water_utc}:{c.value}" for c in forecast.tide.coefficients_estimated if c.brest_high_water_utc <= NOW_HOUR + TIDE_AFTER_S]
+    assert sea[13].split(",") == [f"{c.brest_high_water_utc}:{c.value}" for c in forecast.tide.coefficients_estimated if NOW_HOUR - TIDE_BEFORE_S <= c.brest_high_water_utc <= NOW_HOUR + TIDE_AFTER_S]
+    # The answer has older coefficients (the tide that falls): they are not of the window the document gives for the frame.
+    assert TIDE_BEFORE_S == 6 * HOUR and forecast.tide.coefficients_estimated[0].brest_high_water_utc < NOW_HOUR - TIDE_BEFORE_S
     assert sea[14:18] == ["ok", "ORANGE", str(NOW_HOUR + 8 * HOUR), "meteoalarm"]
 
 

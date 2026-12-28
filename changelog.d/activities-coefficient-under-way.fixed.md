@@ -1,0 +1,1 @@
+- Activities: `tide.coefficients_estimated` starts 18 hours before the first hour, not 6. The coefficient of the tide that falls was gone six hours after the high water of Brest, so from the north of Brittany to Dunkerque a client could only write that of the next tide beside the low water. The verdicts, the high and low waters and the frame of the small displays do not change.
