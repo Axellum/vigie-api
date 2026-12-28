@@ -30,4 +30,5 @@ in force is the colour of the map. A colour that no slot dates (the floods never
 - A place can have several warnings of one source and one phenomenon, as it already could with MeteoAlarm. A client that notifies by `id`
   has to tell only the strongest one of a phenomenon; the site does since its own change, which goes online first.
 - A client that shows the highest level "until" its end says it of a warning still to come, as it did: it now has the start to say "from".
-- The overseas maps, read by another collector, are not changed.
+- The overseas maps, read by another collector, follow the same rule. A colour that is no level there (the phase of a cyclone) is not known to
+  be stronger than a red: it interrupts the red instead of standing for it.

@@ -12,9 +12,10 @@ in three feeds read on 2026-11-21 with the project's key (Licence Ouverte 2.0, a
 
 All the maps share the shape of the metropolitan one (``timelaps.domain_ids`` of ``phenomenon_items`` with a ``color_id`` and slots) with
 their own ids. A territory has **one domain of its own** (``VIGI971``: the highest level of each phenomenon over the territory) and
-sub-zones (``VIGI971-01``, ``-51`` ...): this module serves one warning per territory, phenomenon and level, from the territory's own
-domain, and names the sub-zones that carry the level in the ``zones`` parameter. The shapes of the sub-zones are not published, so a
-point is matched to the territory (the shape of its code ``MF_OM`` is the outline of the territory, ``app/data/geocodes-meteofrance-om``).
+sub-zones (``VIGI971-01``, ``-51`` ...): this module serves one warning per territory, phenomenon and stretch of hours in one colour, as
+the metropolitan one (ADR 0143), from the territory's own domain, and names the sub-zones of the phenomenon in the ``zones`` parameter.
+The shapes of the sub-zones are not published, so a point is matched to the territory (the shape of its code ``MF_OM`` is the outline of
+the territory, ``app/data/geocodes-meteofrance-om``).
 
 What the ids mean is **not documented by Météo-France in anything read here**; the tables below follow the open-source integration
 of the Home Assistant community (``hacf-fr/meteo_france_vigilance``, reverse-engineered) and the titles of the bulletins of La Réunion
@@ -41,7 +42,15 @@ import httpx
 
 from app.attribution import credit_text
 from app.collectors.base import METEO_FRANCE_PORTAL_CONNECTION, BaseCollector
-from app.collectors.meteofrance import COLORS, ISSUER, WEB_URL, MeteoFranceVigilanceStatus, _iso_to_utc
+from app.collectors.meteofrance import (
+    COLORS,
+    ISSUER,
+    WEB_URL,
+    MeteoFranceVigilanceStatus,
+    _iso_to_utc,
+    _Slot,
+    _stretches,
+)
 from app.models.vigilance import (
     Vigilance,
     VigilanceArea,
@@ -213,6 +222,7 @@ def territory_vigilances(
     if own is None:
         return updated_utc, []
     comment = _comment(payload)
+    validity_end = _timestamp(payload.get("end_validity_time"))
     base_credit = credit_text("meteofrance_vigilance")
     attribution = f"{base_credit}. Last update: {update_raw}" if update_raw else base_credit
     table = PHENOMENA[territory.table]
@@ -224,23 +234,26 @@ def territory_vigilances(
         described = label_and_level(color) if color is not None else None
         if described is None:
             continue
-        color_label, level = described
         phen_id = str(item.get("phenomenon_id") or "").strip()
         phen_label, phenomenon = table.get(phen_id, (f"Phénomène {phen_id}", VigilancePhenomenon.OTHER))
-        starts: list[int] = []
-        ends: list[int] = []
-        slots: list[str] = []
+        slots: list[_Slot] = []
         for slot in item.get("timelaps_items") or []:
             slot_color = color_of(slot.get("color_id")) if isinstance(slot, Mapping) else None
             slot_described = label_and_level(slot_color) if slot_color is not None else None
             if slot_described is None:
                 continue
             begin, end = _timestamp(slot.get("begin_time")), _timestamp(slot.get("end_time"))
-            if begin is not None:
-                starts.append(begin)
-            if end is not None:
-                ends.append(end)
-            slots.append(f"{slot.get('begin_time') or ''}/{slot.get('end_time') or ''}:{slot_described[0]}")
+            slots.append(
+                _Slot(
+                    slot_color,
+                    updated_utc if begin is None else begin,
+                    validity_end if end is None else end,
+                    f"{slot.get('begin_time') or ''}/{slot.get('end_time') or ''}:{slot_described[0]}",
+                )
+            )
+        # The phase of a cyclone is not known to be stronger than a level: it does not stand for the red the map announces.
+        if color > max((slot.colour for slot in slots if color not in COLORS or slot.colour in COLORS), default=0):
+            slots.append(_Slot(color, updated_utc, validity_end, None))  # no slot tells when: the whole period
         zones = sorted(
             domain_id
             for domain_id, domain in domains.items()
@@ -252,57 +265,59 @@ def territory_vigilances(
                 for other in domain.get("phenomenon_items") or []
             )
         )
-        event_text = f"Vigilance {color_label.lower()} {phen_label.lower()}"
-        parameters = [
-            VigilanceParameter(name="phenomenon_id", value=phen_id),
-            VigilanceParameter(name="color_id", value=str(color)),
-        ]
-        if slots:
-            parameters.append(VigilanceParameter(name="timelaps", value=", ".join(slots)))
-        if zones:
-            parameters.append(VigilanceParameter(name="zones", value=", ".join(zones)))
-        description = (bulletin or {}).get(phen_id)
-        headline = f"{territory.name} : {event_text}"
-        if description is None and comment is not None:
-            headline, description = comment[0] or headline, comment[1]
-        stamp = update_raw or str(updated_utc or "current")
-        found.append(
-            Vigilance(
-                id=f"meteofrance:{territory.code}:{phen_id}:{stamp}",
-                source="meteofrance",
-                country=territory.country,
-                attribution=attribution,
-                identifier=f"MF-VIGILANCE-{territory.code}-{phen_id}-{stamp}",
-                sent_utc=updated_utc,
-                effective_utc=updated_utc,
-                onset_utc=min(starts) if starts else updated_utc,
-                expires_utc=max(ends) if ends else _timestamp(payload.get("end_validity_time")),
-                message_type="Alert",
-                status=VigilanceStatus.NEW,
-                level=level,
-                level_original=color_label,
-                phenomenon=phenomenon,
-                phenomenon_original=phen_label,
-                event=event_text,
-                issuer=ISSUER,
-                texts=[
-                    VigilanceText(
-                        language="fr-FR",
-                        sender_name=ISSUER,
-                        event=event_text,
-                        headline=headline,
-                        description=description,
-                        web=WEB_URL,
-                        parameters=parameters,
-                    )
-                ],
-                area=VigilanceArea(
-                    description=territory.name,
-                    geocodes=[VigilanceGeocode(scheme=GEOCODE_SCHEME, value=territory.code)],
-                ),
-                web=WEB_URL,
+        for stretch in _stretches(slots):
+            color_label, level = label_and_level(stretch.colour) or described
+            event_text = f"Vigilance {color_label.lower()} {phen_label.lower()}"
+            parameters = [
+                VigilanceParameter(name="phenomenon_id", value=phen_id),
+                VigilanceParameter(name="color_id", value=str(stretch.colour)),
+            ]
+            if stretch.slots:
+                parameters.append(VigilanceParameter(name="timelaps", value=", ".join(stretch.slots)))
+            if zones:
+                parameters.append(VigilanceParameter(name="zones", value=", ".join(zones)))
+            description = (bulletin or {}).get(phen_id)
+            headline = f"{territory.name} : {event_text}"
+            if description is None and comment is not None:
+                headline, description = comment[0] or headline, comment[1]
+            stamp = (update_raw or str(updated_utc or "current")) + stretch.suffix
+            found.append(
+                Vigilance(
+                    id=f"meteofrance:{territory.code}:{phen_id}:{stamp}",
+                    source="meteofrance",
+                    country=territory.country,
+                    attribution=attribution,
+                    identifier=f"MF-VIGILANCE-{territory.code}-{phen_id}-{stamp}",
+                    sent_utc=updated_utc,
+                    effective_utc=updated_utc,
+                    onset_utc=stretch.onset_utc,
+                    expires_utc=stretch.expires_utc,
+                    message_type="Alert",
+                    status=VigilanceStatus.NEW,
+                    level=level,
+                    level_original=color_label,
+                    phenomenon=phenomenon,
+                    phenomenon_original=phen_label,
+                    event=event_text,
+                    issuer=ISSUER,
+                    texts=[
+                        VigilanceText(
+                            language="fr-FR",
+                            sender_name=ISSUER,
+                            event=event_text,
+                            headline=headline,
+                            description=description,
+                            web=WEB_URL,
+                            parameters=parameters,
+                        )
+                    ],
+                    area=VigilanceArea(
+                        description=territory.name,
+                        geocodes=[VigilanceGeocode(scheme=GEOCODE_SCHEME, value=territory.code)],
+                    ),
+                    web=WEB_URL,
+                )
             )
-        )
     return updated_utc, found
 
 
