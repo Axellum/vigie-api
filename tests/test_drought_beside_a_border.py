@@ -1,7 +1,7 @@
 """The drought of the French communes whose grid node is on the ground of a neighbour (ADR 0092, amendment of 2026-12-28).
 
-VigiEau is simulated by the IGN's departments: every point of France is in a zone, a point abroad in none, which it answers with the
-words it has for a point of France free of any restriction. "No restriction" is therefore always false here.
+VigiEau is simulated by the IGN's departments: every point of France is in a zone, a point abroad in none, and asked again with a
+commune it says "no restriction" there, as it can (ADR 0092). "No restriction" is therefore always false here.
 """
 
 from __future__ import annotations
@@ -40,8 +40,10 @@ async def test_a_commune_whose_node_is_abroad_gets_the_drought_of_france(tmp_pat
     france = _ground_of_france()
 
     def vigieau(request: httpx.Request) -> httpx.Response:
-        inside = france.contains(Point(float(request.url.params["lon"]), float(request.url.params["lat"])))
-        name = "zones_v2_halluin_node_with_zone.json" if inside else "zones_v2_halluin_node_without_zone.json"
+        params = request.url.params
+        name = "zones_v2_lyon_latlon_commune.json" if "commune" in params else "zones_v2_halluin_node_without_zone.json"
+        if france.contains(Point(float(params["lon"]), float(params["lat"]))):
+            name = "zones_v2_halluin_node_with_zone.json"
         return httpx.Response(200, content=(VIGIEAU / name).read_bytes())
 
     service: AggregatorService = make_service(

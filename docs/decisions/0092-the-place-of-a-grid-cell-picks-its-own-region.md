@@ -166,17 +166,17 @@ caller (a program on the same host) has no share, so it can still use up the bud
 ## Amendment (2026-12-28): a node on the ground of a neighbour is read in its cell too
 
 Point 3 takes the covered part of the cell for a node "outside VigiEau's territories", but the territories have a margin of 2 km. A node
-in Belgium within that margin was asked to VigiEau as a place of France: it is in no zone, and "no restriction" was said of the French
-commune whose node it is. Counted offline with VigiEau simulated by the IGN's departments, among the 47 communes of France whose 0.05
-degree node is abroad:
+in Belgium within that margin was asked to VigiEau as a place of France: it is in no zone, and asked again with a commune of the
+department VigiEau can say "no restriction", which was then said of the French commune whose node it is. Counted offline with VigiEau simulated by the IGN's departments, among the 47 communes of France whose 0.05
+degree node is abroad (every point of France in a zone, and "no restriction" for a point abroad asked with a commune, the worst case):
 
 | | A zone | "No restriction", false | Not known |
 |---|---:|---:|---:|
-| before | 12 | 33 | 2 |
+| before | 12 | 29 | 6 |
 | with this amendment | 43 | 0 | 4 |
 
 - **With a `cell` of 0.05, a node on the ground of a country VigiEau does not cover is read in the covered part of its cell**, as one outside the
-  margin. Without a zone there the drought is not known; until now it was "no restriction". A cell of 0.01 holds no
+  margin. Without a zone there the drought is not known. A cell of 0.01 holds no
   other node of VigiEau's grid and keeps its own answer, and so does a position sent without `cell`.
 - **The nodes on French ground are asked first**, the nearest first, then those on the ground of a neighbour, the nearest to France first (the
   borders may be off), then those in the water. The cell of Halluin now needs one request; its two nearest nodes are in Belgium.
