@@ -99,7 +99,10 @@ class ActivityTide(BaseModel):
     """The tide at the spot over the same days: the high and low waters, and the coefficient of Vigie's estimate (not SHOM's)."""
 
     extremes: list[TideExtreme]
-    coefficients_estimated: list[TideCoefficient]
+    coefficients_estimated: list[TideCoefficient] = Field(
+        description="One per high water of Brest, from 18 hours before the first hour: a low water has the coefficient of the high water it "
+        "falls from, which can come eight hours after that of Brest"
+    )
     note: str
 
 

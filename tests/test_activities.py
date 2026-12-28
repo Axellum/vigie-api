@@ -21,6 +21,7 @@ from app.main import aggregator, app
 from app.models.activities import ActivityAlert, ActivityHour, WindRange
 from app.models.schemas import SeverityLevel
 from app.models.surf import SurfCriterionScore, SurfForecast, SurfHour, SurfRating, SurfWind, Swell
+from app.models.tides import TideCoefficient
 from app.models.vigilance import (
     Vigilance,
     VigilanceArea,
@@ -30,7 +31,7 @@ from app.models.vigilance import (
     VigilancesResponse,
     VigilanceStatus,
 )
-from app.services import activities, surf
+from app.services import activities, surf, tides
 from tests.helpers import Provider
 
 FIXTURES = Path(__file__).parent / "fixtures" / "surf"
@@ -663,8 +664,37 @@ def test_the_tide_of_the_answer_starts_just_before_the_first_hour() -> None:
     _, result = hossegor()
     assert result.tide is not None
     assert min(e.time_utc for e in result.tide.extremes) >= NOW_HOUR - 6 * HOUR
-    assert min(c.brest_high_water_utc for c in result.tide.coefficients_estimated) >= NOW_HOUR - 6 * HOUR
+    # the coefficients from longer before: those of the tide under way, wherever the spot is (the test below)
+    assert NOW_HOUR - 18 * HOUR <= min(c.brest_high_water_utc for c in result.tide.coefficients_estimated) < NOW_HOUR - 6 * HOUR
     assert "Not the official coefficient" in result.tide.note and "not for navigation" in result.tide.note.lower()
+
+
+@pytest.mark.parametrize(
+    ("lat", "lon", "after_brest_h"), [(43.66, -1.45, 0), (48.65, -2.02, 2), (49.49, 0.1, 6), (51.05, 2.36, 8)], ids=["Hossegor", "Saint-Malo", "Le Havre", "Dunkerque"]
+)
+def test_the_answer_has_the_coefficient_of_the_tide_under_way(lat: float, lon: float, after_brest_h: int) -> None:
+    """Just before and just after each low water of four days: the coefficient of the high water the sea falls from, then that of the high
+    water it rises to. Up to 2026-12-28 the first was gone six hours after the high water of Brest."""
+    base, _ = hossegor()
+    tide = tides.tides_at(lat, lon, NOW_HOUR - 24 * HOUR, 5.0, 720, NOW)
+    highs = [e.time_utc for e in tide.extremes if e.kind == "high"]
+
+    def of(high: int) -> TideCoefficient:
+        """The high water of Brest a high water comes from: up to half a day before it, an hour and a half after it at most."""
+        return max((c for c in tide.coefficients_estimated if -12 * HOUR <= c.brest_high_water_utc - high <= 1.5 * HOUR), key=lambda c: c.brest_high_water_utc)
+
+    lows = [e.time_utc for e in tide.extremes if e.kind == "low" and NOW_HOUR < e.time_utc < NOW_HOUR + 72 * HOUR]
+    day = [((low + HOUR) // (24 * HOUR), (of(max(h for h in highs if h < low)).brest_high_water_utc + HOUR) // (24 * HOUR)) for low in lows]
+    assert len(lows) >= 5 and any(low != high for low, high in day)  # in Paris, midnight comes between the two at least once
+    spot = surf.find_spot(SPOT_ID).model_copy(update={"lat": lat, "lon": lon})
+    for low in lows:
+        falls_from, rises_to = max(h for h in highs if h < low), min(h for h in highs if h > low)
+        assert abs((falls_from - of(falls_from).brest_high_water_utc) / HOUR - after_brest_h) < 1.1
+        for now, wanted in ((low - 60, of(falls_from)), (low + 60, of(rises_to))):
+            first = now // HOUR * HOUR
+            hours = [h.model_copy(update={"time_utc": h.time_utc - NOW_HOUR + first}) for h in base.hours]
+            answer = activities.build(base.model_copy(update={"hours": hours}), activities.tide_context(spot, first, 2, now), [], True, [], RANGE, now)
+            assert answer.tide is not None and wanted in answer.tide.coefficients_estimated
 
 
 def test_the_sun_is_the_one_of_the_wind_answer() -> None:

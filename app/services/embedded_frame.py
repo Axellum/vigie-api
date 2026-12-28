@@ -186,7 +186,8 @@ def _emit_zone_block(
 # ------------------------------------------------------------------------------------------------ activities: SEA, ACT, CRIT
 
 ACTIVITY_HOURS = 24  # the hours of the two strips of an ACT line: the 24 hours the headline verdict looks at
-TIDE_AFTER_S = 30 * 3600  # the high and low waters are sent up to this long after the first hour
+TIDE_BEFORE_S = 6 * 3600  # the high and low waters and the coefficients are sent from this long before the first hour
+TIDE_AFTER_S = 30 * 3600  # and up to this long after it
 MAX_TIDE_EXTREMES = 8  # with these two caps the SEA line stays under the 512 bytes the display reads a line into
 MAX_COEFFICIENTS = 4
 _VERDICT_CHAR = {"good": "G", "possible": "P", "poor": "X"}
@@ -234,10 +235,10 @@ def _sea_line(forecast: ActivitiesForecast, first_hour: Optional[int]) -> str:
         sun_columns += [_i(day.sunrise_utc) if day else "", _i(day.sunset_utc) if day else ""]
     extremes = coefficients = ""
     if forecast.tide is not None and first_hour is not None:
-        last = first_hour + TIDE_AFTER_S
-        kept = [e for e in forecast.tide.extremes if e.time_utc <= last][:MAX_TIDE_EXTREMES]
+        since, last = first_hour - TIDE_BEFORE_S, first_hour + TIDE_AFTER_S
+        kept = [e for e in forecast.tide.extremes if since <= e.time_utc <= last][:MAX_TIDE_EXTREMES]
         extremes = ",".join(f"{'H' if e.kind == 'high' else 'L'}:{e.time_utc}:{e.height_m:.2f}" for e in kept)
-        estimates = [c for c in forecast.tide.coefficients_estimated if c.brest_high_water_utc <= last][:MAX_COEFFICIENTS]
+        estimates = [c for c in forecast.tide.coefficients_estimated if since <= c.brest_high_water_utc <= last][:MAX_COEFFICIENTS]
         coefficients = ",".join(f"{c.brest_high_water_utc}:{c.value}" for c in estimates)
     level = until = source = ""  # warnings that could not be read say nothing: an empty level is then not "nothing to fear"
     if forecast.vigilance.status == "ok":
