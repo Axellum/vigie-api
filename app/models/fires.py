@@ -12,7 +12,7 @@ A value FIRMS did not give is ``null``.
 
 from __future__ import annotations
 
-from typing import Any, Literal, Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -132,8 +132,3 @@ class FiresGrid(BaseModel):
     type: Literal["FeatureCollection"] = "FeatureCollection"
     metadata: FiresGridMetadata
     features: list[FireCellFeature]
-
-
-def description_of(model: type[BaseModel]) -> dict[str, Any]:
-    """The OpenAPI response entry of a fire route (the route returns a prebuilt dictionary, which FastAPI does not validate)."""
-    return {"model": model, "description": (model.__doc__ or "").strip()}
