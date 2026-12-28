@@ -11045,12 +11045,14 @@ function coefficientAt(list, t) {
   return best && Math.abs(best.t - t) < 86400 ? best.value : null;
 }
 // The coefficient written beside a high or low water (`turn`): that of its own tide, not of the high water nearest to now, which just
-// after a low water is still the last one. The API drops a coefficient six hours after its high water: before a low water that comes
-// later than that (the north of Brittany), the nearest one left is the next tide's. The rule of the app (`SeaBoard.coefficient`).
+// after a low water is still the last one. A low water has that of the high water it falls from, a quarter past six hours before it.
+// `/v1/activities` drops a coefficient six hours after its high water at Brest: before a low water that comes later than that (from
+// the north of Brittany to Dunkerque), the nearest one left is the next tide's, as in the app (`SeaBoard.coefficient`).
+const TIDE_FALLS_S = 22350;
 function turnCoefficient(list, turn) {
   if (!turn || !Array.isArray(list)) return null;
-  const read = list.filter((k) => k && num(k.brest_high_water_utc) && num(k.value));
-  return coefficientOf(read, turn.time_utc) ?? coefficientAt(read.map((k) => ({ t: k.brest_high_water_utc, value: k.value })), turn.time_utc);
+  const read = list.filter((k) => k && num(k.brest_high_water_utc) && num(k.value)), high = turn.time_utc - (turn.kind === 'low' ? TIDE_FALLS_S : 0);
+  return coefficientOf(read, high) ?? coefficientAt(read.map((k) => ({ t: k.brest_high_water_utc, value: k.value })), turn.time_utc);
 }
 const tideForce = (coefficient) => (coefficient >= 95 ? 'great' : coefficient >= 70 ? 'strong' : coefficient >= 50 ? 'modest' : 'small');
 

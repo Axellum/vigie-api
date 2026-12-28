@@ -1,0 +1,1 @@
+- Home Assistant: the tide is asked from eighteen hours before now, not from the hour under way. The API gives the coefficients of the hours asked alone, so while the sea fell the card had only that of the next tide.
