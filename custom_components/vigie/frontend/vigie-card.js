@@ -4433,13 +4433,15 @@ function wmoPrecip(code) {
 const precipCode = (code) => num(code) && code >= 50;
 // The kind of precipitation at a time: AROME-PI's step there, else the hour of the answer, else the weather now. An hour whose
 // code says no precipitation leaves the kind to the weather now: under an overcast hour (3), the snow the API sets now (71)
-// is snow, not rain.
+// is snow, not rain. The weather now says the hour to come alone, and nothing once it was read over an hour ago: its snow is not that
+// of a rain of the evening (the app's rule).
 function kindAt(c, ts) {
   const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
   const s = (Array.isArray(st?.steps) ? st.steps : []).find((x) => num(x.time_utc) && x.time_utc - m <= ts && ts < x.time_utc && typeof x.precipitation === 'string' && x.precipitation !== 'none');
   if (s) return s.precipitation;
   const h = currentHours(c).find((x) => x.time_utc <= ts && ts < x.time_utc + 3600);
-  return wmoPrecip([h?.weather_code, c.point?.current?.weather_code].find(precipCode));
+  const read = c.point?.server_utc, here = ts < c.now + 3600 && !(num(read) && c.now - read > 3600);
+  return wmoPrecip([h?.weather_code, here ? c.point?.current?.weather_code : null].find(precipCode));
 }
 // The rain from now on, as one list of slots: the nowcast first, then AROME-PI by 15 minutes, then the hours; each source only
 // after the end of the one before, the hours in a hole of the radar or of the quarter

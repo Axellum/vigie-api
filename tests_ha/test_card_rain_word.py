@@ -92,6 +92,17 @@ def test_the_hour_in_progress_of_the_home_page_is_drawn_with_the_rain_the_radar_
         assert dry == ["couvert", "couvert"]
 
 
+def test_the_snow_of_an_old_answer_is_not_that_of_a_rain_of_the_evening() -> None:
+    def said(age: int, code: int = 3) -> str:
+        point = rain(answer(server_utc=NOW - age, current={"temp_c": 0.0, "weather_code": 73}), 0, {18: 1.0}, code=code)
+        point["hourly"][1]["precipitation_probability_pct"] = 60
+        return sentence(day(point)).replace("\u00a0", " ")
+
+    assert said(300) == "Neige."
+    assert said(4000) == "Sec jusqu’à 16 h, puis pluie possible (60 %), pluie vers 18 h."
+    assert said(4000, code=73) == "Sec jusqu’à 16 h, puis pluie possible (60 %), neige vers 18 h."  # the hour has its own kind
+
+
 def test_a_likely_hour_and_a_likely_day_are_not_said_dry() -> None:
     point = answer()
     point["hourly"][2]["precipitation_probability_pct"] = 60
