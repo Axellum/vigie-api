@@ -175,10 +175,13 @@ degree node is abroad (every point of France in a zone, and "no restriction" for
 | before | 12 | 29 | 6 |
 | with this amendment | 43 | 0 | 4 |
 
-- **With a `cell` of 0.05, a node on the ground of a country VigiEau does not cover is read in the covered part of its cell**, as one outside the
-  margin. Without a zone there the drought is not known. A cell of 0.01 holds no
+- **With a `cell` of 0.05, a node on the ground of a neighbour of metropolitan France is read in the covered part of its cell**, as one outside
+  the margin, when the node VigiEau would be asked at is in no department of the IGN's. The bundled borders alone are not enough: they put
+  abroad the nodes of 64 communes that are in France (Menton, Ferney-Voltaire), whose "no restriction" is right. Without a zone there the drought is not known. A cell of 0.01 holds no
   other node of VigiEau's grid and keeps its own answer, and so does a position sent without `cell`.
 - **The nodes on French ground are asked first**, the nearest first, then those on the ground of a neighbour, the nearest to France first (the
   borders may be off), then those in the water. The cell of Halluin now needs one request; its two nearest nodes are in Belgium.
 
-The four left (Saulnes, Biriatou, Latour-de-Carol, Biederthal) have no node of VigiEau's grid in the French part of their cell.
+Left as it is: 49 communes can still be told "no restriction" wrongly with a `cell` of 0.05 (their node is in the water, or beside a border the
+borders do not show), against 91 before; so can the six beaches of Cap-d'Ail and Èze whose node, off Monaco, had no answer until now. A `cell` of
+0.01 is not changed inland. The four communes left (Saulnes, Biriatou, Latour-de-Carol, Biederthal) have no node of VigiEau's grid in the French part of their cell.

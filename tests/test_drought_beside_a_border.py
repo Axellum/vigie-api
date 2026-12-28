@@ -51,7 +51,16 @@ async def test_a_commune_whose_node_is_abroad_gets_the_drought_of_france(tmp_pat
     )
     communes = [c for c in default_catnat_index().by_code.values() if c.territory == "FR"]
     nodes = {c.name: snap_to_grid(c.lat, c.lon, CELL) for c in communes}
-    abroad = {name: node for name, node in nodes.items() if service._on_uncovered_ground(*node) and not france.contains(Point(node[1], node[0]))}
+    countries = service.vigilances.countries
+
+    def is_abroad(node: tuple[float, float]) -> bool:
+        """The node VigiEau is asked at is outside the departments, and the cell's is on the ground of a neighbour."""
+        lat, lon = snap_to_grid(*node, service.vigieau.grid_step_deg)
+        neighbours = [c for c in countries.countries_for_point(*node) if c != "FR"]
+        on_their_ground = any(countries.distance_to_country_deg(c, *node) == 0.0 for c in neighbours)
+        return on_their_ground and not france.contains(Point(lon, lat))
+
+    abroad = {name: node for name, node in nodes.items() if is_abroad(node)}
     assert {"Halluin", "Saulnes", "Russange", "Villing", "Biederthal"} <= set(abroad) and len(abroad) > 40
 
     unknown = set()
@@ -63,6 +72,39 @@ async def test_a_commune_whose_node_is_abroad_gets_the_drought_of_france(tmp_pat
         assert status.status == "available" and status.max_level == "vigilance", name
         assert status.cell_part is not None and status.cell_part.country == "FR", name
     assert unknown == NO_NODE_IN_FRANCE
+
+
+def _nothing_in_force(request: httpx.Request) -> httpx.Response:
+    """VigiEau where nothing is in force: "not known" for the point alone, "no restriction" with a commune of its department."""
+    name = "zones_v2_lyon_latlon_commune.json" if "commune" in request.url.params else "zones_v2_lyon_latlon.json"
+    return httpx.Response(200, content=(VIGIEAU / name).read_bytes())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("node", [(43.8, 7.5), (43.75, 7.4), (46.25, 6.1)], ids=["Menton", "Cap-d'Ail", "Ferney-Voltaire"])
+async def test_a_node_that_only_the_simplified_borders_put_abroad_keeps_its_no_restriction(tmp_path: Path, node: tuple[float, float]) -> None:
+    """The IGN's departments, which are finer, hold the node VigiEau is asked at."""
+    service = make_service(tmp_path / "node.db", vigieau=VigiEauCollector(http_client=Provider(answer=_nothing_in_force).client()))
+    assert service._on_uncovered_ground(*node)
+    status = await service.get_drought_safe(*node, CELL)
+    assert status is not None and status.status == "confirmed_none" and status.cell_part is None
+
+
+@pytest.mark.asyncio
+async def test_a_small_cell_off_the_quays_of_monaco_borrows_no_french_zone(tmp_path: Path) -> None:
+    """43.73, 7.42 is a few metres outside the borders of Monaco, and now within 2 km of France."""
+
+    def zone_around(request: httpx.Request) -> httpx.Response:
+        if (request.url.params["lat"], request.url.params["lon"]) in (("43.74", "7.4"), ("43.74", "7.38")):
+            return httpx.Response(200, content=(VIGIEAU / "zones_v2_halluin_node_with_zone.json").read_bytes())
+        return _nothing_in_force(request)
+
+    service = make_service(tmp_path / "quay.db", vigieau=VigiEauCollector(http_client=Provider(answer=zone_around).client()))
+    status = await service.get_drought_safe(43.73, 7.42, 0.01)
+    assert status is not None and status.max_level is None and status.cell_part is None
+    # The coast of Èze, a kilometre away, still borrows the zone behind it.
+    eze = await service.get_drought_safe(43.72, 7.38, 0.01)
+    assert eze is not None and eze.max_level == "vigilance" and eze.cell_part is not None and eze.cell_part.country == "FR"
 
 
 @pytest.mark.asyncio

@@ -326,6 +326,7 @@ from app.services.fires import NEARBY_RADIUS_DEFAULT_KM, FireService
 from app.services.forecast_archive import SurfForecastArchive
 from app.services.forecasts import empty as empty_forecast
 from app.services.forecasts import has_storm_forecast, has_tsunami_forecast, storm_forecast, tsunami_forecast
+from app.services.forest_fire import NUTS3_TO_DEPARTMENT
 from app.services.geodesy import (
     deduplicate_hazards,
     enrich_hazard_for_point,
@@ -569,6 +570,7 @@ async def _or_none(awaitable: Awaitable[T]) -> Optional[T]:
 # The nodes of VigiEau's grid asked at most for the part of a cell inside its territories (ADR 0092): the cell of a 0.05° node holds
 # nine nodes of 0.02°; near a border the nearest ones may be in no zone (Halluin, 2026-12-18: the third).
 CELL_PART_MAX_NODES = 3
+QUAY_MARGIN_DEG = 0.001  # about 100 m: the drawing of a coast (Monaco)
 CELLS_IN_NO_ZONE_MAX = 4096  # the cells of the coast remembered as holding no zone; past it the memory starts again
 NODE_JUST_ASKED_S = 60.0  # an answer of the node this recent was given in the same state of VigiEau as the rest of the cell
 
@@ -2437,6 +2439,25 @@ class AggregatorService:
         holding = [c for c in countries.countries_for_point(lat, lon) if countries.distance_to_country_deg(c, lat, lon) == 0.0]
         return bool(holding) and not any(code in VIGIEAU_COUNTRIES for code in holding)
 
+    def _at_the_quays_of_a_neighbour(self, lat: float, lon: float) -> bool:
+        """Whether the position is on the ground of a country VigiEau does not cover, or so close that only the drawing of its coast leaves it out:
+        the nearest country then, within ``QUAY_MARGIN_DEG``. Offline."""
+        countries = self.vigilances.countries
+        nearest = next(iter(countries.countries_for_point(lat, lon)), None)
+        if nearest is None or nearest in VIGIEAU_COUNTRIES:
+            return False
+        distance = countries.distance_to_country_deg(nearest, lat, lon)
+        return distance is not None and distance <= QUAY_MARGIN_DEG
+
+    def _asked_abroad(self, lat: float, lon: float) -> bool:
+        """Whether VigiEau is asked for this position at a node of its grid that is abroad: on the ground of a neighbour by the bundled
+        borders, and in no department by the IGN's, which are finer (Menton and Ferney-Voltaire have their node on the ground of the
+        neighbour by the first, and in France). Not said of French Guiana, whose outline by the IGN is not here. Offline."""
+        if not self._on_uncovered_ground(lat, lon) or "FR" not in self.vigilances.countries.countries_for_point(lat, lon):
+            return False
+        holding = default_geometries().codes_holding(*snap_to_grid(lat, lon, self.vigieau.grid_step_deg))
+        return not any(scheme == "NUTS3" and code in NUTS3_TO_DEPARTMENT for scheme, code in holding)
+
     def _cell_reaches_the_sea(self, lat: float, lon: float, cell: float) -> bool:
         """Whether a node of VigiEau's grid in the cell of width ``cell`` around ``(lat, lon)``, or the position itself, is in the water.
         Offline."""
@@ -2449,11 +2470,11 @@ class AggregatorService:
 
     def _read_in_its_cell(self, lat: float, lon: float, cell: Optional[float]) -> bool:
         """Whether the drought of the node of a cell is VigiEau's in the covered part of that cell: the node is outside VigiEau's territories,
-        or on the ground of a neighbour within the margin of the borders, where VigiEau has no zone and "no restriction" would be said of
+        or abroad within the margin of the borders, where VigiEau has no zone and "no restriction" would be said of
         a place of France. A cell finer than VigiEau's grid holds no other node: its own answer stands. Offline."""
         if not self.is_in_vigieau_coverage(lat, lon):
             return True
-        return cell is not None and cell >= self.vigieau.grid_step_deg and self._on_uncovered_ground(lat, lon)
+        return cell is not None and cell >= self.vigieau.grid_step_deg and self._asked_abroad(lat, lon)
 
     async def _drought_at_node(
         self, lat: float, lon: float, cell: Optional[float]
@@ -2473,14 +2494,14 @@ class AggregatorService:
 
         A cell finer than VigiEau's grid (0.01°, the Android app) holds no other node of that grid than the one already asked: it is read
         at the nodes one step around that one. The cells that share a node share what was found around it, so that neighbours do not
-        each ask again. A cell on the ground of a country VigiEau does not cover (Monaco) borrows nothing."""
+        each ask again. A cell on the ground of a country VigiEau does not cover (Monaco), or at its quays, borrows nothing."""
         asked_at = clock.monotonic()
         fetched = await self.vigieau.fetch_point(lat, lon)
         if cell is None or fetched.value.zones:
             return None, fetched
         node = snap_to_grid(lat, lon, self.vigieau.grid_step_deg)
         small = cell < self.vigieau.grid_step_deg
-        if small and self._on_uncovered_ground(lat, lon):
+        if small and self._at_the_quays_of_a_neighbour(lat, lon):
             return None, fetched
         key = (*node, 2.0 * self.vigieau.grid_step_deg) if small else (lat, lon, cell)
         if not self._cell_reaches_the_sea(*key):
