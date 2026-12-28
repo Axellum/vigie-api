@@ -171,6 +171,26 @@ def test_the_case_of_now_rains_over_the_minutes_of_the_nowcast_that_rain() -> No
     assert any(x <= 20 / 60 * w1 + 3 for x in again), (w1, again)
 
 
+def test_the_snow_the_radar_sees_falls_in_flakes_in_the_case_of_now() -> None:
+    """The nowcast has no kind: snow now, under an hour forecast overcast, was drawn in drops of rain. The hours after keep their own kind."""
+    point = copy.deepcopy(LORIENT)
+    point["short_term"] = None
+    point["code_hourly"]["code"] = [3] * len(point["code_hourly"]["code"])
+    for hour in point["hourly"]:
+        hour["weather_code"] = 3
+    point["rain_nowcast"] = {**point["rain_nowcast"], "wet_now": True, "wet_now_source": "radar", "radar_utc": NOW - 120, "radar_mm_h": 2.0}
+    point["rain_hourly"]["mm_per_step"] = [0.5] * len(point["rain_hourly"]["mm_per_step"])
+    flakes = lambda page: len(re.findall(r'<path d="M[^"]*V[^"]*M[^"]*L[^"]*M[^"]*L[^"]*" stroke="#[0-9A-Fa-f]{6}"', strip(page, "h")))  # noqa: E731
+    point["current"]["weather_code"] = 61
+    page = home(point)
+    assert first_case(page)[1] and not flakes(page)
+    later = len(DROP_X.findall(strip(page, "h"))) - len(first_case(page)[1])
+    point["current"]["weather_code"] = 73
+    page = home(point)
+    assert not first_case(page)[1] and flakes(page)
+    assert len(DROP_X.findall(strip(page, "h"))) == later > 0  # the rain of the next hours, of no kind, stays rain
+
+
 AMOUNT = re.compile(r'<span class="lb2 sk-t" style="left:([\d.]+)px;width:60px;text-align:center;[^"]*">([\d,]+)&nbsp;mm</span>')
 SLICE = re.compile(r'<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)" height="3" rx="1" fill="#[0-9A-Fa-f]{6}" fill-opacity="0.95"/>')
 

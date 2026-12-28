@@ -87,7 +87,8 @@ def test_the_hour_in_progress_of_the_home_page_is_drawn_with_the_rain_the_radar_
     assert drawn() == ["pluie", "couvert"]
     assert drawn(code=73) == ["neige", "couvert"]
     assert drawn(forecast=95) == ["orage", "couvert"]  # a storm forecast in the hour is kept
-    for dry in (drawn(mm=0.4), drawn(code=3), drawn(age=1500), drawn(wet=False)):
+    assert drawn(mm=0.4) == ["pluie", "couvert"]  # an amount under a sky without rain: as on the page of the day
+    for dry in (drawn(code=3), drawn(age=1500), drawn(wet=False)):
         assert dry == ["couvert", "couvert"]
 
 

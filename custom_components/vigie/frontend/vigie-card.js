@@ -2368,10 +2368,10 @@ function isDayAt(c, h, mid = 1800) {
 // "a little clearer, like Meridien"). A slot: the temperature at its start, its most significant weather (the highest WMO
 // code), its highest chance of rain, its rain, its mean wind and its highest gust.
 const HOUR_COL_PX = 52;
-// The hour in progress under a rain the radar sees and its forecast does not have: it is drawn by the weather of now, as on the page of a day.
+// The hour in progress under a rain the radar sees and the sky of its forecast does not have, whatever its amount: it is drawn by the weather of now, as on the page of a day.
 function seenHour(c, h) {
-  const code = c.point?.current?.weather_code, wet = precipCode(h.weather_code) || h.precipitation_mm >= WET_HOUR_MM;
-  return !wet && precipCode(code) && h.time_utc <= c.now && c.now < h.time_utc + 3600 && measuredNow(c) === true ? { ...h, weather_code: code } : h;
+  const code = c.point?.current?.weather_code;
+  return !precipCode(h.weather_code) && precipCode(code) && h.time_utc <= c.now && c.now < h.time_utc + 3600 && measuredNow(c) === true ? { ...h, weather_code: code } : h;
 }
 function hourSlots(c, w) {
   const hours = currentHours(c).filter((h) => num(h.temp_c)).map((h) => seenHour(c, h));
@@ -4474,7 +4474,8 @@ function rainSlices(c) {
   const out = [];
   let end = c.now;
   const push = (from, to, r, kind, wet) => { if (to <= end || !num(r)) return; out.push({ from: Math.max(from, end), to, r: Math.max(0, r), kind, wet }); end = to; };
-  for (const b of nowcastBars(c)) push(b.at, b.at + b.minutes * 60, b.r, null, b.r > 0);
+  // The nowcast has no kind of its own: snow is said as the words of the card say it (`kindAt`), else it was drawn in drops of rain.
+  for (const b of nowcastBars(c)) { const kind = kindAt(c, Math.max(b.at, c.now)); push(b.at, b.at + b.minutes * 60, b.r, SNOWY.includes(kind) ? kind : null, b.r > 0); }
   const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
   for (const s of Array.isArray(st?.steps) ? st.steps : []) {
     if (!num(s.time_utc) || typeof s.precipitation !== 'string') continue;
