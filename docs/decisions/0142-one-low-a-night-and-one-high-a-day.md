@@ -16,7 +16,7 @@ If each client worked it out on its own, a list of days and the curve could give
 
 ## Decision
 
-1. Each day of `/v1/point` (`compact=false`) carries `night_low` and `day_high`: the temperature, its hour, and `whole`.
+1. Each day of `/v1/point` (`compact=false`) and of `/v1/points` carries `night_low` and `day_high`: the temperature, its hour, and `whole`.
 2. `night_low` is that of the night that **ends** in the morning of the day, from the sunset of the day before to one hour after the
    sunrise. `day_high` goes from the sunrise to the sunset. Without a sunrise then a sunset in the day, or with less than four hours
    between them, the day goes from 8:00 to 20:00, as for its icon (ADR 0127).

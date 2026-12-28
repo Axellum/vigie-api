@@ -1,0 +1,1 @@
+- Home Assistant card: the pressure says its trend ("rising", "steady", "falling") instead of "fair" or "rain", which could stand beside the opposite weather. The hours give the amount of rain and its chance on two lines. The moon is named beside its percentage where the card has the room.

@@ -32,11 +32,12 @@ ANGOULEME = recorded("point_angouleme_2026-11-22.json")
 SOURCE = CARD_FILE.read_text(encoding="utf-8")
 
 
-def home(point: dict[str, Any] = ANGOULEME, config: dict[str, Any] | None = None, *, lang: str = "fr", width: int = 412) -> str:
+def home(point: dict[str, Any] = ANGOULEME, config: dict[str, Any] | None = None, *, lang: str = "fr", width: int = 412, squeeze: int = 0,
+         ctx: dict[str, Any] | None = None) -> str:
     data = {"point": point, "forest_fire": None, "warnings": None, "earthquakes": None, "tides": None, "normals": None}
     result = subprocess.run(
         ["node", str(HARNESS), str(CARD_FILE)],
-        input=json.dumps({"lang": lang, "width": width, "now_ms": EVENING * 1000, "data": data, "config": config or {}}),
+        input=json.dumps({"lang": lang, "width": width, "now_ms": EVENING * 1000, "data": data, "config": config or {}, "squeeze": squeeze, "ctx": ctx}),
         capture_output=True, text=True, encoding="utf-8", check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -89,7 +90,7 @@ def test_the_classic_style_draws_a_tile_for_each_hour_and_each_day_and_no_clouds
 
 def test_an_hour_says_its_time_its_temperature_its_rain_and_its_wind() -> None:
     """The first hour in the accent colour, its header the time of now (21 h 20 in France), the day's name at the first hour of a
-    day, the rain of the hour from 0.1 mm with a drop, else its chance from 10 %, nothing when dry; the gust from 40 km/h."""
+    day, the rain of the hour from 0.1 mm with a drop, under it its chance from 10 %, nothing when dry; the gust from 40 km/h."""
     point = copy.deepcopy(ANGOULEME)
     hours = point["hourly"]
     hours[1]["precipitation_mm"], hours[2]["precipitation_mm"] = 1.24, 0.0  # made up
@@ -106,12 +107,73 @@ def test_an_hour_says_its_time_its_temperature_its_rain_and_its_wind() -> None:
     assert english[0].startswith("21:20") and "1.2" in english[1] and "gusts 65" in english[1] and english[3].startswith("Mon")
 
 
+@pytest.mark.parametrize("style", ["clouds", "classic"])
+def test_the_amounts_and_the_chances_of_the_hours_are_on_two_lines(style: str) -> None:
+    """"0,2 mm" beside "68 %" on one line had to be read twice (three reviews of 2026-12-27). An hour says both; a strip with one of
+    the two keeps one line and its height."""
+    def page(mm: float, chance: float | None) -> str:
+        point = copy.deepcopy(ANGOULEME)
+        point.pop("rain_hourly", None)
+        for hour in point["hourly"]:
+            hour["precipitation_mm"], hour["precipitation_probability_pct"] = 0.0, chance
+        point["hourly"][3]["precipitation_mm"] = mm
+        return home(point, {"forecast_style": style})
+
+    def height(html: str) -> int:
+        found = re.search(r'data-defil="h"><div class="cols" style="width:[\d.]+px;height:(\d+)px', html)
+        assert found
+        return int(found.group(1))
+
+    both, amounts, chances = page(0.6, 70), page(0.6, None), page(0.0, 70)
+    assert height(both) - height(amounts) in (13, 14)
+    if style == "classic":  # the clouds read the rain of the finest step too, which the recorded answer has
+        assert height(amounts) == height(chances)
+    strip = both[both.index('data-defil="h"'): both.index('data-defil="d"')]
+    assert "mm</span>" in strip or "0,6" in strip
+    assert strip.count("70&nbsp;%") == len(ANGOULEME["hourly"])  # the hours with an amount too
+
+
+@pytest.mark.parametrize("style", ["clouds", "classic"])
+def test_a_page_short_of_room_gives_back_the_line_of_the_chances_and_keeps_those_of_the_dry_hours(style: str) -> None:
+    """The first recording of the change lost every chance of the clouds and the sky band with a fog (Chamonix, 2026-12-27): short of
+    room, one line has the amount of an hour, else its chance, as before."""
+    point = copy.deepcopy(ANGOULEME)
+    point.pop("rain_hourly", None)
+    for i, hour in enumerate(point["hourly"]):
+        hour["precipitation_mm"], hour["precipitation_probability_pct"] = 0.6 if i % 2 else 0.0, 70
+
+    def hours(squeeze: int) -> str:
+        page = home(point, {"forecast_style": style}, squeeze=squeeze, ctx={"snugFrom": 60})
+        return page[page.index('data-defil="h"'): page.index('data-defil="d"')]
+
+    roomy, short, tight = (hours(squeeze).count("70&nbsp;%") for squeeze in (0, 100, 260))
+    assert 10 < tight < roomy == short  # the gaps and the curves first
+
+
+def test_the_gold_of_a_day_is_its_sunshine_alone_never_its_rain() -> None:
+    """The owner's choice (2026-12-27): 8 hours of sunshine give the same gold with 36 mm as with none, in the three styles."""
+    def heads(rain: float, style: str) -> list[str]:
+        point = copy.deepcopy(ANGOULEME)
+        for day in point["daily"]:
+            day["sunshine_h"], day["rain_mm"] = 8, rain
+        page = home(point, {"forecast_style": style})
+        strip = page[page.index('data-defil="d"'):]
+        if style == "sky":
+            return re.findall(r'<rect x="[\d.]+" y="0" width="[\d.]+" height="\d+" rx="8" fill="(#[0-9a-fA-F]{6})"/>', strip)
+        # the header of each day and the ground of its column, with their colours
+        return re.findall(r'<span class="ph[^>]*>|class="cb[^>]*>|<div class="[^"]*" style="[^"]*(?:background|gradient)[^>]*>', strip)
+
+    for style in ("clouds", "classic", "sky"):
+        assert len(heads(0, style)) > 5 and heads(0, style) == heads(36, style), style
+
+
 def test_a_day_says_its_temperatures_its_rain_or_snow_and_its_wind() -> None:
-    """The high and the low over a bar of the day, the rain in a pill from 0.5 mm, "dry" when the answer gives less, nothing when
+    """The high and the low over a bar of the day, the rain in a pill from 0.5 mm, "dry" when the answer gives less with a low chance, nothing when
     it gives no amount, the fresh snow in place of the rain from 1 cm."""
     point = copy.deepcopy(ANGOULEME)
     days = point["daily"]
     days[1]["rain_mm"], days[2]["rain_mm"] = 4.2, 0.1  # made up
+    days[2]["rain_probability_pct"] = 40  # made up: the recorded 89 % would speak in the place of "dry" (test_card_rain_word.py)
     days[3].pop("rain_mm", None)  # made up: no amount
     days[4]["snowfall_cm"] = 3.0  # made up
     page = home(point, {"forecast_style": "classic"})

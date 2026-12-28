@@ -142,7 +142,7 @@ def onboard(ha: str) -> dict[str, Any]:
 def add_entry(ha: str, instance: str, token: str) -> None:
     """The Vigie entry, through its config flow (the steps a person clicks)."""
     flow = call(f"{ha}/api/config/config_entries/flow", {"handler": "vigie", "show_advanced_options": False}, token)
-    result = call(f"{ha}/api/config/config_entries/flow/{flow['flow_id']}", {"name": "Vigie Biarritz", "url": instance, "location": PLACE}, token)
+    result = call(f"{ha}/api/config/config_entries/flow/{flow['flow_id']}", {"name": "Vigie Biarritz", "advanced": {"url": instance}, "location": PLACE}, token)
     if result.get("type") != "create_entry":
         raise SystemExit(f"the config flow did not create the entry: {result}")
 

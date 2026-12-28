@@ -191,7 +191,7 @@ def test_a_figure_of_a_graduation_with_no_room_in_the_case_of_now_is_not_written
 
 def test_an_hour_writes_its_amount_in_the_class_of_its_wettest_slice_and_its_chance_from_10_percent() -> None:
     """The clouds style writes under each hour its amount in the class of the radar of its wettest slice (2.4 mm/h in the 5
-    minutes of the nowcast: the 2 mm step), else its chance from 10 %, as the classic style; 9 % says nothing. Made up."""
+    minutes of the nowcast: the 2 mm step), and on the line below its chance from 10 %, as the classic style; 9 % says nothing. Made up."""
     tones = colours()["dark"]["tones"]
     point = copy.deepcopy(LORIENT)
     rates = point["rain_nowcast"]["rate_5m_mm_h"]
@@ -200,9 +200,10 @@ def test_an_hour_writes_its_amount_in_the_class_of_its_wettest_slice_and_its_cha
         point["hourly"][i].update(precipitation_mm=0.0, precipitation_probability_pct=p)
     clouds = re.findall(r'<span class="pc"(?: style="([^"]*)")?>([^<]*)</span>', strip(home(point, {"forecast_style": "clouds"}), "h"))
     assert clouds[0] == (f"color:{tones['rain'][3]};font-weight:700", "0,5&nbsp;mm"), clouds[0]
-    assert clouds[6][1] == "10&nbsp;%" and clouds[7] == ("", ""), clouds[6:8]
+    half = len(clouds) // 2  # the line of the amounts, then the line of the chances
+    assert clouds[half + 6][1] == "10&nbsp;%" and clouds[half + 7] == ("", ""), clouds[half + 6 : half + 8]
     classic = re.findall(r'<span class="kp"(?: style="[^"]*")?>([^<]*)</span>', strip(home(point, {"forecast_style": "classic"}), "h"))
-    assert classic[6] == "10&nbsp;%" and classic[7] == "", classic[6:8]
+    assert classic[13] == "10&nbsp;%" and classic[15] == "", classic[12:16]  # two lines a tile
 
 
 def test_a_gust_is_written_from_5_km_h_over_the_wind() -> None:

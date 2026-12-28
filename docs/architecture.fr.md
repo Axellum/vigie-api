@@ -225,7 +225,7 @@ Le nombre d'appels aux fournisseurs ne doit pas croître avec le nombre de clien
 
 - **Grilles de points.** La position envoyée en amont, et la clé de cache, sont calées sur une grille plus grossière que
   les modèles météo : 0,05 degré (environ 5 km) pour la prévision et MET Norway, 0,1 degré pour la qualité de
-  l'air, le débit des rivières et les conditions marines (`app/collectors/grid.py`, réglages dans le README).
+  l'air, le débit des rivières et les conditions marines (`app/collectors/grid.py`, réglages dans [`run.fr.md`](run.fr.md#configuration)).
   Les clients d'une même cellule partagent un appel et une entrée de cache. Le client garde sa position exacte :
   la réponse la rapporte et les distances aux dangers l'utilisent. Open-Meteo applique sa propre correction
   d'altitude au point demandé, si bien que la température près d'une colline est celle du centre de la cellule,

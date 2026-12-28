@@ -9,6 +9,7 @@ source, the rain of 14:00-15:00 UTC is at the label 14:00. The answers are made 
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -135,7 +136,8 @@ async def test_on_a_point_hourly_rain_hourly_and_sky_hourly_agree_on_the_hour(si
 # ------------------------------------------------------------------------------------------------ Météo-France, metropolitan France
 
 
-async def test_the_gateway_of_france_puts_the_rain_of_14_to_15_at_14_and_its_last_hour_keeps_its_rain() -> None:
+async def test_the_gateway_of_france_puts_the_rain_of_14_to_15_at_14_and_its_last_hour_keeps_its_rain(day_of: Callable[[str], None]) -> None:
+    day_of("2026-11-18T06:50+00:00")
     # Local times (UTC + 1, as the gateway answers with ``timezone=auto``): 14:00 local, 13:00 UTC, then one an hour.
     times = [datetime.fromtimestamp(T13 + 3600 * (i + 1), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M") for i in range(HOURLY_ASKED_HOURS)]
     hourly = {

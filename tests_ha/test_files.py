@@ -53,13 +53,14 @@ def test_hacs_json() -> None:
 
 
 def test_the_marketplace_page_is_about_home_assistant() -> None:
-    """The Marketplace leaves out what stands between its markers: a beginner must not read that a server has to be run."""
+    """The Marketplace leaves out what stands between its markers: a beginner must not read that a server has to be run, nor how to
+    install what the page has a button for."""
     start, end = "<!-- ha-marketplace:exclude-start -->", "<!-- ha-marketplace:exclude-end -->"
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert re.findall(r"ha-marketplace:exclude-(start|end) -->", readme) == ["start", "end"] * readme.count(start)
     page = re.sub(f"{start}.*?{end}", "", readme, flags=re.DOTALL)
     sections = re.findall(r"^## (.+)$", page, re.MULTILINE)
-    assert sections == ["Before you rely on it", "Home Assistant", "Licence, data and credits"]
+    assert sections == ["What you get", "Set it up", "Three useful automations", "Before you rely on it", "Licence, data and credits"]
     assert "curl " not in page and "docker" not in page.lower()
 
 
@@ -114,6 +115,8 @@ def test_every_state_and_event_type_the_code_can_produce_is_translated() -> None
     assert french["event"]["earthquake"]["state_attributes"]["event_type"]["state"][EVENT_NEW_EARTHQUAKE] == "Nouveau séisme"
     icons = load(COMPONENT / "icons.json")["entity"]
     assert set(icons["sensor"]["max_level"]["state"]) == set(MAX_LEVEL_STATES)
+    for platform, entities in english.items():  # an entity without its icon shows an eye
+        assert set(icons[platform]) == set(entities), platform
 
 
 @pytest.mark.parametrize("path", sorted(COMPONENT.rglob("*.py")) + sorted(COMPONENT.rglob("*.json")), ids=lambda p: p.name)

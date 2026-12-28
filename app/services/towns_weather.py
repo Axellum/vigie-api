@@ -82,6 +82,7 @@ from app.collectors.budget import QUOTAS, budget_fraction_from_env
 from app.collectors.grid import coord_str, snap_to_grid
 from app.collectors.meteofrance_weather import MODELS as METEOFRANCE_MODELS
 from app.collectors.meteofrance_weather import in_france_box
+from app.collectors.warm_snow import rain_if_warm
 from app.etag import etag_of
 from app.public_errors import public_error
 
@@ -313,7 +314,7 @@ def parse_location(item: Any, source: str) -> Optional[Reading]:
         source=source,
         time_utc=time_utc,
         temp_c=field("temperature_2m"),
-        weather_code=int(code) if code is not None else None,
+        weather_code=rain_if_warm(int(code) if code is not None else None, field("temperature_2m")),
         is_day=bool(day) if day is not None else None,
         wind_kmh=field("wind_speed_10m"),
         wind_dir_deg=int(round(direction)) % 360 if direction is not None else None,

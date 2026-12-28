@@ -156,7 +156,8 @@ def test_the_sentence_of_the_next_twelve_hours_is_the_one_of_the_website(case: d
     hourly = []
     for i in range(SHARED["hours"]):
         mm, code = wet.get(str(10 + i), [0.0, 3])
-        hourly.append({"time_utc": first + i * 3600, "temp_c": 8.0, "precipitation_mm": None if 10 + i in unknown else mm, "weather_code": code})
+        hourly.append({"time_utc": first + i * 3600, "temp_c": 8.0, "precipitation_mm": None if 10 + i in unknown else mm, "weather_code": code,
+                       "precipitation_probability_pct": case.get("chances", {}).get(str(10 + i))})  # fmt: skip
     point: dict[str, Any] = {"coordinates": {"lat": 43.48, "lon": -1.56}, "utc_offset_s": SHARED["utcOffsetS"], "hourly": hourly, "daily": [],
                              "current": {"temp_c": 8.0, "weather_code": case.get("currentCode", 3)}}
     if "quarters" in case:
@@ -334,6 +335,21 @@ def test_the_band_says_the_lowest_and_the_highest_of_the_hours_drawn() -> None:
     assert page.count('aria-pressed="true"') == 1
 
 
+def test_the_band_says_the_low_of_the_night_and_the_high_of_the_daylight_as_the_days_of_the_home_page() -> None:
+    """`night_low` and `day_high` (ADR 0142 of the API) once whole, whatever the 24 hours say; what is left of a night under way is not."""
+    point = answer()
+    for d, whole in ((0, False), (1, True), (2, True)):
+        at = MIDNIGHT + d * 86400
+        point["daily"][d] |= {"night_low": {"temp_c": 7.0, "time_utc": at + 6 * 3600, "whole": whole},
+                              "day_high": {"temp_c": 9.0, "time_utc": at + 14 * 3600, "whole": whole}}  # fmt: skip
+    out = day(point, "2026-12-23")
+    band = {d: text(b) for d, b in re.findall(r'data-day="([^"]+)"[^>]*>(.*?)</button>', out["page"])}
+    assert band["2026-12-22"] == "Auj. 20° 1°"
+    assert band["2026-12-23"].endswith("9° 7°") and band["2026-12-24"].endswith("9° 7°") and band["2026-12-25"].endswith("10° 5°")
+    # The sentence is that of the 24 hours drawn.
+    assert "de 5° à 10°" in sentence(out)
+
+
 def test_the_warnings_of_the_hour_keep_the_height_of_what_is_read() -> None:
     """The ribbon must not move away from the finger that slides on it."""
     iso = lambda h: f"2026-12-23T{h:02d}:00:00+01:00"  # noqa: E731
@@ -394,3 +410,16 @@ def test_the_card_opens_a_day_and_comes_back_to_the_same_place() -> None:
 
 def test_the_way_back_is_drawn_only_when_the_day_was_opened_from_a_page() -> None:
     assert "data-day-back" not in day()["page"] and "‹ Accueil" in text(day(back="home")["page"])
+
+
+@pytest.mark.parametrize(
+    ("code", "chance", "words"),
+    [(71, 30, "Neige faible, de "), (95, 30, "Orage, de "), (66, None, "Pluie verglaçante"), (51, 30, "Sec toute la journée, de "), (71, 60, "Chance de pluie 60 %, de ")],
+)
+def test_a_day_drawn_with_snow_ice_or_a_storm_is_not_said_dry(code: int, chance: int | None, words: str) -> None:
+    """However little falls (0.2 mm), its icon has it; a drizzle is no longer drawn on a dry day."""
+    point = rain(answer(), 1, {})
+    point["daily"][1].update(code=code, rain_mm=0.2, rain_probability_pct=chance, snowfall_cm=None)
+    out = day(point, asked="2026-12-23")
+    assert sentence(out).startswith(words)
+    assert (">sec</text>" in out["page"]) == words.startswith("Sec")  # the ribbon under it says the same

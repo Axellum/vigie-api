@@ -6,7 +6,7 @@ Guide for AI coding agents (and humans in a hurry) working on the Vigie API.
 
 A FastAPI backend that aggregates world hazards and weather and serves them to the Vigie ESP32-P4
 displays (separate repository, `vigie-display`) through a text frame. Read
-[`README.md`](README.md) and [`docs/architecture.md`](docs/architecture.md) first.
+[`README.md`](README.md), [`docs/api.md`](docs/api.md), [`docs/run.md`](docs/run.md) and [`docs/architecture.md`](docs/architecture.md) first.
 
 ## Commands
 
