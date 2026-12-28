@@ -211,10 +211,18 @@ def test_the_waters_are_measured_in_metres_from_the_point_nearest_first() -> Non
     assert lake[1] == pytest.approx(78.6 * 111.2, rel=0.01)  # its area in m²
 
 
-def test_an_answer_of_overpass_cut_short_is_refused_before_anything_is_built() -> None:
-    assert tool.whole("parks", {"elements": []}) == {"elements": []}
+def test_an_answer_of_overpass_cut_short_is_refused_before_anything_is_built(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def overpass(query: str, *args: object, **kwargs: object) -> dict[str, object]:
+        return {"elements": [], **({"remark": "runtime error: Query timed out"} if "theme_park" in query else {})}
+
+    monkeypatch.setattr(tool, "wfs", lambda *args: {})
+    monkeypatch.setattr("tools.build_beaches_ski_areas_abroad.overpass_gently", overpass)
+    out = [tmp_path / "beaches.json.gz", tmp_path / "ski-areas.json.gz"]
     with pytest.raises(RuntimeError, match="parks: Overpass says .*timed out.*not whole"):
-        tool.whole("parks", {"elements": [], "remark": "runtime error: Query timed out"})
+        tool.main(["--cache-dir", str(tmp_path), "--beaches", str(out[0]), "--ski-areas", str(out[1])])
+    assert not any(f.exists() for f in out)
 
 
 def test_the_waters_around_a_point_are_asked_of_the_bd_topo_once(
