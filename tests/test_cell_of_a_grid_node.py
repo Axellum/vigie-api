@@ -252,8 +252,8 @@ async def test_halluin_the_drought_of_the_cell_is_read_on_its_french_part(tmp_pa
     assert provider.count == 0
 
     detail = await service.get_drought_zones(lat=HALLUIN_NODE[0], lon=HALLUIN_NODE[1], cell=CELL)
-    # The nodes of the French part, nearest first, until VigiEau places one in a zone: 50.78, 3.10 and 50.78, 3.08 have none.
-    assert _asked(provider) == [("50.78", "3.1"), ("50.78", "3.08"), ("50.78", "3.12")]
+    # The nodes on French ground, nearest first: 50.78, 3.10 and 50.78, 3.08 are nearer, but in Belgium, where VigiEau has no zone.
+    assert _asked(provider) == [("50.78", "3.12")]
     assert detail.status == "available" and detail.max_level == "vigilance" and detail.department == "59"
     assert detail.restrictions_in_force is False
     assert {z.name for z in detail.zones} == {"Bassins versants de la Marque et de la Deûle"}
@@ -264,7 +264,7 @@ async def test_halluin_the_drought_of_the_cell_is_read_on_its_french_part(tmp_pa
     point = await service.build_point_response(lat=HALLUIN_NODE[0], lon=HALLUIN_NODE[1], cell=CELL)
     assert point.drought is not None and point.drought.status == "available" and point.drought.max_level == "vigilance"
     assert point.drought.cell_part is not None and (point.drought.cell_part.lat, point.drought.cell_part.lon) == (50.78, 3.12)
-    assert provider.count == 3  # every node's answer was kept: the point asked nothing again
+    assert provider.count == 1  # the node's answer was kept: the point asked nothing again
 
 
 @pytest.mark.asyncio
