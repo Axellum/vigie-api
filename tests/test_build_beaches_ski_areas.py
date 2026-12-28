@@ -188,11 +188,18 @@ def test_a_pond_makes_a_beach_only_where_something_says_that_one_bathes(
     if site_km is not None:
         rows.append({"latitude": str(45.2 + site_km / 111.195), "longitude": "0.1"})
     found, left_out = tool.build_beaches(
-        [], osm, COAST, surfaces=lambda at: surfaces, streams=lambda at: streams, bathing=tool.official_sites(rows)
+        [], osm, COAST, surfaces=lambda at: surfaces, streams=lambda at: streams, bathing=tool.official_sites(rows, at_least=0)
     )
     assert [b["ref"] for b in found] == (["way/1"] if kept else [])
     assert [b["why"] for b in left_out] == ([] if kept else ["only a pond beside it, and no bathing site"])
     assert not kept or "swimming" not in tool.beach_record(found[0])
+
+
+def test_a_file_of_the_official_sites_cut_short_is_refused() -> None:
+    rows = [{"latitude": "45.0", "longitude": "0.1"}] * (tool.OFFICIAL_MIN - 1) + [{"latitude": "", "longitude": ""}]
+    with pytest.raises(RuntimeError, match="2999 with a position, 3000 at least expected"):
+        tool.official_sites(rows)
+    assert tool.official_sites([*rows, rows[0]]).nearest((45.0, 0.1), 0.1) is not None
 
 
 def test_a_beach_on_the_shore_is_kept_without_asking_for_its_water() -> None:
@@ -247,6 +254,7 @@ def test_an_answer_of_overpass_cut_short_is_refused_before_anything_is_built(
         return {"elements": [], **({"remark": "runtime error: Query timed out"} if "theme_park" in query else {})}
 
     monkeypatch.setattr(tool, "wfs", lambda *args: {})
+    (tmp_path / "qsb.csv").write_text("nom_site;latitude;longitude\n", encoding="utf-8")  # there already: not downloaded
     monkeypatch.setattr("tools.build_beaches_ski_areas_abroad.overpass_gently", overpass)
     out = [tmp_path / "beaches.json.gz", tmp_path / "ski-areas.json.gz"]
     with pytest.raises(RuntimeError, match="parks: Overpass says .*timed out.*not whole"):
