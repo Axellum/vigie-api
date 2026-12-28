@@ -20,7 +20,9 @@ What the default build writes, and the licence of every input (checked on 2026-1
   bases, disputed reefs and glaciers) are not written, and the tool lists them.
   Input: Natural Earth ``ne_10m_admin_0_countries``, **public domain**
   (https://www.naturalearthdata.com/about/terms-of-use/). Simplified with a tolerance of 0.01 degree
-  (about 1 km), coordinates rounded to 3 decimals.
+  (about 1 km), coordinates rounded to 3 decimals. The ground of metropolitan France that Natural Earth misses by
+  more than 2 km along a land border is then added (``with_missed_french_ground``, from ``departments-fr.geojson.gz`` below, IGN,
+  **Licence Ouverte 2.0**): without it Menton-Garavan was in Italy only and Cap-d'Ail in Monaco only.
 - ``app/data/geocodes-nuts.geojson.gz``: the shapes of the NUTS regions MeteoAlarm uses as geocodes where
   the national service gives them (the French departments, NUTS3; the Belgian provinces, NUTS2).
   Input: the first-level administrative areas of Natural Earth ``ne_10m_admin_1_states_provinces``
@@ -71,11 +73,15 @@ from pathlib import Path
 from typing import Any, Optional
 
 import httpx
+from shapely import make_valid, set_precision, unary_union
 from shapely.geometry import MultiPolygon, Polygon, mapping, shape
 from shapely.geometry.base import BaseGeometry
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
+
+from app.services.geoindex import BORDER_MARGIN_DEG  # noqa: E402
+
 DATA_DIR = REPO_ROOT / "app" / "data"
 LOCAL_DIR = DATA_DIR / "local"
 
@@ -128,6 +134,13 @@ SPLIT_PARTS: dict[str, dict[str, tuple[str, tuple[float, float, float, float]]]]
         "YT": ("Mayotte", (44.9, -13.1, 45.4, -12.5)),
     }
 }
+
+# The countries metropolitan France has a land border with (``with_missed_french_ground``).
+FRANCE_NEIGHBOURS = ("AD", "BE", "CH", "DE", "ES", "IT", "LU", "MC")
+COUNTRIES_NOTE = (
+    "Borders of every country of Natural Earth (public domain), simplified, with the ground of France they miss along its land borders, of the"
+    " IGN (ADMIN EXPRESS COG CARTO, Licence Ouverte 2.0); to find the country of a point"
+)
 
 # NUTS levels to take per country, and the pattern of the code at that level.
 NUTS_LEVELS: dict[str, tuple[str, re.Pattern[str]]] = {
@@ -272,6 +285,35 @@ def build_countries(source: Path) -> list[dict[str, Any]]:
     return sorted(features, key=lambda item: item["properties"]["country"])
 
 
+def with_missed_french_ground(countries: list[dict[str, Any]], departments: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """``countries`` with, in France, the ground of its ``departments`` that lies too far from Natural Earth's France to be found there.
+
+    ``CountryIndex.countries_for_point`` puts a point within ``BORDER_MARGIN_DEG`` (2 km) of a country in it. Natural Earth's land
+    borders are up to 4.3 km off (ADR 0096), so the ground of the IGN's departments further than that margin was in the neighbour
+    alone. Only that ground is added, and only beside a neighbour: nothing is taken off a neighbour (a place there keeps it too, as
+    within the margin), and the coasts and the rest of the borders do not move.
+    """
+    shapes = {item["properties"]["country"]: shape(item["geometry"]) for item in countries}
+    neighbours = [make_valid(shapes[code]) for code in FRANCE_NEIGHBOURS if code in shapes]
+    if "FR" not in shapes or not neighbours:
+        return countries
+    france = make_valid(shapes["FR"])
+    beside = unary_union(neighbours).buffer(BORDER_MARGIN_DEG)
+    ign = unary_union([shape(item["geometry"]) for item in departments])
+    missed = ign.intersection(beside).difference(france.buffer(BORDER_MARGIN_DEG))
+    missed = set_precision(missed, DEPARTMENT_GRID_DEG)  # rounded here, so that the shapes written stay valid
+    polygons = [part for ground in (france, missed) for part in polygons_of(ground) if isinstance(part, Polygon) and part.area > 0]
+    return [
+        feature(MultiPolygon(polygons), item["properties"], decimals=4) if item["properties"]["country"] == "FR" else item for item in countries
+    ]
+
+
+def read_features(path: Path) -> list[dict[str, Any]]:
+    """The features of a file this tool wrote."""
+    features: list[dict[str, Any]] = json.loads(gzip.decompress(path.read_bytes()))["features"]
+    return features
+
+
 def fetch_nuts_codes(cache: Path, fetch: Callable[..., Path] = download) -> list[tuple[str, str]]:
     """``(ISO 3166-2 code, NUTS code)`` pairs from Wikidata for the countries of ``NUTS_LEVELS``."""
     path = cache / "wikidata_nuts.json"
@@ -357,7 +399,7 @@ def build_departments_fr(source: Path, nuts: Path) -> list[dict[str, Any]]:
 
     They are simplified together (a coverage): a border shared by two departments stays one line, with no gap and no overlap.
     """
-    from shapely import coverage_simplify, set_precision
+    from shapely import coverage_simplify
 
     from app.collectors.meteofrance import DEPARTMENTS
 
@@ -453,8 +495,8 @@ def run(argv: Optional[list[str]] = None, fetch: Callable[..., Path] = download)
     countries = build_countries(fetch(NE_COUNTRIES_URL, cache / "ne_10m_admin_0_countries.geojson"))
     write_collection(
         args.out_dir / "countries.geojson.gz",
-        countries,
-        "Borders of every country of Natural Earth (public domain), simplified; to find the country of a point",
+        with_missed_french_ground(countries, read_features(DATA_DIR / "departments-fr.geojson.gz")),
+        COUNTRIES_NOTE,
     )
     if args.countries_only:
         return 0

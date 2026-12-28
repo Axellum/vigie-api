@@ -168,6 +168,10 @@ class GeometryIndex:
     def get(self, scheme: str, code: str) -> Optional[BaseGeometry]:
         return self._shapes.get((scheme, code))
 
+    def codes_holding(self, lat: float, lon: float) -> set[tuple[str, str]]:
+        """The ``(scheme, code)`` of the shapes that hold the position itself, without the margin of ``codes_at``."""
+        return set() if self._tree is None else {self._keys[i] for i in self._tree.query(Point(lon, lat), predicate="covered_by")}
+
     def codes_at(self, lat: float, lon: float) -> set[tuple[str, str]]:
         """The ``(scheme, code)`` a position belongs to: for each code system the shapes it lies in, else the ones within the margin
         (in a code system with no gap, the nearest of them)."""

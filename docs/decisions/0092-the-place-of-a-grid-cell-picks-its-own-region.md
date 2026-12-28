@@ -162,3 +162,26 @@ then say "no restriction" there for an hour.
 
 Left as it is: a restart still empties the memory, since the places asked are not written to disk (ADR 0099). A request without a
 caller (a program on the same host) has no share, so it can still use up the budget.
+
+## Amendment (2026-12-28): a node on the ground of a neighbour is read in its cell too
+
+Point 3 takes the covered part of the cell for a node "outside VigiEau's territories", but the territories have a margin of 2 km. A node
+in Belgium within that margin was asked to VigiEau as a place of France: it is in no zone, and asked again with a commune of the
+department VigiEau can say "no restriction", which was then said of the French commune whose node it is. Counted offline with VigiEau simulated by the IGN's departments, among the 47 communes of France whose 0.05
+degree node is abroad (every point of France in a zone, and "no restriction" for a point abroad asked with a commune, the worst case):
+
+| | A zone | "No restriction", false | Not known |
+|---|---:|---:|---:|
+| before | 12 | 29 | 6 |
+| with this amendment | 43 | 0 | 4 |
+
+- **With a `cell` of 0.05, a node on the ground of a neighbour of metropolitan France is read in the covered part of its cell**, as one outside
+  the margin, when the node VigiEau would be asked at is in no department of the IGN's. The bundled borders alone are not enough: they put
+  abroad the nodes of 64 communes that are in France (Menton, Ferney-Voltaire), whose "no restriction" is right. Without a zone there the drought is not known. A cell of 0.01 holds no
+  other node of VigiEau's grid and keeps its own answer, and so does a position sent without `cell`.
+- **The nodes on French ground are asked first**, the nearest first, then those on the ground of a neighbour, the nearest to France first (the
+  borders may be off), then those in the water. The cell of Halluin now needs one request; its two nearest nodes are in Belgium.
+
+Left as it is: 49 communes can still be told "no restriction" wrongly with a `cell` of 0.05 (their node is in the water, or beside a border the
+borders do not show), against 91 before; so can the six beaches of Cap-d'Ail and Èze whose node, off Monaco, had no answer until now. A `cell` of
+0.01 is not changed inland. The four communes left (Saulnes, Biriatou, Latour-de-Carol, Biederthal) have no node of VigiEau's grid in the French part of their cell.
