@@ -356,7 +356,7 @@ def test_the_beaches_and_ski_areas_of_the_shipped_list_are_what_the_tool_makes_o
     ]
     assert report["asked_of_the_ign"] == len(IGN_ANSWERS) == 60  # every recorded answer is used, none is missing
     by_kind = {kind: sum(1 for t in rows if t.kind == kind) for kind in tw.KINDS}
-    assert by_kind == {tw.KIND_TOWN: 3_832, tw.KIND_SKI_AREA: 251, tw.KIND_BEACH: 3_607}
+    assert by_kind == {tw.KIND_TOWN: 3_832, tw.KIND_SKI_AREA: 251, tw.KIND_BEACH: 3_603}
     assert (report["ski_areas"], report["beaches"]) == (len(_catalogue(tool.SKI_AREAS_FILE, "areas")), len(_catalogue(tool.BEACHES_FILE, "beaches")))
     assert report["left_out_abroad"] == {
         tw.KIND_SKI_AREA: [

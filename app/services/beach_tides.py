@@ -1,7 +1,7 @@
 """The high and low waters of every beach of France by the sea, in one answer (``GET /v1/beaches/tides``).
 
 The maps draw on the pill of a beach how full the sea is, whether it rises, and the hour of its next high or low water. Asked one by
-one (``GET /v1/tides``), that is one request per beach in view. Here the 3,607 beaches of the list of the towns (ADR 0095) are worked
+one (``GET /v1/tides``), that is one request per beach in view. Here the 3,603 beaches of the list of the towns (ADR 0095) are worked
 out together: the same tide as ``GET /v1/tides`` at the point of the beach (the harmonic constants of the REFMAR gauge that covers it,
 else the cells of FES2022b around it, ADR 0105), its turns only, over two days and more.
 

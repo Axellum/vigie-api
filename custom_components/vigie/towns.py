@@ -67,7 +67,7 @@ SUMMARY_RETRY_S = 60  # a summary that could not be read, asked again after a mi
 SUMMARY_BEHIND_S = 5  # a card given the summary held while a newer one is read behind asks again after this
 SUMMARY_MAX_AGE_S = 7200  # a row read longer ago is not drawn (vigie-web `TOWNS_NOW_MAX_AGE_S`): its cell is read as before
 PLACE_KINDS = ("beach", "ski_area")  # the places of the summary that are not towns (its `kind`, ADR 0095 of the API)
-# A box of a Map page in a region of beaches mostly fits (about 300 in view at zoom 9 in Brittany), the 3,858 do not, nor the 1,157
+# A box of a Map page in a region of beaches mostly fits (about 300 in view at zoom 9 in Brittany), the 3,854 do not, nor the 1,157
 # of Brittany alone (a large screen at zoom 9): past it, that many spread over the box (``spread_places``).
 PLACES_PER_ASK = 1000
 # What the card gets of each place: its identifier in its catalogue, its name, where it stands, its kind and, for a ski area, its size

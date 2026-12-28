@@ -12,7 +12,7 @@ A map that names towns (the site, the Android app, the Home Assistant card) draw
 a strong wind. Until now each town was read one cell at a time when it came into view (`GET /v1/points`). This answer gives the
 same fields for a **fixed list of 3,832 towns** in one request, read before anyone asks. A client draws the towns of the list that are
 in view and keeps `GET /v1/points` for a place the list does not hold. The list also holds the **beaches and the ski areas of France**
-(3,858 rows, [ADR 0095](decisions/0095-beaches-and-ski-areas-of-france-in-the-towns-list.md)), read like the towns, so that a map can
+(3,854 rows, [ADR 0095](decisions/0095-beaches-and-ski-areas-of-france-in-the-towns-list.md)), read like the towns, so that a map can
 draw them as it draws a town and offer, on a touch, their weather or their own page (`kind`, `place_id`, below).
 
 ## Request
@@ -41,8 +41,8 @@ With an `If-None-Match` that names the current tag (or `*`), the answer is `304 
   "generated_at": "2026-11-29T07:15:00Z",
   "stale": false,
   "oldest_time_utc": 1795935600,
-  "count": 7690,
-  "read_count": 7690,
+  "count": 7686,
+  "read_count": 7686,
   "grid_deg": 0.05,
   "fields": ["id", "name", "name_fr", "country", "lat", "lon", "population",
              "source", "time_utc", "temp_c", "weather_code", "is_day", "wind_kmh", "wind_dir_deg", "gust_kmh", "rain_1h_mm", "rain_3h_mm", "grid_lat", "grid_lon",
@@ -162,7 +162,7 @@ A place read at the cell of two zooms of the map has two rows (`bm-<id>`, `bm-<i
 
 ## The beaches and the ski areas of France
 
-After every town come the **251 ski areas and the 3,607 beaches of France** (`kind` `ski_area` and `beach`, [ADR 0095](decisions/0095-beaches-and-ski-areas-of-france-in-the-towns-list.md)):
+After every town come the **251 ski areas and the 3,603 beaches of France** (`kind` `ski_area` and `beach`, [ADR 0095](decisions/0095-beaches-and-ski-areas-of-france-in-the-towns-list.md)):
 every place of the catalogues of `GET /v1/ski/areas` and `GET /v1/beaches` for France, overseas included, whose point is in France or one
 of its overseas territories: by Natural Earth's borders where they put it in one French territory alone, else by the IGN's (the French
 territorial authorities of the BD TOPO, which `tools/build_towns.py` asks about the 60 places near a border or at sea). The catalogue of

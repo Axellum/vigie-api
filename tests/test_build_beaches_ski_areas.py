@@ -144,7 +144,7 @@ def test_a_name_that_says_the_beach_is_no_more_or_closed_is_left_out() -> None:
         ([(114.0, 970_000.0, "Plan d'eau de gravière")], [], False, True),  # the middle of a large strand by a lake
         ([(151.0, 970_000.0, "Lac")], [], False, False),  # a meadow by a river, the water too far
         ([(120.0, 4_089.0, "Retenue")], [], False, False),  # the sand of a riding school, a pond farther on
-        ([(4.0, 900.0, "Retenue")], [], False, True),  # the pool of a small river
+        ([(4.0, 900.0, "Retenue")], [(30.0, 0.0, "")], False, True),  # the pool of a small river
         ([], [(15.0, 0.0, "Ecoulement naturel")], False, True),  # a stream the BD TOPO draws as a line only
         ([], [(60.0, 0.0, "Ecoulement naturel")], False, False),
         ([(0.0, 7_771.0, "Retenue")], [(5.0, 0.0, "")], True, False),  # the pirates' cove of a theme park
@@ -164,6 +164,35 @@ def test_a_beach_that_is_not_by_the_sea_is_kept_only_beside_water(
         parks={"way/1"} if in_a_park else set(),
     )
     assert ([b["water"] for b in kept], [b["ref"] for b in dry]) == ((["inland"], []) if beside else ([], ["way/1"]))
+
+
+@pytest.mark.parametrize(
+    ("surfaces", "streams", "site_km", "tags", "kept"),
+    [
+        ([(4.0, 11_900.0, "Retenue")], [], 5.4, {}, False),  # the pond of a town, deck chairs three weeks a year (Bussy Plage)
+        ([(10.0, 13_300.0, "Réservoir-bassin"), (90.0, 9_000.0, "Mare")], [], None, {}, False),  # the ponds of a park
+        ([(4.0, 11_900.0, "Retenue")], [], 0.9, {}, True),  # the ministry watches its water
+        ([(4.0, 700.0, "Retenue")], [], 6.6, {"sport": "swimming"}, True),  # a pool of a river where one swims
+        ([(4.0, 700.0, "Retenue")], [], 6.6, {"sport": "volleyball"}, False),
+        ([(4.0, 700.0, "Retenue")], [(40.0, 0.0, "")], None, {}, True),  # a river beside it
+        ([(4.0, 14_100.0, "Ecoulement naturel")], [], None, {}, True),  # a river itself
+        ([(4.0, 11_900.0, "Retenue"), (140.0, 970_000.0, "Lac")], [], None, {}, True),  # a lake a little farther
+        ([(4.0, 32_000.0, "Retenue")], [], None, {}, True),  # a small lake
+    ],
+)
+def test_a_pond_makes_a_beach_only_where_something_says_that_one_bathes(
+    surfaces: list[tool.Water], streams: list[tool.Water], site_km: float | None, tags: dict[str, str], kept: bool
+) -> None:
+    osm = tool.osm_beaches([osm_beach(1, "Plage A", 45.2, 0.1, **tags)])
+    rows = [{"latitude": "", "longitude": ""}]  # a site without a position is passed over
+    if site_km is not None:
+        rows.append({"latitude": str(45.2 + site_km / 111.195), "longitude": "0.1"})
+    found, left_out = tool.build_beaches(
+        [], osm, COAST, surfaces=lambda at: surfaces, streams=lambda at: streams, bathing=tool.official_sites(rows)
+    )
+    assert [b["ref"] for b in found] == (["way/1"] if kept else [])
+    assert [b["why"] for b in left_out] == ([] if kept else ["only a pond beside it, and no bathing site"])
+    assert not kept or "swimming" not in tool.beach_record(found[0])
 
 
 def test_a_beach_on_the_shore_is_kept_without_asking_for_its_water() -> None:

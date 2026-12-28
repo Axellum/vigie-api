@@ -88,16 +88,19 @@ def test_what_is_no_beach_is_not_listed_and_the_real_ones_beside_a_lake_or_a_riv
     assert ("osm", "node/11551971751") not in france  # Cannonball Cove, in a theme park east of Paris
     assert not names & {
         "Cannonball Cove",
+        "Bussy Plage",
+        "Valence Plage",
+        "Zone de Pêche",
         "Dunes du Crohot Noir",
         "la Grévière",
         "Plage des naufragés",
         "Ancienne Plage de Médan",
     }
     assert not [n for n in names if "n'existe plus" in n.lower().replace("’", "'")]
-    # east of Paris: a pond of 1.2 ha, the lake of Jablines, the Marne; and two beaches that stand back from their lake or their river
-    assert {"Bussy Plage", "Plage Nord", "Plage Sud", "Meaux plage"} <= names
+    # east of Paris: the lake of Jablines, the Marne; and a pool of a river in Ardèche, no official site near it, where one swims
+    assert {"Plage Nord", "Plage Sud", "Meaux plage", "site de baignade de Puanson"} <= names
     near_paris = beaches.search_beaches((48.9, 2.75), 15, None, None, None, 20, 0)
-    assert near_paris.count >= 4 and all(b.water == "inland" for b in near_paris.beaches)
+    assert near_paris.count >= 3 and all(b.water == "inland" for b in near_paris.beaches)
     # a lake beside a river with a tide: the IGN's sea limit goes up the Garonne and the Loire
     assert (
         france[("osm", "node/9399118364")]["water"] == "inland" and "exposure" not in france[("osm", "node/9399118364")]
