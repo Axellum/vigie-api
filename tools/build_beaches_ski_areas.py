@@ -597,7 +597,8 @@ ON_THE_SHORE_KM = 0.3
 # The IGN's kinds (``nature``) of still water on land. An estuary, a river ("Ecoulement naturel") or a lagoon is not one of them.
 LAKES = {"Lac", "Mare", "Plan d'eau de gravière", "Réservoir-bassin", "Retenue", "Retenue-barrage", "Retenue-digue"}
 # A still water smaller than this is a pond: the ponds of the four places it leaves out are 0.5 to 2.4 ha, and the smallest still water
-# of a beach kept without an official bathing site is 3.2 ha (le Banc de Grès). A setting of ours, read on the photographs on 2026-12-28.
+# of a beach kept with neither an official bathing site nor `sport=swimming` is 3.2 ha (le Banc de Grès). A setting of ours, read on the
+# photographs on 2026-12-28.
 POND_M2 = 30_000.0
 OFFICIAL_KM = 1.0  # how far the point of the official bathing site of a beach may be from the point of the beach
 OFFICIAL_MIN = 3000  # fewer sites with a position than this is a file cut short (3,340 in that of 2026): the real beaches would go
