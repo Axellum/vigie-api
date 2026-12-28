@@ -211,6 +211,12 @@ def test_the_waters_are_measured_in_metres_from_the_point_nearest_first() -> Non
     assert lake[1] == pytest.approx(78.6 * 111.2, rel=0.01)  # its area in m²
 
 
+def test_an_answer_of_overpass_cut_short_is_refused_before_anything_is_built() -> None:
+    assert tool.whole("parks", {"elements": []}) == {"elements": []}
+    with pytest.raises(RuntimeError, match="parks: Overpass says .*timed out.*not whole"):
+        tool.whole("parks", {"elements": [], "remark": "runtime error: Query timed out"})
+
+
 def test_the_waters_around_a_point_are_asked_of_the_bd_topo_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

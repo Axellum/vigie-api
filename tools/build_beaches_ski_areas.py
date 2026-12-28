@@ -1065,6 +1065,13 @@ def write(path: Path, data: dict[str, Any]) -> None:
     print(f"wrote {path}: {path.stat().st_size / 1024:.0f} KiB gzipped")
 
 
+def whole(name: str, answer: dict[str, Any]) -> dict[str, Any]:
+    """An answer of Overpass, refused when it says it was cut short: a theme park missing from it would bring its beach back."""
+    if answer.get("remark"):
+        raise RuntimeError(f"{name}: Overpass says {answer['remark']!r}: the answer is not whole")
+    return answer
+
+
 def main(argv: Optional[list[str]] = None) -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument(
@@ -1099,7 +1106,7 @@ def main(argv: Optional[list[str]] = None) -> None:
         ]
         if missing:
             parser.error(f"--offline: no Overpass answer in the cache for {', '.join(missing)}")
-    raw = {name: ask(query, cache, timeout_s=OSM_TIMEOUT_S + 60) for name, query in queries.items()}
+    raw = {name: whole(name, ask(query, cache, timeout_s=OSM_TIMEOUT_S + 60)) for name, query in queries.items()}
     try:
         ski, outline_dates, line = ski_elements(raw["ski"], cache, args.offline, ask)
     except FileNotFoundError as exc:

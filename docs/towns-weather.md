@@ -12,7 +12,7 @@ A map that names towns (the site, the Android app, the Home Assistant card) draw
 a strong wind. Until now each town was read one cell at a time when it came into view (`GET /v1/points`). This answer gives the
 same fields for a **fixed list of 3,832 towns** in one request, read before anyone asks. A client draws the towns of the list that are
 in view and keeps `GET /v1/points` for a place the list does not hold. The list also holds the **beaches and the ski areas of France**
-(3,875 rows, [ADR 0095](decisions/0095-beaches-and-ski-areas-of-france-in-the-towns-list.md)), read like the towns, so that a map can
+(3,858 rows, [ADR 0095](decisions/0095-beaches-and-ski-areas-of-france-in-the-towns-list.md)), read like the towns, so that a map can
 draw them as it draws a town and offer, on a touch, their weather or their own page (`kind`, `place_id`, below).
 
 ## Request

@@ -122,9 +122,9 @@ the outlines asked of the VK Maps instance on 2026-12-01 (15 relations of 15 wit
 ## Corrected on 2026-12-28: a beach is beside water
 
 Point 4 said "a lake, a river" of every beach far from the sea, and nothing looked whether there was one: the map of the site showed
-« Cannonball Cove », a scenery of a theme park, as a beach in the fields east of Paris. Every beach of the file was measured against the
-waters of the BD TOPO, and the doubtful ones looked at on the aerial photographs of the IGN. What a beach now needs, in
-`tools/build_beaches_ski_areas.py`:
+« Cannonball Cove », a scenery of a theme park, as a beach in the fields east of Paris. The 431 beaches said on a lake or a
+river were measured against the waters of the BD TOPO, and the 51 doubtful ones looked at on the aerial photographs of the IGN. What a beach
+now needs, in `tools/build_beaches_ski_areas.py`:
 
 - **A beach that is not by the sea has water beside its point**: a surface of 1 ha or more within 150 m, or any surface or river within
   50 m (`surface_hydrographique` and `troncon_hydrographique` of the BD TOPO). Real beaches stand back from their lake (67 m at Bellecin,

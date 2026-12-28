@@ -12,7 +12,7 @@ Une carte qui nomme des villes (le site, l'appli Android, la carte de Home Assis
 un vent fort. Jusqu'ici, chaque ville était lue une maille à la fois quand elle entrait dans la vue (`GET /v1/points`). Cette réponse donne les
 mêmes champs pour une **liste fixe de 3 832 villes** en une seule requête, lue avant que quiconque la demande. Un client dessine les villes de la liste qui sont
 dans la vue, et garde `GET /v1/points` pour un lieu que la liste ne contient pas. La liste contient aussi les **plages et les domaines skiables
-de France** (3 875 lignes, [ADR 0095](decisions/0095-beaches-and-ski-areas-of-france-in-the-towns-list.md), en anglais), lus comme les villes : une carte peut les dessiner comme elle dessine une ville et proposer,
+de France** (3 858 lignes, [ADR 0095](decisions/0095-beaches-and-ski-areas-of-france-in-the-towns-list.md), en anglais), lus comme les villes : une carte peut les dessiner comme elle dessine une ville et proposer,
 au toucher, leur météo ou leur propre page (`kind`, `place_id`, plus bas).
 
 ## Requête
@@ -165,7 +165,7 @@ deux zooms de la carte a deux lignes (`bm-<id>`, `bm-<id>-2`).
 
 ## Les plages et les domaines skiables de France
 
-Après toutes les villes viennent les **251 domaines skiables et les 3 624 plages de France** (`kind` `ski_area` et `beach`, [ADR 0095](decisions/0095-beaches-and-ski-areas-of-france-in-the-towns-list.md), en anglais) :
+Après toutes les villes viennent les **251 domaines skiables et les 3 607 plages de France** (`kind` `ski_area` et `beach`, [ADR 0095](decisions/0095-beaches-and-ski-areas-of-france-in-the-towns-list.md), en anglais) :
 chaque lieu des catalogues de `GET /v1/ski/areas` et de `GET /v1/beaches` pour la France, outre-mer compris, dont le point est en France ou dans
 un de ses territoires d'outre-mer : selon les frontières de Natural Earth quand elles le mettent dans un seul territoire français, sinon selon
 celles de l'IGN (les collectivités territoriales françaises de la BD TOPO, que `tools/build_towns.py` interroge pour les 60 lieux proches d'une
