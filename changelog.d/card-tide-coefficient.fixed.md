@@ -1,0 +1,1 @@
+- Card: the coefficient is that of the high or low water written beside it, on the Sea page, in the tide of the place and on the sheet of a beach touched on the map. It was that of the high water nearest to now, which just after a low water is still the last one.
