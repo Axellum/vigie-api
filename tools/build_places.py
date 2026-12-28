@@ -17,11 +17,15 @@ Sources (the licences and the credits to give are in ``app/data/sea-places.NOTIC
   (``seamark:type=mooring`` with ``mooring=declaration``), **dive sites** (``scuba_diving:divespot=yes``): OpenStreetMap;
 - **bathing sites**: "Qualité des sites de baignade" (ministry in charge of health, via data.gouv.fr, Licence Ouverte 2.0), the
   coastal sites of metropolitan France and of the five overseas departments (Guadeloupe, Martinique, Guyane, La Réunion, Mayotte,
-  ``OVERSEAS_BBOXES``), with the class of the water over the four years 2021 to 2024.
+  ``OVERSEAS_BBOXES``), with the class of the water over the four years 2021 to 2024;
+- **communes**: "Contours administratifs" of data.gouv.fr (made from the IGN's Admin Express and OpenStreetMap, ODbL), their outlines
+  simplified to 100 m, which only tell whether a bathing site lies in the commune its row names (``put_back``); nothing of them is written.
 
 What makes a place of the catalogue: it is in metropolitan France (``METRO_BBOX``) and **within ``COAST_KM`` of the OpenStreetMap
 coastline** (``natural=coastline``), so a lake, a river or a quarry is not a sea place. A bathing site is coastal by the file's own
-type of water (``COTIERE``); it is the only kind of place kept in the overseas departments too. A slipway marked private, closed, for
+type of water (``COTIERE``); it is the only kind of place kept in the overseas departments too. A bathing site the file puts more than
+``COMMUNE_KM`` outside its commune is wrongly placed: it goes to the beach of its name that the catalogue of the beaches
+(``app/data/beaches.json.gz``) holds in that commune, and is left out when there is not exactly one. A slipway marked private, closed, for
 customers or for destination only is dropped. Two places of the same kind closer than a few hundred metres are one (the
 first of the sources wins: the Sandre before OpenStreetMap, a named element before an unnamed one), and so are two ports of
 the same name closer than ``SAME_NAME_KM``. An OpenStreetMap marina whose name says it is a school, a beach or a mooring is not
@@ -51,6 +55,10 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
+from shapely.geometry import Point, shape
+from shapely.geometry.base import BaseGeometry
+from shapely.ops import nearest_points
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
@@ -58,6 +66,7 @@ from tools.build_geometries import download  # noqa: E402
 from tools.build_spots import FRANCE, distance_km, osm_ref, overpass, position, slug  # noqa: E402
 
 OUTPUT = REPO_ROOT / "app" / "data" / "sea-places.json.gz"
+BEACHES = REPO_ROOT / "app" / "data" / "beaches.json.gz"  # built before this file (``build_beaches_ski_areas.py``)
 
 # The files read, pinned: the file the catalogue was built from and the SHA-256 of its bytes. A source that changes under the same
 # address is reported (the build goes on: it says so, and the NOTICE must then be rewritten with the new date).
@@ -67,6 +76,8 @@ QSB_URL = (
 QSB_SHA256 = "ecd3f920634b0d9e3631888f1a4cd2548aac44c8a17001705357d6203a313494"
 PORTS_URL = "https://services.sandre.eaufrance.fr/telechargement/geo/PTS/PortMaritime_FRA/Port_Maritime_FRA.geojson.zip"
 PORTS_SHA256 = "e6dfa72fa5abf5931b0c99136ef305421596c400123ee17d4d2051be154b6820"
+COMMUNES_URL = "https://etalab-datasets.geo.data.gouv.fr/contours-administratifs/2026/geojson/communes-100m.geojson.gz"
+COMMUNES_SHA256 = "4530cbf87a3af387c2da95935376f74b93eabd0a7595eacc5b7e0ed94a0b3778"
 
 # South, west, north, east: metropolitan France with Corsica.
 METRO_BBOX = (41.0, -5.6, 51.3, 9.8)
@@ -79,9 +90,12 @@ OVERSEAS_BBOXES = {
     "974": (-21.4, 55.2, -20.85, 55.85),  # La Réunion
     "976": (-13.05, 45.0, -12.6, 45.35),  # Mayotte
 }
-# Bathing sites the file puts far from their commune, by ``ref``: where they are and the locality beside. Only one a source places for sure:
-# Pors Don of Ploubazlanec, put 35 km away by Ploumanac'h, is the "Grève de Porz Don" of the commune in the IGN's BD TOPO
-# (``PAIOROGR0000000336503641``, a beach of ``app/data/beaches.json.gz``).
+# How far outside its commune a bathing site may be (the outlines are simplified to about 100 m, and an island or a sandbank lies off):
+# on 2026-12-28 the farthest right one was 0.7 km out, the nearest wrong one 7 km.
+COMMUNE_KM = 2.0
+# Bathing sites the file puts far from their commune and whose beach has another name in the catalogue of the beaches, by ``ref``: where they
+# are and the locality beside. Pors Don of Ploubazlanec, put 35 km away by Ploumanac'h, is the "Grève de Porz Don" of the commune in
+# the IGN's BD TOPO (``PAIOROGR0000000336503641``). ``put_back`` finds the others by their name.
 MOVED = {"22210/771": ((48.7934, -3.0234), "Ploubazlanec")}  # vie-privee-ok: a public beach
 COAST_KM = 2.0
 PORT_MERGE_KM = 1.5
@@ -312,6 +326,40 @@ def read_bathing(rows: Iterable[dict[str, str]]) -> list[dict[str, Any]]:
     return sorted(found, key=lambda p: p["ref"])
 
 
+def outlines_of(geojson: dict[str, Any]) -> dict[str, BaseGeometry]:
+    """The outline of each commune, by its INSEE code."""
+    return {f["properties"]["code"]: shape(f["geometry"]) for f in geojson["features"]}
+
+
+def out_of_km(outline: BaseGeometry, at: tuple[float, float]) -> float:
+    """How far a point lies outside an outline (km, 0 inside)."""
+    point = Point(at[1], at[0])
+    nearest = nearest_points(outline, point)[0]
+    return distance_km(at, (nearest.y, nearest.x))
+
+
+def put_back(
+    bathing: list[dict[str, Any]], outlines: dict[str, BaseGeometry], beaches: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The bathing sites, each in its commune, and those left out. A site more than ``COMMUNE_KM`` outside the commune of its row is put at
+    the only beach of its name (``beach_key``) within ``COMMUNE_KM`` of it (``moved``); without exactly one, it is left out."""
+    # Imported here: the build of the beaches imports this module.
+    from tools.build_beaches_ski_areas import beach_key
+
+    kept, left_out = [], []
+    for site in bathing:
+        outline = outlines[site["ref"].split("/")[0]]  # a KeyError: a commune the outlines do not have
+        if out_of_km(outline, site["at"]) > COMMUNE_KM:
+            named = [b for b in beaches if beach_key(b["name"]) == beach_key(site["name"])]
+            there = [b for b in named if out_of_km(outline, (b["lat"], b["lon"])) <= COMMUNE_KM]
+            if len(there) != 1:
+                left_out.append(site)
+                continue
+            site = {**site, "at": (there[0]["lat"], there[0]["lon"]), "moved": True}
+        kept.append(site)
+    return kept, left_out
+
+
 def osm_items(elements: Iterable[dict[str, Any]], kind: str, keep: Any) -> list[dict[str, Any]]:
     """The OpenStreetMap elements of ``kind`` that ``keep(tags)`` accepts, named when they have a name; a named one first."""
     found = []
@@ -408,7 +456,7 @@ def build(
 def with_new_bathing(old: dict[str, Any], bathing: list[dict[str, Any]], localities: Grid) -> list[dict[str, Any]]:
     """The places of the catalogue ``old`` (a file written by ``write``) with its bathing sites replaced by ``bathing``: every other
     place is kept as it is, so the bathing sites can be read again without asking OpenStreetMap for the rest. A bathing site already
-    in ``old`` keeps its ``near``; a new one is named from ``localities``."""
+    in ``old`` keeps its ``near``; a new one, or one ``put_back`` moved, is named from ``localities``."""
     old_near = {p["ref"]: p["near"] for p in old["places"] if p["type"] == "bathing"}
     kept = [
         {**{k: v for k, v in p.items() if k not in ("lat", "lon")}, "at": (p["lat"], p["lon"])}
@@ -419,7 +467,7 @@ def with_new_bathing(old: dict[str, Any], bathing: list[dict[str, Any]], localit
     for item in bathing:
         if item["ref"] in MOVED:
             item["near"] = MOVED[item["ref"]][1]
-        elif item["ref"] in old_near:
+        elif item["ref"] in old_near and not item.get("moved"):
             item["near"] = old_near[item["ref"]]
         else:
             near = localities.nearest(item["at"], LOCALITY_KM)
@@ -487,19 +535,31 @@ def main(argv: Optional[list[str]] = None) -> None:
 
     if args.offline:
         qsb_path, ports_path = cache / "qsb.csv", cache / "ports.zip"
-        if not qsb_path.exists() or not ports_path.exists():
-            parser.error("--offline: qsb.csv and ports.zip must be in the cache directory")
+        communes_path = cache / "communes-100m.geojson.gz"
+        if not all(path.exists() for path in (qsb_path, ports_path, communes_path)):
+            parser.error("--offline: qsb.csv, ports.zip and communes-100m.geojson.gz must be in the cache directory")
     else:
         qsb_path = download(QSB_URL, cache / "qsb.csv")
         ports_path = download(PORTS_URL, cache / "ports.zip")
+        communes_path = download(COMMUNES_URL, cache / "communes-100m.geojson.gz")
     check_pinned(qsb_path, QSB_SHA256)
     check_pinned(ports_path, PORTS_SHA256)
+    check_pinned(communes_path, COMMUNES_SHA256)
 
     with zipfile.ZipFile(ports_path) as archive:
         name = next(n for n in archive.namelist() if n.endswith(".geojson"))
         ports = read_ports(json.loads(archive.read(name).decode("utf-8")))
     with open(qsb_path, encoding="utf-8", newline="") as handle:
         bathing = read_bathing(csv.DictReader(io.StringIO(handle.read()), delimiter=";"))
+    with gzip.open(communes_path, "rt", encoding="utf-8") as handle:
+        outlines = outlines_of(json.load(handle))
+    with gzip.open(BEACHES, "rt", encoding="utf-8") as handle:
+        bathing, left_out = put_back(bathing, outlines, json.load(handle)["beaches"])
+    for site in bathing:
+        if site.get("moved"):
+            print(f"out of its commune, put at the beach of its name: {site['name']}, {site['commune']} {site['at']}")
+    for site in left_out:
+        print(f"out of its commune, left out: {site['name']}, {site['commune']} {site['at']}")
 
     queries = {"places": overseas_places_query()} if args.bathing_only else overpass_queries()
     raw = {name: overpass(query, cache) for name, query in queries.items()}

@@ -36,6 +36,9 @@ What Vigie works out (``derived`` in the answers), as for France where it can be
 
 - ``water``: ``sea`` for a beach Overpass finds within ``SEA_M`` of the coastline, ``inland`` (a lake, a river) otherwise. In France
   the distance is from the beach's point to the IGN's line; here it is from the beach's outline to OpenStreetMap's line;
+- whether a beach that is not by the sea is a beach at all: one drawn as an outline is left out when OpenStreetMap has no water within
+  ``DRY_M`` of it (``dry_query``: the sand of riding schools, volleyball courts, a bullring). One that is a point only is kept, a point
+  being often put roughly, and the water of a reservoir drawn at another level;
 - the same beach drawn in pieces: two beaches of the same name closer than ``SAME_NAME_KM`` are one (``merge_beaches`` of the French
   tool); a beach tagged private or disused is left out;
 - the lifts of a ski area: a lift whose middle is inside the area, whatever country it stands in (the lifts of every country asked are
@@ -122,6 +125,8 @@ COAST_TIMEOUT_S = 300  # what Overpass may take for one box
 # around its centre, which is what puts a beach in its box (0.1° is 11 km of latitude, 5.5 km of longitude at 60° N).
 COAST_NEAR_DEG = 0.1
 COAST_PAUSE_S = 10.0  # between two boxes actually downloaded
+DRY_M = 150  # the distance France uses for a large water (``LARGE_WATER_M``)
+DRY_BATCH = 400  # beaches a question
 OVERPASS_TRIES = 6  # requests for one question, one at a time, before it is given up (a box is then cut in four)
 OVERPASS_BACKOFF_S = 60.0  # the first wait between two of them, doubled each time: 1, 2, 4, 8, 16 minutes
 ELEVATION_BATCH = 100  # the most points Open-Meteo's elevation endpoint takes in one question
@@ -175,6 +180,22 @@ def coast_query(box: Box) -> str:
         f'[out:json][timeout:{COAST_TIMEOUT_S}];nwr["natural"="beach"]["name"]({bbox})->.b;'
         f'way(around.b:{SEA_M})["natural"="coastline"]->.coast;nwr.b(around.coast:{SEA_M})->.sea;'
         ".sea convert sea ::id=id(),kind=type();out;"
+    )
+
+
+def dry_query(ids: Iterable[str]) -> str:
+    """Which of these beaches (``way/1``, ``relation/2``) have no water within ``DRY_M`` of their outline: their identifiers."""
+    by_kind: dict[str, list[int]] = {}
+    for ref in ids:
+        kind, number = ref.split("/")
+        by_kind.setdefault(kind, []).append(int(number))
+    chosen = "".join(f"{kind}(id:{','.join(map(str, sorted(by_kind[kind])))});" for kind in sorted(by_kind))
+    near = f"(around.b:{DRY_M})"
+    return (
+        f"[out:json][timeout:{COAST_TIMEOUT_S}];({chosen})->.b;"
+        f'(wr["natural"="water"]{near};wr["landuse"~"^(reservoir|basin)$"]{near};wr["leisure"="swimming_area"]{near};'
+        f'way["waterway"~"^(river|stream|canal)$"]{near};way["natural"="coastline"]{near};)->.w;'  # not a ditch
+        f"nwr.b(around.w:{DRY_M})->.wet;(.b; - .wet;);out ids;"
     )
 
 
@@ -304,6 +325,37 @@ def sea_refs(
     return sea, dates, read, downloaded
 
 
+def dry_refs(
+    beaches: Iterable[dict[str, Any]],
+    sea: set[str],
+    cache: Path,
+    offline: bool,
+    ask: Callable[..., dict[str, Any]] = overpass_gently,
+) -> tuple[set[str], list[str], int]:
+    """The references of the beaches drawn as outlines, not by the sea, that no water is near, the OpenStreetMap dates of the answers
+    and the questions downloaded."""
+    drawn = sorted({osm_ref(b) for b in beaches if b["type"] != "node"} - sea)
+    dry: set[str] = set()
+    dates: list[str] = []
+    downloaded = 0
+    for start in range(0, len(drawn), DRY_BATCH):
+        query = dry_query(drawn[start : start + DRY_BATCH])
+        cached = (cache / cache_name(query)).exists()
+        if offline and not cached:
+            raise FileNotFoundError(
+                f"no Overpass answer in the cache for the water beside the beaches {start} and after"
+            )
+        if not cached and downloaded:
+            time.sleep(COAST_PAUSE_S)
+        raw = ask(query, cache, timeout_s=COAST_TIMEOUT_S + 60)
+        if raw.get("remark"):
+            raise RuntimeError(f"water beside the beaches: Overpass says {raw['remark']!r}: the answer is not whole")
+        downloaded += not cached
+        dates.append(raw["osm3s"]["timestamp_osm_base"])
+        dry.update(osm_ref(e) for e in raw["elements"])
+    return dry, dates, downloaded
+
+
 def ask_country(
     code: str, cache: Path, offline: bool, ask: Callable[..., dict[str, Any]] = overpass_gently
 ) -> tuple[dict[str, Any], list[str], str]:
@@ -372,11 +424,16 @@ def ask_country(
     dates.extend(coast_dates)
     if downloaded:
         time.sleep(COAST_PAUSE_S)
+    answer["dry"], dry_dates, dry_downloaded = dry_refs(answer["beaches"], answer["sea"], cache, offline, ask=ask)
+    dates.extend(dry_dates)
+    if dry_downloaded:
+        time.sleep(COAST_PAUSE_S)
     near = sum(osm_ref(b) in answer["sea"] for b in answer["beaches"])
     line = (
         f"{code}: {len(answer['beaches'])} named beach elements, {near} near the coastline ({boxes} boxes, {downloaded} downloaded; "
         f"{len(bounds)} coastline ways), {len(answer['areas'])} ski areas, {len(answer['lifts'])} lifts, {len(answer['surf'])} surf spots"
         + (f", {len(outlines)} of {len(bare)} relations with their outline" if bare else "")
+        + (f", {len(answer['dry'])} with no water beside them left out" if answer["dry"] else "")
         + (f", {away} places outside its home box left out" if away else "")
         + (f", asked in {len(parts)} parts" if len(parts) > 1 else "")
         + (f" ({time.monotonic() - started:.0f} s)" if asked or downloaded else "")
@@ -440,7 +497,7 @@ def sorted_answer(elements: Iterable[dict[str, Any]]) -> dict[str, Any]:
             surf.setdefault(ref, element)
     return {
         "beaches": list(beaches.values()), "sea": sea, "areas": list(areas.values()), "lifts": list(lifts.values()),
-        "surf": list(surf.values()),
+        "surf": list(surf.values()), "dry": set(),
     }  # fmt: skip
 
 
@@ -457,8 +514,10 @@ def name_key(name: str) -> str:
 
 
 def country_beaches(answer: dict[str, Any], code: str) -> list[dict[str, Any]]:
-    """The named beaches of one country, the pieces of one beach merged, each with its water and its country."""
-    found = merge_beaches([], osm_beaches(answer["beaches"]), key=name_key)
+    """The named beaches of one country, those no water is beside left out, the pieces of one beach merged, each with its water and its
+    country."""
+    beside_water = [b for b in osm_beaches(answer["beaches"]) if b["ref"] not in answer["dry"]]
+    found = merge_beaches([], beside_water, key=name_key)
     for beach in found:
         beach["water"] = "sea" if beach["ref"] in answer["sea"] else "inland"
         beach["country"] = code
