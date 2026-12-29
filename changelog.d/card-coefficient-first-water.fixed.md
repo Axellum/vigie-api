@@ -1,0 +1,1 @@
+- Home Assistant card: the coefficient on the sheet of a beach of the map is that of the first water announced, as on the website and in the app; it was that of the high water, even when a low water came first. None is written when the instance does not give it: the card fell back on the nearest one, often that of the next tide.
