@@ -226,15 +226,17 @@ async def test_an_hour_without_the_clouds_by_level_or_the_light_has_no_such_key(
     ]
 
 
-async def test_an_instance_from_before_the_light_series_gives_no_light(
-    hass: HomeAssistant, mock_instance: Callable[..., None], mock_entry: MockConfigEntry, no_stream: None
+@pytest.mark.parametrize("sky", [None, {"interval_minutes": 30, "shortwave_wm2": [312, 280, 250, 200]}])
+async def test_without_a_light_series_by_the_hour_there_is_no_light(
+    hass: HomeAssistant, mock_instance: Callable[..., None], mock_entry: MockConfigEntry, no_stream: None, sky: dict[str, Any] | None
 ) -> None:
-    """Its radiation is labelled by the end of the hour (ADR 0080 of the API): left out rather than an hour late."""
+    """An instance from before the series labels the radiation of ``hourly`` by the end of the hour (ADR 0080 of the API): left out rather
+    than an hour late. So is a series whose steps are not hours."""
     point = recorded(POINT)
     point["hourly"] = hourly(point["server_utc"], [(14.0, None, 0.0, 3, True)] * 2)
     for hour in point["hourly"]:
         hour.update(shortwave_wm2=300.0, cloud_low_pct=70)
-    point.pop("sky_hourly", None)
+    point["sky_hourly"] = sky and {"start_utc": point["hourly"][0]["time_utc"], **sky}
     mock_instance(point=point)
     await setup_entry(hass, mock_entry)
     hours = await forecasts(hass, "hourly")
