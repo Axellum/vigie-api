@@ -1029,7 +1029,7 @@ bateau, la basse mer et le vent pour la pêche à pied), qui rend le verdict `nu
 | `boat` | `gust_force` (Beaufort des rafales) | 5 ou moins | 6 à 7 | 8 et plus |
 | `boat`, `shore_fishing` | `sea_height` (hauteur significative des vagues) | sous 1,25 m | sous 2,5 m | plus |
 | `shore_fishing` | `low_water` (milieu de l'heure précédant une basse mer) | à moins de 2 heures de celle-ci | | en dehors |
-| `shore_fishing` | `coefficient` (estimé, de la pleine mer de Brest la plus proche dans le temps) | 70 à 99 | 50 à 69, et 100 et plus | sous 50 |
+| `shore_fishing` | `coefficient` (estimé, de la marée qui descend vers cette basse mer) | 70 à 99 | 50 à 69, et 100 et plus | sous 50 |
 | `shore_fishing` | `wind_force` | 5 ou moins | 6 | 7 et plus |
 
 **Le jour** : `verdict` est le meilleur verdict parmi les heures de jour des 24 prochaines heures (une heure de nuit n'est jamais le verdict du jour) ;
