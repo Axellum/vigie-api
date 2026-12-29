@@ -624,6 +624,9 @@ GET /v1/tides/coast?bbox=-6,43,3,51.5                      la marée maintenant 
   (hauteur, montante ou descendante, prochaines pleine et basse mer) et un coefficient français **estimé** (100 fois le marnage de chaque
   marée à Brest divisé par 6,10 m : le nôtre, non officiel ; le coefficient officiel est celui du SHOM et n'est pas utilisé). Les heures
   sont en secondes UTC ; les hauteurs sont rapportées au **niveau moyen du modèle**, pas au zéro hydrographique d'un port.
+- **Une seule pleine mer par marée** : là où la marée est semi-diurne, une pleine mer en deux bosses à quelques heures d'écart (mortes-eaux à
+  l'embouchure de la Charente, vives-eaux en baie de Seine) est donnée une fois, à la plus haute des deux ; le petit creux entre elles n'est pas
+  une basse mer. Il reste visible dans `heights` ([ADR 0105](decisions/0105-tides-fes2022b-and-refmar-harmonics.md), complément du 29/12/2026).
 - **Où** : un point reçoit la marée des cellules du modèle autour de lui (1/30 de degré), la plus proche à moins de 30 km, entre 80° S et 80° N ;
   ailleurs, une 404.
 - **Ce qu'elle vaut, mesuré** ([rapport](measurements/tides-2026-10.md)) : sur les côtes de France, contre les marégraphes REFMAR,

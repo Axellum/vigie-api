@@ -29,7 +29,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Iterator, Literal, Optional
+from typing import TYPE_CHECKING, Iterator, Literal, Optional, Sequence
 
 import numpy as np
 
@@ -77,6 +77,14 @@ UNIX_EPOCH_MJD = 40587.0
 EXTREMES_STEP_MINUTES = 1
 # Two neighbouring extremes closer than this in height are a ripple of the curve, not a tide: the dip between them is dropped.
 MIN_EXTREME_DIFFERENCE_M = 0.02
+# One high water per tide where the tide is semi-diurnal (ADR 0105, amendment of 2026-12-29). In shallow water (the mouth of the Charente,
+# the bay of Seine) the top of a tide can have two bumps a few hours apart with a dip between them: one high water, not two with a low
+# water in the middle. Two waters of one kind are of the same tide when less than half the period of M2 (12 h 25) is between them, and the
+# dip is a ripple when it is under this share of the rise or the fall it interrupts (0.17 at most over 2025 to 2035 at Port-des-Barques).
+SAME_TIDE_DAYS = 12.4206 / 2.0 / 24.0
+SAME_TIDE_SHARE = 0.25
+# The usual form factor of a tide, (K1 + O1) / (M2 + S2): under this one it is semi-diurnal. Above, two high waters can be close and real.
+SEMIDIURNAL_FORM = 0.25
 
 # The estimated French coefficient (ours, unofficial; ADR 0015): the range of a semi-diurnal tide at Brest divided by this unit, times 100.
 # 6.10 m is the unit that secondary sources give for Brest (the mean range of equinoctial spring tides). SHOM's data sheet on tide prediction
@@ -283,8 +291,17 @@ def shared_oscillations() -> Iterator[None]:
         _shared_oscillations.reset(token)
 
 
-def find_extremes(mjd: np.ndarray, heights: np.ndarray, min_difference_m: float = MIN_EXTREME_DIFFERENCE_M) -> list[Extreme]:
-    """The high and low waters of a regularly sampled curve, alternating; a dip smaller than ``min_difference_m`` is dropped.
+def is_semidiurnal(constituents: Sequence[str], constants: np.ndarray) -> bool:
+    """Whether the tide of these constants is semi-diurnal by its form factor (``SEMIDIURNAL_FORM``): two like tides a day."""
+    size = {name: abs(constant) for name, constant in zip(constituents, constants, strict=True) if name in ("k1", "o1", "m2", "s2")}
+    return len(size) == 4 and bool(size["k1"] + size["o1"] < SEMIDIURNAL_FORM * (size["m2"] + size["s2"]))
+
+
+def find_extremes(
+    mjd: np.ndarray, heights: np.ndarray, min_difference_m: float = MIN_EXTREME_DIFFERENCE_M, *, semidiurnal: bool = False
+) -> list[Extreme]:
+    """The high and low waters of a regularly sampled curve, alternating; a dip smaller than ``min_difference_m`` is dropped, and with
+    ``semidiurnal`` (``is_semidiurnal``) so is the second water of one tide (``_one_water_per_tide``).
 
     Each extreme is placed on the parabola through its sample and the two around it (the curve of a tide is smooth). An extreme at
     the first or last sample is not one (the curve may go on beyond): sample the curve wider than the window.
@@ -318,7 +335,28 @@ def find_extremes(mjd: np.ndarray, heights: np.ndarray, min_difference_m: float 
         drop = right if keep_left else left
         for index in sorted((dip, drop), reverse=True):
             del extremes[index]
-    return extremes
+    return _one_water_per_tide(extremes) if semidiurnal else extremes
+
+
+def _one_water_per_tide(extremes: list[Extreme]) -> list[Extreme]:
+    """The waters of a semi-diurnal tide with one high and one low water per tide: of two high waters of the same tide the highest stays,
+    of two low waters the lowest (``SAME_TIDE_DAYS``, ``SAME_TIDE_SHARE``). What stays keeps its time and its height."""
+    extremes = list(extremes)
+    while True:
+        ripples = []
+        for i in range(1, len(extremes) - 2):
+            # The rise or the fall from ``start`` to ``end`` is interrupted by the ripple from ``first`` to ``second``.
+            start, first, second, end = extremes[i - 1 : i + 3]
+            up = 1.0 if end.kind == "high" else -1.0
+            inside = up * (second.height_m - start.height_m) >= 0.0 and up * (end.height_m - first.height_m) >= 0.0
+            apart = min(end.mjd - first.mjd, second.mjd - start.mjd)
+            dip = abs(first.height_m - second.height_m)
+            if inside and apart < SAME_TIDE_DAYS and dip < SAME_TIDE_SHARE * abs(end.height_m - start.height_m):
+                ripples.append((dip, i))
+        if not ripples:
+            return extremes
+        _, i = min(ripples)
+        del extremes[i : i + 2]
 
 
 def mjd_from_unix(seconds: float) -> float:
@@ -380,13 +418,15 @@ def _extreme(extreme: Extreme, previous: Optional[Extreme]) -> TideExtreme:
 
 
 def _now(mjd: float, first_two: np.ndarray, extremes: list[Extreme]) -> tuple[float, Literal["rising", "falling"], Optional[TideExtreme], Optional[TideExtreme]]:
-    """The height at ``mjd`` (``first_two``: at ``mjd`` and a little after), whether it rises, and the next high and low waters."""
+    """The height at ``mjd`` (``first_two``: at ``mjd`` and a little after), whether the tide rises, and the next high and low waters. It
+    rises until its high water: a dip that is not a low water (``find_extremes``) does not turn it."""
     following: dict[str, Optional[TideExtreme]] = {"high": None, "low": None}
     for i, extreme in enumerate(extremes):
         if extreme.mjd > mjd and following[extreme.kind] is None:
             following[extreme.kind] = _extreme(extreme, extremes[i - 1] if i else None)
-    trend: Literal["rising", "falling"] = "rising" if first_two[1] > first_two[0] else "falling"
-    return float(first_two[0]), trend, following["high"], following["low"]
+    ahead = next((extreme for extreme in extremes if extreme.mjd > mjd), None)
+    rises = first_two[1] > first_two[0] if ahead is None else ahead.kind == "high"
+    return float(first_two[0]), "rising" if rises else "falling", following["high"], following["low"]
 
 
 def tides_at(
@@ -421,6 +461,7 @@ def tides_at(
         model_label = f"{tide_model.model} + REFMAR"
         calib_answer = _harmonic_calibration_answer(harmonic)
         has_local_refmar = True
+        semidiurnal = is_semidiurnal(harmonic.constituents, harmonic.constants)
     else:
         cell = tide_model.nearest_cells_idw(lat, lon)
         answer_cell = TideCell(lat=cell.lat, lon=cell.lon, distance_km=round(cell.distance_km, 1))
@@ -429,6 +470,7 @@ def tides_at(
         model_label = tide_model.model
         calib_answer = _calibration_answer(calibration)
         has_local_refmar = calibration is not None
+        semidiurnal = is_semidiurnal(tide_model.constituents, cell.constants)
     start = mjd_from_unix(start_unix)
     end = start + days
     now = mjd_from_unix(now_unix)
@@ -444,11 +486,11 @@ def tides_at(
         assert cell is not None
         return calibrated_heights(tide_model, cell.constants, moments, calibration) + correction.at(moments)
 
-    extremes = find_extremes(curve, height_at(curve))
+    extremes = find_extremes(curve, height_at(curve), semidiurnal=semidiurnal)
     around_now = now + np.arange(-12 * 60, 36 * 60 + 1) * MINUTE
     now_curve = height_at(around_now)
     first_two = height_at(np.array([now, now + MINUTE]))
-    height, trend, next_high, next_low = _now(now, first_two, find_extremes(around_now, now_curve))
+    height, trend, next_high, next_low = _now(now, first_two, find_extremes(around_now, now_curve, semidiurnal=semidiurnal))
     return TidesResponse(
         generated_utc=int(now_unix),
         query=TidesQuery(lat=lat, lon=lon, start_utc=start_unix, days=days, interval_minutes=interval_minutes),
@@ -683,6 +725,15 @@ def heights_at_point(
     return h, TideCell(lat=cell.lat, lon=cell.lon, distance_km=round(cell.distance_km, 1)), None
 
 
+@lru_cache(maxsize=4096)
+def semidiurnal_at(lat: float, lon: float) -> bool:
+    """Whether the tide ``heights_at_point`` gives at ``(lat, lon)`` is semi-diurnal. Raises ``NoTideHere`` as it does."""
+    harmonic = harmonic_station_for(lat, lon)
+    if harmonic is not None:
+        return is_semidiurnal(harmonic.constituents, harmonic.constants)
+    return is_semidiurnal(model().constituents, model().nearest_cells_idw(lat, lon).constants)
+
+
 # The gauges of REFMAR are named in capitals with the network that runs them ("CIBOURE_VIGICRUES", "LE_HAVRE_HAROPA_RO"); the network
 # is dropped and the name is written as a name. These small words stay in lower case inside it.
 _GAUGE_NETWORKS = re.compile(r"_(VIGICRUES|HAROPA_RO|HAROPA_LH|HAROPA|GPMNSN)$")
@@ -825,7 +876,9 @@ def _coastal_tides(
     # From 13 hours before now, so that the next high and low waters have the extreme before them (their range).
     back = 13 * 60 // COAST_STEP_MINUTES
     times = now + np.arange(-back * COAST_STEP_MINUTES, COAST_HOURS * 60 + 1, COAST_STEP_MINUTES) * MINUTE
-    curves = tide_model.heights(tide_model.constants_at(positions[chosen]), times) if len(chosen) else np.zeros((0, len(times)))
+    constants = tide_model.constants_at(positions[chosen])
+    curves = tide_model.heights(constants, times) if len(chosen) else np.zeros((0, len(times)))
+    semidiurnal = [is_semidiurnal(tide_model.constituents, row) for row in constants]
     # A point a gauge covers has the tide of that gauge, as ``tides_at`` gives it there.
     of_gauge: dict[str, np.ndarray] = {}
     with shared_oscillations():
@@ -837,9 +890,10 @@ def _coastal_tides(
                 indices = tide_model.constituent_indices(gauge.constituents)
                 of_gauge[gauge.station_id] = tide_model.harmonic_heights(indices, gauge.constants, times)
             curves[i] = of_gauge[gauge.station_id]
+            semidiurnal[i] = is_semidiurnal(gauge.constituents, gauge.constants)
     features = []
-    for index, curve in zip(chosen, curves, strict=True):
-        height, trend, next_high, next_low = _now(now, curve[back : back + 2], find_extremes(times, curve))
+    for index, curve, twice_a_day in zip(chosen, curves, semidiurnal, strict=True):
+        height, trend, next_high, next_low = _now(now, curve[back : back + 2], find_extremes(times, curve, semidiurnal=twice_a_day))
         lat, lon = float(lats[index]), float(lons[index])
         properties = CoastalTideProperties(lat=lat, lon=lon, height_m=round(height, 2), trend=trend, next_high=next_high, next_low=next_low)
         features.append(CoastalTideFeature(geometry={"type": "Point", "coordinates": [lon, lat]}, properties=properties))

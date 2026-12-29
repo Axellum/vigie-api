@@ -329,17 +329,20 @@ def _tides(spot: SurfSpot, times: list[int]) -> dict[int, SurfTide]:
         start, end = tides.mjd_from_unix(times[0]) - 1.0, tides.mjd_from_unix(times[-1]) + 1.0
         curve = np.arange(start, end, tides.MINUTE)
         heights, _, _ = tides.heights_at_point(model, spot.lat, spot.lon, curve)
+        semidiurnal = tides.semidiurnal_at(spot.lat, spot.lon)
     except (tides.NoTideHere, ValueError):
         return {}
-    extremes = tides.find_extremes(curve, heights)
+    extremes = tides.find_extremes(curve, heights, semidiurnal=semidiurnal)
     out: dict[int, SurfTide] = {}
     for t in times:
         mjd = tides.mjd_from_unix(t)
         i = int(np.clip(np.searchsorted(curve, mjd), 1, len(curve) - 1))
         height = float(np.interp(mjd, curve, heights))
-        trend: Literal["rising", "falling"] = "rising" if heights[i] >= heights[i - 1] else "falling"
         before = next((e for e in reversed(extremes) if e.mjd <= mjd), None)
         after = next((e for e in extremes if e.mjd > mjd), None)
+        # The tide rises until its high water, as in `GET /v1/tides`: a dip that is not a low water does not turn it.
+        rises = heights[i] >= heights[i - 1] if after is None else after.kind == "high"
+        trend: Literal["rising", "falling"] = "rising" if rises else "falling"
         stage: Optional[Literal["low", "mid", "high"]] = None
         if before is not None and after is not None and before.kind != after.kind:
             low = min(before.height_m, after.height_m)

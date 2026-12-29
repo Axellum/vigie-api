@@ -616,6 +616,9 @@ GET /v1/tides/coast?bbox=-6,43,3,51.5                      the tide now along th
   low water), and an **estimated** French coefficient (100 times the range of each tide at Brest divided by 6.10 m: ours, unofficial; the
   official coefficient is SHOM's and is not used). Times are UTC epoch seconds; heights are relative to the **model's mean sea level**,
   not to the chart datum of a port.
+- **One high water per tide**: where the tide is semi-diurnal, a high water in two bumps a few hours apart (neap tides at the mouth of the
+  Charente, spring tides in the bay of Seine) is given once, at the highest of the two; the small dip between them is not a low water. It
+  still shows in `heights` ([ADR 0105](decisions/0105-tides-fes2022b-and-refmar-harmonics.md), amendment of 2026-12-29).
 - **Where**: a point gets the tide of the model cells around it (1/30 degree), the nearest within 30 km, between 80 S and 80 N; elsewhere, a 404.
 - **How good it is, measured** ([report](measurements/tides-2026-10.md)): on the coasts of France, against the REFMAR tide gauges,
   9 ports of 10 pass the criterion fixed beforehand (high and low waters within 3 to 18 minutes, Le Havre 23); in the United States,

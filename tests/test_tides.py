@@ -179,6 +179,91 @@ def test_the_gap_measured_is_added_whatever_gives_the_constants(place: tuple[flo
     assert corrected.heights[0].height_m == pytest.approx(plain.heights[0].height_m + 0.40, abs=0.011)
 
 
+# -------------------------------------------------------------------------------------------- one high water per tide (ADR 0105)
+
+M2_HOURS = 12.4206
+# The surf spots of the catalogue.
+FOURAS, FOURAS_NORTH, PORT_DES_BARQUES = (45.9872, -1.0984), (45.9921, -1.0932), (45.9444, -1.0995)  # vie-privee-ok
+CHARENTE = pytest.mark.parametrize("place", [FOURAS, FOURAS_NORTH, PORT_DES_BARQUES], ids=["Fouras", "Fouras, north", "Port-des-Barques"])
+# 2027-02-27 00:00 UTC, the neap tides of the end of February: at the mouth of the Charente the top of the tide has two bumps.
+NEAPS = 1803686400
+
+
+def _two_bumps(quarter: float, lean: float) -> tuple[np.ndarray, np.ndarray]:
+    """Two days of a tide of 1 m whose high waters are cut in two by a quarter-diurnal one; ``lean`` over 0 raises the second bump."""
+    minutes = np.arange(-1440.0, 1441.0)
+    turn = 2 * np.pi * minutes / (M2_HOURS * 60)
+    return minutes / 1440.0, np.cos(turn) - quarter * np.cos(2 * turn) + lean * np.sin(2 * turn)
+
+
+@pytest.mark.parametrize("lean", [0.03, -0.03], ids=["the second is the highest", "the first is the highest"])
+def test_a_high_water_in_two_bumps_is_one_high_water_at_the_highest(lean: float) -> None:
+    times, heights = _two_bumps(0.5, lean)
+    every = [extreme for extreme in find_extremes(times, heights) if abs(extreme.mjd) < 0.2]
+    assert [extreme.kind for extreme in every] == ["high", "low", "high"]
+    assert 0.02 < min(every[0].height_m, every[2].height_m) - every[1].height_m < 0.25  # a real dip, far under the range of 2 m
+    [kept] = [extreme for extreme in find_extremes(times, heights, semidiurnal=True) if abs(extreme.mjd) < 0.2]
+    assert kept == max((every[0], every[2]), key=lambda extreme: extreme.height_m) == every[2 if lean > 0 else 0]
+
+
+@pytest.mark.parametrize("lean", [0.03, -0.03], ids=["the second is the lowest", "the first is the lowest"])
+def test_a_low_water_in_two_dips_is_one_low_water_at_the_lowest(lean: float) -> None:
+    times, heights = _two_bumps(0.5, lean)
+    every = [extreme for extreme in find_extremes(times, -heights) if abs(extreme.mjd) < 0.2]
+    assert [extreme.kind for extreme in every] == ["low", "high", "low"]
+    [kept] = [extreme for extreme in find_extremes(times, -heights, semidiurnal=True) if abs(extreme.mjd) < 0.2]
+    assert kept == every[2 if lean > 0 else 0]
+
+
+def test_a_deep_dip_stays_a_low_water() -> None:
+    times, heights = _two_bumps(1.2, 0.0)  # the dip is 0.9 m for a range of 2.5 m: four tides a day, not two in two bumps
+    assert find_extremes(times, heights, semidiurnal=True) == find_extremes(times, heights)
+
+
+@pytest.mark.parametrize(
+    ("place", "semidiurnal"),
+    [(FOURAS, True), ((48.38, -4.5), True), ((49.49, 0.09), True), ((48.42, -123.37), False), ((14.6, -61.08), False), ((43.29, 5.35), False)],
+    ids=["Fouras", "Brest", "Le Havre", "Victoria", "Fort-de-France", "Marseille"],
+)
+def test_the_kind_of_a_tide_is_read_on_its_constants(place: tuple[float, float], semidiurnal: bool) -> None:
+    assert tides.semidiurnal_at(*place) is semidiurnal
+
+
+@CHARENTE
+def test_the_mouth_of_the_charente_has_one_high_water_per_tide(place: tuple[float, float]) -> None:
+    model = tides.model()
+    minutes = mjd_from_unix(NEAPS) - 1.0 + np.arange(9 * 1440) / 1440.0
+    every = find_extremes(minutes, model.heights(model.nearest_cells_idw(*place).constants, minutes))
+    every = [extreme for extreme in every if 0.0 <= extreme.mjd - mjd_from_unix(NEAPS) <= 7.0]
+    answer = tides.tides_at(*place, NEAPS, 7.0, 60, NEAPS)
+    # Seven days are 13.5 tides: 27 turns of the sea. The curve has the high waters in two bumps of these neaps on top of them.
+    assert len(every) >= 27 + 2 * 4 and len(answer.extremes) == 27
+    kinds = [extreme.kind for extreme in answer.extremes]
+    assert all(a != b for a, b in zip(kinds, kinds[1:], strict=False))
+    # Nothing moves and nothing is made up: what stays was there, and each high water is the highest between the low waters around it.
+    assert {(e.time_utc, e.kind) for e in answer.extremes} <= {(round(tides.unix_from_mjd(e.mjd) / 60) * 60, e.kind) for e in every}
+    for before, high, after in zip(answer.extremes, answer.extremes[1:], answer.extremes[2:], strict=False):
+        if high.kind == "high":
+            assert high.height_m == max(h.height_m for h in answer.heights + [high] if before.time_utc <= h.time_utc <= after.time_utc)
+            assert min(high.time_utc - before.time_utc, after.time_utc - high.time_utc) > 3 * 3600
+
+
+@CHARENTE
+def test_the_dip_between_two_bumps_does_not_turn_the_tide(place: tuple[float, float]) -> None:
+    # In the evening of 1 March the first bump is at about 20:00 UTC and the second, the highest, at about 23:50.
+    evening = NEAPS + 2 * 86400 + 20 * 3600 + 1800
+    answers = [tides.tides_at(*place, evening, 0.5, 60, evening + minutes * 60).now for minutes in range(0, 181, 30)]
+    assert min(b.height_m - a.height_m for a, b in zip(answers, answers[1:], strict=False)) < 0  # the curve does go down a little
+    assert {answer.trend for answer in answers} == {"rising"}
+    assert len({answer.next_high.time_utc for answer in answers if answer.next_high}) == 1
+    # The map, which reads the model cell itself every five minutes, says the same.
+    lat, lon = place
+    for minutes in (0, 60, 120):
+        found = tides.coastal_tides(lat - 0.02, lat + 0.02, ((round(lon * 1e5) - 2000, round(lon * 1e5) + 2000),), (lon, lat, lon, lat), evening + minutes * 60, 50)
+        for feature in found.features:
+            assert feature.properties.trend == "rising" and feature.properties.next_high.time_utc > evening + 3 * 3600
+
+
 def test_the_estimated_coefficient_is_the_range_over_six_metres_ten() -> None:
     extremes = [Extreme(0.0, "low", -3.0), Extreme(0.26, "high", 3.1), Extreme(0.52, "low", -2.9)]
     [(high, value)] = estimated_coefficients(extremes)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
@@ -40,6 +41,28 @@ def test_every_beach_of_the_list_has_a_row_in_its_order(answer: dict) -> None:
     assert answer["count"] == len(answer["beaches"]) > 3000
     used = {row[3] for row in answer["beaches"]} - {None}
     assert used <= set(range(len(answer["curves"])))
+
+
+def test_one_high_water_per_tide_changes_no_other_beach_than_those_with_two() -> None:
+    """The rule of the two bumps (``tides.find_extremes(..., semidiurnal=True)``) over every curve of the coast, for the seven days from
+    2027-02-20 00:00 UTC: spring tides then, when the high water of the bay of Seine is cut in two. No other curve loses a turn."""
+    model, coast = tides.model(), beach_tides._coast()
+    moments = tides.mjd_from_unix(1803081600) + np.arange(7 * 1440) / 1440.0
+    touched = {}
+    with tides.shared_oscillations():
+        for number, curve in enumerate(coast.curves):
+            if curve.indices is None:
+                heights = model.heights(curve.constants, moments)
+            else:
+                heights = model.harmonic_heights(curve.indices, curve.constants, moments)
+            every, kept = tides.find_extremes(moments, heights), tides.find_extremes(moments, heights, semidiurnal=curve.semidiurnal)
+            assert set(kept) <= set(every)
+            if kept != every:
+                touched[number] = len(every) - len(kept)
+    beaches_touched = [(lat, lon) for _, lat, lon, number in coast.beaches if number in touched]
+    assert len(coast.curves) > 1000 and beaches_touched
+    # The beaches of three gauges and no other: Ouistreham, the mouth of the Seine (Deauville, Trouville) and Le Havre.
+    assert len(touched) == 3 and all(49.2 < lat < 49.6 and -0.5 < lon < 0.2 for lat, lon in beaches_touched)
 
 
 def test_the_window_holds_two_days_from_now_and_the_turns_around_it(answer: dict) -> None:
