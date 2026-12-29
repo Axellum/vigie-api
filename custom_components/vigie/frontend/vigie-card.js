@@ -7879,8 +7879,9 @@ function marineRibbon(c, index) {
       // reaches further right than its hour, "HW 07:55" touched "HW 20:22" at 340 and 400 px).
       const half = name(e).replace(/&nbsp;/g, ' ').length * fs * 0.31 + 2, left = x - half < edge ? edge : x + half > w - 1 ? w - 1 - 2 * half : x - half;
       if (x - (high ? lastHigh : lastLow) < gap || left < (high ? highEnd : lowEnd) + 3) return;
-      if (left + 2 * half > keyL && ly > keyY - fs && ly - fs < keyY) return;
-      if (high) { lastHigh = x; highEnd = left + 2 * half; } else { lastLow = x; lowEnd = left + 2 * half; }
+      const end = left + 2 * half - (left === edge ? 4 : 0); // a word set at the edge has no margin on either side
+      if (end > keyL && ly > keyY - fs && ly - fs < keyY) return;
+      if (high) { lastHigh = x; highEnd = end; } else { lastLow = x; lowEnd = end; }
       s += word(name(e), x, ly, fs, 700, P.texte, ` ${halo}`);
     });
     const coefs = Array.isArray(B?.activities?.tide?.coefficients_estimated) ? B.activities.tide.coefficients_estimated : [];
