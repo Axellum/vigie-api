@@ -59,6 +59,7 @@ class _Curve:
 
     constants: np.ndarray
     indices: Optional[np.ndarray]
+    semidiurnal: bool
 
 
 @dataclass(frozen=True)
@@ -93,7 +94,7 @@ def _coast() -> _Coast:
             if gauge is not None:
                 if gauge.station_id not in of_gauge:
                     of_gauge[gauge.station_id] = len(curves)
-                    curves.append(_Curve(gauge.constants, model.constituent_indices(gauge.constituents)))
+                    curves.append(_Curve(gauge.constants, model.constituent_indices(gauge.constituents), tides.is_semidiurnal(gauge.constituents, gauge.constants)))
                 number = of_gauge[gauge.station_id]
             else:
                 try:
@@ -102,7 +103,7 @@ def _coast() -> _Coast:
                     pass
                 else:
                     number = len(curves)
-                    curves.append(_Curve(cell.constants, None))
+                    curves.append(_Curve(cell.constants, None, tides.is_semidiurnal(model.constituents, cell.constants)))
         rows.append((town.place_id, town.lat, town.lon, number))
     return _Coast(tuple(curves), tuple(rows), bool(of_gauge))
 
@@ -131,10 +132,11 @@ def curves_over(start: int, end: int) -> list[list[list[Any]]]:
             some = cells[at : at + CURVES_AT_ONCE]
             heights = model.heights(np.stack([coast.curves[i].constants for i in some]), moments)
             for i, row in zip(some, heights, strict=True):
-                out[i] = _turns(tides.find_extremes(moments, row), start, end)
+                out[i] = _turns(tides.find_extremes(moments, row, semidiurnal=coast.curves[i].semidiurnal), start, end)
         for i, curve in enumerate(coast.curves):
             if curve.indices is not None:
-                out[i] = _turns(tides.find_extremes(moments, model.harmonic_heights(curve.indices, curve.constants, moments)), start, end)
+                height = model.harmonic_heights(curve.indices, curve.constants, moments)
+                out[i] = _turns(tides.find_extremes(moments, height, semidiurnal=curve.semidiurnal), start, end)
     return out
 
 

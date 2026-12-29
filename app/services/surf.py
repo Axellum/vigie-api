@@ -329,16 +329,18 @@ def _tides(spot: SurfSpot, times: list[int]) -> dict[int, SurfTide]:
         start, end = tides.mjd_from_unix(times[0]) - 1.0, tides.mjd_from_unix(times[-1]) + 1.0
         curve = np.arange(start, end, tides.MINUTE)
         heights, _, _ = tides.heights_at_point(model, spot.lat, spot.lon, curve)
+        semidiurnal = tides.semidiurnal_at(spot.lat, spot.lon)
     except (tides.NoTideHere, ValueError):
         return {}
-    extremes = tides.find_extremes(curve, heights)
+    extremes = tides.find_extremes(curve, heights, semidiurnal=semidiurnal)
     out: dict[int, SurfTide] = {}
     for t in times:
         mjd = tides.mjd_from_unix(t)
         height = float(np.interp(mjd, curve, heights))
         before = next((e for e in reversed(extremes) if e.mjd <= mjd), None)
         after = next((e for e in extremes if e.mjd > mjd), None)
-        # The way to the next turn, so that the two never disagree; the slope where the curve ends before one.
+        # The way to the next turn, so that the two never disagree; the slope where the curve ends before one. A dip that is not a low
+        # water does not turn the sea, as in `GET /v1/tides`.
         i = int(np.clip(np.searchsorted(curve, mjd), 1, len(curve) - 1))
         rising = after.kind == "high" if after is not None else bool(heights[i] >= heights[i - 1])
         stage: Optional[Literal["low", "mid", "high"]] = None

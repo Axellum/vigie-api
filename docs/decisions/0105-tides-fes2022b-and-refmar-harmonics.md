@@ -125,3 +125,37 @@ bay of Douarnenez, so there it rests on the rule and not on a measure.
 tide moves by 0.6 m at the median and 1.0 m at most. Their high water typically moves by 12 minutes (the median of the beaches), and a single
 one by up to about 55 minutes. The least certain are the eight beaches of Fromentine, where the gap between the model and the gauge is only
 1.4 times the model's own error at the gauge.
+
+## Amendment of 2026-12-29: one high water per tide
+
+In shallow water the top of a tide can have two bumps a few hours apart (the quarter-diurnal waves are large there: M4 is 16 % of M2 at Fouras).
+The answers gave two high waters and, between them, a low water a few centimetres under them. At the neap tides of the mouth of the
+Charente (Fouras, Port-des-Barques) it happens 40 to 55 times in 2027 at a surf spot (25 to 83 times a year over 2025 to 2035); around the
+mouth of the Seine, at some spring tides.
+
+**Rule** (`find_extremes(..., semidiurnal=True)`, `_one_water_per_tide`): two waters of one kind belong to the same tide when less than half the
+period of M2 is between them (6 h 13), and the dip is a ripple when it is under a quarter of the rise or the fall it interrupts. The highest of
+two high waters stays, the lowest of two low waters, with its own time and height; the dip goes. The two waters of the other kind around the
+ripple must be close too (under 9 h 19; 7 h 31 at most on the coasts of France): at a neap tide with a diurnal inequality (the bay of Bengal, the
+north-west of Australia), two low waters can be five hours apart around a high water that is twelve hours from the next, a real one. The
+threshold of 2 cm stays as it was for the rest. It applies only where the tide is semi-diurnal, by the usual form factor (K1 + O1) / (M2 + S2) under 0.25: in a mixed tide (Victoria,
+2.2; Fort-de-France, 1.5) two high waters can be close and real. The official predictions of ADR 0073 are not touched.
+
+**What the limits rest on**: over 2025 to 2035 the largest dip at the three spots of the Charente is 0.17 of its rise or fall, and the bumps are 4 h 20 apart
+at most.
+
+**Checked against a published tide table of Fouras**, which gives one high water per tide: over February, April, September and October 2027 it
+has 231 high waters where the answers had 251, and now have 231. The table keeps the higher of our two bumps, except when they are within
+6 cm of each other: three tides then are 2 to 4 hours from it. At Ouistreham (April and October 2027) the table also has one high water, at
+the middle of the stand: the bump kept is about 45 minutes from it, on one side or the other, as each of the two was.
+
+**What it changes**: over 360 days of 2027, on the 1,355 curves of the coasts of France (the gauges, the beaches and the surf spots without a
+gauge), 18 change: the three spots of the Charente, the gauges around the mouth of the Seine and their beaches (from Ouistreham to Le Havre), Rochefort,
+Port-Launay (a low water in two dips) and, for one tide, four beaches of the Cotentin. Each ends with 1,391 turns, which is one high and one low water per tide. The 1,337 others are
+the same, turn for turn. On 6,000 points drawn on the coasts of the world, 113 change over 60 days; those were not checked against a table.
+
+**The trend** (`now.trend`, a surf hour) says where the sea goes until its next turn, so the dip does not turn it; `heights` still shows it.
+
+**Limit**: when the first bump is the highest, the high water is up to 2 h 11 before that of Brest. A client that takes the
+coefficient of the last high water of Brest up to 1 h 30 after its own then writes that of the tide before: 182 turns out of 236,488 in a year (370
+before), none with 2 h 15.
