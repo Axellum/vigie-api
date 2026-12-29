@@ -1,0 +1,1 @@
+- Surf forecast and overview: `tide.turns_utc` gives the first high or low water after the start of the hour, and `tide.trend` is said to be that of the start of the hour. A client that shows the hour under way could say "rising" for up to an hour after the high water.

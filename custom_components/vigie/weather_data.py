@@ -465,6 +465,7 @@ def _map_now(now: Any) -> dict[str, Any] | None:
         "wind_from_deg": _rounded(wind.get("from_deg"), 0),
         "wind_relative": _text(wind.get("relative")),
         "tide_trend": _text(tide.get("trend")),
+        "tide_turns_utc": tide.get("turns_utc") if isinstance(tide.get("turns_utc"), int) else None,
         "tide_stage": _text(tide.get("stage")),
     }
 

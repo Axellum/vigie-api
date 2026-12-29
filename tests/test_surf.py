@@ -21,7 +21,7 @@ from app.collectors.surf import FORECAST_DAYS, MARINE_MODEL, SurfForecastCollect
 from app.collectors.weather import OpenMeteoCollector
 from app.main import aggregator, app
 from app.models.surf import SurfTide, SurfWind, Swell
-from app.services import surf
+from app.services import surf, tides
 from tests.helpers import Provider, SimClock
 from tools import build_spots
 
@@ -207,6 +207,12 @@ def test_the_forecast_of_hossegor(spot_file: dict[str, Any]) -> None:
     tides_here = [h.tide for h in forecast.hours if h.tide is not None]
     assert len(tides_here) == 72
     heights = [t.height_m for t in tides_here]
+    # The trend is that of the start of the hour, until the turn said beside it, which is the one of the tide of the spot.
+    turns = {e.time_utc: e.kind for e in tides.tides_at(forecast.spot.lat, forecast.spot.lon, forecast.hours[0].time_utc, 4.0, 60, NOW).extremes}
+    for hour in forecast.hours:
+        assert hour.tide is not None and hour.tide.turns_utc is not None and 0 <= hour.tide.turns_utc - hour.time_utc < 8 * 3600
+        assert turns[hour.tide.turns_utc] == ("high" if hour.tide.trend == "rising" else "low")
+    assert any(h.tide is not None and h.tide.turns_utc is not None and h.tide.turns_utc < h.time_utc + 3600 for h in forecast.hours)
     assert 1.0 < max(heights) - min(heights) < 5.0
     assert {t.trend for t in tides_here} == {"rising", "falling"} and {t.stage for t in tides_here} == {"low", "mid", "high"}
     # The best slot is a daylight hour of the next 72 with no better one before it.

@@ -253,6 +253,19 @@ def test_a_pill_moved_in_by_a_side_never_hides_one_that_is_whole() -> None:
     assert out == {"Au bord": True, "Entière": False}
 
 
+def test_the_arrow_of_the_tide_turns_at_the_high_water_not_at_the_next_hour() -> None:
+    out = steady(r"""
+      const pins = { clientWidth: W, clientHeight: H, innerHTML: '' }, now = 1798531320, spot = { id: 's', name: 'Plage de la Piste', lat: 45, lon: 1 };
+      Object.assign(card, { _mapBox: { querySelector: (s) => (s === '.carte-pins' ? pins : null) }, _mapData: { spots: [spot] }, _shown: new Set(['s']), _glTheme: 'dark' });
+      card._mapC.now = now; look(45, 1, 9);
+      return [now + 60, now, now - 43 * 60, null].map((tide_turns_utc) => {
+        spot.now = { tide_trend: 'rising', tide_turns_utc }; card._mapPinsLayout();
+        return ['rising', 'falling'].filter((way) => pins.innerHTML.includes(MAP_TIDE[way]));
+      });
+    """, "tide")  # fmt: skip
+    assert out == [["rising"], ["falling"], ["falling"], ["rising"]]
+
+
 def test_the_pin_of_a_spot_stops_at_the_side_of_the_map_and_is_not_thrown_over_the_towns() -> None:
     out = steady(r"""
       const pins = { clientWidth: W, clientHeight: H, innerHTML: '' }, spot = { id: 's', name: 'Plage de la Piste', lat: 45, lon: 1 };

@@ -321,7 +321,7 @@ def _daylight(t: int, wind: Optional[dict[str, Any]]) -> Optional[bool]:
 
 
 def _tides(spot: SurfSpot, times: list[int]) -> dict[int, SurfTide]:
-    """The tide at the spot for each hour: height, trend and stage (ours); empty where the model has no cell near."""
+    """The tide at the spot for each hour: height, trend, when it turns and stage (ours); empty where the model has no cell near."""
     if not times:
         return {}
     model = tides.model()
@@ -335,11 +335,12 @@ def _tides(spot: SurfSpot, times: list[int]) -> dict[int, SurfTide]:
     out: dict[int, SurfTide] = {}
     for t in times:
         mjd = tides.mjd_from_unix(t)
-        i = int(np.clip(np.searchsorted(curve, mjd), 1, len(curve) - 1))
         height = float(np.interp(mjd, curve, heights))
-        trend: Literal["rising", "falling"] = "rising" if heights[i] >= heights[i - 1] else "falling"
         before = next((e for e in reversed(extremes) if e.mjd <= mjd), None)
         after = next((e for e in extremes if e.mjd > mjd), None)
+        # The way to the next turn, so that the two never disagree; the slope where the curve ends before one.
+        i = int(np.clip(np.searchsorted(curve, mjd), 1, len(curve) - 1))
+        rising = after.kind == "high" if after is not None else bool(heights[i] >= heights[i - 1])
         stage: Optional[Literal["low", "mid", "high"]] = None
         if before is not None and after is not None and before.kind != after.kind:
             low = min(before.height_m, after.height_m)
@@ -347,7 +348,12 @@ def _tides(spot: SurfSpot, times: list[int]) -> dict[int, SurfTide]:
             if high - low > 0.05:
                 share = (height - low) / (high - low)
                 stage = "low" if share < 1 / 3 else "high" if share > 2 / 3 else "mid"
-        out[t] = SurfTide(height_m=round(height, 2), trend=trend, stage=stage)
+        out[t] = SurfTide(
+            height_m=round(height, 2),
+            trend="rising" if rising else "falling",
+            turns_utc=round(tides.unix_from_mjd(after.mjd) / 60.0) * 60 if after is not None else None,
+            stage=stage,
+        )
     return out
 
 
