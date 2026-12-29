@@ -253,7 +253,10 @@ at the median and up to 19). It changes the rain sensors and the condition of th
   code of the answer; "clear night" is decided by the sun at the place, not at the home of Home Assistant. Where the API reads
   the radar of Météo-France for the rain of now (metropolitan France, Corsica, Martinique and Guadeloupe, ADR 0082), that code
   follows the radar: rain measured on the place makes the condition rainy, and pouring when the rain measured is heavy (ADR
-  0101), no rain measured around it makes a rainy code cloudy.
+  0101), no rain measured around it makes a rainy code cloudy. Each hour of `weather.get_forecasts` also has, beside Home
+  Assistant's own keys, the clouds by level (`cloud_coverage_low`, `cloud_coverage_mid`, `cloud_coverage_high`, %) and the light
+  (`solar_irradiance`, W/m², the mean over the hour that starts at its time, 0 at night). A key is left out of an hour whose source
+  does not give it, never 0 instead: read it with a default.
 - **Rain in the next hour** (mm): the sum of the four 15-minute steps of the answer's nowcast (`rain_nowcast`), with the steps,
   the start of the first (`start_utc`, UTC epoch seconds), `rain_expected_60m` and `max_mm_h` in the attributes. **Unknown when
   one step is unknown**, never 0. The steps are the hour from the 5-minute boundary at which the API read the rain with

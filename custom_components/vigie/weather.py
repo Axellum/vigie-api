@@ -35,6 +35,20 @@ def _number(value: Any) -> float | None:
     return float(value)
 
 
+# The keys the hours have beside Home Assistant's own, which has none for the clouds by level nor for the light.
+CLOUD_LEVELS = {"cloud_coverage_low": "cloud_low_pct", "cloud_coverage_mid": "cloud_mid_pct", "cloud_coverage_high": "cloud_high_pct"}
+LIGHT = "solar_irradiance"
+
+
+class VigieForecast(Forecast, total=False):
+    """An hour of the forecast with the clouds by level (%) and the light (W/m2, the mean over the hour that starts at its time)."""
+
+    cloud_coverage_low: float
+    cloud_coverage_mid: float
+    cloud_coverage_high: float
+    solar_irradiance: float
+
+
 class VigieWeather(CoordinatorEntity[VigieWeatherCoordinator], WeatherEntity):
     """The current weather, the days and (when the instance gives them) the hours of the place."""
 
@@ -64,6 +78,17 @@ class VigieWeather(CoordinatorEntity[VigieWeatherCoordinator], WeatherEntity):
     def _hourly(self) -> list[dict[str, Any]]:
         hourly = self._point.get("hourly")
         return [hour for hour in hourly if isinstance(hour, dict) and isinstance(hour.get("time_utc"), int)] if isinstance(hourly, list) else []
+
+    def _light(self) -> dict[int, float]:
+        """The light of each hour (W/m2), from ``sky_hourly`` only: it follows the clouds seen by Meteosat (ADR 0134 of the API), and an
+        instance from before it labels the radiation of ``hourly`` by the end of the hour (ADR 0080). An hour without it is left out."""
+        sky = self._point.get("sky_hourly")
+        if not isinstance(sky, dict):
+            return {}
+        start, minutes, values = sky.get("start_utc"), sky.get("interval_minutes", 60), sky.get("shortwave_wm2")
+        if not isinstance(start, int) or minutes != 60 or not isinstance(values, list):
+            return {}
+        return {start + 3600 * index: light for index, value in enumerate(values) if (light := _number(value)) is not None}
 
     @property
     def supported_features(self) -> WeatherEntityFeature:
@@ -154,12 +179,15 @@ class VigieWeather(CoordinatorEntity[VigieWeatherCoordinator], WeatherEntity):
         return forecasts
 
     async def async_forecast_hourly(self) -> list[Forecast] | None:
-        """The hours of the answer, when the instance gives them."""
+        """The hours of the answer, when the instance gives them. The clouds by level and the light are keys of their own, left out of
+        an hour whose source does not give them: never 0 instead."""
         hours = self._hourly()
         if not hours:
             return None
-        return [
-            Forecast(
+        light = self._light()
+        forecasts: list[Forecast] = []
+        for hour in hours:
+            forecast = VigieForecast(
                 datetime=utc_datetime(hour["time_utc"]).isoformat(),
                 condition=condition_of(hour.get("weather_code"), hour.get("is_day") if isinstance(hour.get("is_day"), bool) else None),
                 native_temperature=_number(hour.get("temp_c")),
@@ -174,8 +202,10 @@ class VigieWeather(CoordinatorEntity[VigieWeatherCoordinator], WeatherEntity):
                 native_pressure=_number(hour.get("pressure_hpa")),
                 uv_index=_number(hour.get("uv_index")),
             )
-            for hour in hours
-        ]
+            sky = {key: _number(hour.get(field)) for key, field in CLOUD_LEVELS.items()} | {LIGHT: light.get(hour["time_utc"])}
+            forecast.update({key: value for key, value in sky.items() if value is not None})  # type: ignore[typeddict-item]
+            forecasts.append(forecast)
+        return forecasts
 
     @callback
     def _handle_coordinator_update(self) -> None:
