@@ -139,6 +139,35 @@ def test_the_page_of_a_station_as_the_sketch_draws_it() -> None:
     assert "24 h · en haut" not in words and "7 jours" not in words and "data-mtn-range" not in ava
 
 
+def test_rain_that_freezes_is_never_said_nor_drawn_as_snow() -> None:
+    # The cold alone made snow of it, at 1 °C and under: freezing rain is rain whatever the cold (WMO 56, 57, 66, 67).
+    def page(top: int, base: int) -> str:
+        cold = station()
+        for end, code in (("top", top), ("base", base)):
+            for h in cold[end]["hourly"]:
+                h.update(temp_c=-1.0, precipitation_mm=1.0, weather_code=code)
+        return render(cold)["page"] + render(cold, tab="altitude")["page"]  # the 24 hours are in the tab of the altitudes
+
+    def in_snow(html: str) -> dict[str, bool]:
+        """Whether the bars of the ribbon, those of the 24 hours and the amounts of the table have the look of snow (dark theme)."""
+        return {
+            "ribbon": bool(re.search(r'<rect [^>]*fill="#FFFFFF"', html)),
+            "24 hours": bool(re.search(r'<div class="mb"><i style="[^"]*#FFFFFF', html)),
+            "table": '<b style="color:#F4F7FA">1' in html,
+        }
+
+    snow = page(73, 73)
+    assert "Neige en ce moment jusqu’au pied" in text(snow)
+    assert in_snow(snow) == {"ribbon": True, "24 hours": True, "table": True}
+    for code in (56, 57, 66, 67):
+        html = page(code, code)
+        assert "Pluie en ce moment jusqu’en haut" in text(html) and "Neige en ce moment" not in text(html), code
+        assert in_snow(html) == {"ribbon": False, "24 hours": False, "table": False}, code
+    # freezing at the top over snow at the base: the rain is said, not that it goes up to the top
+    mixed = text(page(66, 73))
+    assert "Pluie en ce moment" in mixed and "jusqu’en haut" not in mixed
+
+
 def test_a_bulletin_of_avalanche_report_in_english_with_its_aspects_and_trend() -> None:
     out = render(station("avalanches_stubai_2026-11-27.json"), lang="en", tab="avalanche")
     page, words = out["page"], text(out["page"])

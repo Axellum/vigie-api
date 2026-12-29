@@ -1,0 +1,1 @@
+- Card for Home Assistant: the Mountain page no longer says nor draws as snow the rain and the drizzle that freeze. At 1 °C and under, the cold alone made snow of them, in the sentence, the section, the ribbon, the 24 hours and the table.

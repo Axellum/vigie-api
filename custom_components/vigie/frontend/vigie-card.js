@@ -6006,7 +6006,9 @@ function stationRead(S, M) {
   return { ...S, top_m: top, base_m: base, area, name: S.name || (area ? area.name : null) };
 }
 
-const snowAt = (h) => (num(h.temp_c) ? h.temp_c <= 1 || (SNOW_CODES.has(h.weather_code) && h.temp_c <= 3) : SNOW_CODES.has(h.weather_code));
+// Snow or rain at an end of the mountain: snow in the cold, but for rain and drizzle that freeze, which are rain whatever the cold.
+const FREEZING_CODES = new Set([56, 57, 66, 67]);
+const snowAt = (h) => !FREEZING_CODES.has(h.weather_code) && (num(h.temp_c) ? h.temp_c <= 1 || (SNOW_CODES.has(h.weather_code) && h.temp_c <= 3) : SNOW_CODES.has(h.weather_code));
 function hoursFrom(c, pt) {
   const from = hourStartOf(c, c.now);
   return (Array.isArray(pt?.hourly) ? pt.hourly : []).filter((h) => h && num(h.time_utc) && h.time_utc >= from);
@@ -6038,7 +6040,7 @@ function mountainSentence(c, top, base) {
     if (wet) {
       const when = wet.time_utc <= c.now ? c.t('mtn_now') : c.t('mtn_from', { t: dayWord(c, wet.time_utc, true) });
       const low = hoursFrom(c, base).find((h) => h.time_utc === wet.time_utc && num(h.temp_c));
-      const key = snowAt(wet) ? (!low ? 'mtn_snow' : snowAt(low) ? 'mtn_snow_down' : 'mtn_snow_top') : low ? 'mtn_rain' : 'mtn_rain_only';
+      const key = snowAt(wet) ? (!low ? 'mtn_snow' : snowAt(low) ? 'mtn_snow_down' : 'mtn_snow_top') : low && !(wetMm(low.precipitation_mm) && snowAt(low)) ? 'mtn_rain' : 'mtn_rain_only'; // never "up to the top" over snow at the base
       parts.push(c.t(key, { w: when }));
     } else parts.push(!likely ? c.t('mtn_dry') : likely.from > c.now ? c.t('dry_until', dayAndHour(c, likely.from)) : `${c.t('day_rain_chance')} ${c.fmt(likely.pct)}&nbsp;%`);
   }
