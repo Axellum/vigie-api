@@ -1166,7 +1166,7 @@ def score(data: Dataset, log: Any = print) -> dict[str, Any]:
             if q == "rr":
                 named = [COMPETITORS.index(m) for m in MODELS if m != "best_match"]
                 for l_i, lead in enumerate(LEADS):
-                    stack = data.forecast["rr"][named][:, scope, :, l_i]
+                    stack = data.forecast["rr"][named][..., l_i][:, scope]  # [model, point, day]
                     count = np.isfinite(stack).sum(axis=0)
                     prob = np.where(
                         count >= MIN_MODELS_FOR_MEAN,

@@ -240,3 +240,24 @@ def test_a_run_stops_when_nothing_answers_any_more(tmp_path, monkeypatch) -> Non
     ledger = bench.Ledger(tmp_path / "ledger.jsonl")
     assert bench.fetch_forecasts(tmp_path, points, ledger, client, lambda _line: None) == "network"
     assert client.asked == 6
+
+
+def test_share_of_models_is_counted_station_by_station() -> None:
+    points = [
+        bench.Point(f"0{i}", f"S{i}", "FR", "North-west", 48.0, 1.0, 100.0, "Europe/Paris", "mf", "01")
+        for i in range(3)
+    ]
+    days = [date(2026, 1, 1) + timedelta(days=i) for i in range(20)]
+    shape = (len(bench.COMPETITORS), len(points), len(days), len(bench.LEADS))
+    forecast = {q: np.full(shape, np.nan) for q in (*bench.DAILY, *bench.HOURLY)}
+    observed = {q: np.full(shape[1:3], np.nan) for q in bench.DAILY}
+    hourly = {q: np.full(shape, np.nan) for q in bench.HOURLY}
+    # The first station is always wet, the others always dry, and every model says so.
+    observed["rr"][:] = 0.0
+    observed["rr"][0] = 5.0
+    forecast["rr"][:] = observed["rr"][None, :, :, None]
+    data = bench.Dataset(points, days, forecast, observed, hourly, hourly)
+    rows = [r for r in bench.score(data, lambda _line: None)["brier"] if r["competitor"] == "share_of_models"]
+    whole = [r for r in rows if r["scope"] == "FR"]
+    assert [r["lead"] for r in whole] == list(bench.LEADS)
+    assert all(r["n"] == 60 and r["brier"] == 0.0 for r in whole)
