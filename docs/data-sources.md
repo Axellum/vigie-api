@@ -1090,7 +1090,7 @@ boat, the low water and the wind for the shore fishing), which makes the verdict
 | `boat` | `gust_force` (Beaufort of the gusts) | 5 or less | 6 to 7 | 8 and over |
 | `boat`, `shore_fishing` | `sea_height` (significant wave height) | under 1.25 m | under 2.5 m | more |
 | `shore_fishing` | `low_water` (middle of the hour before a low water) | within 2 hours of it | | outside |
-| `shore_fishing` | `coefficient` (estimated, of the Brest high water nearest in time) | 70 to 99 | 50 to 69, and 100 and over | under 50 |
+| `shore_fishing` | `coefficient` (estimated, of the tide that falls to that low water) | 70 to 99 | 50 to 69, and 100 and over | under 50 |
 | `shore_fishing` | `wind_force` | 5 or less | 6 | 7 and over |
 
 **The day**: `verdict` is the best verdict among the daylight hours of the next 24 hours (a night hour is never the day's verdict);

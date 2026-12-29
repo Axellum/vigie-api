@@ -308,16 +308,22 @@ def test_the_sea_counts_for_shore_fishing_too() -> None:
     assert one is not None and (one.hour.verdict, one.hour.reason) == ("possible", "sea_height.moderate")
 
 
-def test_the_coefficient_of_a_low_water_is_the_nearest_brest_high_water() -> None:
-    spot = surf.find_spot(SPOT_ID)
+@pytest.mark.parametrize(
+    ("lat", "lon"), [(43.66, -1.45), (48.65, -2.02), (49.49, 0.1), (51.05, 2.36)], ids=["Hossegor", "Saint-Malo", "Le Havre", "Dunkerque"]
+)
+def test_the_coefficient_of_a_low_water_is_that_of_the_high_water_the_sea_falls_from(lat: float, lon: float) -> None:
+    """Judged by the high waters of the place, not by the mean fall the code counts with. Up to 2026-12-29 it was the high water of Brest
+    nearest in time: at Saint-Malo, the low water of 17:45 was judged on 73 beside a tide of 84."""
+    spot = surf.find_spot(SPOT_ID).model_copy(update={"lat": lat, "lon": lon})
     ctx = activities.tide_context(spot, NOW_HOUR, 2, NOW)
     assert ctx is not None and len(ctx.low_waters) >= 4
     assert ctx.extremes == sorted(ctx.extremes, key=lambda e: e.time_utc)
     assert all(e.kind in ("high", "low") for e in ctx.extremes)
-    for low in ctx.low_waters:
-        near = [c for c in ctx.coefficients if abs(c.brest_high_water_utc - low) <= activities.BREST_LAG_S]
-        wanted = min(near, key=lambda c: (abs(c.brest_high_water_utc - low), c.value)).value if near else None
-        assert ctx.coefficient_of_low[low] == wanted
+    highs = [e.time_utc for e in ctx.extremes if e.kind == "high"]
+    for low in ctx.low_waters[1:]:
+        falls_from = max(high for high in highs if high < low)
+        of_brest = [c for c in ctx.coefficients if -12 * HOUR <= c.brest_high_water_utc - falls_from <= 1.5 * HOUR]
+        assert ctx.coefficient_of_low[low] == max(of_brest, key=lambda c: c.brest_high_water_utc).value
     assert sum(v is not None for v in ctx.coefficient_of_low.values()) >= len(ctx.low_waters) - 1
     assert all(20 <= v <= 130 for v in ctx.coefficient_of_low.values() if v is not None)
 

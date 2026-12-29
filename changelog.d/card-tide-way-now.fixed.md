@@ -1,0 +1,1 @@
+- Card for Home Assistant: on the map, the arrow of the tide of a beach and the words of its sheet turn at the high or low water, not at the next hour. This needs the integration of the same version: an older one does not pass the time of the turn, and the card then says the way of the start of the hour as before.

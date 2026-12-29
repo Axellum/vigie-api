@@ -108,6 +108,14 @@ def test_the_sheet_of_a_spot() -> None:
     hour = f"houle {str(n['swell_m']).replace('.', ',')}&nbsp;m · {n['period_s']}&nbsp;s"
     assert hour in page and f"vent {n['wind_kmh']}&nbsp;km/h" in page
     assert ("La mer descend" if n["tide_trend"] == "falling" else "La mer monte") in words
+    # the way of the start of the hour until the turn said beside it, the other one from then on (2026-12-29: high water at 8.19, "rising" at 9.02)
+    first, other = ("La mer descend", "La mer monte") if n["tide_trend"] == "falling" else ("La mer monte", "La mer descend")
+    for turns, said, unsaid in ((NOW + 60, first, other), (NOW, other, first), (NOW - 40 * 60, other, first)):
+        turned = {**MAP, "spots": [{**s, "now": {**n, "tide_turns_utc": turns}}]}
+        sheet = text(render(spot=SPOT, map=turned)["page"])
+        assert said in sheet and unsaid not in sheet
+    old = text(render(spot=SPOT, map={**MAP, "spots": [{**s, "now": {**n, "tide_turns_utc": NOW - 6 * 3600}}]})["page"])
+    assert "La mer monte" not in old and "La mer descend" not in old  # an answer kept for hours: not said
     # the hour without its words, when the line is cut (a phone's card)
     assert "houle" not in out["short"] and "vent" not in out["short"] and ("descend" if n["tide_trend"] == "falling" else "monte") in out["short"]
     # the figure of each activity on its pin: the swell, the wind twice, the stage of the tide

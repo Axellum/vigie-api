@@ -52,7 +52,8 @@ official number. A federation or a school has its own, and they differ with the 
    and over), and the significant wave height (under 1.25 m, under 2.5 m, else `poor`).
 8. **Shore fishing**: judged **only in the two hours before a low water** (at the middle of the hour; the window ends at the low water,
    not after it, since the SNSM says to be back up by then; the two hours are ours), and `poor` outside. Inside: the estimated coefficient of
-   the Brest high water nearest in time to that low water (under 50 `poor`, 50 to 69 `possible`, 70 to 99 `good`, **100 and over
+   the tide that falls to that low water (until 2026-12-29, of the Brest high water nearest in time, which from Saint-Malo to Dunkerque is often
+   the next tide's; under 50 `poor`, 50 to 69 `possible`, 70 to 99 `good`, **100 and over
    `possible`**, with the SNSM's warning as the reason, not `good`), the wind force (5 or less `good`, 6 `possible`, 7 and over `poor`: one
    force more tolerant than the boat's, a person on foot not being out at sea), and the sea height as above. The coefficient is **never
    presented as SHOM's**.

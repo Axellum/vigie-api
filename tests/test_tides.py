@@ -282,6 +282,9 @@ def test_the_hours_of_a_surf_spot_have_one_high_water_per_tide() -> None:
     hours = surf._tides(fouras, [evening + hour * 3600 for hour in range(4)])
     assert [(hour.trend, hour.stage) for hour in hours.values()] == [("rising", "high")] * 4
     assert hours[evening + 7200].height_m < hours[evening].height_m  # through the dip
+    # It turns once, at the second bump: never at the dip.
+    [turn] = {hour.turns_utc for hour in hours.values()}
+    assert turn is not None and turn > evening + 3 * 3600
 
 
 @CHARENTE

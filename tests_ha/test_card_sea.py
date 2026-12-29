@@ -159,10 +159,10 @@ def test_the_coefficient_is_that_of_the_water_said_not_of_the_nearest_one() -> N
 
 
 def test_the_coefficient_of_a_low_water_long_after_the_high_water_of_brest() -> None:
-    """Six and a half hours after its high water at Brest (Saint-Malo), a coefficient is gone from the answer of the beach: the next
-    tide's, as in the app. That of the place has it, up to Dunkerque, whose low water comes after the next high water of Brest."""
+    """Six and a half hours after its high water at Brest (Saint-Malo), a coefficient is gone from the answer of an older instance
+    for the beach: none is said, never the next tide's (it was, up to 2026-12-29). That of the place has it, up to Dunkerque, whose low water comes after the next high water of Brest."""
     saint_malo = [water("high", NOW - 16_200), water("low", NOW + 9_000)]
-    assert coefficients_said(NOW, saint_malo, [(NOW - 23_400, 94), (NOW + 21_300, 84)]) == ("84", "94")
+    assert coefficients_said(NOW, saint_malo, [(NOW - 23_400, 94), (NOW + 21_300, 84)]) == (None, "94")
     dunkerque = [water("high", NOW - 21_600), water("low", NOW + 1_800)]
     assert coefficients_said(NOW, dunkerque, [(NOW - 50_400, 94), (NOW - 5_700, 84), (NOW + 39_000, 73)])[1] == "94"
 

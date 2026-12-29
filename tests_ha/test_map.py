@@ -112,7 +112,16 @@ def test_a_verdict_or_a_figure_the_api_did_not_give_stays_unknown() -> None:
     (spot,) = map_spots(spots, overview, surf)["spots"]  # a spot without a position has no place on the map
     assert spot["verdicts"] == {"surf": None, "kite": None, "boat": "poor", "shore_fishing": None}  # unavailable, unknown word
     assert spot["now"]["swell_m"] is None and spot["now"]["wind_kmh"] == 12 and spot["now"]["tide_stage"] is None
+    assert spot["now"]["tide_trend"] is None and spot["now"]["tide_turns_utc"] is None
     assert map_spots(None, None, None)["spots"] == []
+
+
+def test_the_turn_of_the_tide_goes_to_the_card() -> None:
+    spots = {"spots": [{"id": "a", "name": "A", "lat": 43.5, "lon": -1.5}]}
+    for turns, kept in ((1_798_528_740, 1_798_528_740), ("8:19", None), (None, None)):
+        surf = {"spots": [{"id": "a", "now": {"time_utc": 1_798_527_600, "tide": {"height_m": 1.6, "trend": "rising", "stage": "high", "turns_utc": turns}}}]}
+        (spot,) = map_spots(spots, None, surf)["spots"]
+        assert spot["now"]["tide_trend"] == "rising" and spot["now"]["tide_turns_utc"] == kept
 
 
 # ---------------------------------------------------------------------------------------------------------------- the places

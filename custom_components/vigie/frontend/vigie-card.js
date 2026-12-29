@@ -9176,14 +9176,22 @@ function keepButton(c, id, alone = false) {
     `${alone ? ` aria-label="${esc(why)}"` : ''}${full ? ' disabled' : ''}>${star(on, 16, P.jaune, P.t2)}${alone ? '' : `<span>${words}</span>`}</button>`;
 }
 
+// Whether the sea rises or falls at `at` for the hour of a spot: the trend is that of the start of the hour, and the sea goes the other
+// way from the turn said beside it (an older instance does not say it). Null long after: the turn after that one is not known (4 h 29 later at the
+// earliest, 171 spots).
+function tideWay(n, at) {
+  const way = n.tide_trend === 'rising' || n.tide_trend === 'falling' ? n.tide_trend : null;
+  if (!way || !num(n.tide_turns_utc) || at < n.tide_turns_utc) return way;
+  return at < n.tide_turns_utc + 4 * 3600 ? (way === 'rising' ? 'falling' : 'rising') : null;
+}
 // The hour of a spot in its sheet: its time, the swell, the wind and the tide. `short`: without the words, when the line was
 // cut (a phone's card of 339 px).
 function mapNowLine(c, s, short = false) {
-  const P = c.P, n = s?.now || {}, parts = [];
+  const P = c.P, n = s?.now || {}, parts = [], way = tideWay(n, c.now);
   if (num(n.time_utc)) parts.push(`<b>${c.hourOnly(n.time_utc)}</b>`);
   if (num(n.swell_m)) parts.push(`${short ? '' : `${c.t('mp_swell')} `}${c.fmt(n.swell_m, 1)}&nbsp;m${num(n.period_s) ? ` · ${c.fmt(n.period_s)}&nbsp;s` : ''}`);
   if (num(n.wind_kmh)) parts.push(`<span class="fw">${num(n.wind_from_deg) ? arrow(12, n.wind_from_deg, P.vent) : ''}${short ? '' : `${c.t('mp_wind')} `}${c.spd(n.wind_kmh)}&nbsp;${c.t('kmh')}</span>`);
-  if (n.tide_trend === 'rising' || n.tide_trend === 'falling') parts.push(c.t(short ? `mp_${n.tide_trend}` : n.tide_trend === 'rising' ? 'sea_rising' : 'sea_falling'));
+  if (way) parts.push(c.t(short ? `mp_${way}` : way === 'rising' ? 'sea_rising' : 'sea_falling'));
   return parts.length > (num(n.time_utc) ? 1 : 0) ? `<div class="fnow">${parts.join(' · ')}</div>` : '';
 }
 
@@ -9655,8 +9663,8 @@ function beachPart(c, t) {
   const next = weak ? [] : ['high', 'low'].map((k) => turns.find((e) => e && e.kind === k && num(e.time_utc) && e.time_utc > tc.now))
     .filter(Boolean).sort((a, b) => a.time_utc - b.time_utc);
   const tide = next.map((e) => `${c.t(e.kind === 'high' ? 'high_short' : 'low_short')} <b>${hours.hm(e.time_utc)}</b>`);
-  // that of the high water said, as on the map of the app
-  const coef = frenchCoefficient(t.lat, t.lon) ? turnCoefficient(x.tides?.coefficients_estimated, next.find((e) => e.kind === 'high') || next[0]) : null;
+  // that of the first of the waters said, as on the website and in the app
+  const coef = frenchCoefficient(t.lat, t.lon) ? turnCoefficient(x.tides?.coefficients_estimated, next[0]) : null;
   if (coef !== null) tide.push(c.t('coef', { c: coef }));
   if (weak) tide.push(`<b>${c.t('mp_beach_weak')}</b>`);
   return (sea.length ? `<div class="fpart">${sea.join(' · ')}</div>` : '') + (tide.length ? `<div class="fpart">${c.t('tide')}${sep}${tide.join(' · ')}</div>` : '') + quality;
@@ -11046,13 +11054,12 @@ function coefficientAt(list, t) {
 }
 // The coefficient written beside a high or low water (`turn`): that of its own tide, not of the high water nearest to now, which just
 // after a low water is still the last one. A low water has that of the high water it falls from, a quarter past six hours before it.
-// `/v1/activities` drops a coefficient six hours after its high water at Brest: before a low water that comes later than that (from
-// the north of Brittany to Dunkerque), the nearest one left is the next tide's, as in the app (`SeaBoard.coefficient`).
+// None when the answer does not have it, never that of another tide, as on the website and in the app.
 const TIDE_FALLS_S = 22350;
 function turnCoefficient(list, turn) {
   if (!turn || !Array.isArray(list)) return null;
   const read = list.filter((k) => k && num(k.brest_high_water_utc) && num(k.value)), high = turn.time_utc - (turn.kind === 'low' ? TIDE_FALLS_S : 0);
-  return coefficientOf(read, high) ?? coefficientAt(read.map((k) => ({ t: k.brest_high_water_utc, value: k.value })), turn.time_utc);
+  return coefficientOf(read, high);
 }
 const tideForce = (coefficient) => (coefficient >= 95 ? 'great' : coefficient >= 70 ? 'strong' : coefficient >= 50 ? 'modest' : 'small');
 
@@ -12571,7 +12578,7 @@ class VigieCard extends HTMLElement {
         const p = map.project([s.lon, s.lat]);
         if (p.x < 0 || p.y < 0 || p.x > W || p.y > H) continue;
         const text = mapPinText(c, s, act) || s.name || '';
-        const n = s.now || {}, wind = (act === 'kite' || act === 'boat') && num(n.wind_from_deg), tide = MAP_TIDE[n.tide_trend]; // the arrow of the tide on every pin, as on the website
+        const n = s.now || {}, wind = (act === 'kite' || act === 'boat') && num(n.wind_from_deg), tide = MAP_TIDE[tideWay(n, c.now)]; // the arrow of the tide on every pin, as on the website
         const w = Math.round(26 + Math.min(text.length, 22) * 7.2 + (wind ? 16 : 0) + (tide ? 14 : 0));
         const x0 = Math.max(4, p.x - 9 - w), r = { x0, x1: x0 + w, y0: p.y - 13, y1: p.y + 13 }; // to the left of its point, where the sea is; stopped by the side of the map, not thrown over the towns
         if (r.x1 > W - 4 || r.y0 < 2 || r.y1 > H - 2 - (this._mapFoot || 0) || (r.x0 < 50 && r.y0 < 50) || (this._mapTabs && boxesTouch(this._mapTabs, [r.x0, r.y0, r.x1, r.y1]))) continue; // nor under the layers' button, the views of the tides or the bar of moments

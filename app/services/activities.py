@@ -73,7 +73,12 @@ COEFFICIENT_BIG_FROM = 100  # the SNSM: "100 or more = danger"
 TIDE_LEAD_S = 18 * HOUR  # the tide is read this long before the first hour
 TIDE_TAIL_S = 12 * HOUR  # and this long after the last
 EXTREMES_BACK_S = 6 * HOUR  # the answer has the high and low waters from this long before the first hour
-BREST_LAG_S = 7 * HOUR  # a low water takes the coefficient of the Brest high water nearest in time, if within this
+# A low water takes the coefficient of the high water the sea falls from: FALLS_S before it on average, and that high water comes from
+# the newest one of Brest between BREST_BEFORE_S before it (the east of the Channel) and BREST_AFTER_S after it (the south). The rule of
+# the website, the app and the Home Assistant card, so that the verdict and the tide shown beside it have one coefficient.
+FALLS_S = 22_350
+BREST_BEFORE_S = 12 * HOUR
+BREST_AFTER_S = 5_400
 # Lower bound of each Beaufort force, in knots (the scale as ECCC and the Met Office give it).
 BEAUFORT_LOWER_KN = (0, 1, 4, 7, 11, 17, 22, 28, 34, 41, 48, 56, 64)
 
@@ -96,7 +101,7 @@ RULES: dict[str, str] = {
     "gusts 6 or less good, 7 to 9 possible; sea under 2.0 m good, under 4.0 m possible. A (ocean, over force 8 and 4.0 m): wind 6 or less good, "
     "7 to 9 possible; gusts 7 or less good, 8 to 10 possible; sea under 3.0 m good, under 6.0 m possible",
     "shore_fishing": "only in the 2 hours before a low water, judged at the middle of the hour; outside, poor. Coefficient estimated by Vigie "
-    "(not SHOM's) of the Brest high water nearest in time to that low water: 70 to 99 good, 50 to 69 possible, 100 and over possible (the "
+    "(not SHOM's) of the tide that falls to that low water: 70 to 99 good, 50 to 69 possible, 100 and over possible (the "
     "SNSM says 100 and over is a danger), under 50 poor. Wind force 5 or less good, 6 possible, 7 and over poor. Sea under 1.25 m good, "
     "under 2.5 m possible, else poor. Without the low water, null",
     "vigilance": "an official coastal warning (phenomenon coastal; in France the wave-submersion vigilance) in force at the spot: red makes "
@@ -406,7 +411,7 @@ def warnings_read(answer: VigilancesResponse) -> bool:
 
 def tide_context(spot: SurfSpot, first_hour: int, days: int, now_unix: float) -> Optional[TideContext]:
     """The high and low waters from ``TIDE_LEAD_S`` before ``first_hour`` to ``TIDE_TAIL_S`` after the last hour, and the coefficient of
-    each low water.
+    each low water, that of its own tide.
 
     ``None`` where the tide model has no cell near the spot or does not reach these dates."""
     try:
@@ -416,10 +421,9 @@ def tide_context(spot: SurfSpot, first_hour: int, days: int, now_unix: float) ->
     lows = sorted(e.time_utc for e in response.extremes if e.kind == "low")
     coefficient_of: dict[int, Optional[int]] = {}
     for low in lows:
-        near = [
-            (abs(c.brest_high_water_utc - low), c.value) for c in response.coefficients_estimated if abs(c.brest_high_water_utc - low) <= BREST_LAG_S
-        ]
-        coefficient_of[low] = min(near)[1] if near else None
+        high = low - FALLS_S
+        own = [c for c in response.coefficients_estimated if -BREST_BEFORE_S <= c.brest_high_water_utc - high <= BREST_AFTER_S]
+        coefficient_of[low] = max(own, key=lambda c: c.brest_high_water_utc).value if own else None
     return TideContext(list(response.extremes), list(response.coefficients_estimated), lows, coefficient_of)
 
 
