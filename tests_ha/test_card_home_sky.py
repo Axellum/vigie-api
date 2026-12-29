@@ -215,6 +215,97 @@ def test_a_wide_card_has_its_gauges_in_a_row_with_the_clouds_and_the_freezing_le
     assert 'data-g="clouds"' not in narrow and 'data-g="freezing"' not in narrow
 
 
+# The words of the band of the sky against the course of the sun and the moon's side, at Hossegor (43.66 N, 1.44 W). The widths of the
+# letters are Roboto's (the files of the demo, the font of Home Assistant), measured by Chromium for a font of 1 px.
+ROBOTO = {
+    False: {**dict.fromkeys("0123456789", 0.562), **dict.fromkeys("\u2191\u2193", 0.472), "\u00a0": 0.248, " ": 0.248, ":": 0.242, "\u00b7": 0.261, "+": 0.567,
+            "\u2212": 0.571, "U": 0.648, "V": 0.636, "a": 0.544, "b": 0.561, "d": 0.564, "e": 0.53, "\u00e8": 0.53, "\u00e9": 0.53, "f": 0.347, "g": 0.561, "h": 0.551, "i": 0.243,
+            "j": 0.239, "l": 0.243, "m": 0.876, "n": 0.552, "o": 0.57, "r": 0.338, "s": 0.516, "t": 0.327, "u": 0.551, "v": 0.484, "w": 0.751, "x": 0.496, "y": 0.473},
+    True: {**dict.fromkeys("0123456789", 0.574), **dict.fromkeys("\u2191\u2193", 0.472), "\u00a0": 0.249, " ": 0.249, ":": 0.282, "a": 0.536, "b": 0.563, "d": 0.563,
+           "e": 0.541, "\u00e8": 0.541, "\u00e9": 0.541, "f": 0.358, "g": 0.571, "h": 0.56, "i": 0.265, "l": 0.265, "m": 0.866, "o": 0.565, "r": 0.365, "s": 0.514, "t": 0.338, "u": 0.56, "v": 0.505,
+           "w": 0.743, "x": 0.509, "y": 0.502},
+}
+SEASONS = {"december": "2026-12-29", "february": "2027-02-19", "equinox": "2027-03-20", "april": "2027-04-15", "june": "2027-06-21", "august": "2027-08-10"}
+UV_MAX = {"december": 1, "february": 2, "equinox": 4, "april": 5, "june": 9, "august": 7}
+
+
+def sky(season: str, width: int, *, lang: str = "fr", dark: bool = True, lat: float = 43.66, lon: float = -1.44) -> dict[str, Any]:
+    """The band of the sky at 15:00 on a card `width` px wide (its border takes 2): its width, its course, its texts (what they say, where, how high, how wide) and its ticks."""
+    day = SEASONS[season]
+    point = copy.deepcopy(ANGOULEME)
+    point["coordinates"].update(lat=lat, lon=lon)
+    point["utc_offset_s"] = 7200 if "2027-03-28" <= day < "2027-10-31" else 3600
+    point["current"]["uv_index"], point["daily"][0]["uv_max"] = UV_MAX[season] - 1, UV_MAX[season]
+    home = render(point, lang=lang, dark=dark, width=width - 2, now=utc(f"{day}T15:00:00") - point["utc_offset_s"])["home"]
+    svg = home.split('<div class="ciel" style="height:60px">')[1].split("</svg>")[0]
+    course = [tuple(map(float, p.split())) for p in re.split("[ML]", re.search(r'class="course" d="([^"]+)"', svg)[1]) if p]
+    texts = {}
+    for x, y, size, bold, anchor, inside in re.findall(
+        r'<text x="([\d.-]+)" y="([\d.]+)" font-size="([\d.]+)"(?: font-weight="(\d+)")?[^>]*?(?: text-anchor="(\w+)")?>(.*?)</text>', svg):
+        parts = [(True if tag else bool(bold), text(words)) for tag, words in re.findall(r"(<tspan[^>]*>)?([^<]+)(?:</tspan>)?", inside)]
+        # `text` strips the ends: the spaces between two parts are counted on the whole.
+        whole = text(inside)
+        wide = float(size) * (sum(ROBOTO[b][ch] for b, words in parts for ch in words) + 0.248 * (len(whole) - sum(len(w) for _, w in parts)))
+        left = float(x) - {"end": wide, "middle": wide / 2}.get(anchor, 0)
+        texts[whole.replace("\u00a0", " ").replace("\u202f", " ")] = (left, left + wide, float(y))
+    ticks = [float(a) for a, b in re.findall(r'<line x1="([\d.]+)" x2="([\d.]+)" y1="30"', svg) if a == b]
+    return {"wide": float(re.match(r'<svg width="(\d+)"', svg)[1]), "course": course, "texts": texts, "ticks": ticks}
+
+
+def ends(band: dict[str, Any], start: str) -> tuple[float, float, float]:
+    return next(where for words, where in band["texts"].items() if words.startswith(start))
+
+
+@pytest.mark.parametrize(("lang", "dark"), [("fr", True), ("en", True), ("en", False)])
+@pytest.mark.parametrize("width", [300, 360, 412])
+@pytest.mark.parametrize("season", list(SEASONS))
+def test_no_word_of_the_band_of_the_sky_is_on_the_moon_nor_on_the_course_of_the_sun(season: str, width: int, lang: str, dark: bool) -> None:
+    """On a phone, from the end of the winter to the autumn, the hour of the sunset ran over the moon and the curve went through the
+    words at the top (seen at 300, 360 and 412 px on 2026-12-29)."""
+    band, half = sky(season, width, lang=lang, dark=dark), 1.25 if dark else 2.25  # half the line of the curve, with its edge in the light theme
+    for words, (left, right, y) in band["texts"].items():
+        assert left > -5 and right < band["wide"] + 5, words  # the line of the moon is 6 px past the drawing, the edge of the band 8 before
+        if y == 13 and not words.isdigit():
+            assert not [p for p in band["course"] if left < p[0] < right and p[1] < 13 + half], words
+    under = sorted(where[:2] for where in band["texts"].values() if where[2] == 51)
+    assert all(a[1] < b[0] for a, b in zip(under, under[1:], strict=False)), band["texts"]
+
+
+def test_the_sunset_goes_under_the_line_only_where_it_has_no_room_beside_its_point() -> None:
+    def under(lang: str) -> dict[str, list[int]]:
+        return {s: [w for w in (300, 360, 412, 600) if ends(sky(s, w, lang=lang), "\u2193")[2] == 51] for s in ("december", "equinox", "june")}
+
+    assert under("fr") == {"december": [], "equinox": [300], "june": [300, 360, 412, 600]}
+    assert under("en") == {"december": [], "equinox": [300], "june": [300, 360, 412]}
+    june = sky("june", 360)
+    assert abs(ends(june, "\u2193 21 h 50")[1] - june["wide"]) < 0.1  # at the edge
+    assert ends(june, "\u2191 6 h 24")[2] == 28  # the sunrise has its room
+
+
+def test_an_hour_of_the_ticks_gives_way_to_the_sunset_written_under_the_line_and_its_mark_stays() -> None:
+    june = sky("june", 300)
+    assert "12 h" in june["texts"] and "18 h" not in june["texts"] and len(june["ticks"]) == 3
+    assert "18 h" in sky("december", 300)["texts"] and "18 h" in sky("june", 360)["texts"]
+
+
+def test_the_words_at_the_top_take_the_longest_form_the_course_leaves_alone() -> None:
+    def said(season: str, width: int, lang: str = "fr") -> list[str]:
+        return [words for words, where in sky(season, width, lang=lang)["texts"].items() if where[2] == 13]
+
+    assert said("december", 412) == ["0", "UV faible \u00b7 max 1", "8 h 58 de jour"]
+    assert said("april", 600) == ["4", "UV mod\u00e9r\u00e9 \u00b7 max 5", "13 h 25 de jour \u00b7 +3 min"]
+    assert said("april", 412) == ["4", "UV mod\u00e9r\u00e9", "13 h 25 de jour \u00b7 +3 min"]
+    assert said("april", 360) == ["4", "UV", "13 h 25 de jour"]
+    assert said("equinox", 300, "en") == ["3", "UV", "12h 08m"]  # the length of the day and the value of the UV always stay
+
+
+def test_a_sunrise_too_early_for_its_hour_goes_under_the_line_too() -> None:
+    """Oslo in June (the summer time of France is Norway's): the sun rises before 4."""
+    oslo = sky("june", 300, lat=59.91, lon=10.75)
+    assert ends(oslo, "\u2191 3 h 54")[0::2] == (0, 51) and ends(oslo, "\u2193 22 h 44")[2] == 51
+    assert "12 h" in oslo["texts"] and "6 h" not in oslo["texts"] and "18 h" not in oslo["texts"] and len(oslo["ticks"]) == 3
+
+
 def test_past_the_gusts_of_the_days_the_band_of_the_sky_goes_on_one_line() -> None:
     """Angoulême has a pill of the season (38 px on a phone): 40 px more and the curves are at their flattest, 16 more and the days
     leave out their gusts, past that the band of the sky goes on one line and the blocks come 2 px closer."""
