@@ -7818,20 +7818,25 @@ function marineRibbon(c, index) {
   // (a swell of 8 m, 2026-12-20). The scene above gave back the 10 px (`.mc-scene`), so the Beach tab still fits the card.
   const dayH = 15, tideH = hasTide ? (wide ? 80 : 72) : 0, swellH = hasSwell ? (wide ? 48 : 46) : 0, windH = hasWind ? (wide ? 38 : 36) : 0, axisH = 14;
   const tTop = dayH, sTop = tTop + tideH, wTop = sTop + swellH, bottom = wTop + windH, H = bottom + axisH;
+  // The first words stand past the cursor at the first hour: its line went over their first letter ("BM 14 h").
+  const edge = bw / 2 + 2.5;
   // A word centred on x, moved to start or end at the edge when it would go past it (about 0.6 of the size a letter, halved).
   const word = (t, x, y, size, weight, fill, extra = '') => {
-    const half = String(t).replace(/&nbsp;/g, ' ').length * size * 0.31 + 2, anchor = x - half < 1 ? 'start' : x + half > w - 1 ? 'end' : 'middle';
-    return `<text x="${r1(anchor === 'start' ? Math.max(x - half, 1) : anchor === 'end' ? Math.min(x + half, w - 1) : x)}" y="${r1(y)}" text-anchor="${anchor}" font-size="${size}" font-weight="${weight}" fill="${fill}"${extra}>${t}</text>`;
+    const half = String(t).replace(/&nbsp;/g, ' ').length * size * 0.31 + 2, anchor = x - half < edge ? 'start' : x + half > w - 1 ? 'end' : 'middle';
+    return `<text x="${r1(anchor === 'start' ? edge : anchor === 'end' ? Math.min(x + half, w - 1) : x)}" y="${r1(y)}" text-anchor="${anchor}" font-size="${size}" font-weight="${weight}" fill="${fill}"${extra}>${t}</text>`;
   };
   const halo = `stroke="var(--vc-carte)" stroke-width="3" paint-order="stroke"`, fs = wide ? 12 : 11;
   let s = '';
   // the days: a line at each midnight (of the beach) and its name
+  const midnight = hours.find((h, i) => i && c.local(h.t).getUTCHours() === 0);
   hours.forEach((h, i) => {
     const d = c.local(h.t);
     if (i === 0 || d.getUTCHours() === 0) {
       const x = i === 0 ? 0 : X(h.t);
       if (i) s += `<line x1="${r1(x)}" x2="${r1(x)}" y1="0" y2="${bottom}" stroke="${P.filet}"/>`;
-      s += `<text x="${r1(x + 3)}" y="${dayH - 4}" font-size="${fs}" font-weight="700" fill="${c.dayKey(h.t) === c.dayKey(c.now) ? P.accent : P.t2}">${c.dayName(c.dayKey(h.t))}</text>`;
+      // In the evening the name of the day gives way to that of the next one, a few hours further.
+      if (!i && midnight && edge + String(c.dayName(c.dayKey(h.t))).length * fs * 0.62 > X(midnight.t)) return;
+      s += `<text x="${r1(i ? x + 3 : edge)}" y="${dayH - 4}" font-size="${fs}" font-weight="700" fill="${c.dayKey(h.t) === c.dayKey(c.now) ? P.accent : P.t2}">${c.dayName(c.dayKey(h.t))}</text>`;
     }
   });
   // the nights
@@ -7872,10 +7877,11 @@ function marineRibbon(c, index) {
       s += `<circle cx="${r1(x)}" cy="${r1(y)}" r="3.5" fill="${P.texte}"/>`;
       // Its box as `word` places it: a word that would touch the one before it is left out too (a word set at the left edge
       // reaches further right than its hour, "HW 07:55" touched "HW 20:22" at 340 and 400 px).
-      const half = name(e).replace(/&nbsp;/g, ' ').length * fs * 0.31 + 2, left = x - half < 1 ? 1 : x + half > w - 1 ? w - 1 - 2 * half : x - half;
+      const half = name(e).replace(/&nbsp;/g, ' ').length * fs * 0.31 + 2, left = x - half < edge ? edge : x + half > w - 1 ? w - 1 - 2 * half : x - half;
       if (x - (high ? lastHigh : lastLow) < gap || left < (high ? highEnd : lowEnd) + 3) return;
-      if (left + 2 * half > keyL && ly > keyY - fs && ly - fs < keyY) return;
-      if (high) { lastHigh = x; highEnd = left + 2 * half; } else { lastLow = x; lowEnd = left + 2 * half; }
+      const end = left + 2 * half - (left === edge ? 4 : 0); // a word set at the edge has no margin on either side
+      if (end > keyL && ly > keyY - fs && ly - fs < keyY) return;
+      if (high) { lastHigh = x; highEnd = end; } else { lastLow = x; lowEnd = end; }
       s += word(name(e), x, ly, fs, 700, P.texte, ` ${halo}`);
     });
     const coefs = Array.isArray(B?.activities?.tide?.coefficients_estimated) ? B.activities.tide.coefficients_estimated : [];
@@ -7890,7 +7896,7 @@ function marineRibbon(c, index) {
   // the swell
   if (hasSwell) {
     const hsMax = Math.max(2.5, ...hours.map((h) => (num(out(h).swell_m) ? out(h).swell_m : 0))) * 1.08, room = swellH - fs - 6;
-    s += `<text x="3" y="${sTop + 12}" font-size="${fs - 1}" font-weight="700" fill="${P.t2}" ${halo}>${c.t('ribbon_swell')}</text>`;
+    s += `<text x="${r1(edge)}" y="${sTop + 12}" font-size="${fs - 1}" font-weight="700" fill="${P.t2}" ${halo}>${c.t('ribbon_swell')}</text>`;
     hours.forEach((h) => {
       const o = out(h);
       if (!num(o.swell_m)) return;
@@ -7904,7 +7910,7 @@ function marineRibbon(c, index) {
   if (hasWind) {
     const top = wTop + 14, bot = bottom - 4, max = Math.max(1, ...winds.filter(num), ...gusts.filter(num));
     windY = (v) => bot - (v / max) * (bot - top);
-    s += `<text x="3" y="${wTop + 12}" font-size="${fs - 1}" font-weight="700" fill="${P.t2}" ${halo}>${c.t('ribbon_wind')}</text>`;
+    s += `<text x="${r1(edge)}" y="${wTop + 12}" font-size="${fs - 1}" font-weight="700" fill="${P.t2}" ${halo}>${c.t('ribbon_wind')}</text>`;
     [[gusts, P.orange, ' stroke-dasharray="3 3" stroke-width="1.6"'], [winds, P.vent, ' stroke-width="2.2"']].forEach(([values, col, extra]) => {
       let d = '', prev = null;
       hours.forEach((h, i) => {

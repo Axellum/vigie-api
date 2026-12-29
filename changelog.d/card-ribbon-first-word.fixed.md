@@ -1,0 +1,1 @@
+- Card for Home Assistant: on the ribbon of 72 hours of the Sea page, the line of the chosen hour, when it is the first one, no longer goes over the first letter of the first words ("BM 14 h"), and in the evening the names of the day and of the next one no longer overlap.

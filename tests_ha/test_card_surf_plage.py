@@ -785,6 +785,48 @@ def test_the_words_of_the_tide_touch_neither_each_other_nor_the_key_of_the_baine
                     assert not (a[2] > b[1] and a[1] < b[2] and a[4] > b[3] and a[3] < b[4]), (lang, width, mode, a[0], b[0])
 
 
+def test_the_first_words_of_the_ribbon_stand_past_the_cursor_at_the_first_hour() -> None:
+    # The line of the cursor, at the first hour when the page opens, went over the first letter of "BM 14 h" and of the day.
+    for lang, width in (("fr", 300), ("fr", 412), ("en", 340), ("fr", 720)):
+        _, _, svg = ribbon(long(lang=lang, width=width)["main"])
+        lefts = []
+        for x, rest, words in re.findall(r'<text x="([\d.]+)"([^>]*)>([^<]+)</text>', svg):
+            if 'text-anchor="middle"' in rest or 'text-anchor="end"' in rest:
+                size = float(re.search(r'font-size="([\d.]+)"', rest).group(1))
+                wide = len(words.replace("&nbsp;", " ")) * size * 0.55
+                lefts.append((float(x) - (wide if "end" in rest else wide / 2), words))
+            else:
+                lefts.append((float(x), words))
+        # The hours of the axis stand under the line.
+        names = [(left, words) for left, words in lefts if not re.fullmatch(r"\d+(?:&nbsp;h|:00| h)?", words)]
+        assert names and min(names)[0] >= cursor_x(svg) + 1.1, (lang, width, min(names))
+
+
+def test_in_the_evening_the_name_of_the_day_gives_way_to_that_of_the_next_one() -> None:
+    # At 22:27 the two names were written one over the other ("SaDim"); in the morning both have their place.
+    def days(page: str) -> list[float]:
+        return [float(x) for x in re.findall(r'<text x="([\d.]+)" y="11"', ribbon(page)[2])]
+
+    for width in (300, 412, 720):
+        morning = days(long(width=width)["main"])
+        evening = days(render(DEMO["beaches"][0], now=DEMO["recorded_utc"] + 14 * 3600, width=width)["main"])
+        assert morning[0] < 10 and len(morning) >= 3, (width, morning)
+        assert evening[0] > 10 and evening[1] - evening[0] > 60, (width, evening)
+
+
+def test_a_word_of_the_tide_set_past_the_cursor_does_not_take_the_place_of_the_next_one() -> None:
+    # Its box was counted with the margin it no longer has: the low water after it was left out ("BM 23 h").
+    beach = json.loads(json.dumps(DEMO["beaches"][0]))
+    start = DEMO["recorded_utc"] // 3600 * 3600
+    for lang, width, first_low, written in (("fr", 412, 1.5, 6), ("fr", 412, 3, 6), ("en", 400, 5.5, 5)):
+        beach["activities"]["tide"]["extremes"] = [
+            {"time_utc": start + int((first_low + k * 6.21) * 3600), "kind": "high" if k % 2 else "low", "height_m": 1.6 if k % 2 else -1.4}
+            for k in range(11)
+        ]
+        words = text(ribbon(render(beach, now=DEMO["recorded_utc"] + 17, lang=lang, width=width)["main"])[2])
+        assert words.count("BM " if lang == "fr" else "LW ") == written, (lang, width, first_low)
+
+
 def test_the_hourly_table_has_an_odd_number_of_columns_at_every_width() -> None:
     # Centred on the chosen hour: 4 columns (from 340 to 380 px) put it off the middle.
     for width in (300, 360, 380, 400, 560, 640, 720):
