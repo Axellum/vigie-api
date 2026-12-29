@@ -96,6 +96,14 @@ def test_the_section_follows_the_cursor() -> None:
         # the base dry: only the top
         ({"temp_c": -4.0, "precipitation_mm": 0.3, "weather_code": 71}, {"temp_c": 5.0, "precipitation_mm": 0.0, "weather_code": 3},
          "Neige en haut", {"flakes"}),
+        # rain that freezes, in the cold: rain at both ends, and rain at the base under the snow of the top
+        ({"temp_c": -1.0, "precipitation_mm": 1.0, "weather_code": 66}, {"temp_c": -2.0, "precipitation_mm": 0.8, "weather_code": 67},
+         "Pluie jusqu’en haut", {"drops"}),
+        ({"temp_c": -6.0, "precipitation_mm": 1.0, "weather_code": 73}, {"temp_c": -1.0, "precipitation_mm": 1.0, "weather_code": 56},
+         "Neige en haut, pluie au pied", {"flakes", "drops"}),
+        # the cold still makes snow of the rain of the model that does not freeze
+        ({"temp_c": -4.0, "precipitation_mm": 1.0, "weather_code": 63}, {"temp_c": 0.0, "precipitation_mm": 1.0, "weather_code": 63},
+         "Neige jusqu’au pied", {"flakes"}),
     ],
 )
 def test_what_falls_is_what_the_model_says_at_each_wet_end(top: dict[str, Any], base: dict[str, Any], said: str, drawn: set[str]) -> None:

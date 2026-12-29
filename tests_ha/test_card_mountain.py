@@ -139,6 +139,22 @@ def test_the_page_of_a_station_as_the_sketch_draws_it() -> None:
     assert "24 h · en haut" not in words and "7 jours" not in words and "data-mtn-range" not in ava
 
 
+def test_rain_that_freezes_is_never_said_nor_drawn_as_snow() -> None:
+    # The cold alone made snow of it, at 1 °C and under: freezing rain is rain whatever the cold (WMO 56, 57, 66, 67).
+    def page(code: int) -> str:
+        cold = station()
+        for end in ("top", "base"):
+            for h in cold[end]["hourly"]:
+                h.update(temp_c=-1.0, precipitation_mm=1.0, weather_code=code)
+        return render(cold)["page"]
+
+    snow = page(73)
+    assert "Neige en ce moment jusqu’au pied" in text(snow)
+    for code in (56, 57, 66, 67):
+        words = text(page(code))
+        assert "Pluie en ce moment jusqu’en haut" in words and "Neige en ce moment" not in words, code
+
+
 def test_a_bulletin_of_avalanche_report_in_english_with_its_aspects_and_trend() -> None:
     out = render(station("avalanches_stubai_2026-11-27.json"), lang="en", tab="avalanche")
     page, words = out["page"], text(out["page"])
