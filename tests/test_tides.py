@@ -217,7 +217,10 @@ def test_a_low_water_in_two_dips_is_one_low_water_at_the_lowest(lean: float) -> 
 
 @pytest.mark.parametrize(
     ("place", "start", "high"),
-    [((20.5333, 92.7333), "2027-03-01T00:00", "2027-03-02T00:35"), ((-15.0333, 125.4), "2027-02-01T00:00", "2027-02-01T17:16")],
+    [
+        ((20.53, 92.73), "2027-03-01T00:00", "2027-03-02T00:35"),
+        ((-15.03, 125.4), "2027-02-01T00:00", "2027-02-01T17:16"),
+    ],
     ids=["the bay of Bengal", "the north-west of Australia"],
 )
 def test_two_low_waters_close_to_each_other_do_not_drop_the_high_water_between_them(place: tuple[float, float], start: str, high: str) -> None:
@@ -228,6 +231,15 @@ def test_two_low_waters_close_to_each_other_do_not_drop_the_high_water_between_t
     highs = [extreme.time_utc for extreme in tides.tides_at(*place, first, 2.0, 60, first).extremes if extreme.kind == "high"]
     assert min(abs(t - wanted) for t in highs) <= 60
     assert max(b - a for a, b in zip(highs, highs[1:], strict=False)) < 19 * 3600
+
+
+def test_a_dip_under_the_low_water_before_it_is_not_a_ripple_of_the_rise() -> None:
+    """At the edge of a curve, where the fall before the first low water is not seen: dropping the second would keep the one that is
+    not the lowest, so both stay. With the fall in sight, the first one goes."""
+    turns = [Extreme(0.0, "low", 0.0), Extreme(3 / 24, "high", 0.05), Extreme(5 / 24, "low", -0.02), Extreme(11 / 24, "high", 1.0)]
+    assert tides._one_water_per_tide(turns) == turns
+    before = [Extreme(-12 / 24, "low", -0.1), Extreme(-6 / 24, "high", 1.0)]
+    assert tides._one_water_per_tide([*before, *turns]) == [*before, turns[2], turns[3]]
 
 
 def test_a_deep_dip_stays_a_low_water() -> None:
