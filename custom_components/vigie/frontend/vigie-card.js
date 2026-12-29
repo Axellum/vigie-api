@@ -6040,7 +6040,7 @@ function mountainSentence(c, top, base) {
     if (wet) {
       const when = wet.time_utc <= c.now ? c.t('mtn_now') : c.t('mtn_from', { t: dayWord(c, wet.time_utc, true) });
       const low = hoursFrom(c, base).find((h) => h.time_utc === wet.time_utc && num(h.temp_c));
-      const key = snowAt(wet) ? (!low ? 'mtn_snow' : snowAt(low) ? 'mtn_snow_down' : 'mtn_snow_top') : low ? 'mtn_rain' : 'mtn_rain_only';
+      const key = snowAt(wet) ? (!low ? 'mtn_snow' : snowAt(low) ? 'mtn_snow_down' : 'mtn_snow_top') : low && !(wetMm(low.precipitation_mm) && snowAt(low)) ? 'mtn_rain' : 'mtn_rain_only'; // never "up to the top" over snow at the base
       parts.push(c.t(key, { w: when }));
     } else parts.push(!likely ? c.t('mtn_dry') : likely.from > c.now ? c.t('dry_until', dayAndHour(c, likely.from)) : `${c.t('day_rain_chance')} ${c.fmt(likely.pct)}&nbsp;%`);
   }
