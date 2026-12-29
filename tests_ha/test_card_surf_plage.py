@@ -785,6 +785,23 @@ def test_the_words_of_the_tide_touch_neither_each_other_nor_the_key_of_the_baine
                     assert not (a[2] > b[1] and a[1] < b[2] and a[4] > b[3] and a[3] < b[4]), (lang, width, mode, a[0], b[0])
 
 
+def test_the_first_words_of_the_ribbon_stand_past_the_cursor_at_the_first_hour() -> None:
+    # The line of the cursor, at the first hour when the page opens, went over the first letter of "BM 14 h" and of the day.
+    for lang, width in (("fr", 300), ("fr", 412), ("en", 340), ("fr", 720)):
+        _, _, svg = ribbon(long(lang=lang, width=width)["main"])
+        lefts = []
+        for x, rest, words in re.findall(r'<text x="([\d.]+)"([^>]*)>([^<]+)</text>', svg):
+            if 'text-anchor="middle"' in rest or 'text-anchor="end"' in rest:
+                size = float(re.search(r'font-size="([\d.]+)"', rest).group(1))
+                wide = len(words.replace("&nbsp;", " ")) * size * 0.55
+                lefts.append((float(x) - (wide if "end" in rest else wide / 2), words))
+            else:
+                lefts.append((float(x), words))
+        # The hours of the axis stand under the line.
+        names = [(left, words) for left, words in lefts if not re.fullmatch(r"\d+(?:&nbsp;h|:00| h)?", words)]
+        assert names and min(names)[0] >= cursor_x(svg) + 1.1, (lang, width, min(names))
+
+
 def test_the_hourly_table_has_an_odd_number_of_columns_at_every_width() -> None:
     # Centred on the chosen hour: 4 columns (from 340 to 380 px) put it off the middle.
     for width in (300, 360, 380, 400, 560, 640, 720):
