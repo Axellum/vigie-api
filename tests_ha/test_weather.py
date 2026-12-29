@@ -185,6 +185,64 @@ async def test_the_hours_when_the_instance_gives_them(
     assert float(gust.state) == 85.0 and gust.attributes["forecast"] == "hourly" and gust.attributes["horizon_minutes"] == 360
 
 
+SKY = ("cloud_coverage_low", "cloud_coverage_mid", "cloud_coverage_high", "solar_irradiance")
+
+
+async def test_the_hours_have_the_clouds_by_level_and_the_light(
+    hass: HomeAssistant, mock_instance: Callable[..., None], mock_entry: MockConfigEntry, no_stream: None, freezer: FrozenDateTimeFactory
+) -> None:
+    """A real answer (Lorient, 2026-12-11, 07:15 UTC): every hour has the four keys, each the value of its own hour."""
+    point = recorded("point_lorient_2026-12-11.json")
+    freezer.move_to(datetime.fromtimestamp(point["server_utc"], tz=UTC))
+    mock_instance(point=point)
+    await setup_entry(hass, mock_entry)
+    hours = await forecasts(hass, "hourly")
+    assert len(hours) == len(point["hourly"]) > 24
+    sky = point["sky_hourly"]
+    for hour, given in zip(hours, point["hourly"], strict=True):
+        assert [hour[key] for key in SKY[:3]] == [given["cloud_low_pct"], given["cloud_mid_pct"], given["cloud_high_pct"]]
+        assert hour[SKY[3]] == sky["shortwave_wm2"][(given["time_utc"] - sky["start_utc"]) // 3600]
+    assert max(hour["solar_irradiance"] for hour in hours) > 0 == min(hour["solar_irradiance"] for hour in hours)  # the night is a 0 the API gives
+
+
+async def test_an_hour_without_the_clouds_by_level_or_the_light_has_no_such_key(
+    hass: HomeAssistant, mock_instance: Callable[..., None], mock_entry: MockConfigEntry, no_stream: None
+) -> None:
+    """Not 0, which would be a clear sky or the night; and a 0 the API gives stays one."""
+    point = recorded(POINT)
+    point["hourly"] = hourly(point["server_utc"], [(14.0, None, 0.0, 3, True)] * 4)
+    first = point["hourly"][0]["time_utc"]
+    point["hourly"][0].update(cloud_low_pct=0, cloud_mid_pct=40, shortwave_wm2=999.0)
+    # The light starts an hour later than the hours, and one of its steps is unknown.
+    point["sky_hourly"] = {"start_utc": first + 3600, "interval_minutes": 60, "shortwave_wm2": [312, None, 0]}
+    mock_instance(point=point)
+    await setup_entry(hass, mock_entry)
+    hours = await forecasts(hass, "hourly")
+    assert [{key: hour[key] for key in SKY if key in hour} for hour in hours] == [
+        {"cloud_coverage_low": 0, "cloud_coverage_mid": 40},
+        {"solar_irradiance": 312},
+        {},
+        {"solar_irradiance": 0},
+    ]
+
+
+@pytest.mark.parametrize("sky", [None, {"interval_minutes": 30, "shortwave_wm2": [312, 280, 250, 200]}])
+async def test_without_a_light_series_by_the_hour_there_is_no_light(
+    hass: HomeAssistant, mock_instance: Callable[..., None], mock_entry: MockConfigEntry, no_stream: None, sky: dict[str, Any] | None
+) -> None:
+    """An instance from before the series labels the radiation of ``hourly`` by the end of the hour (ADR 0080 of the API): left out rather
+    than an hour late. So is a series whose steps are not hours."""
+    point = recorded(POINT)
+    point["hourly"] = hourly(point["server_utc"], [(14.0, None, 0.0, 3, True)] * 2)
+    for hour in point["hourly"]:
+        hour.update(shortwave_wm2=300.0, cloud_low_pct=70)
+    point["sky_hourly"] = sky and {"start_utc": point["hourly"][0]["time_utc"], **sky}
+    mock_instance(point=point)
+    await setup_entry(hass, mock_entry)
+    hours = await forecasts(hass, "hourly")
+    assert all("solar_irradiance" not in hour and hour["cloud_coverage_low"] == 70 for hour in hours)
+
+
 async def test_the_three_sensors(hass: HomeAssistant, mock_instance: Callable[..., None], mock_entry: MockConfigEntry, no_stream: None) -> None:
     mock_instance()
     await setup_entry(hass, mock_entry)
