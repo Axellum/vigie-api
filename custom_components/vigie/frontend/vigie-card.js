@@ -4130,10 +4130,15 @@ function moonDisc(P, s, m, right = m.waxing, edge = '') {
 }
 const dayLength = (c, s) => { const m = Math.round(s / 60), h = Math.floor(m / 60); return c.lang === 'fr' ? `${h}&nbsp;h&nbsp;${pad2(m % 60)}` : `${h}h&nbsp;${pad2(m % 60)}m`; };
 
+// About the width of a text in Roboto, the font of Home Assistant, by the kinds of its letters: 1 px short to 3 px over for the words of
+// the band of the sky, measured in Chromium.
+const wordWidth = (s, size) => size * [...plainText(s)].reduce((n, ch) => n + (/[ijl.:\u00b7\s]/.test(ch) ? 0.25 : /[frt]/.test(ch) ? 0.34 : /[mw]/.test(ch) ? 0.87 : /[A-Z]/.test(ch) ? 0.65 : 0.56), 0);
+
 // The band of the sky: the height of the sun over the local day (gold above the horizon, dotted at night), the sun (or the moon
 // below the horizon) at the time it is, sunrise and sunset where the curve crosses the horizon, the length of the day and what it
 // gained on yesterday, the UV now and its highest of the day, and the moon. `h`: its height, border included. A narrow band
-// leaves out the highest UV, then the word of the UV and what the day gained (300 px: they ran into each other).
+// leaves out the highest UV, then the word of the UV and what the day gained (300 px: they ran into each other); so does one whose
+// curve would pass through them, from the end of the winter to the autumn. The value of the UV and the length of the day stay.
 function skyBand(c, w, h) {
   const P = c.P, D = sunDay(c);
   if (!D) return '';
@@ -4157,24 +4162,37 @@ function skyBand(c, w, h) {
     `<path class="course" d="${path}" fill="none" stroke="${P.lueurSoleil}" stroke-width="2.5" clip-path="url(#${id}u)"/>` +
     `<path d="${path}" fill="none" stroke="${alpha(P.lueurNuit, 0.8)}" stroke-width="1.6" stroke-dasharray="3 3" clip-path="url(#${id}d)"/>` +
     `<line x1="0" x2="${gw}" y1="${base}" y2="${base}" stroke="${P.t4}" stroke-width="1"/>`;
+  // The hours of the sunrise and of the sunset, beside their points; under the line, at the edge, for the one that has no room there
+  // (the sunset on a phone most of the year: it ran over the moon). 4 px past the drawing are still 2 px off the line of the moon.
+  const rise = D.rise !== null && `\u2191&nbsp;${c.hm(D.rise)}`, set = D.set !== null && `\u2193&nbsp;${c.hm(D.set)}`;
+  const riseUnder = rise && X(D.rise) - 5 - wordWidth(rise, 11.5) < -4, setUnder = set && X(D.set) + 5 + wordWidth(set, 11.5) > gw + 4;
+  const from = riseUnder ? wordWidth(rise, 10.5) + 3 : 0, to = gw - (setUnder ? wordWidth(set, 10.5) + 3 : 0);
   for (const hh of [6, 12, 18]) {
-    const x = r1(X(D.start + hh * 3600));
-    s += `<line x1="${x}" x2="${x}" y1="${base - 3}" y2="${base + 3}" stroke="${P.t4}"/><text x="${x}" y="${sh - 1}" font-size="9.5" fill="${P.t3}" text-anchor="middle">${c.lang === 'fr' ? `${hh}&#8239;h` : `${pad2(hh)}:00`}</text>`;
+    const x = r1(X(D.start + hh * 3600)), tick = c.lang === 'fr' ? `${hh}&#8239;h` : `${pad2(hh)}:00`, half = wordWidth(tick.replace('&#8239;', ' '), 9.5) / 2;
+    s += `<line x1="${x}" x2="${x}" y1="${base - 3}" y2="${base + 3}" stroke="${P.t4}"/>`;
+    if (x - half >= from && x + half <= to) s += `<text x="${x}" y="${sh - 1}" font-size="9.5" fill="${P.t3}" text-anchor="middle">${tick}</text>`;
   }
   if (nowE > -0.833) s += `<circle cx="${r1(nowX)}" cy="${r1(nowY)}" r="11" fill="${alpha(P.icon.soleil, 0.22)}"/><circle class="astre" cx="${r1(nowX)}" cy="${r1(nowY)}" r="6.5" fill="${P.icon.soleil}"${P.lueurTrait ? ` stroke="${P.lueurTrait}" stroke-width="1"` : ''}/>`;
   else s += `<circle class="astre" cx="${r1(nowX)}" cy="${r1(nowY)}" r="5" fill="${P.icon.lune}" stroke="${alpha(P.lueurNuit, 0.9)}" stroke-width="1.5"/>`;
-  const label = (ts, txt, anchor, dx) => `<text x="${r1(X(ts) + dx)}" y="${base - 5}" font-size="11.5" font-weight="700" fill="${P.texte}" text-anchor="${anchor}">${txt}</text>`;
-  if (D.rise !== null) s += `<circle cx="${r1(X(D.rise))}" cy="${base}" r="3.2" fill="${P.jaune}"/>` + label(D.rise, `\u2191&nbsp;${c.hm(D.rise)}`, 'end', -5);
-  if (D.set !== null) s += `<circle cx="${r1(X(D.set))}" cy="${base}" r="3.2" fill="${P.orange}"/>` + label(D.set, `\u2193&nbsp;${c.hm(D.set)}`, 'start', 5);
+  const label = (x, txt, anchor, under) => `<text x="${r1(x)}" y="${under ? sh - 1 : base - 5}" font-size="${under ? 10.5 : 11.5}" font-weight="700" fill="${P.texte}" text-anchor="${anchor}">${txt}</text>`;
+  if (rise) s += `<circle cx="${r1(X(D.rise))}" cy="${base}" r="3.2" fill="${P.jaune}"/>` + (riseUnder ? label(0, rise, 'start', true) : label(X(D.rise) - 5, rise, 'end'));
+  if (set) s += `<circle cx="${r1(X(D.set))}" cy="${base}" r="3.2" fill="${P.orange}"/>` + (setUnder ? label(gw, set, 'end', true) : label(X(D.set) + 5, set, 'start'));
+  // The words at the top: the longest that the curve leaves alone (the shortest when it leaves none), half its line and a little around
+  // them: its edge makes it wider in the light theme.
+  const gap = P.lueurTrait ? 3 : 2, longest = (list, box) => list.filter(Boolean).find((words, i, all) => {
+    const [x, end] = box(words);
+    return i === all.length - 1 || !pts.some((p, k) => k && p[0] > x - gap && pts[k - 1][0] < end + gap && Math.min(p[1], pts[k - 1][1]) < 13 + gap);
+  });
   const uv = c.point?.current?.uv_index, uvMax = c.point?.daily?.[0]?.uv_max;
   if (num(uv)) {
     const n = notch(UV_FROM, uv), col = P[UV_TONE[n]];
+    const word = `UV <tspan font-weight="700" fill="${readableOn(col, trackGrounds(c))}">${c.t('uv_words')[n]}</tspan>`;
     s += `<rect x="${gw - 22}" y="1" width="20" height="16" rx="5" fill="${col}"/><text x="${gw - 12}" y="13" font-size="11" font-weight="800" fill="${P.sur}" text-anchor="middle">${c.fmt(uv)}</text>` +
-      `<text x="${gw - 26}" y="13" font-size="10.5" fill="${P.t2}" text-anchor="end">UV${gw >= 220 ? ` <tspan font-weight="700" fill="${readableOn(col, trackGrounds(c))}">${c.t('uv_words')[n]}</tspan>` : ''}${num(uvMax) && gw >= 270 ? ` · max ${c.fmt(uvMax)}` : ''}</text>`;
+      `<text x="${gw - 26}" y="13" font-size="10.5" fill="${P.t2}" text-anchor="end">${longest([gw >= 270 && num(uvMax) && `${word} · max ${c.fmt(uvMax)}`, gw >= 220 && word, 'UV'], (t) => [gw - 26 - wordWidth(t, 10.5), gw - 26])}</text>`;
   }
   if (D.len) {
-    const gain = Y?.len ? Math.round((D.len - Y.len) / 60) : 0;
-    s += `<text x="2" y="13" font-size="11" fill="${P.t2}">${c.t('daylight', { d: `<tspan font-weight="700" fill="${P.texte}">${dayLength(c, D.len)}</tspan>` })}${gain && gw >= 200 ? ` · ${gain > 0 ? '+' : '\u2212'}${Math.abs(gain)}&nbsp;min` : ''}</text>`;
+    const gain = Y?.len ? Math.round((D.len - Y.len) / 60) : 0, d = `<tspan font-weight="700" fill="${P.texte}">${dayLength(c, D.len)}</tspan>`, day = c.t('daylight', { d });
+    s += `<text x="2" y="13" font-size="11" fill="${P.t2}">${longest([gain && gw >= 200 && `${day} · ${gain > 0 ? '+' : '\u2212'}${Math.abs(gain)}&nbsp;min`, day, d], (t) => [2, 2 + wordWidth(t, 11)])}</text>`;
   }
   const moon = `<div class="lune">${moonDisc(P, 30, m, moonRight(c, m))}<b>${c.t('moon_lit', { n: c.fmt(m.lit * 100) })}</b><small>${c.t(m.waxing ? 'moon_waxing' : 'moon_waning')}</small></div>`;
   return `<div class="ciel" style="height:${h}px">${s}</svg>${moon}</div>`;
