@@ -242,6 +242,16 @@ def test_a_dip_under_the_low_water_before_it_is_not_a_ripple_of_the_rise() -> No
     assert tides._one_water_per_tide([*before, *turns]) == [*before, turns[2], turns[3]]
 
 
+def test_waters_half_a_period_apart_are_two_tides_however_small_the_dip() -> None:
+    def rise(half: float) -> list[Extreme]:
+        """A small dip in a rise, with ``half`` hours between the two high waters and between the two low waters."""
+        turns = [(-6.0, "high", 1.0), (0.0, "low", -1.0), (half - 2.0, "high", 0.5), (half, "low", 0.45), (2 * half - 2.0, "high", 0.9)]
+        return [Extreme(hours / 24, kind, height) for hours, kind, height in [*turns, (2 * half + 4.0, "low", -1.0)]]
+
+    assert len(tides._one_water_per_tide(rise(6.0))) == 4  # under 6 h 13: the dip goes
+    assert tides._one_water_per_tide(rise(6.5)) == rise(6.5)
+
+
 def test_a_deep_dip_stays_a_low_water() -> None:
     times, heights = _two_bumps(1.2, 0.0)  # the dip is 0.9 m for a range of 2.5 m: four tides a day, not two in two bumps
     assert find_extremes(times, heights, semidiurnal=True) == find_extremes(times, heights)

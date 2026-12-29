@@ -70,6 +70,15 @@ def test_one_high_water_per_tide_changes_no_other_beach_than_those_with_two() ->
         assert min(b - a for a, b in zip(minutes, minutes[1:], strict=False)) > 180
 
 
+def test_a_beach_read_on_the_model_has_one_high_water_per_tide_too() -> None:
+    """The west of the Cotentin has no gauge near: at the spring tide of the evening of 2027-03-02 its high water has a dip, at about 18:54 UTC."""
+    coast, start = beach_tides._coast(), 1803945600  # 2027-03-02 00:00 UTC
+    number = min(coast.beaches, key=lambda beach: abs(beach[1] - 49.06) + abs(beach[2] + 1.60))[3]
+    assert coast.curves[number].indices is None
+    minutes = [turn[0] for turn in beach_tides.curves_over(start, start + 2 * 86400)[number]]
+    assert min(b - a for a, b in zip(minutes, minutes[1:], strict=False)) > 180
+
+
 def test_the_window_holds_two_days_from_now_and_the_turns_around_it(answer: dict) -> None:
     assert answer["start_utc"] % beach_tides.STEP_S == 0
     assert answer["start_utc"] <= NOW < answer["start_utc"] + beach_tides.STEP_S
