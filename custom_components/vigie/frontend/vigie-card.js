@@ -9176,14 +9176,22 @@ function keepButton(c, id, alone = false) {
     `${alone ? ` aria-label="${esc(why)}"` : ''}${full ? ' disabled' : ''}>${star(on, 16, P.jaune, P.t2)}${alone ? '' : `<span>${words}</span>`}</button>`;
 }
 
+// Whether the sea rises or falls at `at` for the hour of a spot: the trend is that of the start of the hour, and the sea goes the other
+// way from the turn said beside it (an older instance does not say it). Null long after: the turn after that one is not known (4 h 29 later at the
+// earliest, 171 spots).
+function tideWay(n, at) {
+  const way = n.tide_trend === 'rising' || n.tide_trend === 'falling' ? n.tide_trend : null;
+  if (!way || !num(n.tide_turns_utc) || at < n.tide_turns_utc) return way;
+  return at < n.tide_turns_utc + 4 * 3600 ? (way === 'rising' ? 'falling' : 'rising') : null;
+}
 // The hour of a spot in its sheet: its time, the swell, the wind and the tide. `short`: without the words, when the line was
 // cut (a phone's card of 339 px).
 function mapNowLine(c, s, short = false) {
-  const P = c.P, n = s?.now || {}, parts = [];
+  const P = c.P, n = s?.now || {}, parts = [], way = tideWay(n, c.now);
   if (num(n.time_utc)) parts.push(`<b>${c.hourOnly(n.time_utc)}</b>`);
   if (num(n.swell_m)) parts.push(`${short ? '' : `${c.t('mp_swell')} `}${c.fmt(n.swell_m, 1)}&nbsp;m${num(n.period_s) ? ` · ${c.fmt(n.period_s)}&nbsp;s` : ''}`);
   if (num(n.wind_kmh)) parts.push(`<span class="fw">${num(n.wind_from_deg) ? arrow(12, n.wind_from_deg, P.vent) : ''}${short ? '' : `${c.t('mp_wind')} `}${c.spd(n.wind_kmh)}&nbsp;${c.t('kmh')}</span>`);
-  if (n.tide_trend === 'rising' || n.tide_trend === 'falling') parts.push(c.t(short ? `mp_${n.tide_trend}` : n.tide_trend === 'rising' ? 'sea_rising' : 'sea_falling'));
+  if (way) parts.push(c.t(short ? `mp_${way}` : way === 'rising' ? 'sea_rising' : 'sea_falling'));
   return parts.length > (num(n.time_utc) ? 1 : 0) ? `<div class="fnow">${parts.join(' · ')}</div>` : '';
 }
 
@@ -12570,7 +12578,7 @@ class VigieCard extends HTMLElement {
         const p = map.project([s.lon, s.lat]);
         if (p.x < 0 || p.y < 0 || p.x > W || p.y > H) continue;
         const text = mapPinText(c, s, act) || s.name || '';
-        const n = s.now || {}, wind = (act === 'kite' || act === 'boat') && num(n.wind_from_deg), tide = MAP_TIDE[n.tide_trend]; // the arrow of the tide on every pin, as on the website
+        const n = s.now || {}, wind = (act === 'kite' || act === 'boat') && num(n.wind_from_deg), tide = MAP_TIDE[tideWay(n, c.now)]; // the arrow of the tide on every pin, as on the website
         const w = Math.round(26 + Math.min(text.length, 22) * 7.2 + (wind ? 16 : 0) + (tide ? 14 : 0));
         const x0 = Math.max(4, p.x - 9 - w), r = { x0, x1: x0 + w, y0: p.y - 13, y1: p.y + 13 }; // to the left of its point, where the sea is; stopped by the side of the map, not thrown over the towns
         if (r.x1 > W - 4 || r.y0 < 2 || r.y1 > H - 2 - (this._mapFoot || 0) || (r.x0 < 50 && r.y0 < 50) || (this._mapTabs && boxesTouch(this._mapTabs, [r.x0, r.y0, r.x1, r.y1]))) continue; // nor under the layers' button, the views of the tides or the bar of moments

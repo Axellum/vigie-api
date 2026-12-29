@@ -114,7 +114,12 @@ class SurfWind(BaseModel):
 
 class SurfTide(BaseModel):
     height_m: float = Field(description="Relative to the model's mean sea level (FES2022b, computed by Vigie)")
-    trend: Literal["rising", "falling"]
+    trend: Literal["rising", "falling"] = Field(description="At the start of the hour: `turns_utc` says until when")
+    turns_utc: Optional[int] = Field(
+        default=None,
+        description="The first high or low water after the start of the hour, to the minute: from then on the sea goes the other way. An hour "
+        "read at its end, or kept a few minutes, may be past it",
+    )
     stage: Optional[Literal["low", "mid", "high"]] = Field(
         default=None, description="Ours: the third of the range between the low and the high water around this hour"
     )
