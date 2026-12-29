@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from app import clock
 from app.attribution import CREDITS, TIDES_CALIBRATED, credit_text
 from app.main import app
-from app.services import tides
+from app.services import surf, tides
 from app.services.tide_correction import Anomaly, Correction, stations
 from app.services.tides import Extreme, NoTideHere, estimated_coefficients, find_extremes, mjd_from_unix
 
@@ -215,6 +215,21 @@ def test_a_low_water_in_two_dips_is_one_low_water_at_the_lowest(lean: float) -> 
     assert kept == every[2 if lean > 0 else 0]
 
 
+@pytest.mark.parametrize(
+    ("place", "start", "high"),
+    [((20.5333, 92.7333), "2027-03-01T00:00", "2027-03-02T00:35"), ((-15.0333, 125.4), "2027-02-01T00:00", "2027-02-01T17:16")],
+    ids=["the bay of Bengal", "the north-west of Australia"],
+)
+def test_two_low_waters_close_to_each_other_do_not_drop_the_high_water_between_them(place: tuple[float, float], start: str, high: str) -> None:
+    """At a neap tide with a diurnal inequality, two low waters can be under six hours apart around a small high water that is
+    twelve hours from the next: a real one, without which the sea would have no high water for a day."""
+    first, wanted = (int(datetime.fromisoformat(f"{text}:00+00:00").timestamp()) for text in (start, high))
+    assert tides.semidiurnal_at(*place)
+    highs = [extreme.time_utc for extreme in tides.tides_at(*place, first, 2.0, 60, first).extremes if extreme.kind == "high"]
+    assert min(abs(t - wanted) for t in highs) <= 60
+    assert max(b - a for a, b in zip(highs, highs[1:], strict=False)) < 19 * 3600
+
+
 def test_a_deep_dip_stays_a_low_water() -> None:
     times, heights = _two_bumps(1.2, 0.0)  # the dip is 0.9 m for a range of 2.5 m: four tides a day, not two in two bumps
     assert find_extremes(times, heights, semidiurnal=True) == find_extremes(times, heights)
@@ -246,6 +261,15 @@ def test_the_mouth_of_the_charente_has_one_high_water_per_tide(place: tuple[floa
         if high.kind == "high":
             assert high.height_m == max(h.height_m for h in answer.heights + [high] if before.time_utc <= h.time_utc <= after.time_utc)
             assert min(high.time_utc - before.time_utc, after.time_utc - high.time_utc) > 3 * 3600
+
+
+def test_the_hours_of_a_surf_spot_have_one_high_water_per_tide() -> None:
+    # The evening of the test below, from the first bump to the second: the sea still rises, in the high third of its range.
+    fouras = next(spot for spot in surf.spots().spots if (spot.lat, spot.lon) == FOURAS)
+    evening = NEAPS + 2 * 86400 + 20 * 3600
+    hours = surf._tides(fouras, [evening + hour * 3600 for hour in range(4)])
+    assert [(hour.trend, hour.stage) for hour in hours.values()] == [("rising", "high")] * 4
+    assert hours[evening + 7200].height_m < hours[evening].height_m  # through the dip
 
 
 @CHARENTE

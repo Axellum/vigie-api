@@ -87,7 +87,9 @@ class TideNow(BaseModel):
 
     time_utc: int
     height_m: float
-    trend: Literal["rising", "falling"] = Field(..., description="Whether the sea goes to its next high water or to its next low water")
+    trend: Literal["rising", "falling"] = Field(
+        ..., description="Whether the sea goes to its next high or low water; for an official prediction, the way its heights go at that time"
+    )
     next_high: Optional[TideExtreme] = None
     next_low: Optional[TideExtreme] = None
 

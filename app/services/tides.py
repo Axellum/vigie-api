@@ -81,7 +81,10 @@ MIN_EXTREME_DIFFERENCE_M = 0.02
 # the bay of Seine) the top of a tide can have two bumps a few hours apart with a dip between them: one high water, not two with a low
 # water in the middle. Two waters of one kind are of the same tide when less than half the period of M2 (12 h 25) is between them, and the
 # dip is a ripple when it is under this share of the rise or the fall it interrupts (0.17 at most over 2025 to 2035 at Port-des-Barques).
+# A ripple leaves two waters of each kind close to each other: two low waters alone, five hours apart around a high water that is twelve
+# from the next, are the diurnal inequality of a neap tide (the bay of Bengal), and that high water is a real one.
 SAME_TIDE_DAYS = 12.4206 / 2.0 / 24.0
+OTHER_WATERS_DAYS = 1.5 * SAME_TIDE_DAYS  # 9 h 19; 7 h 31 at most between those of a ripple on the coasts of France
 SAME_TIDE_SHARE = 0.25
 # The usual form factor of a tide, (K1 + O1) / (M2 + S2): under this one it is semi-diurnal. Above, two high waters can be close and real.
 SEMIDIURNAL_FORM = 0.25
@@ -340,7 +343,8 @@ def find_extremes(
 
 def _one_water_per_tide(extremes: list[Extreme]) -> list[Extreme]:
     """The waters of a semi-diurnal tide with one high and one low water per tide: of two high waters of the same tide the highest stays,
-    of two low waters the lowest (``SAME_TIDE_DAYS``, ``SAME_TIDE_SHARE``). What stays keeps its time and its height."""
+    of two low waters the lowest (``SAME_TIDE_DAYS``, ``OTHER_WATERS_DAYS``, ``SAME_TIDE_SHARE``). What stays keeps its time and its
+    height."""
     extremes = list(extremes)
     while True:
         ripples = []
@@ -349,9 +353,10 @@ def _one_water_per_tide(extremes: list[Extreme]) -> list[Extreme]:
             start, first, second, end = extremes[i - 1 : i + 3]
             up = 1.0 if end.kind == "high" else -1.0
             inside = up * (second.height_m - start.height_m) >= 0.0 and up * (end.height_m - first.height_m) >= 0.0
-            apart = min(end.mjd - first.mjd, second.mjd - start.mjd)
+            nearest, farthest = sorted((end.mjd - first.mjd, second.mjd - start.mjd))
+            same_tide = nearest < SAME_TIDE_DAYS and farthest < OTHER_WATERS_DAYS
             dip = abs(first.height_m - second.height_m)
-            if inside and apart < SAME_TIDE_DAYS and dip < SAME_TIDE_SHARE * abs(end.height_m - start.height_m):
+            if inside and same_tide and dip < SAME_TIDE_SHARE * abs(end.height_m - start.height_m):
                 ripples.append((dip, i))
         if not ripples:
             return extremes

@@ -63,6 +63,11 @@ def test_one_high_water_per_tide_changes_no_other_beach_than_those_with_two() ->
     assert len(coast.curves) > 1000 and beaches_touched
     # The beaches of three gauges and no other: Ouistreham, the mouth of the Seine (Deauville, Trouville) and Le Havre.
     assert len(touched) == 3 and all(49.2 < lat < 49.6 and -0.5 < lon < 0.2 for lat, lon in beaches_touched)
+    # The answer has the rule: one turn every six hours or so, none between two bumps.
+    curves = beach_tides.curves_over(1803081600, 1803081600 + 7 * 86400)
+    for number in touched:
+        minutes = [turn[0] for turn in curves[number]]
+        assert min(b - a for a, b in zip(minutes, minutes[1:], strict=False)) > 180
 
 
 def test_the_window_holds_two_days_from_now_and_the_turns_around_it(answer: dict) -> None:
