@@ -743,6 +743,7 @@ limites dans `app/data/daily-minimum.md`). Aucune source nouvelle, et aucune req
 
 `VIGIE_TEMPERATURE_MEAN=1` : la température dans deux et trois jours, d'octobre à avril ([ADR 0129](decisions/0129-the-temperature-in-two-and-three-days-told-by-four-models.md) (en anglais) ; `app/services/temperature_mean_served.py`).
 `VIGIE_TEMPERATURE_MEAN_LATER=1` en plus : le quatrième et le cinquième jour, par les deux modèles d'ECMWF ([ADR 0146](decisions/0146-the-temperature-in-four-and-five-days-told-by-two-models.md) (en anglais)). La même requête nomme alors aussi `best_match`, sur 7 jours.
+`VIGIE_TEMPERATURE_MEAN_WEEK=1` en plus : jusqu'au huitième jour, 10 jours demandés ([ADR 0149](decisions/0149-the-sixth-to-the-eighth-day-told-by-two-models.md) (en anglais)).
 
 | Source | Ce qui est lu | Fréquence | Requêtes |
 | --- | --- | --- | --- |
@@ -762,6 +763,7 @@ limites dans `app/data/daily-minimum.md`). Aucune source nouvelle, et aucune req
 ## Pluie des prochains jours en France dite par plusieurs modèles (éteinte par défaut)
 
 `VIGIE_RAIN_MEAN=1` : la pluie de demain au cinquième jour ([ADR 0125](decisions/0125-the-rain-of-the-next-days-told-by-several-models.md) (en anglais) ; `app/collectors/rain_mean.py`).
+`VIGIE_RAIN_MEAN_WEEK=1` en plus : jusqu'au huitième jour ; la même requête nomme alors aussi `ecmwf_aifs025_single`, sur 11 jours au lieu de 8 ([ADR 0149](decisions/0149-the-sixth-to-the-eighth-day-told-by-two-models.md) (en anglais)).
 
 | Source | Ce qui est lu | Fréquence | Requêtes |
 | --- | --- | --- | --- |

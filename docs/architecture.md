@@ -259,7 +259,7 @@ The number of calls to the providers must not grow with the number of clients. W
   AROME ends (`with_later_temperatures`, ADR 0028 amended on 2026-12-25): same six hours to pass from one to the other, and the day after
   tomorrow and day 3 take their minimum and maximum from these hours. With `VIGIE_TEMPERATURE_MEAN=1`, from October to April, these two
   days are the mean of four models at every height (`with_mean_temperature`, ADR 0129), and with `VIGIE_TEMPERATURE_MEAN_LATER=1` the fourth and
-  the fifth are the mean of ECMWF's two, a frost never told warmer (ADR 0146). With `VIGIE_WIND_DIRECTION_MEAN=1`, the direction of
+  the fifth are the mean of ECMWF's two, a frost never told warmer (ADR 0146); `VIGIE_TEMPERATURE_MEAN_WEEK=1` and `VIGIE_RAIN_MEAN_WEEK=1` go on to the eighth day (ADR 0149). With `VIGIE_WIND_DIRECTION_MEAN=1`, the direction of
   the wind of the next three days is the mean of three models, its speed and its gusts unchanged (`with_mean_direction`, ADR 0133).
   With `VIGIE_GUST_MEAN=1`, the gusts of the
   first two come from the same three models, a strong gust of Météo-France's never lowered (`with_mean_gusts`, ADR 0145).

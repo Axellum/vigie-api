@@ -16,7 +16,7 @@ from app.metrics import MEANS_TOLD_TOTAL
 FULL, SHORT, KEPT, SERVED = STEPS = ("full", "short", "kept", "served")
 #: A cell is read again after an hour, by the first that asks for it: an older read is one that failed since.
 OLD_READ_S = 5400
-FORECASTS = ("rain", "temperature", "temperature_later", "wind_direction", "gusts")
+FORECASTS = ("rain", "rain_week", "temperature", "temperature_later", "temperature_week", "wind_direction", "gusts")
 WINDOW_S = 3600
 _SLICE_S = 300
 #: Under this number of answers in the hour, nothing is said of a forecast: a single slow read is not an outage.
