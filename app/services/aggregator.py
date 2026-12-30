@@ -333,6 +333,8 @@ from app.services.geodesy import (
     haversine_km,
 )
 from app.services.geoindex import CountryIndex, GeometryIndex, default_countries, default_geometries
+from app.services.gust_mean import enabled as gust_mean_enabled
+from app.services.gust_mean import with_mean_gusts
 from app.services.health import HealthService
 from app.services.measured_fog import measured_fog, read_visibility
 from app.services.moon import moon_sky
@@ -856,8 +858,11 @@ class AggregatorService:
         self.rain_mean = RainMeanReader(self.open_meteo) if rain_mean_enabled() and self.open_meteo.self_hosted else None
         # The temperature of two of the next days in France as the mean of several models (ADR 0129): off unless ``VIGIE_TEMPERATURE_MEAN`` is on.
         self.temperature_mean = TemperatureMeanReader(self.open_meteo) if temperature_mean_enabled() and self.open_meteo.self_hosted else None
-        # The direction of the wind of the next three days in France as the mean of three models (ADR 0133): off unless ``VIGIE_WIND_DIRECTION_MEAN`` is on.
-        self.wind_direction = WindDirectionReader(self.open_meteo) if wind_direction_enabled() and self.open_meteo.self_hosted else None
+        # The wind of the next three days in France told by three models, off by default: its direction (``VIGIE_WIND_DIRECTION_MEAN``, ADR 0133) and
+        # its gusts of the first two days (``VIGIE_GUST_MEAN``, ADR 0145). Each has its own setting; one read serves both.
+        self.tells_wind_direction, self.tells_gusts = wind_direction_enabled(), gust_mean_enabled()
+        wind_told = (self.tells_wind_direction or self.tells_gusts) and self.open_meteo.self_hosted
+        self.winds_of_models = WindDirectionReader(self.open_meteo) if wind_told else None
         self.met_norway = met_norway or MetNorwayCollector()
         self.rainviewer = rainviewer or RainViewerCollector()
         self.marine = marine or OpenMeteoMarineCollector()
@@ -982,7 +987,7 @@ class AggregatorService:
             meteofrance_weather = MeteoFranceWeatherCollector(gateway_url, grid_deg=self.open_meteo.grid_deg)
         self.meteofrance_weather = meteofrance_weather
         if meteofrance_weather is not None and (
-            self.rain_mean is not None or self.temperature_mean is not None or self.wind_direction is not None
+            self.rain_mean is not None or self.temperature_mean is not None or self.winds_of_models is not None
         ):
             meteofrance_weather.with_later_hours = True
         uv_key, uv_problem = meteofrance_uv_key_from_env()
@@ -2002,7 +2007,10 @@ class AggregatorService:
         )
         french_hours = [*(france.get("hourly_all") or []), *(france.get("later_hours") or [])]
         if bundle is not None and isinstance(winds, WindsOfModels):
-            bundle = with_mean_direction(bundle, winds, french_hours, clock.wall())
+            if self.tells_wind_direction:
+                bundle = with_mean_direction(bundle, winds, french_hours, clock.wall())
+            if self.tells_gusts:
+                bundle = with_mean_gusts(bundle, winds, french_hours, clock.wall())
         if bundle is not None and isinstance(temperatures, TemperaturesOfModels):
             bundle = with_mean_temperature(bundle, temperatures, french_hours, france.get("elevation_m"), clock.wall())
         if bundle is None or not isinstance(rain_of_models, tuple):
@@ -2028,10 +2036,10 @@ class AggregatorService:
         return await self.temperature_mean.at(*snap_to_grid(lat, lon, self.open_meteo.grid_deg))
 
     async def _winds_of_models(self, lat: float, lon: float) -> Optional[WindsOfModels]:
-        """What the two other models of the mean say of the wind of a place of France (ADR 0133); ``None`` elsewhere and when it is switched off."""
-        if self.wind_direction is None or "FR" not in self.vigilances.countries.countries_for_point(lat, lon):
+        """What the two other models of the mean say of the wind of a place of France (ADR 0133 and 0145); ``None`` elsewhere and when it is switched off."""
+        if self.winds_of_models is None or "FR" not in self.vigilances.countries.countries_for_point(lat, lon):
             return None
-        return await self.wind_direction.at(*snap_to_grid(lat, lon, self.open_meteo.grid_deg))
+        return await self.winds_of_models.at(*snap_to_grid(lat, lon, self.open_meteo.grid_deg))
 
     async def _overseas_bundle(self, lat: float, lon: float, include_hourly: bool = False) -> Optional[dict[str, Any]]:
         """The weather of a point of the overseas territories from AROME-OM (``merge_overseas_bundle``); ``None`` when this is not configured,
