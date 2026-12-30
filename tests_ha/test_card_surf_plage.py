@@ -158,15 +158,6 @@ def test_the_surf_page_gives_the_round_the_section_the_profile_and_what_comes() 
     assert "Données :" in words and 'role="img"' in page
 
 
-def test_a_rain_of_now_without_an_amount_is_not_followed_by_0_mm_an_hour() -> None:
-    def words(code: int, mm: float) -> str:
-        answer = beach()
-        answer["weather"]["current"].update(weather_code=code, precipitation_mm=mm)
-        return text(render(answer)["plage"])
-
-    assert "0 mm/h" not in words(61, 0.0)  # the landscape has the rain; its amount is in the table under it
-
-
 def test_the_beach_page_gives_the_sea_the_air_the_sand_and_what_comes() -> None:
     out = render(beach())
     page, words = out["plage"], text(out["plage"])

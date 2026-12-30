@@ -814,7 +814,7 @@ Licence, conditions, crédit, quota et clauses de chaque source, et ce qui n'est
 
 Le code est un logiciel libre sous [licence GNU Affero GPL, version 3 ou suivante](../LICENSE) (texte en anglais), **sauf
 l'intégration Home Assistant et sa carte** ([`custom_components/vigie/`](../custom_components/vigie)), qui restent sous
-[licence MIT](../custom_components/vigie/LICENSE) (MapLibre, que la carte embarque, garde la sienne, BSD). En bref (c'est le texte de la licence qui compte) :
+[licence MIT](../custom_components/vigie/LICENSE) (MapLibre, que la carte embarque, garde la sienne, BSD ; ses [paysages](../custom_components/vigie/frontend/landscapes/README.md) sont sous AGPL, comme le site). En bref (c'est le texte de la licence qui compte) :
 
 - utilisez-le, modifiez-le et faites-le tourner pour vous comme vous voulez ;
 - si vous le transmettez, ou si vous ouvrez à d'autres, par le réseau, une version que vous avez modifiée, proposez-leur son

@@ -219,8 +219,8 @@ async def test_listed_as_a_resource_where_local_is_served(hass: HomeAssistant, w
         assert gzip.decompress((www / "vigie" / "lang" / f"{name}.gz").read_bytes()) == (LANG_FOLDER / name).read_bytes()
     # The landscapes, with their licence and their credits; the scripts have a compressed copy, the lands are compressed already.
     drawn = www / "vigie" / "landscapes"
-    kept = {path.name for path in LANDSCAPES_FOLDER.iterdir() if path.name != "source.json"}
-    assert {"beach.mjs", "mountain.mjs", "la-clusaz.bin", "sand.bin", "LICENSE.txt", "README.md", "NOTICE-data.md"} <= kept
+    kept = {path.name for path in LANDSCAPES_FOLDER.iterdir()}
+    assert {"beach.mjs", "mountain.mjs", "la-clusaz.bin", "sand.bin", "LICENSE.txt", "README.md", "NOTICE-data.md", "source.json"} <= kept
     assert {path.name for path in drawn.iterdir()} == kept | {f"{name}.gz" for name in kept if name.endswith(".mjs")}
     assert all((drawn / name).read_bytes() == (LANDSCAPES_FOLDER / name).read_bytes() for name in kept)
     assert gzip.decompress((drawn / "beach.mjs.gz").read_bytes()) == (LANDSCAPES_FOLDER / "beach.mjs").read_bytes()

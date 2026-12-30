@@ -1,6 +1,6 @@
 # Sources, licences and credits
 
-The **code** of this repository is under the [GNU AGPL, version 3 or later](LICENSE) (the Home Assistant integration: [MIT](custom_components/vigie/LICENSE)). The **data** it relays belongs to
+The **code** of this repository is under the [GNU AGPL, version 3 or later](LICENSE) (the Home Assistant integration: [MIT](custom_components/vigie/LICENSE), but for the [landscapes](custom_components/vigie/frontend/landscapes/README.md) of its card). The **data** it relays belongs to
 each provider and stays under that provider's own terms: this page lists them, one row per source.
 
 The Vigie API is a personal, **non-commercial** project, made with the help of AI and shared in case it

@@ -332,7 +332,7 @@ const TEXT = {
     pl_cut_survey: 'Le sable est celui du profil levé en {y}.', pl_cut_survey_any: 'Le sable est celui du profil levé.', pl_cut_note: 'La marée de Vigie est posée sur l\u2019IGN69 comme si c\u2019était le niveau moyen : l\u2019écart n\u2019est pas calculé. Pied de dune : repère à +4\u00A0m IGN69.',
     pl_rain_k: 'Pluie', pl_dry: 'Sec', pl_this_hour: 'cette heure', pl_fish_d: 'marée basse', pl_baines_key: 'baïnes en orange',
     pl_hours_k: 'Les heures qui viennent', pl_hours_d: 'ciel, pluie, vent km/h', pl_days_k: 'Les jours qui viennent', pl_days_d: 'ciel, pluie, vent, mer',
-    land_made: 'illustration', land_no_waves: 'Vagues inconnues', land_no_snow: 'Neige au sol inconnue',
+    land_made: 'illustration', land_no_waves: 'Vagues inconnues', land_no_sky: 'Ciel inconnu', marine_water: 'eau actuelle', land_no_snow: 'Neige au sol inconnue',
     pl_note: 'Les courants de baïne suivent la règle du site (de 3 h avant à 3 h après la basse mer) : ils ne sont pas observés.',
     page_place: 'Lieu', pl_water: 'Eau &amp; Sols', pl_risks: 'Risques', pl_sargassum: 'Sargasses', pl_eclipse: 'Éclipse', pl_swipe: 'glisser', pl_groundwater: 'Nappe', pl_natural: 'Naturels', pl_technological: 'Technologiques',
     pl_summary: 'Synthèse', pl_climate: 'Climat', pl_rising_48: 'hausse 48&nbsp;h', pl_falling_48: 'baisse 48&nbsp;h', pl_steady_48: 'stable 48&nbsp;h',
@@ -668,7 +668,7 @@ const TEXT = {
     pl_cut_survey: 'The sand is that of the profile surveyed in {y}.', pl_cut_survey_any: 'The sand is that of the profile surveyed.', pl_cut_note: 'Vigie\u2019s tide is laid on IGN69 as if it were the mean level: the gap is not worked out. Dune foot: the mark at +4\u00A0m IGN69.',
     pl_rain_k: 'Rain', pl_dry: 'Dry', pl_this_hour: 'this hour', pl_fish_d: 'low tide', pl_baines_key: 'rip currents in orange',
     pl_hours_k: 'The hours to come', pl_hours_d: 'sky, rain, wind km/h', pl_days_k: 'The days to come', pl_days_d: 'sky, rain, wind, sea',
-    land_made: 'illustration', land_no_waves: 'Waves unknown', land_no_snow: 'Snow on the ground unknown',
+    land_made: 'illustration', land_no_waves: 'Waves unknown', land_no_sky: 'Sky unknown', marine_water: 'water now', land_no_snow: 'Snow on the ground unknown',
     pl_note: 'The baine currents follow the site\u2019s rule (3 hours before to 3 hours after low water): they are not observed.',
     page_place: 'Place', pl_water: 'Water &amp; Soil', pl_risks: 'Risks', pl_sargassum: 'Sargassum', pl_eclipse: 'Eclipse', pl_swipe: 'swipe', pl_groundwater: 'Groundwater', pl_natural: 'Natural', pl_technological: 'Technological',
     pl_summary: 'Summary', pl_climate: 'Climate', pl_rising_48: 'rising 48&nbsp;h', pl_falling_48: 'falling 48&nbsp;h', pl_steady_48: 'steady 48&nbsp;h',
@@ -6936,12 +6936,13 @@ function pageMountain(c) {
       c.land = land;
       const known = landscapeKnown(land), ground = known?.credits.filter((n) => !credit.includes(n)) || [];
       if (ground.length) credit = foot(c, [...mountainCredit(c, M, S, summarySnow(M.snow).length > 0, runsOf(M).length > 0), ...ground]);
-      sentence = landscapeBox(c, land, rows[at].top.is_day === false, `<b>${esc(stationName(c, S, i))}</b><span>${alt}</span>${said ? `<span>${said}</span>` : ''}`, '', snowLevels(M.snow) ? '' : c.t('land_no_snow')) + from;
+      c.mtnScene = (r, drawn) => landscapeBox(c, drawn, r.top.is_day === false, `<b>${esc(stationName(c, S, i))}</b><span>${alt}</span>${said ? `<span>${said}</span>` : ''}`, '', snowLevels(M.snow) ? '' : c.t('land_no_snow'));
+      sentence = c.mtnScene(rows[at], land) + from;
     }
     if (rows.length >= 6) {
       const index = Math.max(0, rows.findIndex((r) => r.t === c.mtnTime));
       // What the events redraw without drawing the page again (a finger moving the range must keep the range in the page).
-      c.mountainView = { rows, view: (k) => ({ ribbon: mountainRibbonView(mc, rows, k, S), table: mountainTable(mc, rows, k, S), time: mountainTime(mc, rows[k]), section: mountainSectionBox(mc, rows, k, S, M), land: mountainLand(mc, M, S, rows[k], k) }) };
+      c.mountainView = { rows, view: (k) => ({ ribbon: mountainRibbonView(mc, rows, k, S), table: mountainTable(mc, rows, k, S), time: mountainTime(mc, rows[k]), section: mountainSectionBox(mc, rows, k, S, M), ...(land ? ((drawn) => ({ land: drawn, scene: c.mtnScene(rows[k], drawn) }))(mountainLand(mc, M, S, rows[k], k)) : { land: null }) }) };
       const cut = mountainSectionBox(mc, rows, index, S, M);
       ribbon = (cut ? `<div class="bloc mtn-sec">${cut}</div>` : '') +
         `<div class="bloc">${section(c.t('mtn_ribbon_t'), c.wide ? c.t('mtn_ribbon_legend') : '')}${mountainRibbonBox(mc, rows, index, S)}</div>` +
@@ -8044,7 +8045,11 @@ const landInstant = (now, row) => (row ? row.t + 1800 : Math.floor(now / 600) * 
 function landscapeBox(c, land, night, words, side = '', note = '') {
   const known = land.hour ? landscapeKnown(land) : null;
   const mark = known?.made ? c.t('land_made') : known?.runs ? '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>' : '';
-  return `<div class="lsc"><div class="lsc-t"><div>${words}</div>${side ? `<div class="lsc-r">${side}</div>` : ''}</div>` +
+  const said = `<div class="lsc-t"><div>${words}</div>${side ? `<div class="lsc-r">${side}</div>` : ''}</div>`;
+  // The sky of the hour is not known: it is said. No empty frame when that of no hour is; else it stays, for the ribbon under it not to jump.
+  if (!land.hour && !land.others) return `<div class="lsc seul">${said.replace('</div>', `<span>${c.t('land_no_sky')}</span></div>`)}</div>`;
+  if (!land.hour) note = c.t('land_no_sky');
+  return `<div class="lsc">${said}` +
     `<div class="lsc-p${night ? ' nuit' : ''}"><div class="lsc-art" aria-hidden="true"></div><div class="lsc-f"><span>${note}</span><small>${mark}</small></div></div></div>`;
 }
 // The beach at the hour chosen: its sky, its wind and its waves.
@@ -8053,6 +8058,7 @@ function beachLand(c, F, air, waves) {
   if (!num(spot.lat) || !num(spot.lon)) return null;
   return {
     kind: 'beach', site: { bathing: B.bathing?.id ?? null, name: F.name, lat: spot.lat, lon: spot.lon },
+    others: !!B.weather?.hourly?.some?.((h) => num(h.weather_code)),
     hour: num(code) ? { t: landInstant(c.now, c.future ? { t: c.now } : null), offsetS: c.offset, code, mm: air.precipitation_mm ?? null, windKmh: H0?.wind?.speed_kmh ?? O0?.wind_kmh ?? air.wind_kmh ?? null,
       waveM: num(waves) ? waves : null, periodS: H0?.waves?.period_s ?? null } : null,
   };
@@ -8060,12 +8066,14 @@ function beachLand(c, F, air, waves) {
 // The mountain of a station in France: its area, its weather at both ends, and where the snow on its ground starts.
 function mountainLand(c, M, S, row, index) {
   const French = String(M.top?.weather_provider || M.base?.weather_provider || '').startsWith('Météo-France');
-  const A = M.landscape_area || M.area || (French ? { country: 'FR' } : null);
+  // Without an area of its own: in France when its weather is of Météo-France, which goes past the borders, and every area around is French.
+  const near = M.nearby || [], A = M.landscape_area || M.area || (French && near.length && near.every((a) => a.country === 'FR') ? { country: 'FR' } : null);
   if (A?.country !== 'FR') return null;
   const end = (h) => (h ? { tempC: h.temp_c ?? null, weatherCode: h.weather_code ?? null, precipMm: h.precipitation_mm ?? null, windKmh: h.wind_kmh ?? null } : null);
-  const top = end(row?.top), foot = end(row?.base), white = snowLevels(M.snow)?.find((l) => l.depth_cm > 0);
+  const seen = (P) => !!P?.hourly?.some?.((h) => num(h.weather_code)), top = end(row?.top), foot = end(row?.base), levels = snowLevels(M.snow), white = levels?.find((l) => l.depth_cm > 0);
   return {
-    kind: 'mountain', site: { id: A.id ?? null, country: 'FR', lat: A.lat ?? S.latitude, lon: A.lon ?? S.longitude, footM: S.base_m, topM: S.top_m },
+    kind: 'mountain', site: { id: A.id ?? null, country: 'FR', lat: A.lat ?? S.latitude, lon: A.lon ?? S.longitude, footM: S.base_m ?? levels?.[0].elevation_m ?? null, topM: S.top_m },
+    others: seen(M.base || M.top),
     hour: num((foot || top)?.weatherCode) ? { t: landInstant(c.now, index ? row : null), offsetS: c.offset, top, foot, isoM: row.top?.freezing_level_m ?? null, snowFromM: white ? white.elevation_m : null } : null,
   };
 }
@@ -8264,7 +8272,7 @@ function plageParts(c) {
   const waves = H0?.waves?.height_m ?? O0?.waves_m ?? (c.future ? null : B.water?.wave_height_m), sst = B.water?.sea_surface_temperature_c;
   // the landscape, with the name, the sea, the air and the water on its sky: what else the hour has is in the table under it
   const land = beachLand(c, F, cur, waves), swell = num(waves) ? c.t('sea_say', { w: c.t(`sea_${seaState(waves)}`), h: c.fmt(waves, 1) }) : c.t('land_no_waves');
-  const side = [num(cur.temp_c) ? `<b>${c.deg(cur.temp_c)}°</b>` : '', num(sst) ? `<span>${c.t('water')} ${c.deg(sst)}°</span>` : ''].join('');
+  const side = [num(cur.temp_c) ? `<b>${c.deg(cur.temp_c)}°</b>` : '', num(sst) ? `<span>${c.t(c.future ? 'marine_water' : 'water')} ${c.deg(sst)}°</span>` : ''].join(''); // measured now, whatever the hour chosen
   const scene = land ? landscapeBox(c, land, cur.is_day === false || H0?.daylight === false, `<b>${esc(F.name)}</b><span>${cap(swell)}</span>`, side) : '';
   // the sand
   let sand = '', cut = '';
@@ -8770,15 +8778,16 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .mc-extra summary{padding:10px 8px;cursor:pointer;border-block:1px solid var(--vc-filet);font-size:13px;font-weight:650;color:var(--vc-t2)}
 .mc-extra[open] summary{margin-bottom:10px}
 .mc-extra .pied{margin-top:0}
-.lsc{position:relative;height:clamp(150px,57.2cqw,190px);line-height:1.35;font-size:13px;font-weight:650}
+.lsc{position:relative;height:clamp(150px,52cqw,170px);line-height:1.35;font-size:13px;font-weight:650}
 .lsc-p{position:absolute;inset:0;overflow:hidden;border-radius:12px;color:#fff;background:linear-gradient(#5d8dae,#9fbccb 62%,#7b95a1)}
 .lsc-p.nuit{background:linear-gradient(#0d1c33,#2b4260 62%,#1b2b3c)}
 .lsc canvas{position:absolute;left:0;top:50%;width:100%;aspect-ratio:7/4;transform:translateY(-50%);opacity:0;transition:opacity .4s}.lsc canvas.vu{opacity:1}.lsc canvas.fixe{transition:none}
 .lsc-f{position:absolute;inset:auto 12px 6px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;font-size:11px}.lsc-f small{font-size:10px;font-weight:600}.lsc-f a{color:inherit;text-decoration:none}
 .lsc-t{position:absolute;z-index:1;inset:9px 14px auto;display:flex;justify-content:space-between;gap:14px;color:#fff}
-.lsc-t>div{min-width:0;display:grid;align-content:start}.lsc-t b{font-size:20px;font-weight:700;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lsc-t>div{min-width:0;display:grid;align-content:start}.lsc-t b{font-size:20px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
 .lsc-t .lsc-r{flex:none;justify-items:end}.lsc-r b{font-size:26px;line-height:1.15}
 .lsc-t,.lsc-f{text-shadow:0 0 2px #000b,0 1px 3px #000a,0 0 14px #0008}
+.lsc.seul{height:auto}.lsc.seul .lsc-t{position:static;color:var(--vc-t2);text-shadow:none}.lsc.seul b{color:var(--vc-texte)}
 .mc-hours{display:grid;gap:2px;line-height:1.25;font-variant-numeric:tabular-nums}
 .mc-hours>*{font-size:13px;display:grid;align-items:center;grid-auto-rows:23px;padding:5px 0}
 .mc-hours small{font-size:11px;color:var(--vc-t3)}
@@ -8831,8 +8840,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
   .mc-pre>.dit{font-size:13px;margin:2px 0 1px}
   .mc-hours>*{grid-auto-rows:18px}
 }
-@container(min-width:400px) and (max-width:540px){.lsc{height:172px}} /* the Sea page holds in the card */
-@container(min-width:541px){.mc-pre>.dit{margin-bottom:0}.lsc{display:flex;flex-direction:row-reverse;gap:20px;height:178px;font-size:15px}.lsc-p{position:relative;inset:auto;flex:none;height:100%;aspect-ratio:7/4}.lsc-t{position:static;flex:1;min-width:0;flex-direction:column;padding-block:6px;color:var(--vc-t2);text-shadow:none}.lsc-t b{font-size:24px;color:var(--vc-texte)}.lsc-t .lsc-r{justify-items:start}.lsc-r b{font-size:34px}.mc-head{margin-bottom:2px}}
+@container(min-width:400px) and (max-width:540px){.lsc{height:168px}} /* the Sea page holds in the card */
+@container(min-width:541px){.mc-pre>.dit{margin-bottom:0}.lsc{display:flex;flex-direction:row-reverse;gap:20px;height:174px;font-size:15px}.lsc-p{position:relative;inset:auto;flex:none;height:100%;aspect-ratio:7/4}.lsc-t{position:static;flex:1;min-width:0;flex-direction:column;padding-block:6px;color:var(--vc-t2);text-shadow:none}.lsc-t b{font-size:24px;color:var(--vc-texte)}.lsc-t .lsc-r{justify-items:start}.lsc-r b{font-size:34px}.mc-head{margin-bottom:2px}}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .stat{border:1.5px solid var(--vc-filet);border-radius:12px;padding:6px 8px;display:flex;flex-direction:column;gap:1px;min-width:0}.stat b{font-size:24px}.stat span{font-size:11px;color:var(--vc-t2)}
 .plh,.pld{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;font-size:13px;white-space:nowrap;line-height:1.15}
@@ -13981,7 +13990,7 @@ class VigieCard extends HTMLElement {
     index = clamp(Math.round(index), 0, v.rows.length - 1);
     this._touched = Date.now();
     this._mtnTime = index ? v.rows[index].t : null;
-    const { ribbon, table, time, section: cutHtml, land } = v.view(index), input = el.querySelector('[data-mtn-range]');
+    const { ribbon, table, time, section: cutHtml, land, scene } = v.view(index), input = el.querySelector('[data-mtn-range]');
     if (input) { input.value = index; input.setAttribute('aria-valuetext', time); }
     const step = this.shadowRoot.activeElement?.closest?.('[data-mtn-step]')?.dataset.mtnStep; // the pill is drawn again: its arrow
     el.querySelector('.mc-rv').innerHTML = ribbon;
@@ -13990,7 +13999,9 @@ class VigieCard extends HTMLElement {
     el.querySelector('.mtn-body').innerHTML = table;
     const cut = el.querySelector('.mtn-sec');
     if (cut && cutHtml) cut.innerHTML = cutHtml;
-    if (el.querySelector('.lsc')) this._landscape(land);
+    const box = el.querySelector('.lsc');
+    if (box && !land?.hour !== !this._land) { this._landscapeDrop(); box.outerHTML = scene; } // the sky is known at this hour and was not, or the other way
+    if (box) this._landscape(land);
     if (focus) el.querySelector('.mtn-hours [aria-pressed=true]')?.focus({ preventScroll: true });
     this._grow();
   }

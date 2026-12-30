@@ -148,7 +148,7 @@ curl "https://vigie.auxfilsdesidees.fr/v1/vigilances?lat=43.48&lon=-1.56"
 ## Licence, données et crédits
 
 - L'intégration et sa carte ([`custom_components/vigie/`](custom_components/vigie)) sont sous
-  [licence MIT](custom_components/vigie/LICENSE). Le reste du code est sous [AGPL, version 3 ou suivante](LICENSE).
+  [licence MIT](custom_components/vigie/LICENSE), sauf les [paysages](custom_components/vigie/frontend/landscapes/README.md) de sa carte (AGPL). Le reste du code est sous [AGPL, version 3 ou suivante](LICENSE).
 - **Les données n'en font pas partie** : elles appartiennent à chaque fournisseur, à ses propres conditions.
   [`SOURCES.md`](SOURCES.md) (en anglais) donne pour chaque source sa licence, le crédit demandé et ce qui n'a pas pu être vérifié.
 - Tous les détails, dont l'usage commercial : [licence, données et crédits](docs/api.fr.md#licence-données-et-crédits).

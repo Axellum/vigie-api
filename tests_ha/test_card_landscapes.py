@@ -41,7 +41,7 @@ vm.runInContext(`(async () => {
   const c = makeContext(i.lang || 'fr', true, i.width || 392, { point: i.home || null, warnings: null, tides: null, normals: null, spot: null, activities: null }, config);
   if (i.mountain) { c.mountain = i.mountain; c.mtnTime = i.time ?? null; }
   if (i.beach) { c.beach = i.beach; c.spots = [i.spot]; c.keptReady = false; c.seaTab = i.tab || 'plage'; c.seaTime = i.time ?? null; }
-  const page = i.beach ? pageMarine(c) : pageMountain(c), out = { page, land: c.land || null };
+  const page = i.beach ? pageMarine(c) : pageMountain(c), out = { page, land: c.land || null, later: c.mountainView ? c.mountainView.view(3).scene ?? null : null };
   if (i.life) {
     const Card = defined['vigie-card'], card = Object.create(Card.prototype), wait = () => new Promise((r) => setImmediate(r));
     let box = node();
@@ -103,7 +103,7 @@ def test_nothing_is_made_up_for_a_beach_without_its_waves_or_its_sky() -> None:
     data = copy.deepcopy(beach())
     data["weather"] = None
     out = sea(data, known={})
-    assert out["land"]["hour"] is None and 'class="lsc"' in out["page"] and "illustration" not in out["page"]  # no drawing: the words alone
+    assert out["land"]["hour"] is None and 'class="lsc seul"' in out["page"] and "Ciel inconnu" in text(out["page"]) and "lsc-art" not in out["page"] and "illustration" not in out["page"]  # no drawing: the words alone
 
 
 def test_a_landscape_made_up_is_called_an_illustration_and_a_real_one_names_whose_ground_it_is() -> None:
@@ -130,6 +130,34 @@ def test_the_snow_not_known_is_said_and_a_mountain_abroad_has_no_landscape() -> 
     assert out["land"]["hour"]["snowFromM"] is None and text(out["page"]).count("Neige au sol inconnue") == 1
     abroad = mountain({**station(), "landscape_area": {**AREA, "country": "CH"}})
     assert abroad["land"] is None and 'class="lsc"' not in abroad["page"] and 'class="mth"' in abroad["page"]
+
+
+def test_the_water_measured_now_is_said_so_at_another_hour() -> None:
+    hour = next(h for h in beach()["forecast"]["hours"] if h["time_utc"] > NOW + 3 * 3600)["time_utc"]
+    assert "eau 16°" in text(sea()["page"]) and "eau actuelle 16°" in text(sea(time=hour)["page"])
+
+
+def test_a_station_without_an_area_is_french_only_when_every_area_around_is() -> None:
+    near = [{"id": "a", "name": "A", "country": "FR"}, {"id": "b", "name": "B", "country": "IT"}]
+    assert mountain({**station(), "nearby": near[:1]})["land"]["site"]["country"] == "FR"
+    assert mountain({**station(), "nearby": near})["land"] is None and mountain(station())["land"] is None
+
+
+def test_the_snow_known_is_drawn_without_the_altitude_of_the_base() -> None:
+    snow = {"status": "available", "levels": [{"elevation_m": 2400, "depth_cm": 90}, {"elevation_m": 1350, "depth_cm": 40}]}
+    land = render(EVENING, mountain={**station(), "landscape_area": AREA, "snow": snow}, stations=[{**STATIONS[0], "base_m": None}])["land"]
+    assert land["site"]["footM"] == 1350 and land["hour"]["snowFromM"] == 1350
+
+
+def test_another_hour_gets_its_frame_when_its_sky_is_known() -> None:
+    answer = {**station(), "landscape_area": AREA}
+    for end in ("top", "base"):
+        answer[end]["current"]["weather_code"] = None
+        answer[end]["hourly"][0]["weather_code"] = None
+    out = mountain(answer, known={})
+    # The frame stays, for the ribbon under it not to jump; what is said of the drawing comes with the drawing.
+    assert out["land"]["hour"] is None and "lsc-art" in out["page"] and "Ciel inconnu" in out["page"] and "illustration" not in out["page"]
+    assert "Ciel inconnu" not in out["later"] and "illustration" in out["later"]
 
 
 def test_a_landscape_is_opened_once_and_follows_the_page() -> None:

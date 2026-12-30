@@ -63,7 +63,7 @@ LANG_URL = "/vigie/lang"
 # the land of each place, compressed already, and what goes with them.
 LANDSCAPES_FOLDER = CARD_FILE.parent / "landscapes"
 LANDSCAPES_URL = "/vigie/landscapes"
-LANDSCAPES_PLAIN = (".bin", ".md", ".txt")
+LANDSCAPES_PLAIN = (".bin", ".json", ".md", ".txt")
 # Set when the last entry took the resource away, so an entry added again in the same run puts it back.
 CARD_REMOVED = f"{DOMAIN}_card_removed"
 
