@@ -16,10 +16,6 @@ the rest and with a stand-in, where the trial did better than what is served (``
 guard, since a mean is warmer than a cold night that one model sees: **a frost of the forecast served is never told warmer**, nor an afternoon at 25 °C or more cooler (``extremes_kept``). They need the
 two days before them, and are told in full or not at all; without them the two days are as above.
 
-**The fourth and the fifth day** follow when ``VIGIE_TEMPERATURE_MEAN_LATER`` is on too (ADR 0146): the mean of ECMWF's two models, IFS and AIFS, with a
-guard, since a mean is warmer than a cold night that one model sees: **a frost of the forecast served is never told warmer**, nor an afternoon at 25 °C or more cooler (``extremes_kept``). They need the
-two days before them, and are told in full or not at all; without them the two days are as above.
-
 What does not change: today, tomorrow (the trial misses more mild afternoons there), the days after but for that passage, everything but the temperature, places out of
 France, an altitude asked by the caller.
 """
@@ -228,42 +224,6 @@ def later_days(forecast: TemperaturesOfModels, elevation_m: float, days: Mapping
         return {}
     higher = COOLING_C_PER_M * (elevation_m - forecast.elevation_m)
     mean = [(a + b) / 2 - higher for a, b in zip(other, aifs, strict=True)]
-    step = at_the_seam - mean[0]
-    # What is served is not brought to the height of the place: a frost and a warm hour are kept as they were told, and as they are at that height.
-    colder, warmer = max(0.0, higher), max(0.0, -higher)
-    faded = [c + step * max(0, SEAM_FADE_HOURS - k) / SEAM_FADE_HOURS for k, c in enumerate(mean)]
-    return {
-        t: round(warmth_kept(served[k] + warmer, frost_kept(served[k] - colder, faded[k])), 1) + 0.0
-        for k, t in enumerate(hours)
-        if k > 0
-    }
-
-
-def frost_kept(served: float, told: float) -> float:
-    """``told``, but never above ``served`` when that one is at 0 °C or under, and less and less so up to ``NO_FROST_C``."""
-    frost = min(1.0, max(0.0, 1.0 - served / NO_FROST_C))
-    return min(served, told) * frost + told * (1.0 - frost)
-
-
-def warmth_kept(served: float, told: float) -> float:
-    """``told``, but never under ``served`` when that one is at 25 °C or more, and less and less so down to 24."""
-    warm = min(1.0, max(0.0, (served - WARM_C[0]) / (WARM_C[1] - WARM_C[0])))
-    return max(served, told) * warm + told * (1.0 - warm)
-
-
-def later_days(forecast: TemperaturesOfModels, elevation_m: float, days: Mapping[str, range], at_the_seam: float) -> dict[int, float]:
-    """The temperature of every hour of ``days`` (that follow each other) at the height ``elevation_m``, from ``at_the_seam``, what is told at the
-    hour before them; empty when one of ``LATER`` or what is served lacks an hour."""
-    if not days:
-        return {}
-    ranges = list(days.values())
-    hours = range(ranges[0].start - _H, ranges[-1].stop, _H)
-    served, models = forecast.of(SERVED, hours), [forecast.of(model, hours) for model in LATER]
-    known = [model for model in models if model is not None]
-    if served is None or len(known) < len(models):
-        return {}
-    higher = COOLING_C_PER_M * (elevation_m - forecast.elevation_m)
-    mean = [sum(at) / len(at) - higher for at in zip(*known, strict=True)]
     step = at_the_seam - mean[0]
     # What is served is not brought to the height of the place: a frost and a warm hour are kept as they were told, and as they are at that height.
     colder, warmer = max(0.0, higher), max(0.0, -higher)
