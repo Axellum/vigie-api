@@ -1,4 +1,4 @@
-"""Whether the means of several models are told whole, with a model missing, or not at all (ADR 0148).
+"""Whether the means of several models are told whole, with a model missing, from an old read, or not at all (ADR 0148).
 
 Counted at each point of France whose weather is put together, and kept for the last hour: ``GET /v1/health`` says it, and
 ``vigie_api_means_told_total`` counts it since the start. No place is kept.
@@ -7,12 +7,15 @@ Counted at each point of France whose weather is put together, and kept for the 
 from __future__ import annotations
 
 from collections import deque
+from typing import Optional
 
 from app import clock
 from app.metrics import MEANS_TOLD_TOTAL
 
-#: Every model, one missing or replaced, and what is served without the mean.
-FULL, SHORT, SERVED = STEPS = ("full", "short", "served")
+#: Every model; one missing or replaced; an old read of our instance, that could not be read again; what is served without the mean.
+FULL, SHORT, KEPT, SERVED = STEPS = ("full", "short", "kept", "served")
+#: A cell is read again after an hour, by the first that asks for it: an older read is one that failed since.
+OLD_READ_S = 5400
 FORECASTS = ("rain", "temperature", "temperature_later", "wind_direction", "gusts")
 WINDOW_S = 3600
 _SLICE_S = 300
@@ -24,7 +27,10 @@ class MeansTold:
     def __init__(self) -> None:
         self._slices: deque[tuple[int, dict[tuple[str, str], int]]] = deque()
 
-    def note(self, forecast: str, step: str) -> None:
+    def note(self, forecast: str, step: str, read_at: Optional[float] = None) -> None:
+        """``read_at``: when the models were read (monotonic)."""
+        if step != SERVED and read_at is not None and clock.monotonic() - read_at > OLD_READ_S:
+            step = KEPT
         MEANS_TOLD_TOTAL.labels(forecast=forecast, step=step).inc()
         now = int(clock.monotonic() // _SLICE_S)
         if not self._slices or self._slices[-1][0] != now:

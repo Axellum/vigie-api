@@ -94,7 +94,7 @@ def with_mean_gusts(bundle: dict[str, Any], forecast: Optional[WindsOfModels], f
     if not others or any(t not in french for t in hours):
         means_told.note("gusts", SERVED)
         return bundle
-    means_told.note("gusts", step_of(len(others), len(WORLD)))
+    means_told.note("gusts", step_of(len(others), len(WORLD)), forecast.read_at)
 
     told: dict[int, float] = {}
     for k, t in enumerate(hours):

@@ -190,7 +190,7 @@ def with_mean_direction(
     if not others or any(t not in french for t in hours):
         means_told.note("wind_direction", SERVED)
         return bundle
-    means_told.note("wind_direction", step_of(len(others), len(WORLD)))
+    means_told.note("wind_direction", step_of(len(others), len(WORLD)), forecast.read_at)
 
     told: dict[int, int] = {}
     for k, t in enumerate(hours):

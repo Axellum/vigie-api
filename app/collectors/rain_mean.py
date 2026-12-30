@@ -259,6 +259,7 @@ def with_mean_rain(
             codes = [code_of(code, mm, cloud) for code, mm, cloud in zip(codes, served, at_end, strict=False)]  # those before are already
         known_served, known_codes = [mm for mm in served if mm is not None], [code for code in codes if code is not None]
         if len(known_served) < 24 or len(known_codes) < 24:
+            steps.append(SERVED)
             continue
         if n > FRENCH_DAYS and not _SNOW_CODES.isdisjoint(known_codes):  # it snows on the cell, not at the lower altitude asked
             continue
@@ -279,7 +280,7 @@ def with_mean_rain(
         days[place] = told_dry(again, new_codes[DAYTIME])
         changed = changed or days[place] != day or rain != known_served or any(t not in own for t in hours)
     if steps:
-        means_told.note("rain", steps[0] if len(set(steps)) == 1 else SHORT)
+        means_told.note("rain", steps[0] if len(set(steps)) == 1 else SHORT, forecast.read_at)
     if not changed:
         return bundle
 

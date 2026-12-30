@@ -350,7 +350,7 @@ OPEN_METEO_PUBLIC_FALLBACKS_TOTAL = Counter(
 MEANS_TOLD_TOTAL = Counter(
     "vigie_api_means_told_total",
     "Times a forecast that is the mean of several models was told since the start, by step: full (every model), short (one missing or "
-    "replaced) or served (the mean was given up for the single model).",
+    "replaced), kept (an old read, that could not be read again) or served (the mean was given up for the single model).",
     labelnames=("forecast", "step"),
     registry=REGISTRY,
 )
