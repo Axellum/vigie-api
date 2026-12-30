@@ -256,7 +256,10 @@ at the median and up to 19). It changes the rain sensors and the condition of th
   0101), no rain measured around it makes a rainy code cloudy. Each hour of `weather.get_forecasts` also has, beside Home
   Assistant's own keys, the clouds by level (`cloud_coverage_low`, `cloud_coverage_mid`, `cloud_coverage_high`, %) and the light
   (`solar_irradiance`, W/m², the mean over the hour that starts at its time, 0 at night). A key is left out of an hour whose source
-  does not give it, never 0 instead: read it with a default.
+  does not give it, never 0 instead: read it with a default. Past the 72 hours of `hourly`, the hours go on to the end of the hourly
+  series of the same answer (14 days at most), with what those series know: the temperature, the rain, the condition, the clouds
+  by level and the light. The other keys (wind, humidity, pressure, chance of rain, total cover) are not there. So far ahead the
+  models step by 3 then 6 hours: the hours in between say no more than they do.
 - **Rain in the next hour** (mm): the sum of the four 15-minute steps of the answer's nowcast (`rain_nowcast`), with the steps,
   the start of the first (`start_utc`, UTC epoch seconds), `rain_expected_60m` and `max_mm_h` in the attributes. **Unknown when
   one step is unknown**, never 0. The steps are the hour from the 5-minute boundary at which the API read the rain with

@@ -82,13 +82,39 @@ class VigieWeather(CoordinatorEntity[VigieWeatherCoordinator], WeatherEntity):
     def _light(self) -> dict[int, float]:
         """The light of each hour (W/m2), from ``sky_hourly`` only: it follows the clouds seen by Meteosat (ADR 0134 of the API), and an
         instance from before it labels the radiation of ``hourly`` by the end of the hour (ADR 0080). An hour without it is left out."""
-        sky = self._point.get("sky_hourly")
-        if not isinstance(sky, dict):
+        return self._series("sky_hourly", "shortwave_wm2")
+
+    def _series(self, name: str, field: str) -> dict[int, float]:
+        """A series of one value an hour (``temp_hourly``, ``rain_hourly``, ``sky_hourly``, ``code_hourly``), by the start of each hour (UTC
+        epoch seconds). An hour without a value is left out."""
+        series = self._point.get(name)
+        if not isinstance(series, dict):
             return {}
-        start, minutes, values = sky.get("start_utc"), sky.get("interval_minutes", 60), sky.get("shortwave_wm2")
+        start, minutes, values = series.get("start_utc"), series.get("interval_minutes", 60), series.get(field)
         if not isinstance(start, int) or minutes != 60 or not isinstance(values, list):
             return {}
-        return {start + 3600 * index: light for index, value in enumerate(values) if (light := _number(value)) is not None}
+        return {start + 3600 * index: number for index, value in enumerate(values) if (number := _number(value)) is not None}
+
+    def _later_hours(self, after: int, light: dict[int, float]) -> list[Forecast]:
+        """The hours past those of ``hourly`` (72 of them), up to the 14 days of the series of the same answer: the temperature, the rain,
+        the condition, the clouds by level and the light. An hour whose temperature is not known is left out; the wind, the humidity, the
+        pressure, the chance of rain and the total cover are not in the series, so their keys are not there."""
+        temperatures, rain, codes = self._series("temp_hourly", "temp_c"), self._series("rain_hourly", "mm_per_step"), self._series("code_hourly", "code")
+        sky = {key: self._series("sky_hourly", field) for key, field in CLOUD_LEVELS.items()} | {LIGHT: light}
+        latitude, longitude = self.coordinator.latitude, self.coordinator.longitude
+        forecasts: list[Forecast] = []
+        for start, temperature in temperatures.items():
+            if start <= after:
+                continue
+            when = utc_datetime(start)
+            forecast = VigieForecast(datetime=when.isoformat(), native_temperature=temperature)
+            if start in codes:
+                forecast["condition"] = condition_of(int(codes[start]), is_day_at(latitude, longitude, when))
+            if start in rain:
+                forecast["native_precipitation"] = rain[start]
+            forecast.update({key: values[start] for key, values in sky.items() if start in values})  # type: ignore[typeddict-item]
+            forecasts.append(forecast)
+        return forecasts
 
     @property
     def supported_features(self) -> WeatherEntityFeature:
@@ -180,7 +206,7 @@ class VigieWeather(CoordinatorEntity[VigieWeatherCoordinator], WeatherEntity):
 
     async def async_forecast_hourly(self) -> list[Forecast] | None:
         """The hours of the answer, when the instance gives them. The clouds by level and the light are keys of their own, left out of
-        an hour whose source does not give them: never 0 instead."""
+        an hour whose source does not give them: never 0 instead. Past those of ``hourly``, the hours of the series (`_later_hours`)."""
         hours = self._hourly()
         if not hours:
             return None
@@ -205,7 +231,7 @@ class VigieWeather(CoordinatorEntity[VigieWeatherCoordinator], WeatherEntity):
             sky = {key: _number(hour.get(field)) for key, field in CLOUD_LEVELS.items()} | {LIGHT: light.get(hour["time_utc"])}
             forecast.update({key: value for key, value in sky.items() if value is not None})  # type: ignore[typeddict-item]
             forecasts.append(forecast)
-        return forecasts
+        return forecasts + self._later_hours(max(hour["time_utc"] for hour in hours), light)
 
     @callback
     def _handle_coordinator_update(self) -> None:

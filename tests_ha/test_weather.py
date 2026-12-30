@@ -197,12 +197,59 @@ async def test_the_hours_have_the_clouds_by_level_and_the_light(
     mock_instance(point=point)
     await setup_entry(hass, mock_entry)
     hours = await forecasts(hass, "hourly")
-    assert len(hours) == len(point["hourly"]) > 24
+    assert len(hours) > len(point["hourly"]) > 24
     sky = point["sky_hourly"]
-    for hour, given in zip(hours, point["hourly"], strict=True):
+    for hour, given in zip(hours, point["hourly"], strict=False):  # then the hours of the series (the test after)
         assert [hour[key] for key in SKY[:3]] == [given["cloud_low_pct"], given["cloud_mid_pct"], given["cloud_high_pct"]]
         assert hour[SKY[3]] == sky["shortwave_wm2"][(given["time_utc"] - sky["start_utc"]) // 3600]
-    assert max(hour["solar_irradiance"] for hour in hours) > 0 == min(hour["solar_irradiance"] for hour in hours)  # the night is a 0 the API gives
+    light = [hour["solar_irradiance"] for hour in hours[: len(point["hourly"])]]
+    assert max(light) > 0 == min(light)  # the night is a 0 the API gives
+
+
+async def test_the_hours_go_on_past_three_days_with_what_the_series_know(
+    hass: HomeAssistant, mock_instance: Callable[..., None], mock_entry: MockConfigEntry, no_stream: None, freezer: FrozenDateTimeFactory
+) -> None:
+    """The same answer: no hour missing nor twice, each value that of its own hour, and no key the series do not give."""
+    point = recorded("point_lorient_2026-12-11.json")
+    freezer.move_to(datetime.fromtimestamp(point["server_utc"], tz=UTC))
+    mock_instance(point=point)
+    await setup_entry(hass, mock_entry)
+    hours = await forecasts(hass, "hourly")
+    times = [int(datetime.fromisoformat(hour["datetime"]).timestamp()) for hour in hours]
+    assert times == list(range(times[0], times[0] + 3600 * len(times), 3600)) and len(times) > 5 * 24
+    later = hours[len(point["hourly"]) :]
+    fields = {"temperature": ("temp_hourly", "temp_c"), "precipitation": ("rain_hourly", "mm_per_step"), "cloud_coverage_low": ("sky_hourly", "cloud_low_pct"),
+              "cloud_coverage_mid": ("sky_hourly", "cloud_mid_pct"), "cloud_coverage_high": ("sky_hourly", "cloud_high_pct"), "solar_irradiance": ("sky_hourly", "shortwave_wm2")}
+    for start, hour in zip(times[len(point["hourly"]) :], later, strict=True):
+        assert set(hour) <= {"datetime", "condition", *fields}
+        for key, (name, field) in fields.items():
+            index, values = (start - point[name]["start_utc"]) // 3600, point[name][field]
+            assert hour.get(key) == (values[index] if index < len(values) else None), (hour["datetime"], key)
+    codes, first = point["code_hourly"]["code"], point["code_hourly"]["start_utc"]
+    assert all((hour["condition"] in ("sunny", "clear-night")) == (codes[(start - first) // 3600] in (0, 1))
+               for start, hour in zip(times[len(point["hourly"]) :], later, strict=True) if "condition" in hour)
+
+
+async def test_an_hour_past_three_days_says_only_what_is_known(
+    hass: HomeAssistant, mock_instance: Callable[..., None], mock_entry: MockConfigEntry, no_stream: None
+) -> None:
+    """No hour without a temperature, no 0 for a rain or clouds not known; day and night by the sun at the place."""
+    point = recorded(POINT)
+    point["hourly"] = hourly(point["server_utc"], [(14.0, None, 0.0, 3, True)] * 2)  # 13:00 and 14:00 UTC
+    first = point["hourly"][0]["time_utc"]
+    point["temp_hourly"] = {"start_utc": first, "interval_minutes": 60, "temp_c": [99.0, 99.0, 12.5, None, 11.0, 10.0], "seams_utc": []}
+    point["rain_hourly"] = {"start_utc": first, "interval_minutes": 60, "mm_per_step": [9.0, 9.0, 0.0, 1.0, None]}
+    point["code_hourly"] = {"start_utc": first, "interval_minutes": 60, "code": [61, 61, 0, 61, None, 0]}
+    point["sky_hourly"] = {"start_utc": first, "interval_minutes": 60, "cloud_low_pct": [9, 9, 0, 50, None, 30], "shortwave_wm2": [9, 9, 200]}
+    mock_instance(point=point)
+    await setup_entry(hass, mock_entry)
+    hours = await forecasts(hass, "hourly")
+    assert [hour["temperature"] for hour in hours] == [14.0, 14.0, 12.5, 11.0, 10.0]  # the first two are still those of `hourly`
+    assert hours[2:] == [
+        {"datetime": "2026-11-22T15:00:00+00:00", "temperature": 12.5, "precipitation": 0.0, "condition": "sunny", "cloud_coverage_low": 0, "solar_irradiance": 200},
+        {"datetime": "2026-11-22T17:00:00+00:00", "temperature": 11.0},
+        {"datetime": "2026-11-22T18:00:00+00:00", "temperature": 10.0, "condition": "clear-night", "cloud_coverage_low": 30},
+    ]
 
 
 async def test_an_hour_without_the_clouds_by_level_or_the_light_has_no_such_key(
