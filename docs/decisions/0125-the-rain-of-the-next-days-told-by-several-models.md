@@ -4,6 +4,7 @@
 - Date: 2026-12-25
 - Relates to: [ADR 0028](0028-weather-of-france-from-the-meteo-france-models.md), [ADR 0080](0080-hourly-values-labelled-by-the-start-of-their-hour.md), [ADR 0119](0119-the-european-chance-of-rain-in-france.md), [ADR 0120](0120-the-chance-of-rain-of-an-hour-corrected.md)
 - Amends: [ADR 0121](0121-the-mean-of-several-models-for-the-rain-in-shadow.md), whose 60 days of files were to come before anything is served
+- Amended by: [ADR 0147](0147-when-a-model-of-a-mean-is-missing.md): with one model missing, the rest goes on (decision 6)
 
 ## Context
 

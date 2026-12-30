@@ -74,7 +74,7 @@ async def with_two_days(world: World, folder: Path, monkeypatch: pytest.MonkeyPa
 
 def test_what_is_asked() -> None:
     assert not later_enabled({}) and later_enabled({"VIGIE_TEMPERATURE_MEAN_LATER": "1"})
-    assert models_asked(False) == WORLD and models_asked(True) == (*WORLD, AIFS, SERVED) and set(LATER) == {"ecmwf_ifs", AIFS}
+    assert models_asked(False) == (*WORLD, AIFS) and models_asked(True) == (*WORLD, AIFS, SERVED) and set(LATER) == {"ecmwf_ifs", AIFS}
     assert temperature_mean_params(*LYON)["forecast_days"] == "5" and temperature_mean_params(*LYON, later=True)["forecast_days"] == "7"
 
 
@@ -169,7 +169,7 @@ def a_hole(model: str, day: int, hour: int) -> Callable[[World], None]:
     return lambda world: world.no_hour.add((model, day, hour))
 
 
-@pytest.mark.parametrize("fail", [a_hole(AIFS, 4, 3), a_hole(AIFS, 5, 23), a_hole("ecmwf_ifs", 5, 0), a_hole(SERVED, 5, 23)])
+@pytest.mark.parametrize("fail", [a_hole(AIFS, 4, 3), a_hole(AIFS, 5, 23), a_hole(SERVED, 5, 23)])
 async def test_without_one_of_them_the_two_days_stay(
     switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fail: Callable[[World], None]
 ) -> None:

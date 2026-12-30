@@ -12,7 +12,7 @@ Up to the third day after today the models are Météo-France's (the served one)
 and the fifth, where Open-Meteo's ``best_match`` is served, IFS and GFS.
 
 What does not change: today, the next six hours (told by steps of 5 and 15 minutes, past midnight too), the days after the fifth, everything but the rain and the weather codes it decides, places
-out of France. The rain of a day keeps its hours when one of its models lacks one, when snow is forecast in it, and always when our own instance does
+out of France. Up to the third day the mean goes on when one of its three other models lacks an hour (``enough``, ADR 0147). The rain of a day keeps its hours when more of its models lack one, when snow is forecast in it, and always when our own instance does
 not answer; three hours with thunder, freezing rain or snow in one of the models are left alone too. The rain of a day is the sum of its hours,
 from midnight to midnight (Open-Meteo's goes from 23:00 to 23:00). Its weather code is that of its daytime (ADR 0127).
 """
@@ -172,6 +172,14 @@ def three_hours(served: Sequence[float], models: Sequence[Sequence[float]], like
     return out
 
 
+def enough(n: int, known: Sequence[bool]) -> bool:
+    """Whether the rain of the day ``n`` can be told by the models that have all of its hours, in the order of ``WORLD`` or of ``LATER``: all of them,
+    or all but one up to the third day, where the trial still did better than what is served. Tomorrow without ICON-EU it was not proven."""
+    if all(known):
+        return True
+    return n <= FRENCH_DAYS and known.count(False) == 1 and (n > 1 or known[WORLD.index("dwd_icon_eu")])
+
+
 def _code(before: int, mm: float, cloud_pct: Optional[int]) -> int:
     """The weather code of an hour whose rain was decided here: that of its rain, or of its clouds when the rain went."""
     if mm >= 0.1:
@@ -253,7 +261,7 @@ def with_mean_rain(
         others = [forecast.of(model, hours) for model in (WORLD if n <= FRENCH_DAYS else LATER)]
         known = [model for model in others if model is not None]
         rain, new_codes = known_served, known_codes
-        if not snowy and len(known) == len(others):
+        if not snowy and enough(n, [model is not None for model in others]):
             left = [t < now_s + SOON_S or forecast.snow_in(range(t, t + _H, _H)) for t in hours]
             shares = [None if chance is None else chance.of_hour(t) for t in hours]
             models = [known_served, *known] if n <= FRENCH_DAYS else known

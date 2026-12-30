@@ -8,8 +8,9 @@ the read of the models for a place, and the way into what is served:
   the second day go back to the forecast served there, and the lowest and the highest of that later day follow them. Both seams are listed in ``seams_utc`` of ``temp_hourly``;
 - the felt temperature moves by as much as the temperature; the dew point stays, and is never above the temperature.
 
-**Both days in full, or nothing changes**: an hour that one of the four models lacks, a height that is unknown, an instance that does not answer, a
-day out of the season, and what was served until then is served.
+**Both days in full, or nothing changes**: a height that is unknown, an hour that Météo-France's models lack, an instance that does not answer, a day out
+of the season, and what was served until then is served. **One or two of the three other models may be missing** (an hour is enough): the mean goes on with
+the rest and with a stand-in, where the trial did better than what is served (``models_told``, ADR 0147).
 
 **The fourth and the fifth day** follow when ``VIGIE_TEMPERATURE_MEAN_LATER`` is on too (ADR 0146): the mean of ECMWF's two models, IFS and AIFS, with a
 guard, since a mean is warmer than a cold night that one model sees: **a frost of the forecast served is never told warmer**, nor an afternoon at 25 °C or more cooler (``extremes_kept``). They need the
@@ -23,7 +24,7 @@ from __future__ import annotations
 
 import os
 from array import array
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
@@ -43,7 +44,10 @@ ENV_FLAG = "VIGIE_TEMPERATURE_MEAN"
 WORLD = ("ecmwf_ifs", "ncep_gfs013", "dwd_icon_eu")
 FIRST_DAY, LAST_DAY = 2, 3  # days after today, local
 ENV_FLAG_LATER = "VIGIE_TEMPERATURE_MEAN_LATER"
-LATER = ("ecmwf_ifs", "ecmwf_aifs025_single")
+IFS, GFS, ICON = WORLD
+#: ECMWF's other model: one of the two of the later days, and what stands in for IFS or ICON-EU when one of them is missing.
+AIFS = "ecmwf_aifs025_single"
+LATER = (IFS, AIFS)
 #: What the instance serves on these days when nothing is worked out, read with the others: a compact answer has none of its hours.
 SERVED = "best_match"
 LAST_LATER_DAY = 5
@@ -100,7 +104,7 @@ class TemperaturesOfModels:
 
 
 def models_asked(later: bool) -> tuple[str, ...]:
-    return tuple(dict.fromkeys((*WORLD, *LATER, SERVED))) if later else WORLD
+    return (*WORLD, AIFS, SERVED) if later else (*WORLD, AIFS)
 
 
 def temperature_mean_params(lat: float, lon: float, later: bool = False) -> dict[str, str]:
@@ -164,19 +168,33 @@ class TemperatureMeanReader(CellReader[TemperaturesOfModels]):
         return parse_temperature_mean(payload, clock.monotonic(), self.later)
 
 
+def models_told(known: Collection[str]) -> tuple[str, ...]:
+    """The models of the mean of the two days beside Météo-France's, from those that have all of their hours; empty when what is left did not do
+    better than what is served (ADR 0147). AIFS takes the place of IFS and of ICON-EU."""
+    left = tuple(model for model in WORLD if model in known)
+    if AIFS in known and not {IFS, ICON} <= set(left):
+        left = (*left, AIFS)
+    return () if len(left) < 2 or left == (IFS, GFS) else left
+
+
 def mean_of_days(
     forecast: TemperaturesOfModels, french: Mapping[int, float], elevation_m: float, hours: range
 ) -> Optional[list[float]]:
-    """The mean at every hour of ``hours`` at the height ``elevation_m``, that of ``french`` (Météo-France's, by hour); ``None`` when one of
-    the models lacks one of them."""
-    others = [forecast.of(model, hours) for model in WORLD]
-    known = [model for model in others if model is not None]
-    if len(known) < len(others) or any(t not in french for t in hours):
+    """The mean at every hour of ``hours`` at the height ``elevation_m``, that of ``french`` (Météo-France's, by hour); ``None`` when that
+    one lacks one of them, or too many of the others do."""
+    known = {model: series for model in (*WORLD, AIFS) if (series := forecast.of(model, hours)) is not None}
+    models = models_told(known)
+    if not models or any(t not in french for t in hours):
         return None
     higher = COOLING_C_PER_M * (elevation_m - forecast.elevation_m)
-    told = np.array([[french[t] for t in hours], *([c - higher for c in model] for model in known)])
-    mean, _ = tm.mean_of(told[:, None, :], np.ones(len(told)))
-    return None if np.isnan(mean).any() else [float(c) for c in mean[0]]
+    own = [french[t] for t in hours]
+    told = np.array([own, *([c - higher for c in known[model]] for model in models)])
+    if models == WORLD:
+        mean, _ = tm.mean_of(told[:, None, :], np.ones(len(told)))
+        return None if np.isnan(mean).any() else [float(c) for c in mean[0]]
+    short = [float(c) for c in told.mean(axis=0)]
+    # Without IFS the mean is too warm in the cold nights: more frosts were missed.
+    return short if IFS in models else [frost_kept(served, c) for served, c in zip(own, short, strict=True)]
 
 
 def frost_kept(served: float, told: float) -> float:
@@ -194,17 +212,17 @@ def extremes_kept(served: float, told: float) -> float:
 
 def later_days(forecast: TemperaturesOfModels, elevation_m: float, days: Mapping[str, range], at_the_seam: float) -> dict[int, float]:
     """The temperature of every hour of ``days`` (that follow each other) at the height ``elevation_m``, from ``at_the_seam``, what is told at the
-    hour before them; empty when one of ``LATER`` or what is served lacks an hour."""
+    hour before them; empty when AIFS or what is served lacks an hour. GFS stands in for IFS (ADR 0147)."""
     if not days:
         return {}
     ranges = list(days.values())
     hours = range(ranges[0].start - _H, ranges[-1].stop, _H)
-    served, models = forecast.of(SERVED, hours), [forecast.of(model, hours) for model in LATER]
-    known = [model for model in models if model is not None]
-    if served is None or len(known) < len(models):
+    served, aifs = forecast.of(SERVED, hours), forecast.of(AIFS, hours)
+    other = forecast.of(IFS, hours) or forecast.of(GFS, hours)
+    if served is None or aifs is None or other is None:
         return {}
     higher = COOLING_C_PER_M * (elevation_m - forecast.elevation_m)
-    mean = [sum(at) / len(at) - higher for at in zip(*known, strict=True)]
+    mean = [(a + b) / 2 - higher for a, b in zip(other, aifs, strict=True)]
     step = at_the_seam - mean[0]
     # What is served is not brought to the height of the place: a frost is kept as it was told, and at that height too.
     colder = max(0.0, higher)

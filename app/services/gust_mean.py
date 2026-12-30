@@ -12,7 +12,8 @@ told below the wind of its hour. At both ends the passage takes ``SEAM_FADE_HOUR
 **Not the third day**: what is served there is not always Météo-France's (``best_match`` after 72 hours), so the guard would let a strong gust go down.
 The wind itself does not change either: its strongest value of the day was no better in the trial.
 
-**Both days in full, or nothing changes**, as for the direction (``app/services/wind_direction_mean.py``), whose read of the models serves both.
+**Both days in full, or nothing changes**, as for the direction (``app/services/wind_direction_mean.py``), whose read of the models serves both. With
+one of the two other models missing, the mean of the two left goes through the same curves (ADR 0147).
 Today, the places out of France and an altitude asked by the caller stay as they are. The warnings of the weather services do not come from here.
 """
 
@@ -89,13 +90,13 @@ def with_mean_gusts(bundle: dict[str, Any], forecast: Optional[WindsOfModels], f
         if isinstance(p, HourlyWeatherPoint) and p.wind_kmh is not None and p.wind_gust_kmh is not None
     }
     others = [gusts for gusts in (forecast.gusts_of(model, hours) for model in WORLD) if gusts is not None]
-    if len(others) < len(WORLD) or any(t not in french for t in hours):
+    if not others or any(t not in french for t in hours):
         return bundle
 
     told: dict[int, float] = {}
     for k, t in enumerate(hours):
         own, wind = french[t]
-        mean = (own + sum(gusts[k] for gusts in others)) / (1 + len(WORLD))
+        mean = (own + sum(gusts[k] for gusts in others)) / (1 + len(others))
         full = guarded(own, stretch(CURVES[k // _HOURS_A_DAY], mean))
         share = min(1.0, (k + 1) / SEAM_FADE_HOURS, (len(hours) - k) / SEAM_FADE_HOURS)
         told[t] = max(round(own + (full - own) * share, 1), wind)

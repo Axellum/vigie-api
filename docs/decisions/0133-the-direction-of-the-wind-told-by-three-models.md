@@ -3,6 +3,7 @@
 - Status: accepted on 2026-12-30, **as a trial** (first proposed on 2026-12-26). Off by default; the owner decides whether an instance turns it on.
 - Date: 2026-12-30
 - Relates to: [ADR 0028](0028-weather-of-france-from-the-meteo-france-models.md), [ADR 0129](0129-the-temperature-in-two-and-three-days-told-by-four-models.md)
+- Amended by: [ADR 0147](0147-when-a-model-of-a-mean-is-missing.md): with one model missing, the rest goes on
 
 ## Context
 
