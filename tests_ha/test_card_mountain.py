@@ -372,3 +372,31 @@ def test_a_day_with_likely_rain_is_not_the_fine_day() -> None:
             d["code"] = 0
     words = text(render(data)["page"])
     assert "grand beau demain" in words and "grand beau aujourd’hui" not in words
+
+
+def test_a_bulletin_past_its_end_is_no_longer_the_danger_of_now() -> None:
+    # The integration keeps its last answer while the instance is silent: the bulletin of Chamonix, a 3, ends on 27 November at 17:00 UTC.
+    end = 1_795_798_800
+    kept = station()
+    before = {tab: text(render(kept, tab=tab, now=end - 60)["page"]) for tab in ("domain", "avalanche", "altitude")}
+    after = {tab: text(render(kept, tab=tab, now=end)["page"]) for tab in ("domain", "avalanche", "altitude")}
+    assert "Marqué" in before["domain"] and "3 au-dessus de 2 700 m" in before["avalanche"] and "3 Avalanches marqué" in before["altitude"]
+    for page in after.values():
+        assert "arqué" not in page and "2 700" not in page and "hors saison" not in page
+    for tab in ("domain", "avalanche"):
+        assert "Le bulletin d’avalanche ne répond pas pour le moment." in after[tab]
+    assert "Avalanches indisponible" in after["altitude"]
+    # without an end that can be read: 26 hours after it begins (26 November, 15:00 UTC), as the API counts
+    del kept["avalanches"]["bulletins"][0]["valid_until"]
+    assert "Marqué" in text(render(kept, now=end - 60)["page"]) and "arqué" not in text(render(kept, now=end)["page"])
+
+
+def test_the_strongest_bulletin_in_force_is_the_one_drawn() -> None:
+    both = station()
+    first = both["avalanches"]["bulletins"][0]
+    following = {**first, "max_danger_level": 4, "danger_ratings": [{"level": 4, "valid_time_period": "all_day", "elevation": None}],
+                 "valid_until": "2026-11-28T17:00:00Z"}
+    both["avalanches"]["bulletins"].append(following)
+    both["avalanches"]["max_danger_level"] = 4
+    assert "Mont-Blanc · Fort" in text(render(both)["page"])
+    assert "Mont-Blanc · Fort" in text(render(both, now=1_795_798_800)["page"])  # the first one over, the next one stays

@@ -1,0 +1,1 @@
+- Card for Home Assistant: the Mountain page no longer shows an avalanche bulletin past its end as the danger of now. It stayed there while the instance did not answer; the page now says that the bulletin does not answer. With several bulletins in force, the strongest one is drawn.
