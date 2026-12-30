@@ -357,7 +357,7 @@ LISTS = {BEACHES: {"entry_id": "e2", "spots": ["a"]}, SUBSCRIBE: {"entry_id": "e
 def test_a_card_without_an_entry_writes_to_the_one_it_follows() -> None:
     got = run(CARD + r"""
 const card = newCard(); await tick();
-await card._keep('b'); await card._mineRemove(card._saved[0].id);
+await card._keep('b'); await card._placeDrop(card._saved[0].id);
 return asked.filter((m) => m.type.endsWith('/set')).map((m) => [m.type, m.entry_id]);
 """, {"answers": LISTS})  # fmt: skip
     assert got == [["vigie/card/favorites/set", "e2"], ["vigie/card/saved_places/set", "e2"]]

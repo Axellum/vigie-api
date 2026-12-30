@@ -469,6 +469,14 @@ deux écrans qui la demandent en même temps partagent une seule requête. Les t
 minute au plus, sous les 300 requêtes par minute d'un serveur public pour une adresse ; un 429 les met en pause pour son
 `Retry-After`. Le radar ne joue que tant que la page est vue.
 
+**Une même étoile sur chaque fiche de la carte**, en premier dans sa dernière rangée, pleine quand le lieu est gardé ; un second
+appui le retire, et un troisième, avant de quitter la fiche, le remet comme il était (nom, icône, rang). Un spot de surf va dans les plages de la page
+Mer ; une ville, une plage, un site de baignade ou un domaine skiable est gardé aussitôt avec son nom dans les lieux ci-dessous ; un
+point n'a pas encore de nom : son étoile en demande un. Une plage qui est aussi un spot de surf n'a qu'une étoile, celle du spot. Une
+montagne gardée près d'un domaine (5 km) est aussi un onglet de la page Montagne, après les stations et six en tout ; l'étoile de l'onglet de la station montrée la retire
+(un appui sur une station de la configuration écrit la liste de l'entrée, comme l'éditeur, voir plus bas). La liste
+du bouton « Lieux » et le menu du nom en tête montrent les trois ensemble, et un lieu montré par la carte a son étoile près de son nom.
+
 **Les plages gardées pour la page Mer** appartiennent à l'entrée, dans le stockage de Home Assistant
 (`.storage/vigie.favorites`), pas à un tableau de bord : une étoile sur le téléphone se voit sur la tablette aussitôt
 (`vigie/card/favorites/subscribe`), et elle ne demande ni les droits d'un administrateur ni un tableau de bord enregistré de
