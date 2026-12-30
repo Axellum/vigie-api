@@ -173,6 +173,7 @@ class LightningWcs:
         self.missing_runs = missing_runs or set()
         self.failing_hours = failing_hours or set()
         self.scale = scale
+        self.published_until: dict[str, str] = {}  # a run being published: its last hour out
         self.asked: list[tuple[str, str]] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -188,6 +189,8 @@ class LightningWcs:
         self.asked.append((run_str, valid_iso))
         if run_str in self.missing_runs:
             return httpx.Response(404, text="not available")
+        if valid_iso > self.published_until.get(run_str, "9"):
+            return httpx.Response(404, text="not available yet")
         if valid_iso in self.failing_hours:
             return httpx.Response(500, text="upstream error")
         run_dt = datetime.strptime(run_str, "%Y-%m-%dT%H.%M.%SZ").replace(tzinfo=timezone.utc)
@@ -223,7 +226,7 @@ async def test_reads_the_newest_served_run_once_then_only_looks_for_the_next(sim
     sim_clock.advance(ml.FRESH_S)
     again = await c.storms(*PEAK)
     assert again is not None and again.run_utc == at("2026-11-29T06:00:00")
-    assert server.asked[47:] == [("2026-11-29T09.00.00Z", "2026-11-29T13:00:00Z")]
+    assert server.asked[47:] == [("2026-11-29T09.00.00Z", "2026-11-30T13:00:00Z")]  # the hour that ends the next 24
 
 
 async def test_a_new_run_is_read_whole_and_a_failing_hour_is_left_out(sim_clock: SimClock) -> None:
@@ -234,6 +237,72 @@ async def test_a_new_run_is_read_whole_and_a_failing_hour_is_left_out(sim_clock:
     assert storms is not None and storms.run_utc == at("2026-11-29T09:00:00")
     assert at("2026-11-29T20:00:00") not in [h.to_utc for h in storms.hours]
     assert len(storms.hours) == 47 and storms.next_24h is None  # the real late-November file: under 0.1 per 100 km2
+
+
+async def test_a_run_being_published_waits_for_the_next_24_hours(sim_clock: SimClock) -> None:
+    """2026-12-30, 15:13 UTC: the run of 12 UTC stopped at 18 UTC, and a strong storm forecast for the night was gone from the answer."""
+    sim_clock.now = at("2026-11-29T12:10:00") - SimClock.EPOCH
+    server = LightningWcs(missing_runs={"2026-11-29T09.00.00Z"}, scale=100.0)
+    c = collector(server, sim_clock)
+    before = await c.storms(*PEAK)
+    assert before is not None and before.run_utc == at("2026-11-29T06:00:00") and before.next_24h is not None
+
+    server.missing_runs.clear()
+    server.published_until["2026-11-29T09.00.00Z"] = "2026-11-29T18:00:00Z"
+    sim_clock.advance(ml.FRESH_S + 60)
+    asked = len(server.asked)
+    during = await c.storms(*PEAK)
+    assert server.asked[asked:] == [("2026-11-29T09.00.00Z", "2026-11-30T13:00:00Z")]  # looked for, and not out yet
+    assert during is not None and during.run_utc == at("2026-11-29T06:00:00")
+    assert during.next_24h == before.next_24h and during.next_24h_until_utc is None
+
+    server.published_until.clear()
+    sim_clock.advance(ml.FRESH_S + 60)
+    after = await c.storms(*PEAK)
+    assert after is not None and after.run_utc == at("2026-11-29T09:00:00") and after.next_24h_until_utc is None
+
+
+async def test_a_start_while_a_run_is_published_reads_the_run_before(sim_clock: SimClock) -> None:
+    sim_clock.now = at("2026-11-29T12:10:00") - SimClock.EPOCH
+    server = LightningWcs(scale=100.0)
+    server.published_until["2026-11-29T09.00.00Z"] = "2026-11-29T18:00:00Z"
+    storms = await collector(server, sim_clock).storms(*PEAK)
+    assert storms is not None and storms.run_utc == at("2026-11-29T06:00:00")
+    assert storms.next_24h is not None and storms.next_24h_until_utc is None
+
+
+async def test_the_probed_hour_is_the_last_one_of_the_next_24(sim_clock: SimClock) -> None:
+    """One hour short, the run waits; with that hour, it is taken and nothing of the next 24 hours is missing."""
+    for last, run in (("2026-11-30T12:00:00Z", "06"), ("2026-11-30T13:00:00Z", "09")):
+        sim_clock.now = at("2026-11-29T12:10:00") - SimClock.EPOCH
+        server = LightningWcs(scale=100.0)
+        server.published_until["2026-11-29T09.00.00Z"] = last
+        storms = await collector(server, sim_clock).storms(*PEAK)
+        assert storms is not None and storms.run_utc == at(f"2026-11-29T{run}:00:00") and storms.next_24h_until_utc is None
+
+
+async def test_an_hour_the_new_run_cannot_give_is_kept_from_the_run_before(sim_clock: SimClock) -> None:
+    sim_clock.now = at("2026-11-29T12:10:00") - SimClock.EPOCH
+    server = LightningWcs(missing_runs={"2026-11-29T09.00.00Z"}, scale=100.0)
+    c = collector(server, sim_clock)
+    assert await c.storms(*PEAK) is not None
+
+    server.missing_runs.clear()
+    server.failing_hours.add("2026-11-29T20:00:00Z")
+    server.scale = 1.0  # the new run forecasts next to none: under 0.1 per 100 km2
+    sim_clock.advance(ml.FRESH_S + 60)
+    mixed = await c.storms(*PEAK)
+    assert mixed is not None and mixed.run_utc == at("2026-11-29T06:00:00")  # the older of the two runs told
+    assert [h.to_utc for h in mixed.hours if h.level != "none"] == [at("2026-11-29T20:00:00")]
+    assert mixed.next_24h is not None and mixed.next_24h.level == "strong" and mixed.next_24h_until_utc is None
+
+    # Asked again ten minutes later, alone: the new run is then whole.
+    server.failing_hours.clear()
+    asked = len(server.asked)
+    sim_clock.advance(ml.RETRY_INCOMPLETE_S + 60)
+    whole = await c.storms(*PEAK)
+    assert whole is not None and whole.run_utc == at("2026-11-29T09:00:00") and whole.next_24h is None
+    assert server.asked[asked:] == [("2026-11-29T09.00.00Z", "2026-11-29T20:00:00Z")]
 
 
 async def test_nothing_read_is_none_and_the_key_never_leaks(sim_clock: SimClock) -> None:

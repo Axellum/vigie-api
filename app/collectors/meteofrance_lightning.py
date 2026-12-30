@@ -16,7 +16,12 @@ roof". 48 hours of blocks take about 10 MB.
 
 **Requests.** A new run costs one request per hour still to come (up to 48), spaced out (``PACE_S``) to stay far under the 50 a minute
 of the portal's plan, which the forecast wind and rain maps also use. Between runs, a check every 30 minutes costs one request (the
-next run's first hour, ``404`` until it is published). About 20 requests an hour in all.
+hour of the next run that ends the 24 hours to come, ``404`` until it is published). About 20 requests an hour in all.
+
+**A run being published.** Météo-France puts the hours of a run out one after another, over a quarter of an hour or more (2026-12-30: at
+15:13 UTC the run of 12 UTC stopped at 18 UTC). A run is taken once it covers the next 24 hours, the older one answers until then. An
+hour that cannot be read is kept from the run before, and ``run_utc`` is then the older of the two: a storm forecast never vanishes
+because its hour was not read.
 
 **What it is not.** A forecast of a model, not a measure (no lightning detection network is read) and not a warning: the thunderstorm
 warnings of Météo-France are in ``nearby_hazards``. The thresholds of the levels are ours, not Météo-France's, and are not yet
@@ -71,6 +76,7 @@ BLOCK_DEG = 0.1
 DOMAIN_SOUTH, DOMAIN_NORTH, DOMAIN_WEST, DOMAIN_EAST = 37.5, 55.4, -12.0, 16.0  # read in the description of the coverage, 2026-11-29
 AREA_KM = 30
 PER_100KM2 = 100.0
+PROBE_INDEX = 24  # the hour that tells whether a run is out: the last one of the next 24 hours, the hour under way counted
 
 # The levels (strikes per 100 km2 in the hour): ours, not Météo-France's, to be compared with real storms (ADR 0055).
 LEVELS: tuple[tuple[float, StormLevel], ...] = ((5.0, "strong"), (1.0, "likely"), (0.1, "possible"))
@@ -235,7 +241,7 @@ def decode_lightning(data: bytes) -> BlockGrid:
 
 @dataclass(frozen=True)
 class LightningField:
-    """The hours read from one run, by the end of each hour (UTC seconds)."""
+    """The hours held, by the end of each hour (UTC seconds): of ``run``, but for those it could not give, kept from the run before."""
 
     run: datetime
     grids: dict[int, BlockGrid] = field(default_factory=dict)
@@ -244,6 +250,7 @@ class LightningField:
 def storms_at(field: LightningField, lat: float, lon: float, now_unix: float, attribution: str) -> Optional[Storms]:
     """The ``storms`` block of a point from ``field``: the hours not entirely past; ``None`` when the point is outside the model."""
     hours: list[StormHour] = []
+    runs: list[datetime] = []
     for to_utc in sorted(field.grids):
         if to_utc <= now_unix:
             continue
@@ -252,10 +259,11 @@ def storms_at(field: LightningField, lat: float, lon: float, now_unix: float, at
             continue
         per_100 = round(value * PER_100KM2, 2)
         hours.append(StormHour(to_utc=to_utc, lightning_per_100km2=per_100, level=level_of(per_100)))
+        runs.append(field.grids[to_utc].run)
     if not hours:
         return None
     return Storms(
-        run_utc=int(field.run.timestamp()),
+        run_utc=int(min(runs[:HOURS_AHEAD]).timestamp()),
         area_km=AREA_KM,
         hours=hours[:HOURS_AHEAD],
         next_24h=span_of(hours, now_unix),
@@ -301,7 +309,7 @@ class RunMissingError(Exception):
 
 
 class MeteoFranceLightningCollector(BaseCollector[LightningField]):
-    """AROME's forecast lightning over France, one run at a time, kept as blocks; points are answered from memory."""
+    """AROME's forecast lightning over France, the last run that covers the next 24 hours, kept as blocks; points are answered from memory."""
 
     def __init__(
         self,
@@ -360,7 +368,7 @@ class MeteoFranceLightningCollector(BaseCollector[LightningField]):
             if missing_at is not None and clock.monotonic() - missing_at < MISSING_RETRY_S:
                 continue
             try:
-                first = await self._grid(client, run, hours[0])
+                first = await self._grid(client, run, hours[min(PROBE_INDEX, len(hours) - 1)])
             except RunMissingError as exc:
                 self._missing[run] = clock.monotonic()
                 last_exc = exc
@@ -370,7 +378,7 @@ class MeteoFranceLightningCollector(BaseCollector[LightningField]):
         if chosen is None:
             raise last_exc if last_exc is not None else ValueError("no run of AROME can serve the next hours")
 
-        kept = previous.grids if previous is not None and previous.run == chosen else {}
+        held = previous.grids if previous is not None else {}
         grids: dict[int, BlockGrid] = {}
         if first is not None:
             grids[int(first.valid.timestamp())] = first
@@ -379,8 +387,8 @@ class MeteoFranceLightningCollector(BaseCollector[LightningField]):
             key = int(valid.timestamp())
             if key in grids:
                 continue
-            if key in kept:
-                grids[key] = kept[key]
+            if key in held and held[key].run == chosen:
+                grids[key] = held[key]
                 continue
             await self._sleep(self._pace_s)
             try:
@@ -390,6 +398,8 @@ class MeteoFranceLightningCollector(BaseCollector[LightningField]):
                 break
             except Exception:  # an hour that fails is asked again at the next read; the others are kept
                 complete = False
+        # What this run did not give is what the run before said of the same hours, asked again at the next read.
+        grids.update({key: grid for key, grid in held.items() if key > now and key not in grids})
         if not grids:
             raise ValueError(f"no hour of the run {run_stamp(chosen)} could be read")
         result = LightningField(run=chosen, grids=grids)
