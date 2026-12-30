@@ -7674,7 +7674,8 @@ function beachFrame(c) {
   if (!ready) return { none: `${tabs}<div class="bh"><div class="bht"><b>${esc(name)}</b></div></div><div class="vide">${c.beachError || B ? c.t('error') : c.t('loading')}</div>` };
   const H0 = beachHours(c, B).find(h => hourOf(h.time_utc) === hourFrom(c));
   const O0 = outlookFrom(c, B).find(h => hourOf(h.time_utc) === hourFrom(c));
-  return { B, name, tabs, spot: B.spot || {}, H0, O0, floor: seabedOf(B, c.seaTab === 'surf' ? c.seaProfile : undefined) };
+  const A0 = airHours(B).find(h => hourOf(h.time_utc) === hourFrom(c));
+  return { B, name, tabs, spot: B.spot || {}, H0, O0, wind: seaWindOf({ sea: H0, out: O0, air: A0 }), floor: seabedOf(B, c.seaTab === 'surf' ? c.seaProfile : undefined) };
 }
 // A tile of the beach (the markup of the Sea page's).
 function beachTile(c, k, v, d, col = c.P.texte, deg = null, tip = '') {
@@ -7854,6 +7855,19 @@ function marineConfig(config) {
 
 // One time axis per beach, joining forecasts by UTC, never by position in a list: the 72 hours of the outlook, from the hour under way.
 const MARINE_HOURS = 72;
+// The wind of an hour of the Sea page, one wherever the page writes or draws it, by the rule of the app (`SeaScene.windAt`, `gustAt`): that
+// of the forecast of the sea (its detail, `sea`, then its outlook, `out`), else that of the weather at the beach (`air`), as the sea may
+// give a wind without its gusts. A gust that does not come with the wind said beside it is left out when it is under that wind. The way
+// it comes from and how it blows to the shore are the sea's alone.
+function seaWindOf({ sea, out, air } = {}) {
+  const w = sea?.wind || {}, of = (...v) => v.find(num) ?? null, own = of(w.speed_kmh, out?.wind_kmh), gust = of(w.gust_kmh, out?.gust_kmh), blown = of(air?.wind_gust_kmh);
+  const speed = own ?? of(air?.wind_kmh), over = (v) => v !== null && v >= (speed ?? 0);
+  return { speed_kmh: speed, gust_kmh: gust !== null && (own !== null || over(gust)) ? gust : over(blown) ? blown : null,
+    from_deg: of(w.from_deg, out?.wind_deg), relative: w.relative ?? out?.wind_rel ?? null };
+}
+// The credit of that weather, where a page takes a wind from it: some hour whose forecast of the sea lacks the wind or the gusts.
+const windCredit = (B, hours) => (hours.some((h) => { const own = seaWindOf({ sea: h.sea, out: h.out }), said = seaWindOf(h); return own.speed_kmh !== said.speed_kmh || own.gust_kmh !== said.gust_kmh; }) ? B.weather?.weather_attribution : null);
+const airHours = (B) => (Array.isArray(B?.weather?.hourly) ? B.weather.hourly : []).filter((h) => num(h?.time_utc));
 function marineHours(c) {
   const B = c.beach, byTime = new Map(), start = hourFrom(c);
   const add = (hours, key) => {
@@ -7880,7 +7894,7 @@ function marineRibbon(c, index) {
   const a0 = hours[0].t - 1800, span = hours[n - 1].t + 1800 - a0, X = (t) => ((t - a0) / span) * w, bw = (3600 / span) * w;
   const out = (h) => h.out || {}, tides = hours.map((h) => out(h).tide_m);
   const hasTide = tides.filter(num).length >= 6, hasSwell = hours.some((h) => num(out(h).swell_m));
-  const winds = hours.map((h) => out(h).wind_kmh), gusts = hours.map((h) => out(h).gust_kmh), hasWind = winds.some(num) || gusts.some(num);
+  const blows = hours.map(seaWindOf), winds = blows.map((v) => v.speed_kmh), gusts = blows.map((v) => v.gust_kmh), hasWind = winds.some(num) || gusts.some(num);
   // The swell has a row for its word above its bars, as the wind has above its curve: the tallest bars went over "Swell (m)"
   // (a swell of 8 m, 2026-12-20). The scene above gave back the 10 px (`.mc-scene`), so the Beach tab still fits the card.
   const dayH = 15, tideH = hasTide ? (wide ? 80 : 72) : 0, swellH = hasSwell ? (wide ? 48 : 46) : 0, windH = hasWind ? (wide ? 38 : 36) : 0, axisH = 14;
@@ -7982,7 +7996,10 @@ function marineRibbon(c, index) {
       let d = '', prev = null;
       hours.forEach((h, i) => {
         if (!num(values[i])) { prev = null; return; }
-        d += `${prev !== null && h.t - prev === 3600 ? 'L' : 'M'}${r1(X(h.t))} ${r1(windY(values[i]))}`;
+        const y = r1(windY(values[i])), tied = prev !== null && h.t - prev === 3600, next = hours[i + 1];
+        // An hour alone is a dash of its own width: a gust between two hours without one is seen.
+        if (!tied && !(next && next.t - h.t === 3600 && num(values[i + 1]))) d += `M${r1(X(h.t) - bw / 2)} ${y}L${r1(X(h.t) + bw / 2)} ${y}`;
+        else d += `${tied ? 'L' : 'M'}${r1(X(h.t))} ${y}`;
         prev = h.t;
       });
       if (d) s += `<path d="${d}" fill="none" stroke="${col}"${extra} stroke-linejoin="round"/>`;
@@ -8028,8 +8045,8 @@ function marineTable(c, hours, windOnly = false) {
       [cap(c.t('air_k')), c.degUnit, h => (num(h.air?.temp_c) ? c.deg(h.air.temp_c) : null), h => ['temp', h.air?.temp_c]],
       [c.t('pl_rain_k'), 'mm', h => val(h.air?.precipitation_mm, 1), h => ['rain', asWritten(h.air?.precipitation_mm)]],
     ] : [[c.t('marine_dir'), '°', h => val(h.sea?.wind?.from_deg ?? h.out?.wind_deg, 0)]]),
-    [c.t('wind_k'), unit, h => speed(h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh), h => ['wind', h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh]], // the wind: the step of its exact speed, as its tiles
-    [cap(c.t('gusts')), unit, h => speed(h.sea?.wind?.gust_kmh ?? h.out?.gust_kmh), h => ['gust', h.sea?.wind?.gust_kmh ?? h.out?.gust_kmh]],
+    [c.t('wind_k'), unit, h => speed(seaWindOf(h).speed_kmh), h => ['wind', seaWindOf(h).speed_kmh]], // the wind: the step of its exact speed, as its tiles
+    [cap(c.t('gusts')), unit, h => speed(seaWindOf(h).gust_kmh), h => ['gust', seaWindOf(h).gust_kmh]],
     [c.t('waves'), 'm', h => val(h.sea?.waves?.height_m ?? h.out?.waves_m, 1), h => ['waves', asWritten(h.sea?.waves?.height_m ?? h.out?.waves_m)]],
     [c.t('tide'), 'm', h => val(h.sea?.tide?.height_m ?? h.out?.tide_m, 2)],
   ].filter(([, , read]) => hours.some(h => read(h) !== null));
@@ -8080,7 +8097,7 @@ function beachLand(c, F, air, waves) {
   return {
     kind: 'beach', site: { bathing: B.bathing?.id ?? null, name: F.name, lat: spot.lat, lon: spot.lon },
     others: !!B.weather?.hourly?.some?.((h) => num(h.weather_code)),
-    hour: num(code) ? { t: landInstant(c.now, c.future ? { t: c.now } : null), offsetS: c.offset, code, mm: air.precipitation_mm ?? null, windKmh: H0?.wind?.speed_kmh ?? O0?.wind_kmh ?? air.wind_kmh ?? null,
+    hour: num(code) ? { t: landInstant(c.now, c.future ? { t: c.now } : null), offsetS: c.offset, code, mm: air.precipitation_mm ?? null, windKmh: F.wind.speed_kmh ?? air.wind_kmh ?? null,
       waveM: num(waves) ? waves : null, periodS: H0?.waves?.period_s ?? null } : null,
   };
 }
@@ -8104,13 +8121,13 @@ function marineWind(whole) {
   if (F.none) return F.none;
   // The chart is of 24 hours, the ones around the chosen hour (the ribbon above has the 72).
   const first = clamp(whole.seaIndex - 12, 0, Math.max(0, whole.hours.length - 24)), c = { ...whole, hours: whole.hours.slice(first, first + 24), seaIndex: whole.seaIndex - first, whole };
-  const { B, H0, O0 } = F, wind = H0?.wind, facing = F.spot.facing_deg;
-  const bearing = wind?.from_deg ?? O0?.wind_deg, swell = H0?.swell?.from_deg ?? O0?.swell_deg;
-  const mean = wind?.speed_kmh ?? O0?.wind_kmh, gust = wind?.gust_kmh ?? O0?.gust_kmh;
+  const { B, H0, O0, wind } = F, facing = F.spot.facing_deg;
+  const bearing = wind.from_deg, swell = H0?.swell?.from_deg ?? O0?.swell_deg;
+  const mean = wind.speed_kmh, gust = wind.gust_kmh;
   const unit = c.knots ? c.t('marine_kn') : c.t('kmh');
   const written = (v) => Math.round(v * (c.knots ? WIND_UNITS.kn : WIND_UNITS[c.spdUnit])[0]), speed = (v) => `${c.fmt(written(v))}&nbsp;${unit}`;
   const tiles = [
-    num(mean) && beachTile(c, c.t('wind_k'), speed(mean), relWord(c, wind?.relative ?? O0?.wind_rel), windInk(c.P, 'wind', mean)),
+    num(mean) && beachTile(c, c.t('wind_k'), speed(mean), relWord(c, wind.relative), windInk(c.P, 'wind', mean)),
     num(gust) && beachTile(c, cap(c.t('gusts')), speed(gust), '', windInk(c.P, 'gust', gust)),
     num(mean) && num(gust) && beachTile(c, c.t('marine_diff'), `${c.fmt(written(gust) - written(mean))}&nbsp;${unit}`, ''),
     num(H0?.wind_wave_height_m) && beachTile(c, c.t('part_wind'), `${c.fmt(H0.wind_wave_height_m, 1)} m`, ''),
@@ -8120,8 +8137,8 @@ function marineWind(whole) {
   const rose = `<div class="sfr">${num(facing) ? seaRose(c, facing, swell, bearing, c.wide ? 160 : 116) : ''}<ul class="sfk">${arrows}</ul></div>`;
   const w = c.W, x = t => 12 + (w - 24) * (t - c.hours[0].t) / Math.max(3600, c.hours[c.hours.length - 1].t - c.hours[0].t);
   const series = [
-    [c.P.vent, c.hours.map(h => h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh)],
-    [c.P.orange, c.hours.map(h => h.sea?.wind?.gust_kmh ?? h.out?.gust_kmh)],
+    [c.P.vent, c.hours.map(h => seaWindOf(h).speed_kmh)],
+    [c.P.orange, c.hours.map(h => seaWindOf(h).gust_kmh)],
   ];
   const max = Math.max(1, ...series.flatMap(([, values]) => values.filter(num)));
   const y = v => 93 - 80 * v / max;
@@ -8144,7 +8161,7 @@ function marineWind(whole) {
   const units = ['marine_kn', 'kmh'].map((k, i) => `<button data-marine-unit="${i}" aria-pressed="${c.knots === !i}">${c.t(k)}</button>`).join('');
   return `<div class="pile mc-wind"><div class="mc-row"><b>${esc(F.name)}</b>${c.spdUnit === 'kn' ? '' : `<div class="mc-switch">${units}</div>`}</div>
     ${tiles.length ? `<div class="mc-summary">${tiles.join('')}</div>` : `<div class="note">${c.t('marine_no_wind')}</div>`}
-    ${rose}${chart}${marineTable(whole, whole.hours, true)}${beachActivities(c, B, w, 46)}</div>${foot(c, providers(B.forecast?.attribution, B.activities?.attribution))}`;
+    ${rose}${chart}${marineTable(whole, whole.hours, true)}${beachActivities(c, B, w, 46)}</div>${foot(c, providers(B.forecast?.attribution, B.activities?.attribution, windCredit(B, whole.hours)))}`;
 }
 
 function marineView(c, index) {
@@ -8202,9 +8219,8 @@ function pageSurf(c) {
   // The detail of the hour (`H0`) is kept for the first hours only (BEACH_HOURS of the integration); past them the hourly outlook of
   // the same answer of the API (`O0`, the same model) gives the swell, the wind and the sea, field by field, as the Beach and Wind
   // tabs do: an hour chosen on the third day said "swell height unknown" with the swell in the outlook (2026-12-21).
-  const hs = H0?.swell || {}, hw = H0?.wind || {}, facing = F.spot.facing_deg;
+  const hs = H0?.swell || {}, wd = F.wind, facing = F.spot.facing_deg;
   const sw = { height_m: hs.height_m ?? O0?.swell_m, period_s: hs.period_s ?? O0?.swell_s, from_deg: hs.from_deg ?? O0?.swell_deg };
-  const wd = { speed_kmh: hw.speed_kmh ?? O0?.wind_kmh, gust_kmh: hw.gust_kmh ?? O0?.gust_kmh, from_deg: hw.from_deg ?? O0?.wind_deg, relative: hw.relative ?? O0?.wind_rel };
   const wv = { height_m: H0?.waves?.height_m ?? O0?.waves_m }, power = H0?.swell_power_kw_m ?? O0?.swell_kw_m;
   const swellDeg = sw.from_deg, windDeg = wd.from_deg;
   const verdict = verdictAt(B, 'surf', c.now), pts = O0?.points, of = O0?.out_of, rel = wd.relative;
@@ -8251,9 +8267,10 @@ function pageSurf(c) {
   // what comes: 72 hours, then day by day, from now (`anchor`) whatever the hour chosen, as the Beach page and the app
   const hours = outlookFrom({ now: c.anchor ?? c.now }, B).slice(0, 72);
   const frieze = hours.length >= 6 ? `<div class="bloc">${section(c.t('sf_out_k'), c.t('sf_out_d'))}${surfFrieze(c, hours, W, wide ? 150 : 128)}</div>` : '';
-  const days = surfDays(c, hours);
+  const air = new Map(airHours(B).map((h) => [hourOf(h.time_utc), h]));
+  const days = surfDays(c, hours.map((x) => ({ ...x, wind_kmh: seaWindOf({ out: x, air: air.get(hourOf(x.time_utc)) }).speed_kmh })));
   const sc = floor ? seabedCredit(c, B.seabed) : null;
-  const credit = foot(c, [...providers(B.forecast?.attribution, B.activities?.attribution), ...(sc ? [sc] : [])]);
+  const credit = foot(c, [...providers(B.forecast?.attribution, B.activities?.attribution, windCredit(B, c.hours || [])), ...(sc ? [sc] : [])]);
   // Of the survey only with a survey drawn; the rest of the note, the breaking point with it.
   // The breaking point only with the section drawn (a floor and the tide) and a height of the sea to break: without either there is
   // none, and no word of it.
