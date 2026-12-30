@@ -159,13 +159,23 @@ async def test_the_ninth_day_is_as_it_was(switched_on: SimClock, tmp_path: Path,
     assert max(abs(b - a) for a, b in zip(steps, steps[1:], strict=False)) <= (18 + 14) / 2 / 6 - 11 / 6 + 0.11
 
 
-async def test_a_compact_answer_has_the_same_eight_days(switched_on: SimClock, tmp_path: Path) -> None:
+@pytest.mark.parametrize("weather", [5.0, 17.0])
+async def test_no_step_at_the_end_when_the_weather_is_of_another_run(switched_on: SimClock, tmp_path: Path, weather: float) -> None:
+    """The weather is kept for six hours, the models for one."""
+    world = later.World(best=flat(weather), ecmwf_ifs=flat(12.0), aifs=flat(12.0))
+    world.best_with_the_models = flat(11.0)
+    point = await two_days.point_of(world, tmp_path)
+    steps = [*curve(point, 8)[18:], *curve(point, 9)[:1]]
+    assert steps[-1] == weather and max(abs(b - a) for a, b in zip(steps, steps[1:], strict=False)) <= abs(12 - weather) / 6 + 0.11
+
+
+async def test_a_compact_answer_has_the_same_days(switched_on: SimClock, tmp_path: Path) -> None:
     world = later.World(ecmwf_ifs=flat(18.0), aifs=lambda _day, hour: 12.0 if hour < 15 else 20.0)
     world.of_the_day[IFS] = (9.0, 22.0)
     whole = await two_days.point_of(world, tmp_path)
     compact = await two_days.point_of(world, tmp_path, compact=True)
-    days = min(len(whole.daily), len(compact.daily))
-    assert [(d.tmin, d.tmax) for d in compact.daily[:days]] == [(d.tmin, d.tmax) for d in whole.daily[:days]]
+    assert len(compact.daily) == 5  # it stops before the week
+    assert [(d.tmin, d.tmax) for d in compact.daily] == [(d.tmin, d.tmax) for d in whole.daily[:5]]
 
 
 async def test_a_frost_and_a_heat_that_were_served_stay(switched_on: SimClock, tmp_path: Path) -> None:

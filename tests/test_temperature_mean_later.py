@@ -42,6 +42,7 @@ class World(two_days.World):
         self.aifs = aifs
         self.of_the_day: dict[str, tuple[Optional[float], Optional[float]]] = {}  # what a model says of each day, else that of its hours
         self.asked_of_days = 0
+        self.best_with_the_models: Optional[Temperature] = None  # of another run than the weather
 
     def _open_meteo(self, request: httpx.Request) -> httpx.Response:
         if request.url.params.get("models") == MODELS:
@@ -58,7 +59,7 @@ class World(two_days.World):
     def all_of_them(self, days: int) -> dict[str, Any]:
         labels = [label(t) for t in range(rain.MIDNIGHT, rain.MIDNIGHT + days * 86400, 3600)]
         hourly: dict[str, Any] = {"time": labels}
-        for model, of in (self.others_c | {AIFS: self.aifs, SERVED: self.best_c}).items():
+        for model, of in (self.others_c | {AIFS: self.aifs, SERVED: self.best_with_the_models or self.best_c}).items():
             hourly[f"temperature_2m_{model}"] = self._said(model, of, labels)
         return {"utc_offset_seconds": rain.OFFSET, "elevation": self.height, "hourly": hourly}
 

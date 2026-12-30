@@ -18,7 +18,7 @@ two days before them, and are told in full or not at all; without them the two d
 
 **The sixth to the eighth day** go on in the same way when ``VIGIE_TEMPERATURE_MEAN_WEEK`` is on too (ADR 0149): the same two models, the same guard, no
 seam before them. They are told in full with the two days before, or not at all; the fourth and the fifth are then as without them. Two things differ:
-- **their lowest and highest are the mean of those that each model says of the day** (``extremes_of_models``), as the trial had them, not those of the curve: so
+- **their lowest and highest are the mean of those that each model says of the day** (``extremes_of_models``), not those of the curve: so
   far ahead IFS gives one hour of six, and its curve misses its own warmest hour, by up to 3 °C. They are never within those of the curve;
 - **the ninth day is as without them**: the passage back to what is served takes the last hours of the eighth.
 
@@ -282,10 +282,15 @@ def extremes_of_models(
 
 
 def later_days(
-    forecast: TemperaturesOfModels, elevation_m: float, days: Mapping[str, range], at_the_seam: float, back_before_the_end: bool = False
+    forecast: TemperaturesOfModels,
+    elevation_m: float,
+    days: Mapping[str, range],
+    at_the_seam: float,
+    back_to: Optional[Mapping[int, float]] = None,
 ) -> dict[int, float]:
     """The temperature of every hour of ``days`` (that follow each other) at the height ``elevation_m``, from ``at_the_seam``, what is told at the
-    hour before them; empty when AIFS or what is served lacks an hour. ``back_before_the_end``: the last hours go to what is served after them."""
+    hour before them; empty when AIFS or what is served lacks an hour. With ``back_to``, the hours of the answer itself, the last ones go to it: it
+    is what follows them, and can be of another run than what is served here, read with the models."""
     if not days:
         return {}
     ranges = list(days.values())
@@ -300,7 +305,10 @@ def later_days(
     # What is served is not brought to the height of the place: a frost and a warm hour are kept as they were told, and as they are at that height.
     colder, warmer = max(0.0, higher), max(0.0, -higher)
     faded = [c + step * max(0, SEAM_FADE_HOURS - k) / SEAM_FADE_HOURS for k, c in enumerate(mean)]
-    if back_before_the_end:
+    if back_to is not None:
+        end = hours[-(SEAM_FADE_HOURS - 1) :]
+        if all(t in back_to for t in end):
+            served[-len(end) :] = [back_to[t] for t in end]
         for left in range(1, SEAM_FADE_HOURS):  # hours to the first one served
             faded[-left] += (served[-left] - faded[-left]) * (SEAM_FADE_HOURS - left) / SEAM_FADE_HOURS
     return {
@@ -311,7 +319,7 @@ def later_days(
 
 
 def days_further(
-    forecast: TemperaturesOfModels, elevation_m: float, now_s: float, utc_offset_s: float, at_the_seam: float
+    forecast: TemperaturesOfModels, elevation_m: float, now_s: float, utc_offset_s: float, at_the_seam: float, back_to: Mapping[int, float]
 ) -> tuple[dict[int, float], dict[str, range]]:
     """The temperature of every hour from the fourth day, to the eighth when it was asked and can be told, else to the fifth, with these days.
 
@@ -323,7 +331,7 @@ def days_further(
 
     two = days_of(now_s, utc_offset_s, LAST_DAY + 1, LAST_LATER_DAY)
     week = days_of(now_s, utc_offset_s, LAST_DAY + 1, LAST_WEEK_DAY) if forecast.week else {}
-    if week and with_ifs(week) == with_ifs(two) and (told := later_days(forecast, elevation_m, week, at_the_seam, True)):
+    if week and with_ifs(week) == with_ifs(two) and (told := later_days(forecast, elevation_m, week, at_the_seam, back_to)):
         return told, week
     return later_days(forecast, elevation_m, two, at_the_seam), two
 
@@ -365,10 +373,12 @@ def with_mean_temperature(
         told[t] = round(french[t] + (c - french[t]) * share, 1) + 0.0  # never -0.0
     lowest_highest = {date: (min(told[t] for t in of_day), max(told[t] for t in of_day)) for date, of_day in days.items()}
 
+    curve = temp_hourly_of(bundle, int(now_s))
+    served = {} if curve is None else {curve.start_utc + _H * i: c for i, c in enumerate(curve.temp_c) if c is not None}
     seam_of_later: list[int] = []
     of_the_week: dict[str, range] = {}
     if SERVED in forecast.temperature:
-        later, days_after = days_further(forecast, elevation_m, now_s, offset, told[hours[-1]])
+        later, days_after = days_further(forecast, elevation_m, now_s, offset, told[hours[-1]], served)
         if days_after:
             whole = forecast.of(IFS, range(hours[-1], max(later, default=0) + _H, _H)) is not None
             step = NOT_TOLD if not later else FULL if whole else SHORT
@@ -386,8 +396,6 @@ def with_mean_temperature(
                 lowest_highest |= extremes_of_models(forecast, elevation_m, of_the_week, later)
 
     # What follows the last hour goes back to the forecast served there, from the difference of the two at that hour.
-    curve = temp_hourly_of(bundle, int(now_s))
-    served = {} if curve is None else {curve.start_utc + _H * i: c for i, c in enumerate(curve.temp_c) if c is not None}
     last = max(told)
     seams = [] if curve is None else [t for t in curve.seams_utc if t < hours.start - _H]
     seams += [hours.start - _H, *seam_of_later]

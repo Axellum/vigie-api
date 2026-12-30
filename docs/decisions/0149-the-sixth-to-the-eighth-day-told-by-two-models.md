@@ -1,6 +1,6 @@
 # 0149. The sixth to the eighth day in France, told by ECMWF's two models from October to April
 
-- Status: accepted, **off by default**, to be judged in silence before any instance turns it on.
+- Status: accepted, **off by default**. On as a trial on the owner's instance since 2026-12-30, before the judgment and at the owner's choice.
 - Date: 2026-12-30
 - Relates to: [ADR 0119](0119-the-european-chance-of-rain-in-france.md), [ADR 0127](0127-the-weather-code-of-a-day-is-that-of-its-daytime.md), [ADR 0148](0148-how-the-means-are-told-and-an-honest-status.md)
 - Extends: [ADR 0146](0146-the-temperature-in-four-and-five-days-told-by-two-models.md) (temperature), [ADR 0125](0125-the-rain-of-the-next-days-told-by-several-models.md) (rain), [ADR 0147](0147-when-a-model-of-a-mean-is-missing.md) (a model missing)
@@ -95,13 +95,17 @@ The owner turned both settings on, as a trial, on 30 December at 20:10 (Paris). 
 - **The highest of the days was that of the curve.** So far ahead IFS gives one hour of six, and its curve, drawn between them, misses its own warmest hour: by 0.4 to 0.9 °C on average from the seventh to the ninth day, by 3 at the most.
   IFS says its lowest and highest of the day beside, and they were not read. The trial had taken the mean of the lowest and highest of each model, not those of the mean of the curves: the code now does the same, with what IFS says.
   AIFS gives nothing more than its hours.
-- **The ninth day moved**: its first hours were those of the passage, and its lowest and highest were taken again from its curve (Perpignan, 15.8 to 13.1 °C). The passage now takes the last five hours of the eighth day, and the ninth is as without the settings,
+- **The ninth day moved**: its first hours were those of the passage, and its lowest and highest were taken again from its curve (Perpignan, 15.8 to 13.1 °C). The passage now takes the last five hours of the eighth day, to the hours of the answer itself
+  (the weather is kept for six hours and the models for one: they can be of two runs), and the ninth is as without the settings,
   but for `night_low` where the night was coldest in the evening before.
 
 After it, in the same sixteen places at the same moment: days 0 to 5 the same, no hour nor day changed from the ninth on, no day narrower than its curve, no frost told warmer. The fourth and the fifth day (ADR 0146) keep the extremes of their curve.
 
+**What it does not change**: `day_high` and `night_low` (ADR 0142) stay those of the hours, so that they agree with the curve. The site, the Android app and most pages of the card write these two when they are whole, not `tmin` and `tmax`:
+in their lists the highest of these days is still that of the curve, as it was before the settings. Whether they should follow what the models say of the day, from the sixth day on, is another decision.
+
 **What the judgment can say of it**: the forecasts kept every evening have the hours, not what IFS says of the day. The rule above stays as written, with the hours on both sides, as in the trial. The error, with its sign, of the lowest and highest really
-served at 150 points is read beside it, from 31 December on.
+served at 150 points is read beside it, from the day this correction is served.
 
 ## Not chosen
 
