@@ -54,6 +54,6 @@ What is left alone: now and today, the third day and those after it, the wind, t
 ## Not chosen
 
 - **The stretch without the guard**: fewer false alarms, but strong days missed.
-- **The third day**: after 72 hours, and in the day itself until the evening, a visitor is given `best_match`, not Météo-France's models. The guard would not see its strong gusts: in a check, a day at 90 km/h would have been told 54. Guarding both forecasts found many more windy days (58 % for 43 at 70 km/h) at the price of 7 points of false alarms more: to be studied apart.
+- **The third day**: after 72 hours, and in the day itself until the evening, a visitor is given `best_match`, not Météo-France's models. The guard would not see its strong gusts: in a check, a day at 90 km/h would have been told 54. Guarding both forecasts found many more windy days (at 688 stations, 58 % for 43 at 70 km/h) at the price of 7 points of false alarms more: to be studied apart.
 - **The wind itself**: its hours were nearer, but not its strongest value of the day (5.36 km/h of error for 5.16 the next day, 5.70 for 5.66 in two days).
 - **A correction learned at each station**: only good at the station itself.

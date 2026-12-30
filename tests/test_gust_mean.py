@@ -188,6 +188,24 @@ async def test_an_answer_read_before_midnight_still_does_after_it(switched_on: S
     assert world.reads() == 1 and days[0] == days[1]
 
 
+async def test_in_summer_the_last_hour_after_midnight_stays_that_of_best_match(
+    switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Read at 23:40 and answered at 00:20: 23:00 of the second day is no longer in the hours, and is a step of three hours of ``best_match``."""
+
+    async def steps() -> dict[int, Optional[float]]:
+        world = World(french=flat(14.0, 180.0), best=flat(45.0, 180.0), **{model: flat(1.0, 180.0) for model in WORLD})
+        service = world.service(tmp_path)
+        for local in ("2026-10-16T23:40", "2026-10-17T00:20"):
+            set_time(switched_on, monkeypatch, local, 7200)
+            point = await service.build_point_response(*LYON, device_type=DeviceType.WEB, compact=False)
+        return {p.time_utc: p.wind_gust_kmh for p in point.medium_hourly}
+
+    told = await steps()
+    monkeypatch.setenv("VIGIE_GUST_MEAN", "0")
+    assert told == await steps() and 90.0 in told.values()
+
+
 async def test_the_day_says_the_highest_of_its_hours(switched_on: SimClock, tmp_path: Path) -> None:
     def rising(top: float) -> Wind:
         return lambda _day, hour: (top if hour == 14 else 10.0, 180.0)

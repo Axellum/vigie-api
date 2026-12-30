@@ -113,12 +113,11 @@ def with_mean_gusts(bundle: dict[str, Any], forecast: Optional[WindsOfModels], f
         ],
         "attribution": merge_credits(bundle.get("attribution"), credit_text("gusts_of_several_models")),
     }
-    for key in ("hourly_all", "medium_hours"):
-        if bundle.get(key):
-            out[key] = [
-                point.model_copy(update={"wind_gust_kmh": told[point.time_utc]})
-                if isinstance(point, HourlyWeatherPoint) and point.time_utc in told
-                else point
-                for point in bundle[key]
-            ]
+    # Not the steps of three hours: ``hourly_all`` has every hour of the two days, but for the last one after midnight, which is then ``best_match``'s.
+    out["hourly_all"] = [
+        point.model_copy(update={"wind_gust_kmh": told[point.time_utc]})
+        if isinstance(point, HourlyWeatherPoint) and point.time_utc in told
+        else point
+        for point in bundle.get("hourly_all") or []
+    ]
     return out
