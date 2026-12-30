@@ -24,7 +24,7 @@ it was scored once on the other half, from 18 November to 24 December. The days 
 | Water, told over measured | 0.96 | 0.92 |
 
 **A part of this comes from the threshold, not from the mean.** With a threshold learned for each, so that both show as many days of rain as are measured, 26.2 days of 100 are wrong as served and 21.4 with the mean: -18 % (99 % interval 13 to 24),
-which is the measure that the rule had named. On the days of the learning the gain is smaller: 16 % against the icon as shown (7 to 26), and 5 % with both thresholds learned, not proven (-5 to 16).
+which is the measure that the rule had named. On the days of the learning the gain is smaller: 16 % against the icon as shown (95 % interval 7 to 26), and 5 % with both thresholds learned, not proven (99 % interval -5 to 16).
 
 ### A model missing
 
@@ -60,9 +60,9 @@ By a rule written before these scores: a lower error (the whole 95 % interval), 
    - rain: without IFS, AIFS alone; without AIFS, IFS and GFS; else what was served.
 
    Then, as in ADR 0147: the last read of the cell for six hours, then what was served.
-5. **Left alone**: a day with snow, and a daytime with thunder, freezing rain or, in one of the models, snow; every other day, the wind, the chance of rain.
+5. **Left alone**: a day with snow, and a daytime with thunder, freezing rain or snow in what is served, IFS, GFS or ICON-EU (the instance has no snow of AIFS: a snow that AIFS alone sees is told dry, or as rain); every other day, the wind, the chance of rain.
 6. `means` of `/v1/health` says both, as `temperature_week` and `rain_week`.
-7. **Nothing after the eighth day**: the trial proved nothing better there, whose gain against what is served may only be that of a forecast drawn toward the season.
+7. **Nothing after the eighth day**: the mean of these two did not pass the rule there. That of four models did, for the temperature alone (-16 %); what is shown so far ahead is still to be chosen.
 8. **The season ends** by 1 May: the rain day by day, the temperature for the three days at once as soon as the eighth is in May.
 
 ## How it is judged
