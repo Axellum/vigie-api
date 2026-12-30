@@ -84,6 +84,8 @@ class WindsOfModels:
     read_at: float  # monotonic
     first_hour: int
     winds: Mapping[str, tuple[Sequence[float], Sequence[float]]]
+    #: The strongest gust of the hour before each time (km/h), for the gusts told (``app/services/gust_mean.py``, ADR 0145).
+    gusts: Mapping[str, Sequence[float]]
 
     def of(self, model: str, hours: range) -> Optional[list[Wind]]:
         """The wind at every hour of ``hours`` (UTC), or ``None`` when one is unknown."""
@@ -95,6 +97,15 @@ class WindsOfModels:
         winds = list(zip(east[start:end], north[start:end], strict=True))
         return None if any(e != e or n != n for e, n in winds) else winds
 
+    def gusts_of(self, model: str, hours: range) -> Optional[list[float]]:
+        """The strongest gust of every hour that starts in ``hours`` (UTC), or ``None`` when one is unknown. Open-Meteo gives that of the hour
+        before a time: the gust of an hour is the one at its end (``PRECEDING_HOUR``, ``app/collectors/weather.py``)."""
+        start, rest = divmod(hours.start + _H - self.first_hour, _H)
+        if rest or start < 0 or start + len(hours) > len(self.gusts[model]):
+            return None
+        gusts = list(self.gusts[model][start : start + len(hours)])
+        return None if any(gust != gust for gust in gusts) else gusts
+
 
 def wind_direction_params(lat: float, lon: float) -> dict[str, str]:
     return {
@@ -102,7 +113,7 @@ def wind_direction_params(lat: float, lon: float) -> dict[str, str]:
         "longitude": coord_str(lon),
         "timezone": "auto",
         "models": ",".join(WORLD),
-        "hourly": "wind_speed_10m,wind_direction_10m",
+        "hourly": "wind_speed_10m,wind_direction_10m,wind_gusts_10m",
         "wind_speed_unit": "kmh",
         "forecast_days": str(FORECAST_DAYS),
     }
@@ -128,15 +139,17 @@ def parse_winds(payload: Any, read_at: float) -> WindsOfModels:
         return values if isinstance(values, list) and len(values) == len(times) else [None] * len(times)
 
     winds: dict[str, tuple[array[float], array[float]]] = {}
+    gusts: dict[str, array[float]] = {}
     for model in WORLD:
         said = zip(series("wind_speed_10m", model), series("wind_direction_10m", model), strict=True)
         vectors = [
             wind_of(speed, deg) if _known(speed, STRONGEST_KMH) and _known(deg, 360.0) else (math.nan, math.nan) for speed, deg in said
         ]
         winds[model] = array("f", (east for east, _ in vectors)), array("f", (north for _, north in vectors))
+        gusts[model] = array("f", (gust if _known(gust, STRONGEST_KMH) else math.nan for gust in series("wind_gusts_10m", model)))
     if all(value != value for east, _ in winds.values() for value in east):
         raise ValueError("no wind of any model")
-    return WindsOfModels(read_at=read_at, first_hour=hours[0], winds=winds)
+    return WindsOfModels(read_at=read_at, first_hour=hours[0], winds=winds, gusts=gusts)
 
 
 class WindDirectionReader(CellReader[WindsOfModels]):

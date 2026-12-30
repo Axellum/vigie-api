@@ -136,7 +136,7 @@ async def test_off_by_default_the_answer_is_the_same_byte_for_byte(
     monkeypatch.delenv("VIGIE_WIND_DIRECTION_MEAN", raising=False)
     world = World(french=lambda day, hour: (10.0 + hour, (day * 90 + hour * 7) % 360))
     service = world.service(tmp_path)
-    assert service.wind_direction is None and not service.meteofrance_weather.with_later_hours
+    assert service.winds_of_models is None and not service.meteofrance_weather.with_later_hours
     off = await service.build_point_response(*LYON, device_type=DeviceType.WEB, compact=False)
     asked = [str(request.url) for request in (*world.gateway.requests, *world.open_meteo.requests)]
     assert world.reads() == 0 and CREDIT not in off.weather_attribution
@@ -303,9 +303,9 @@ async def test_one_read_an_hour_for_a_cell_and_the_hours_of_several_places_say_t
 
 
 def test_a_cell_kept_is_small() -> None:
-    """2,048 cells at most (``RAIN_CHANCE_MAX_CELLS``): four megabytes, not forty."""
+    """2,048 cells at most (``RAIN_CHANCE_MAX_CELLS``): six megabytes, not sixty."""
     kept = parse_winds(World().winds(), 0.0)
-    assert sum(sys.getsizeof(part) for parts in kept.winds.values() for part in parts) < 3000
+    assert sum(sys.getsizeof(part) for parts in (*kept.winds.values(), kept.gusts.values()) for part in parts) < 4500
 
 
 @pytest.mark.parametrize(
