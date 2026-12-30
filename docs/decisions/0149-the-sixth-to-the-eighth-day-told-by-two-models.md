@@ -1,5 +1,6 @@
 # 0149. The sixth to the eighth day in France, told by ECMWF's two models from October to April
 
+- Corrected by: [ADR 0150](0150-the-hours-go-through-the-extremes-of-the-steps.md): the lowest and highest of the steps, not those of Open-Meteo's day
 - Status: accepted, **off by default**. On as a trial on the owner's instance since 2026-12-30, before the judgment and at the owner's choice.
 - Date: 2026-12-30
 - Relates to: [ADR 0119](0119-the-european-chance-of-rain-in-france.md), [ADR 0127](0127-the-weather-code-of-a-day-is-that-of-its-daytime.md), [ADR 0148](0148-how-the-means-are-told-and-an-honest-status.md)
@@ -89,6 +90,8 @@ Written on 2026-12-30, before any score of these days.
 - At midnight the sixth day becomes the fifth, and its rain goes from the rule of the daytime to that of the three hours.
 
 ## Corrected on 30 December 2026, the day it was turned on
+
+**The first point below was itself wrong and was never served**: the day of Open-Meteo can have the highest of the evening before. See ADR 0150, which also moves `day_high` and `night_low`. The ninth day stays as written here.
 
 The owner turned both settings on, as a trial, on 30 December at 20:10 (Paris). Two faults were seen at once, in sixteen places, and are ours, not the models':
 

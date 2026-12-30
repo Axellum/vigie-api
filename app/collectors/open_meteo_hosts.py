@@ -282,8 +282,12 @@ async def get_open_meteo(
     public_url: str,
     params: Mapping[str, str],
     kept: Optional[CacheEntry[Any]] = None,
+    own_params: Optional[Mapping[str, str]] = None,
 ) -> httpx.Response:
     """GET an Open-Meteo endpoint: ``url`` first when it is a self-hosted instance, ``public_url`` as a fallback.
+
+    ``own_params``: what is asked of the self-hosted instance in the place of ``params``, the public API never being asked for more than these.
+    An instance that refuses them (400: a version that does not know a variable) is asked for ``params``.
 
     ``kept`` is the answer the collector already holds for this request (the ``previous`` entry of ``_collect``): when the
     instance is late, unreachable or left aside and ``kept`` is recent enough, ``UseKeptAnswer`` is raised instead of asking
@@ -309,9 +313,11 @@ async def get_open_meteo(
         try:
             async with _host_concurrency_guard(host):
                 try:
-                    response = await client.get(url, params=params, timeout=SELF_HOSTED_TIMEOUTS)
+                    response = await client.get(url, params=own_params or params, timeout=SELF_HOSTED_TIMEOUTS)
                 except httpx.RemoteProtocolError:
                     # A kept connection the instance closed just as the request left: asked once more, on a new connection.
+                    response = await client.get(url, params=own_params or params, timeout=SELF_HOSTED_TIMEOUTS)
+                if own_params and response.status_code == 400:
                     response = await client.get(url, params=params, timeout=SELF_HOSTED_TIMEOUTS)
         except httpx.HTTPError as exc:
             last_exc = exc

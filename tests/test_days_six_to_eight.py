@@ -89,37 +89,39 @@ async def test_the_three_days_more_follow_without_a_seam(switched_on: SimClock, 
 
 
 async def test_the_lowest_and_the_highest_are_those_that_the_models_say(switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """IFS gives an hour of six so far ahead: its curve misses the warmest of the day, which it says beside. AIFS has nothing beside its hours."""
+    """IFS gives an hour of six so far ahead: it says beside the warmest of each step, which its curve misses. AIFS has nothing beside its hours."""
     world = later.World(ecmwf_ifs=flat(12.0), aifs=lambda _day, hour: 10.0 if hour < 12 else 14.0)
-    world.of_the_day[IFS] = (8.0, 17.0)
+    world.of_steps[IFS] = (8.0, 17.0)
     before = await without_the_week(world, tmp_path, monkeypatch)
-    assert world.asked_of_days == 0
+    assert world.asked_of_steps == 0
     point = await two_days.point_of(world, tmp_path)
-    assert world.asked_of_days == 1
+    assert world.asked_of_steps == 1
     assert [(point.daily[day].tmin, point.daily[day].tmax) for day in (6, 7, 8)] == [(9.0, 15.5)] * 3
-    assert curve(point, 7) == [11.0] * 12 + [13.0] * 12
+    # The curve goes there too, so that the highest of the daylight that the screens write is that of the day.
+    assert (min(curve(point, 7)), max(curve(point, 7))) == (9.0, 15.5) and point.daily[7].day_high.temp_c == 15.5
+    assert curve(point, 5) == [11.0] * 12 + [13.0] * 12
     assert shown(point)["daily"][:6] == before["daily"][:6]
 
 
 @pytest.mark.parametrize("said", [(None, None), (40.0, -40.0)])
 async def test_the_day_is_never_narrower_than_its_hours(switched_on: SimClock, tmp_path: Path, said: tuple[Optional[float], Optional[float]]) -> None:
     world = later.World(ecmwf_ifs=lambda _day, hour: 12.0 if hour < 12 else 16.0, aifs=lambda _day, hour: 10.0 if hour < 12 else 14.0)
-    world.of_the_day = {IFS: said, AIFS: said}
+    world.of_steps = {IFS: said, AIFS: said}
     point = await two_days.point_of(world, tmp_path)
     assert [(point.daily[day].tmin, point.daily[day].tmax) for day in (6, 7, 8)] == [(11.0, 15.0)] * 3
 
 
-async def test_a_model_is_never_narrower_than_its_own_hours(switched_on: SimClock, tmp_path: Path) -> None:
+async def test_a_model_whose_extremes_are_of_another_run_keeps_its_hours(switched_on: SimClock, tmp_path: Path) -> None:
     """One is warm when the other is cold: their mean is flat, and hides it."""
     world = later.World(ecmwf_ifs=lambda _day, hour: 12.0 if hour < 12 else 16.0, aifs=lambda _day, hour: 14.0 if hour < 12 else 10.0)
-    world.of_the_day[IFS] = (13.0, 13.0)
+    world.of_steps[IFS] = (13.0, 13.0)
     point = await two_days.point_of(world, tmp_path)
     assert curve(point, 7) == [13.0] * 24 and (point.daily[7].tmin, point.daily[7].tmax) == (11.0, 15.0)
 
 
 async def test_gfs_that_stands_in_says_its_own_days(switched_on: SimClock, tmp_path: Path) -> None:
     world = later.World(ecmwf_ifs=flat(12.0), ncep_gfs013=flat(12.0), aifs=flat(12.0))
-    world.of_the_day = {IFS: (0.0, 40.0), GFS: (10.0, 16.0)}
+    world.of_steps = {IFS: (0.0, 40.0), GFS: (10.0, 16.0)}
     world.no_hour |= {(IFS, 4, 13), (IFS, 7, 13)}
     point = await two_days.point_of(world, tmp_path)
     assert (point.daily[7].tmin, point.daily[7].tmax) == (11.0, 14.0)
@@ -127,7 +129,7 @@ async def test_gfs_that_stands_in_says_its_own_days(switched_on: SimClock, tmp_p
 
 async def test_the_height_of_the_place_counts_for_the_days_too(switched_on: SimClock, tmp_path: Path) -> None:
     world = later.World(ecmwf_ifs=flat(12.0), aifs=flat(12.0))
-    world.of_the_day[IFS] = (8.0, 18.0)
+    world.of_steps[IFS] = (8.0, 18.0)
     world.height = 1200.0  # the place is 1,000 m lower
     point = await two_days.point_of(world, tmp_path)
     assert (point.daily[7].tmin, point.daily[7].tmax) == pytest.approx((10 + 6.5, 15 + 6.5))
@@ -184,7 +186,7 @@ async def test_no_step_at_the_end_in_the_hills(switched_on: SimClock, tmp_path: 
 
 async def test_a_compact_answer_has_the_same_days(switched_on: SimClock, tmp_path: Path) -> None:
     world = later.World(ecmwf_ifs=flat(18.0), aifs=lambda _day, hour: 12.0 if hour < 15 else 20.0)
-    world.of_the_day[IFS] = (9.0, 22.0)
+    world.of_steps[IFS] = (9.0, 22.0)
     whole = await two_days.point_of(world, tmp_path)
     compact = await two_days.point_of(world, tmp_path, compact=True)
     assert len(compact.daily) == 5  # it stops before the week
