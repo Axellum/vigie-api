@@ -262,6 +262,14 @@ def with_mean_temperature(
             date = datetime.fromtimestamp(after.start + offset, tz=timezone.utc).date().isoformat()
             lowest_highest[date] = (min(moved), max(moved))
 
+    if seam_of_later:
+        # The lowest of a day comes from the source, and can be under every one of its hours: a frost it says stays too.
+        first_later = min(days_after)
+        for day in bundle.get("daily_10d") or []:
+            if isinstance(day, DailyForecast) and day.tmin is not None and day.date >= first_later and day.date in lowest_highest:
+                low, high = lowest_highest[day.date]
+                lowest_highest[day.date] = round(frost_kept(day.tmin, low), 1), high
+
     def of(point: Any) -> Any:
         if not isinstance(point, HourlyWeatherPoint) or point.time_utc not in told or point.temp_c is None:
             return point

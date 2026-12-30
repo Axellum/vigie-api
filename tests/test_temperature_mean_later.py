@@ -124,6 +124,24 @@ async def test_a_frost_that_was_served_stays(switched_on: SimClock, tmp_path: Pa
     assert curve(point, 5)[12] == 15.0
 
 
+async def test_a_frost_of_the_day_alone_stays(switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The source can say a lowest of the day under every one of its hours."""
+    plain = World._open_meteo
+
+    def colder(self: World, request: httpx.Request) -> httpx.Response:
+        payload = plain(self, request).json()
+        if "daily" in payload:
+            payload["daily"]["temperature_2m_min"] = [-0.4] * len(payload["daily"]["time"])
+        return httpx.Response(200, json=payload)
+
+    monkeypatch.setattr(World, "_open_meteo", colder)
+    world = World()
+    for compact in (False, True):
+        point = await point_of(world, tmp_path, compact=compact)
+        assert [day.tmin for day in point.daily[4:7]] == [-0.4] * len(point.daily[4:7])
+        assert point.daily[4].tmax == 15.0
+
+
 async def test_a_frost_the_mean_sees_is_told(switched_on: SimClock, tmp_path: Path) -> None:
     point = await point_of(World(ecmwf_ifs=flat(-2.0), aifs=flat(-4.0)), tmp_path)
     assert curve(point, 5) == [-3.0] * 24 and point.daily[5].tmin == -3.0
