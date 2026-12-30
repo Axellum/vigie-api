@@ -4912,9 +4912,11 @@ function pageHome(c) {
     const side = (w) => (on('rain_hour') || pill ? `<div class="pile" style="gap:8px">${on('rain_hour') ? rainTile(c, w) : ''}${pill}</div>` : '');
     const top = on('now') ? `<div class="duo" style="grid-template-columns:${left}px ${right}px">${homeNow(c, left, false)}${side(right)}</div>` : side(W);
     const gaugeRow = on('now') ? gauges(c, 'rang') : '';
-    // In another order (`home_order`), the rain and the season stay beside now, whose row goes where now is, its gauges under it.
+    // In another order (`home_order`), the rain and the season stay beside now, whose row goes where now is, its gauges under it. Without
+    // now each has its own place, as on a narrow card: drawn once, where it was put.
+    const free = !on('now');
     const rows = usual ? [top, band, gaugeRow, hours, days]
-      : c.order.map((b) => ({ now: top + gaugeRow, sky_band: band, hours, days, rain_hour: on('now') || !on('rain_hour') ? '' : top, season: on('now') || on('rain_hour') ? '' : top })[b]);
+      : c.order.map((b) => ({ now: free ? '' : top + gaugeRow, sky_band: band, hours, days, rain_hour: free ? tile : '', season: free ? pill : '' })[b]);
     return `<div class="pile" style="gap:${snug ? 6 : 10}px">${rows.join('')}</div>`;
   }
   return `<div class="pile" style="gap:${snug ? 4 - closer : line ? 6 : 8 - near}px">${c.order.map((b) => ({ now: on('now') ? homeNow(c, W) : '', sky_band: band, rain_hour: tile, season: pill, hours, days })[b]).join('')}</div>`;
