@@ -14003,6 +14003,7 @@ class VigieCard extends HTMLElement {
     if (cut && cutHtml) cut.innerHTML = cutHtml;
     const box = el.querySelector('.lsc');
     if (box && !land?.hour !== !this._land) { this._landscapeDrop(); box.outerHTML = scene; } // the sky is known at this hour and was not, or the other way
+    else box?.querySelector('.lsc-p')?.classList.toggle('nuit', v.rows[index].top?.is_day === false); // the plain sky under the drawing
     if (box) this._landscape(land);
     if (focus) el.querySelector('.mtn-hours [aria-pressed=true]')?.focus({ preventScroll: true });
     this._grow();
