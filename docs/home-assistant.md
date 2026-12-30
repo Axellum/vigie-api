@@ -464,7 +464,8 @@ radar plays only while the page is seen.
 third, before leaving, brings it back as it was (its name, its icon, its rank). A surf spot goes to the beaches of the Sea page; a
 town, a beach, a bathing site or a ski area is kept at once with its own name among the places below; a point has no name yet, so its
 star asks for one. A beach that is also a surf spot has one star, the spot's. A mountain kept near a ski area (5 km) is a tab of the
-Mountain page too, after the stations and six in all; the star in the tab of the station shown takes it away. The list of the "Places" button and the
+Mountain page too, after the stations and six in all; the star in the tab of the station shown takes it away (a press on a station of the
+configuration writes the list of the entry, as the editor does, see below). The list of the "Places" button and the
 menu of the name in the head show the three kinds together, and a place shown by the card has its star beside its name.
 
 **The beaches kept for the Sea page** belong to the entry, in Home Assistant's storage (`.storage/vigie.favorites`), not to a

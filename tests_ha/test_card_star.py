@@ -24,6 +24,10 @@ SPOTS = [
 ]
 DAX = {"kind": "town", "id": "town:dax", "extra": {"town": {"name": "Dax", "lat": 43.71, "lon": -1.05}}}
 NORD = {"kind": "town", "id": "b1", "extra": {"town": {"name": "la Plage Nord", "lat": 43.701, "lon": -1.44, "kind": "beach"}}}
+COAST = [
+    {"id": "q1", "name": "Port", "type": "port", "lat": 43.7, "lon": -1.44},
+    {"id": "q2", "name": "Cale", "type": "slipway", "lat": 43.7, "lon": -1.442},
+]
 LAKE = {"kind": "town", "id": "b2", "extra": {"town": {"name": "Plage du Lac", "lat": 44.5, "lon": -1.1, "kind": "beach"}}}
 SKI = {"kind": "town", "id": "ski-x", "extra": {"town": {"name": "Iraty", "lat": 43.02, "lon": -1.36, "kind": "ski_area"}}}
 
@@ -46,7 +50,7 @@ const card = newCard(i.config || {}); await tick();
 card._mapData = { spots: i.spots || [] }; card._fetchTown = () => {}; card._fetchPlaceSheet = () => {}; card._fetchMine = () => {};
 card._page = 'map';
 const open = (s) => { card._mapSel = { kind: s.kind, id: s.id, ...s.extra }; };
-const press = async () => { await card._starToggle(card._starred(), card._mapSel?.kind === 'mine' ? card._mapSel.id : null); await tick(); };
+const press = async () => { await card._starToggle(card._starred()); await tick(); };
 const names = () => kept.places.map((p) => p.name);
 """
 
@@ -199,3 +203,101 @@ def test_a_station_typed_by_hand_is_the_ski_area_its_page_reads() -> None:
       card._station = 0; await card._fetchMountain(); await tick(); return [before, card._starOf(card._starred())];
     """, config={"stations": [typed]}, ski=SKI)  # fmt: skip
     assert out == [{"on": False}, {"on": True}]
+
+
+NEIGHBOURS = [{"id": "a", "name": "Mon coin", "lat": 43.7, "lon": -1.4, "icon": "pin"}, {"id": "b", "name": "Digue", "lat": 43.7, "lon": -1.402, "icon": "pin"}]
+
+
+def test_an_empty_star_never_takes_a_neighbour_away() -> None:
+    """Two places 170 m apart: from the sheet, then from the head."""
+    out = star("open({ kind: 'mine', id: 'a' }); await press(); const gone = names(); await press(); return { gone, back: kept.places };", places=NEIGHBOURS)
+    assert out["gone"] == ["Digue"] and out["back"] == NEIGHBOURS
+    out = star("""
+      card._mapSel = null; card._at = { ...i.places[0] }; card._atStar(); await tick(); const gone = names();
+      card._atStar(); await tick(); return { gone, back: kept.places };
+    """, places=NEIGHBOURS)  # fmt: skip
+    assert out["gone"] == ["Digue"] and out["back"] == NEIGHBOURS
+
+
+def test_two_places_of_the_coast_side_by_side_have_each_their_star() -> None:
+    out = star("""
+      card._places = { list: i.coast }; open({ kind: 'place', id: 'q1' }); await press();
+      open({ kind: 'place', id: 'q2' }); const other = card._starOf(card._starred()); await press(); return { other, names: names() };
+    """, coast=COAST)  # fmt: skip
+    assert out == {"other": {"on": False}, "names": ["Port", "Cale"]}
+
+
+def test_the_star_of_a_tab_takes_that_station_away_and_no_other() -> None:
+    """Two stations of one ski area, then one typed by hand whose page reads a ski area: each by its rank."""
+    pair = [{"name": n, "latitude": lat, "longitude": 6.6, "ski_area": "3v"} for n, lat in (("Courchevel", 45.41), ("Val Thorens", 45.3))]
+    out = star("""
+      const go = async () => { await card._stationStar(); await tick(); };
+      card._page = 'mountain'; card._station = 1; await go(); const left = kept.stations.map((s) => s.name); await go();
+      card._page = 'home'; card._dropTemps(); return { left, back: kept.stations, shown: card._station, places: names() };
+    """, stations=pair)  # fmt: skip
+    assert out == {"left": ["Courchevel"], "back": pair, "shown": 1, "places": []}
+    typed = {"name": "Mon coin", "latitude": 43.05, "longitude": -1.36}
+    out = star("""
+      answers['vigie/card/mountain'] = { area: { id: 'ski-x', name: 'Iraty' }, top_m: 1500, base_m: 1200, top: null, base: null, snow: null };
+      card._page = 'mountain'; card._station = 0; await card._fetchMountain(); await tick();
+      await card._stationStar(); await tick(); const left = [kept.stations, names()]; await card._stationStar(); await tick(); return { left, back: kept.stations, places: names() };
+    """, config={"stations": [typed]})  # fmt: skip
+    assert out == {"left": [[], []], "back": [typed], "places": []}
+
+
+def test_a_mountain_put_back_leaves_the_station_beside_it_alone() -> None:
+    chalet = {"id": "p", "name": "Chalet", "lat": 43.05, "lon": -1.4, "icon": "mountain"}
+    typed = {"name": "Mon coin", "latitude": 43.055, "longitude": -1.4}
+    out = star("open({ kind: 'mine', id: 'p' }); await press(); const gone = names(); await press(); return [gone, names(), kept.stations];", places=[chalet], stations=[typed])
+    assert out == [[], ["Chalet"], [typed]]
+
+
+def test_a_ski_area_kept_twice_goes_and_comes_back_whole() -> None:
+    place = {"id": "p", "name": "Iraty", "lat": 43.02, "lon": -1.36, "icon": "mountain"}
+    station = {"name": "Iraty", "latitude": 43.02, "longitude": -1.36, "ski_area": "ski-x"}
+    out = star("""
+      open(i.ski); await press(); const gone = [names(), kept.stations]; await press(); return { gone, back: [kept.places, kept.stations] };
+    """, places=[place], stations=[station], ski=SKI)  # fmt: skip
+    assert out == {"gone": [[], []], "back": [[place], [station]]}
+
+
+def test_a_beach_kept_twice_goes_and_comes_back_whole() -> None:
+    was = {"id": "p", "name": "la Plage Nord", "lat": 43.701, "lon": -1.44, "icon": "waves"}
+    out = star("""
+      open(i.nord); await press(); const gone = [names(), kept.spots, card._starOf(card._starred())];
+      open({ kind: 'point', id: 'x', extra: { point: { lat: 43.701, lon: -1.44, name: 'la Plage Nord', icon: 'waves', was: 'p' } } }); await press(); return { gone, back: [kept.places, kept.spots] };
+    """, spots=SPOTS, nord=NORD, places=[was], spotsKept=["s-nord"])  # fmt: skip
+    assert out == {"gone": [[], [], {"twin": "s-nord"}], "back": [[was], ["s-nord"]]}
+
+
+def test_the_tab_opened_from_a_sheet_says_what_the_sheet_says() -> None:
+    out = star("""
+      const said = () => [card._starOf(card._starred()).on, card._starOf(card._stationTarget(card._stationNow())).on];
+      open(i.ski); card._openArea({ name: 'Iraty', lat: 43.02, lon: -1.36 }, 'ski-x'); const before = said();
+      await card._stationStar(); await tick(); return { before, after: said(), names: names(), stations: kept.stations };
+    """, ski=SKI, stations=[CHAMONIX])  # fmt: skip
+    assert out == {"before": [False, False], "after": [True, True], "names": ["Iraty"], "stations": [CHAMONIX]}
+
+
+def test_a_mountain_removed_on_another_screen_leaves_its_tab() -> None:
+    chalet = {"id": "p", "name": "Chalet", "lat": 43.05, "lon": -1.4, "icon": "mountain"}
+    out = star("""
+      card._placeMarks = new Map([[`${ownMarkKey(i.places[0])}|ski_area`, { list: [{ id: 'ski-x', name: 'Iraty', kind: 'ski_area', lat: 43.02, lon: -1.36 }] }]]);
+      card._applyMountains(); const one = stationsOf(card._config).length; card._at = { ...i.places[0] }; card._showAt = () => { card._at = null; };
+      card._applySaved([]); return [one, stationsOf(card._config).length];
+    """, places=[chalet])  # fmt: skip
+    assert out == [1, 0]
+
+
+def test_a_refused_write_of_a_station_changes_nothing() -> None:
+    out = star("""
+      card._page = 'mountain'; card._station = 0; refuse = true; await card._stationStar(); await tick();
+      return [stationsOf(card._config).map((s) => [s.name, !!s.temp]), card._savedError, card._tempStation];
+    """, stations=[CHAMONIX])  # fmt: skip
+    assert out == [[["Chamonix", False]], "unknown_error", None]
+
+
+def test_why_the_star_is_shut_is_said_in_plain_characters() -> None:
+    out = star("const c = makeContext('fr', true, 420, { point: null }, { _pages: PAGE_IDS }); c.saved = card._saved; return placeStar(c, false);",
+               places=[{"id": f"p{k}", "name": f"P{k}", "lat": 40 + k, "lon": 10, "icon": "pin"} for k in range(20)])  # fmt: skip
+    assert "&amp;" not in out and "20 lieux au plus" in out
