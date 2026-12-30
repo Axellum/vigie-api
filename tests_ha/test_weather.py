@@ -239,7 +239,7 @@ async def test_an_hour_past_three_days_says_only_what_is_known(
     first = point["hourly"][0]["time_utc"]
     point["temp_hourly"] = {"start_utc": first, "interval_minutes": 60, "temp_c": [99.0, 99.0, 12.5, None, 11.0, 10.0], "seams_utc": []}
     point["rain_hourly"] = {"start_utc": first, "interval_minutes": 60, "mm_per_step": [9.0, 9.0, 0.0, 1.0, None]}
-    point["code_hourly"] = {"start_utc": first, "interval_minutes": 60, "code": [61, 61, 0, 61, None, 0]}
+    point["code_hourly"] = {"start_utc": first, "interval_minutes": 60, "code": [61, 61, 0, 61, 42, 0]}  # 42: a code without a condition
     point["sky_hourly"] = {"start_utc": first, "interval_minutes": 60, "cloud_low_pct": [9, 9, 0, 50, None, 30], "shortwave_wm2": [9, 9, 200]}
     mock_instance(point=point)
     await setup_entry(hass, mock_entry)

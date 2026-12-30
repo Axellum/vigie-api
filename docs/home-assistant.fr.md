@@ -266,7 +266,8 @@ est gardé comme « rien là » pendant le même temps).
   son horaire, 0 la nuit). Une clé manque à une heure dont la source ne donne pas la valeur, jamais 0 à la place : lisez-la avec
   une valeur par défaut. Après les 72 heures de `hourly`, les heures continuent jusqu'au bout des séries horaires de la même
   réponse (14 jours au plus), avec ce que ces séries connaissent : la température, la pluie, l'état, les nuages par étage et la
-  lumière. Les autres clés (vent, humidité, pression, risque de pluie, nuages au total) n'y sont pas. Aussi loin, les modèles
+  lumière. Les autres clés (vent, point de rosée, température ressentie, pression, risque de pluie, nuages au total, indice
+  UV) n'y sont pas. Aussi loin, les modèles
   avancent par pas de 3 puis 6 heures : les heures intermédiaires n'en disent pas plus qu'eux.
 - **Pluie dans l'heure** (mm) : la somme des quatre pas de 15 minutes de la prévision immédiate de la réponse
   (`rain_nowcast`), avec les pas, le début du premier (`start_utc`, secondes d'époque UTC), `rain_expected_60m` et `max_mm_h`

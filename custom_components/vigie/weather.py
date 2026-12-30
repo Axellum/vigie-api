@@ -6,6 +6,7 @@ Outre-mer), elsewhere Open-Meteo, said by the credit (``attribution``). A value 
 
 from __future__ import annotations
 
+import math
 from datetime import date, datetime, timezone
 from typing import Any
 
@@ -30,7 +31,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry, async_
 
 
 def _number(value: Any) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
         return None
     return float(value)
 
@@ -97,8 +98,8 @@ class VigieWeather(CoordinatorEntity[VigieWeatherCoordinator], WeatherEntity):
 
     def _later_hours(self, after: int, light: dict[int, float]) -> list[Forecast]:
         """The hours past those of ``hourly`` (72 of them), up to the 14 days of the series of the same answer: the temperature, the rain,
-        the condition, the clouds by level and the light. An hour whose temperature is not known is left out; the wind, the humidity, the
-        pressure, the chance of rain and the total cover are not in the series, so their keys are not there."""
+        the condition, the clouds by level and the light. An hour whose temperature is not known is left out; the series have
+        nothing else (no wind, humidity, pressure, chance of rain, total cover...), so the other keys are not there."""
         temperatures, rain, codes = self._series("temp_hourly", "temp_c"), self._series("rain_hourly", "mm_per_step"), self._series("code_hourly", "code")
         sky = {key: self._series("sky_hourly", field) for key, field in CLOUD_LEVELS.items()} | {LIGHT: light}
         latitude, longitude = self.coordinator.latitude, self.coordinator.longitude
@@ -108,8 +109,8 @@ class VigieWeather(CoordinatorEntity[VigieWeatherCoordinator], WeatherEntity):
                 continue
             when = utc_datetime(start)
             forecast = VigieForecast(datetime=when.isoformat(), native_temperature=temperature)
-            if start in codes:
-                forecast["condition"] = condition_of(int(codes[start]), is_day_at(latitude, longitude, when))
+            if start in codes and (condition := condition_of(int(codes[start]), is_day_at(latitude, longitude, when))) is not None:
+                forecast["condition"] = condition
             if start in rain:
                 forecast["native_precipitation"] = rain[start]
             forecast.update({key: values[start] for key, values in sky.items() if start in values})  # type: ignore[typeddict-item]
