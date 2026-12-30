@@ -441,6 +441,11 @@ def main(argv: list[str] | None = None) -> int:
                                 problems += [f"{name}/{theme}/mountain: {p}" for p in mountain_gestures(page, card)]
                         card.locator('.page [data-mtn-tab="domain"]').click()
                         card.locator('.page [data-mtn-tab="domain"][aria-pressed="true"]').wait_for()
+                        try:  # its landscape, which the integration serves (ADR 0144)
+                            card.locator(".lsc canvas.vu").wait_for(timeout=15_000)
+                            page.wait_for_timeout(600)  # it fades in
+                        except PlaywrightTimeout:
+                            problems.append(f"{name}/{theme}/mountain: no landscape")
                     if page_id == "sea":  # the beach is asked when the page is drawn: its answer replaces the page of before
                         try:
                             card.locator(".page .mc-hours").wait_for(timeout=30_000)

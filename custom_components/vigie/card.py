@@ -18,6 +18,9 @@ MapLibre GL JS, which draws the card's Map page (ADR 0048), goes beside the card
 in the ``www`` folder (with compressed copies too), and ``/vigie/maplibre/`` next to the integration's own path. The card asks
 it there, from its own address, when a card that has the Map page is idle or opens it: no CDN, and nothing more for a
 card without the page.
+
+The landscapes of its Sea and Mountain pages (ADR 0144) go there too, in ``landscapes/``: the script of a kind of place and the
+land of the place shown, asked when one of these pages opens.
 """
 
 from __future__ import annotations
@@ -56,6 +59,11 @@ MAPLIBRE_PLAIN = ("LICENSE.txt",)
 # at the address of its content: kept by the browsers until it changes.
 LANG_FOLDER = CARD_FILE.parent / "lang"
 LANG_URL = "/vigie/lang"
+# The landscapes of the Sea and Mountain pages (frontend/landscapes/README.md): their scripts, compressed beside the copy of the card,
+# the land of each place, compressed already, and what goes with them.
+LANDSCAPES_FOLDER = CARD_FILE.parent / "landscapes"
+LANDSCAPES_URL = "/vigie/landscapes"
+LANDSCAPES_PLAIN = (".bin", ".json", ".md", ".txt")
 # Set when the last entry took the resource away, so an entry added again in the same run puts it back.
 CARD_REMOVED = f"{DOMAIN}_card_removed"
 
@@ -76,6 +84,7 @@ async def async_register_card(hass: HomeAssistant) -> bool:
             # Its address carries the version of MapLibre: kept by the browsers until it changes.
             StaticPathConfig(MAPLIBRE_URL, str(MAPLIBRE_FOLDER), cache_headers=True),
             StaticPathConfig(LANG_URL, str(LANG_FOLDER), cache_headers=True),
+            StaticPathConfig(LANDSCAPES_URL, str(LANDSCAPES_FOLDER), cache_headers=True),
         ]
     )
     if not await async_list_as_resource(hass):
@@ -131,6 +140,30 @@ def _copy_languages(folder: Path) -> None:
                 _write(path, content)
 
 
+def _copy_landscapes(folder: Path) -> None:
+    """The landscapes beside the card, written where they differ, the scripts with their compressed copies; those of an older
+    version that are no more go."""
+    folder.mkdir(parents=True, exist_ok=True)
+    wanted = {}
+    for source in LANDSCAPES_FOLDER.iterdir():
+        if source.suffix == ".mjs" or source.suffix in LANDSCAPES_PLAIN:
+            wanted[source.name] = data = source.read_bytes()
+            if source.suffix == ".mjs":
+                wanted[f"{source.name}.gz"] = gzip.compress(data, compresslevel=9, mtime=0)
+    for path in _landscapes_in(folder):
+        if path.name not in wanted:
+            path.unlink(missing_ok=True)
+    for name, content in wanted.items():
+        path = folder / name
+        if not path.is_file() or path.read_bytes() != content:
+            _write(path, content)
+
+
+def _landscapes_in(folder: Path) -> list[Path]:
+    """The files of the landscapes in their copy, those of an older version too."""
+    return [path for pattern in ("*.mjs", "*.mjs.gz", *(f"*{suffix}" for suffix in LANDSCAPES_PLAIN)) for path in folder.glob(pattern)]
+
+
 def _without_comments(source: bytes) -> bytes:
     """The card without its lines of comments, but for those at its top: each is left empty, so an error keeps its line number.
 
@@ -143,8 +176,8 @@ def _without_comments(source: bytes) -> bytes:
 
 
 def _copy(folder: Path) -> str:
-    """Write the card and its compressed copy, MapLibre and the other languages beside them, into the folder where they differ; the digest of
-    the card."""
+    """Write the card and its compressed copy, MapLibre, the other languages and the landscapes beside them, into the folder where they
+    differ; the digest of the card."""
     data = _without_comments(CARD_FILE.read_bytes())
     folder.mkdir(parents=True, exist_ok=True)
     for name, content in zip(LOCAL_NAMES, (data, gzip.compress(data, compresslevel=9, mtime=0)), strict=True):
@@ -154,6 +187,7 @@ def _copy(folder: Path) -> str:
         _write(path, content)
     _copy_maplibre(folder / "maplibre")
     _copy_languages(folder / "lang")
+    _copy_landscapes(folder / "landscapes")
     return hashlib.sha256(data).hexdigest()[:12]
 
 
@@ -197,9 +231,12 @@ def _remove_copy(folder: Path) -> None:
     languages = folder / "lang"
     for path in (*languages.glob("??.js"), *languages.glob("??.js.gz")):  # also a language an older version had
         path.unlink(missing_ok=True)
+    landscapes = folder / "landscapes"
+    for path in _landscapes_in(landscapes):
+        path.unlink(missing_ok=True)
     for name in LOCAL_NAMES:
         (folder / name).unlink(missing_ok=True)
-    for empty in (maplibre, languages, folder):
+    for empty in (maplibre, languages, landscapes, folder):
         try:
             empty.rmdir()
         except OSError:

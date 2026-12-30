@@ -34,7 +34,6 @@ from custom_components.vigie.weather_data import (
 
 from .conftest import SPOT, recorded
 from .test_card_season import text
-from .test_card_temperature_colours import contrast, frost, over, rgb
 from .test_card_towns import run
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
@@ -159,22 +158,11 @@ def test_the_surf_page_gives_the_round_the_section_the_profile_and_what_comes() 
     assert "Données :" in words and 'role="img"' in page
 
 
-def test_a_rain_of_now_without_an_amount_is_not_followed_by_0_mm_an_hour() -> None:
-    def words(code: int, mm: float) -> str:
-        answer = beach()
-        answer["weather"]["current"].update(weather_code=code, precipitation_mm=mm)
-        return text(render(answer)["plage"])
-
-    assert "Pluie faible · 11°" in words(61, 0.0) and "0 mm/h" not in words(61, 0.0)
-    assert "0,1 mm/h" in words(61, 0.07)
-    assert "0,6 mm/h" in words(61, 0.6) and "0 mm/h" in words(3, 0.0)
-
-
 def test_the_beach_page_gives_the_sea_the_air_the_sand_and_what_comes() -> None:
     out = render(beach())
     page, words = out["plage"], text(out["plage"])
-    assert "Plage des Corsaires Vendredi 27 novembre · 18 h 12 eau 16°" in words
-    assert "Mer peu agitée · 1,2 m" in words and "vent de terre de 3 km/h" in words and "Couvert · 11° ressenti 9°" in words
+    # The landscape: the name, the sea, the air and the water; the rest of the hour is in the table under it, not said twice (ADR 0144).
+    assert "Plage des Corsaires Mer peu agitée, vagues de 1,2 m 11° eau 16°" in words and "ressenti" not in words
     # The sand left by the tide, now and at the next high and low waters, from the survey.
     assert "31 m de sable maintenant" in words and "31 m à pleine mer 18 h 25" in words and "82 m à basse mer 0 h 27" in words
     assert "≈ 31 m de sable" in words and "pleine mer 1,7 m" in words and "basse mer −1,6 m" in words
@@ -218,7 +206,7 @@ def test_in_english_and_wide() -> None:
     assert 'class="duo"' in out["surf"] and 'class="duo"' in out["plage"]
     assert "The beach faces NW · 296°" in surf and "The waves break about 15 m from the edge , in 1.5 m of water." in surf and "Slope of the upper beach 2.2 %" in surf
     assert "Day by day" in surf and "best 09:00 · 8/8" in surf
-    assert "slight sea · 1.2 m" in plage and "offshore wind of 3 km/h" in plage and "Overcast · 11° feels like 9°" in plage
+    assert "Slight sea, waves of 1.2 m 11° water 16°" in plage
     assert "31 m of sand now" in plage and "The days to come" in plage and "rip currents in orange" in text(out["main"])
 
 
@@ -443,7 +431,7 @@ def test_only_sea_is_in_the_page_bar_and_the_tabs_share_the_beach() -> None:
         page = out[mode]
         assert page.count("data-marine-tab=") == 3 and page.count("data-marine-range") == 1
         assert "Pêche à pied" not in page and "NaN" not in page and "undefined" not in page
-    assert out["main"].index('class="mc-scene"') < out["main"].index('class="mc-hours"')
+    assert out["main"].index('class="lsc"') < out["main"].index('class="mc-hours"')
     assert 'data-marine-hour="1" aria-pressed="true"' in out["later"]
     assert 'data-marine-profile="1" aria-pressed="true"' in out["ride"]
     assert "nd" in text(out["wind"]) and "km/h" in text(out["windKmh"])
@@ -734,7 +722,7 @@ def test_the_hourly_table_is_centred_on_the_chosen_hour_and_stops_at_the_ends_of
     # The tide is a row of the table, as before; the scene is above the ribbon, the ribbon above the table.
     far = out["far"]
     assert "Marée" in text(far.split('class="mc-hours"')[1])
-    assert far.index('class="mc-scene"') < far.index('class="mc-time"') < far.index('class="mc-hours"')
+    assert far.index('class="lsc"') < far.index('class="mc-time"') < far.index('class="mc-hours"')
 
 
 def test_beyond_what_the_api_serves_for_an_hour_the_pages_leave_it_empty() -> None:
@@ -877,39 +865,6 @@ def test_renaming_the_card_in_the_editor_keeps_the_opening_tab_it_was_saved_with
     assert out["starts"] == ["surf", "plage", "sea", "home"]
     assert out["shown"] == ["sea", "sea", "sea", "home"]  # the form still offers the grouped page
     assert out["changed"] == "home" and out["after"] == "home"  # a page chosen in the form is not undone
-
-
-# The text of the scene of the beach is white on its navy veil (`.mc-scene:before`: #06203b at 95 % at the left edge, 60 % at the
-# middle) in both themes; its grounds here: the veil at 70 % (a third of the way across, where the air's temperature is on a
-# phone's card) over the light end of each of its skies and over the sea.
-SCENE_GROUNDS = [over(sky, "#06203b", 0.7) for sky in ("#ffdda3", "#bed3d9", "#90769a", "#40b7b2")]
-
-
-def scene_temperatures(page: str) -> list[tuple[str, str]]:
-    """The temperatures written in the scene of the beach: (their colour, their text)."""
-    start = page.index('class="mc-scene"')
-    scene = page[start : page.index("</div></div>", start)]
-    return re.findall(r'<span style="color:(#[0-9a-fA-F]{6})">([^<]*)°</span>', scene)
-
-
-def test_the_scene_of_the_beach_writes_its_temperatures_to_read_on_its_veil_in_both_themes() -> None:
-    """The scene is dark in both themes. Its air and its feels-like took the colours of the card's theme: in the light one, made for
-    a white card, they read at 1.7:1 on the veil (the review of 2026-12-20). They take the dark theme's, made to read on the veil."""
-    dark, light = scene_temperatures(render(beach())["plage"]), scene_temperatures(render(beach(), dark=False)["plage"])
-    assert len(dark) == 2 and light == dark
-    for colour, _ in light:
-        assert min(contrast(rgb(colour), g) for g in SCENE_GROUNDS) >= 4.5, colour
-
-
-def test_a_temperature_is_frost_as_it_is_written() -> None:
-    """No temperature has a decimal since 2026-12-22 (the owner's rules of writing): 0.4 °C is written "0°", frost, for the air as for
-    its feels-like; 0.6 °C is written "1°" and is not."""
-    for air, feels, frosty in ((0.4, 0.4, (True, True)), (-0.4, 0.6, (True, False)), (1.2, -0.6, (False, True))):
-        answer = beach()
-        answer["weather"]["current"].update(temp_c=air, feels_like_c=feels)
-        found = scene_temperatures(render(answer, dark=False)["plage"])
-        assert len(found) == 2 and found[0][1].endswith(str(round(abs(air))))
-        assert tuple(frost(x[0]) for x in found) == frosty, (air, feels, found)
 
 
 def test_a_high_water_has_the_coefficient_of_the_high_water_of_brest_it_comes_from() -> None:

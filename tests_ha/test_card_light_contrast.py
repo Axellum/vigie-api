@@ -41,9 +41,9 @@ SHEET_INKS = ("texte", "t2", "t3", "t4", "accent", "pluie", "vent")
 # The tints a page writes a word or a figure in (a level, a verdict, a rain, a step of the altitude ramp), whether or not the
 # demo's answers draw one: each reads at 4.5:1 on both light cards too.
 TEXT_TINTS = ("vert", "jaune", "orange", "rouge", "violet", "pluieFaible", "pluieForte", "inconnu")
-# Boxes whose words are written over a drawing of their own, laid under them (the scene at the head of the Sea page, dark in both
-# themes): what lies under those words is measured in a browser (`tools/card_contrast.py`).
-OVER_A_DRAWING = ("mc-scene",)
+# Boxes whose words are written over a drawing of their own, laid under them (the landscape at the head of the Sea and Mountain
+# pages of a phone): what lies under those words is measured in a browser (`tools/card_contrast.py`).
+OVER_A_DRAWING = ("lsc",)
 
 RUNNER = r"""
 const fs = require('fs'), vm = require('vm');

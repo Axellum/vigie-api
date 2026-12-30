@@ -165,6 +165,13 @@ card._mtnTab = 'altitude'; card._mtnTime = 200;
 Object.assign(card, { _mapSel: { kind: 'town', id: 'ski-x', town: { name: 'X', lat: 45.9, lon: 6.8 } }, _fetchMountain() {}, _render() {}, _station: 0 });
 card._mapOpenMountain('ski-x');
 out.push([card._page, card._mtnTab, card._mtnTime, card._tempStation && card._tempStation.ski_area, stationsOf(card._config).length]);
+// The plain sky under the drawing is that of the hour chosen, by night and by day.
+const nights = [], sky = { classList: { toggle: (name, on) => nights.push([name, on]) } }, known = { hour: {} };
+parts['.lsc'] = { querySelector: () => sky };
+Object.assign(card, { _land: known, _landscape() {}, _mtn: { rows: [{ t: 1, top: { is_day: true } }, { t: 2, top: { is_day: false } }],
+  view: () => ({ ribbon: '', table: '', time: '', land: known, scene: '' }) } });
+card._selectMountainHour(1); card._selectMountainHour(0);
+out.push(nights);
 return out;
 """
 
@@ -179,7 +186,8 @@ def test_the_hour_redraws_the_ribbon_and_the_table_and_a_ski_area_opens_on_the_a
     )
     result = subprocess.run(["node", "-e", script, str(CARD_FILE)], input=CARD, capture_output=True, text=True, encoding="utf-8", check=False)
     assert result.returncode == 0, result.stderr
-    a, b, c, opened = json.loads(result.stdout)
+    a, b, c, opened, nights = json.loads(result.stdout)
+    assert nights == [["nuit", True], ["nuit", False]]
     assert a == [300, "R2", "T2", 2, "H2"]  # the hour chosen is kept; the range, the pill and the table follow
     assert b == [300, "R2"] and c == [None, "R0"]  # past the ends it stops there; the first hour is "now" (no hour kept)
     assert opened == ["mountain", None, None, "ski-x", 1]
@@ -208,7 +216,7 @@ def test_every_tab_ends_with_the_credit_of_the_sources_it_draws_and_of_them_only
             page = render({**station(), "snow": answer}, tab=tab)["page"]
             found = CREDIT.search(page)
             assert found and ("nivologie" in found.group(1)) == (tab in named), (answer.get("status"), tab)
-            assert ("Neige au sol" in text(page)) == (tab == "altitude" and "altitude" in named or tab == "domain" and "domain" in named), tab
+            assert ("Neige au sol" in text(page).replace("Neige au sol inconnue", "")) == (tab == "altitude" and "altitude" in named or tab == "domain" and "domain" in named), tab
     assert "Air quality: CAMS" in station()["top"]["weather_attribution"]  # the recorded answer carries it...
     attribution = (CARD_FILE.parents[3] / "app" / "attribution.py").read_text(encoding="utf-8")
     assert '"Air quality: CAMS' in attribution  # ...as the API writes it, which the card leaves out by its first words

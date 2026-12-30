@@ -361,6 +361,10 @@ def test_the_built_site_holds_every_file_its_page_asks_for(tmp_path: Path) -> No
     assert {"maplibre-gl.mjs", "maplibre-gl-worker.mjs", "maplibre-gl.css", "LICENSE.txt"} <= set(files)
     for name in files:
         assert (site / "maplibre" / name).read_bytes() == (MAPLIBRE / name).read_bytes(), name
+    # And the landscapes of the Sea and Mountain pages, with their licences.
+    assert {"beach.mjs", "mountain.mjs", "LICENSE.txt", "NOTICE-data.md"} <= {path.name for path in (site / "landscapes").iterdir()}
+    for path in (MAPLIBRE.parent / "landscapes").iterdir():
+        assert (site / "landscapes" / path.name).read_bytes() == path.read_bytes(), path.name
     assert (site / ".nojekyll").is_file()
 
 

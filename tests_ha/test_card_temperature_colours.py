@@ -54,10 +54,8 @@ process.stdout.write(vm.runInContext(`(() => {
       degrees: i.degrees.map((d) => tempColour(P, d)),
       cut: i.cut.map((d) => tempColour(P, d)),
       water: { sea: seaParts(c, { sea_surface_temperature_c: i.water }).join(' '), beach: beachHead(c, { water: { sea_surface_temperature_c: i.water } }, 'x', null), colour: tempColour(P, i.water) },
-      scene: i.degrees.map((d) => (seaPanorama(c, {}, { temp_c: d, feels_like_c: d, weather_code: 0, is_day: true }, null, null).match(/<span style="color:#[0-9a-fA-F]{6}">[^<]*\\u00b0<\\/span>/g) || []).join(' ')),
     };
   }
-  out.scene_grounds = SCENE_GROUNDS;
   return JSON.stringify(out);
 })()`, context));
 """
@@ -158,18 +156,6 @@ def test_the_water_of_the_sea_takes_the_colour_of_its_degree(theme: str) -> None
     out = colours()[theme]["water"]
     assert f'<span style="color:{out["colour"]}">14°</span>' in out["sea"]
     assert f'<b style="color:{out["colour"]}">14°</b>' in out["beach"]
-
-
-@pytest.mark.parametrize("theme", ["dark", "light"])
-def test_the_temperatures_of_the_scene_of_the_beach_read_on_its_veil(theme: str) -> None:
-    """The scene of the beach is dark in both themes (white text on a navy veil): its air and its feels-like take the dark theme's
-    colours, made to read at 4.5:1 on the veil over each of its skies and over the sea (`SCENE_GROUNDS`); as they are in the table,
-    -10 °C read at 2.5:1 there."""
-    out = colours()
-    for d, spans in zip(DEGREES, out[theme]["scene"], strict=True):
-        found = re.findall(r'<span style="color:(#[0-9a-fA-F]{6})">\u2212?\d+\u00b0</span>', spans)
-        assert len(found) == 2, (d, spans)  # the air and the feels-like
-        assert all(contrast(rgb(colour), rgb(g)) >= 4.5 for colour in found for g in out["scene_grounds"]), (d, found)
 
 
 def test_the_feels_like_takes_the_colour_of_its_degree() -> None:

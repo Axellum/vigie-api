@@ -26,6 +26,8 @@ from custom_components.vigie import async_remove_entry
 from custom_components.vigie.card import (
     CARD_FILE,
     CARD_URL,
+    LANDSCAPES_FOLDER,
+    LANDSCAPES_URL,
     LANG_FOLDER,
     LANG_URL,
     LOCAL_URL,
@@ -56,12 +58,13 @@ async def test_the_card_is_served_and_loaded_with_the_version(hass: HomeAssistan
     hass.http = MagicMock(async_register_static_paths=AsyncMock())
     with patch("homeassistant.components.frontend.add_extra_js_url") as add:
         assert await async_register_card(hass) is True
-    config, maplibre, languages = hass.http.async_register_static_paths.call_args.args[0]
+    config, maplibre, languages, landscapes = hass.http.async_register_static_paths.call_args.args[0]
     assert config.url_path == CARD_URL and Path(config.path) == CARD_FILE and CARD_FILE.is_file()
     assert config.cache_headers is False  # the version in the URL is what makes a browser read a new card
     # MapLibre beside it, for its Map page: its address carries its version, so it may be kept (ADR 0048).
     assert maplibre.url_path == MAPLIBRE_URL == "/vigie/maplibre" and Path(maplibre.path) == MAPLIBRE_FOLDER
     assert languages.url_path == LANG_URL == "/vigie/lang" and Path(languages.path) == LANG_FOLDER and languages.cache_headers is True
+    assert landscapes.url_path == LANDSCAPES_URL == "/vigie/landscapes" and Path(landscapes.path) == LANDSCAPES_FOLDER and landscapes.cache_headers is True
     assert maplibre.cache_headers is True and all((MAPLIBRE_FOLDER / name).is_file() for name in MAPLIBRE_NAMES)
     version = (await hass.async_add_executor_job((COMPONENT / "manifest.json").read_text)).split('"version": "')[1].split('"')[0]
     add.assert_called_once_with(hass, f"{CARD_URL}?v={version}")
@@ -200,7 +203,7 @@ async def test_listed_as_a_resource_where_local_is_served(hass: HomeAssistant, w
     assert (www / "vigie" / "vigie-card.js").read_bytes() == COPY
     assert gzip.decompress((www / "vigie" / "vigie-card.js.gz").read_bytes()) == COPY  # served to browsers that accept gzip
     assert await ours(hass) == [(f"{LOCAL_URL}?v={DIGEST}", "module")]
-    config, _, _ = hass.http.async_register_static_paths.call_args.args[0]
+    config, *_ = hass.http.async_register_static_paths.call_args.args[0]
     assert config.url_path == CARD_URL  # still served at the integration's path, for a resource added there by hand
     # MapLibre beside the copy, each file with its compressed copy, and its licence (ADR 0048).
     for name in MAPLIBRE_NAMES:
@@ -214,11 +217,20 @@ async def test_listed_as_a_resource_where_local_is_served(hass: HomeAssistant, w
     assert languages and sorted(path.name for path in (www / "vigie" / "lang").iterdir()) == sorted([*languages, *(f"{name}.gz" for name in languages)])
     for name in languages:
         assert gzip.decompress((www / "vigie" / "lang" / f"{name}.gz").read_bytes()) == (LANG_FOLDER / name).read_bytes()
+    # The landscapes, with their licence and their credits; the scripts have a compressed copy, the lands are compressed already.
+    drawn = www / "vigie" / "landscapes"
+    kept = {path.name for path in LANDSCAPES_FOLDER.iterdir()}
+    assert {"beach.mjs", "mountain.mjs", "la-clusaz.bin", "sand.bin", "LICENSE.txt", "README.md", "NOTICE-data.md", "source.json"} <= kept
+    assert {path.name for path in drawn.iterdir()} == kept | {f"{name}.gz" for name in kept if name.endswith(".mjs")}
+    assert all((drawn / name).read_bytes() == (LANDSCAPES_FOLDER / name).read_bytes() for name in kept)
+    assert gzip.decompress((drawn / "beach.mjs.gz").read_bytes()) == (LANDSCAPES_FOLDER / "beach.mjs").read_bytes()
+    (drawn / "a-place-no-more.bin").write_bytes(b"old")
     packed = www / "vigie" / "maplibre" / "maplibre-gl.mjs.gz"
     before = packed.stat().st_mtime_ns
     with patch("homeassistant.components.frontend.add_extra_js_url"):
         assert await async_register_card(hass) is True
     assert packed.stat().st_mtime_ns == before
+    assert not (drawn / "a-place-no-more.bin").exists()  # one an older version had
     # A compressed copy gone (or a file changed by hand) is written again.
     packed.unlink()
     (www / "vigie" / "maplibre" / "maplibre-gl.css").write_text("changed", encoding="utf-8")

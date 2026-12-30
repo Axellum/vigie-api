@@ -796,7 +796,7 @@ How each one is cached and what it costs in calls: [`docs/data-sources.md`](data
 
 The code is free software under the [GNU Affero General Public License, version 3 or later](../LICENSE), **except the Home
 Assistant integration and its card** ([`custom_components/vigie/`](../custom_components/vigie)), which stay under the
-[MIT licence](../custom_components/vigie/LICENSE) (MapLibre, which the card carries, keeps its own, BSD). In short (the text of the licence is what counts):
+[MIT licence](../custom_components/vigie/LICENSE) (MapLibre, which the card carries, keeps its own, BSD; its [landscapes](../custom_components/vigie/frontend/landscapes/README.md) are under the AGPL, as the website). In short (the text of the licence is what counts):
 
 - use it, change it and run it for yourself as you like;
 - if you pass it on, or let others use a version you changed over a network, offer them its source under the same licence;

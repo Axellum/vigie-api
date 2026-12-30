@@ -355,7 +355,7 @@ async def test_the_area_chosen_wins_over_the_name_and_one_no_longer_near_is_none
     points = len(calls(aioclient_mock, "/v1/point"))
     data = (await ask(hass_ws_client, hass, {"type": "vigie/card/mountain", **VALLEY, "name": "coterets", "ski_area": "ski-nowhere-0000"}))["result"]
     assert data == {"language": hass.config.language, "top": None, "base": None, "avalanches": None, "snow": None, "elevation_ignored": False,
-                    "area": None, "top_m": None, "base_m": None, "runs": None, "nearby": []}
+                    "area": None, "top_m": None, "base_m": None, "runs": None, "landscape_area": None, "nearby": []}
     assert len(calls(aioclient_mock, "/v1/point")) == points  # nothing read at a height nobody gave
 
 
@@ -515,6 +515,7 @@ async def test_the_runs_of_the_station_s_area_are_read_once_a_day_and_its_neighb
     assert [r["name"] for r in data["runs"]["runs"]] == ["Haut perché", "Combé Vioz", "Variante", "Plat", "Variante"]
     [read] = [call for call in aioclient_mock.mock_calls if call[1].path.startswith("/v1/ski/pistes/")]
     assert read[1].path == f"/v1/ski/pistes/{CAUTERETS}"
+    assert (data["landscape_area"]["id"], data["landscape_area"]["country"]) == (CAUTERETS, "FR")
     assert [a["id"] for a in data["nearby"]] == [LUZ, "ski-hautacam-1023", "ski-grand-tourmalet-2f2a", "ski-gourette-a41e"]
     # asked again: the runs are not read again (a day), nor the areas
     await ask(hass_ws_client, hass, {"type": "vigie/card/mountain", **VALLEY, "name": "Cauterets"})
