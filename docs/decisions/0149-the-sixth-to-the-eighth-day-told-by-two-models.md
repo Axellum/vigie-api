@@ -1,6 +1,6 @@
 # 0149. The sixth to the eighth day in France, told by ECMWF's two models from October to April
 
-- Status: accepted, **off by default**, to be judged in silence before any instance turns it on.
+- Status: accepted, **off by default**. On as a trial on the owner's instance since 2026-12-30, before the judgment and at the owner's choice.
 - Date: 2026-12-30
 - Relates to: [ADR 0119](0119-the-european-chance-of-rain-in-france.md), [ADR 0127](0127-the-weather-code-of-a-day-is-that-of-its-daytime.md), [ADR 0148](0148-how-the-means-are-told-and-an-honest-status.md)
 - Extends: [ADR 0146](0146-the-temperature-in-four-and-five-days-told-by-two-models.md) (temperature), [ADR 0125](0125-the-rain-of-the-next-days-told-by-several-models.md) (rain), [ADR 0147](0147-when-a-model-of-a-mean-is-missing.md) (a model missing)
@@ -48,7 +48,8 @@ By a rule written before these scores: a lower error (the whole 95 % interval), 
 ## Decision
 
 1. Two settings, both read at start and **off by default**: `VIGIE_TEMPERATURE_MEAN_WEEK=1`, only with `VIGIE_TEMPERATURE_MEAN_LATER=1`, and `VIGIE_RAIN_MEAN_WEEK=1`, only with `VIGIE_RAIN_MEAN=1`. In France, from October to April.
-2. **Temperature**: the calculation of ADR 0146 goes on to the eighth day, with its two guards (a frost served is never told warmer, an hour at 25 °C never cooler) and the return to what is served after it. No seam is added before the sixth day.
+2. **Temperature**: the calculation of ADR 0146 goes on to the eighth day, with its two guards (a frost served is never told warmer, an hour at 25 °C never cooler) but it is back at what is served when the eighth day ends (see "Corrected" below). No seam is added before the sixth day.
+   **The lowest and the highest of these days are the mean of those that each model says of the day**, never within those of the hours shown.
 3. **Rain**: the hour of a rain is not known so far ahead, so the daytime (8:00 to 20:00, ADR 0127) is told as a whole:
    - the mean of the two is under **1.7 mm** over these twelve hours: no rain in them, unless 70 % of ECMWF's members or more have some, or their share is unknown (the guard of ADR 0125; it changes one day in 200);
    - else `best_match` has 0.2 mm or more: its hours are kept as they are;
@@ -86,6 +87,25 @@ Written on 2026-12-30, before any score of these days.
 - The rain of a daytime can stop at 8:00 and start again at 20:00, where the night keeps a rain that the day lost.
 - **A cloudy icon can stand beside a large total** when the rain is that of the night (La Rochelle, seen on the copy below: 11.7 mm, and no rain from 8:00 to 20:00). `night_rain`, which says it for the first days, stops at the fifth.
 - At midnight the sixth day becomes the fifth, and its rain goes from the rule of the daytime to that of the three hours.
+
+## Corrected on 30 December 2026, the day it was turned on
+
+The owner turned both settings on, as a trial, on 30 December at 20:10 (Paris). Two faults were seen at once, in sixteen places, and are ours, not the models':
+
+- **The highest of the days was that of the curve.** So far ahead IFS gives one hour of six, and its curve, drawn between them, misses its own warmest hour: by 0.4 to 0.9 °C on average from the seventh to the ninth day, by 3 at the most.
+  IFS says its lowest and highest of the day beside, and they were not read. The trial had taken the mean of the lowest and highest of each model, not those of the mean of the curves: the code now does the same, with what IFS says.
+  AIFS gives nothing more than its hours.
+- **The ninth day moved**: its first hours were those of the passage, and its lowest and highest were taken again from its curve (Perpignan, 15.8 to 13.1 °C). The passage now takes the last five hours of the eighth day, to the hours of the answer itself
+  (the weather is kept for six hours and the models for one: they can be of two runs), and the ninth is as without the settings,
+  but for `night_low` where the night was coldest in the evening before.
+
+After it, in the same sixteen places at the same moment: days 0 to 5 the same, no hour nor day changed from the ninth on, no day narrower than its curve, no frost told warmer. The fourth and the fifth day (ADR 0146) keep the extremes of their curve.
+
+**What it does not change**: `day_high` and `night_low` (ADR 0142) stay those of the hours, so that they agree with the curve. The site, the Android app and most pages of the card write these two when they are whole, not `tmin` and `tmax`:
+in their lists the highest of these days is still that of the curve, as it was before the settings. Whether they should follow what the models say of the day, from the sixth day on, is another decision.
+
+**What the judgment can say of it**: the forecasts kept every evening have the hours, not what IFS says of the day. The rule above stays as written, with the hours on both sides, as in the trial. The error, with its sign, of the lowest and highest really
+served at 150 points is read beside it, from the day this correction is served.
 
 ## Not chosen
 
