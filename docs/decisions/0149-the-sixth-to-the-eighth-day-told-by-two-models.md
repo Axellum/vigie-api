@@ -97,5 +97,5 @@ Written on 2026-12-30, before any score of these days.
 ## Tried with sources cut on purpose
 
 On a local copy of the service, sixteen places of France, in full and compact, on 30 December 2026: IFS, AIFS or GFS cut alone, IFS and AIFS together, our Open-Meteo refusing, answering after 12 s or
-giving half an answer, the gateway refusing, everything refusing. Every answer was a 200. Of the 48 days told, 26 had a rain icon instead of 35; no frost was told warmer while the two settings were at work. Once the
+giving half an answer, the gateway refusing, everything refusing. Every answer was a 200. Of the 48 days told, 25 or 26, by the try, had a rain icon instead of 35; no frost was told warmer while the two settings were at work. Once the
 models had been read (the first answer of a cold cell can come before them, ADR 0125), days 0 to 5 were the same as with the two settings off, without an outage and with each of these nine. When our Open-Meteo refuses on a cold start, these days are missing, as they are without the settings.
