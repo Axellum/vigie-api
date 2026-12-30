@@ -188,7 +188,8 @@ CREDITS: dict[str, Credit] = {
         Credit(
             "temperature_of_two_models",
             "Several models (through Open-Meteo), temperature of the fourth and fifth days in France",
-            "Temperature in four and five days in France: worked out by Vigie from the forecasts of ECMWF (CC BY 4.0) and Deutscher Wetterdienst (CC BY 4.0)",
+            "Temperature in four and five days in France: worked out by Vigie from the forecasts of ECMWF (CC BY 4.0), "
+            "NOAA and Deutscher Wetterdienst (CC BY 4.0)",
             "ours",
         ),
         Credit(

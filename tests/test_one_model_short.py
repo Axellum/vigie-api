@@ -76,6 +76,10 @@ async def test_without_ifs_a_french_frost_stays(temperature: SimClock, tmp_path:
     told = curve(await point_of(world, tmp_path), 3)
     assert told[:8] == [-2.0] * 8 and told[12] == 15.0
     assert frost_kept(-2.0, 5.0) == -2.0
+    # Only then: with IFS the mean of the trial has no such guard.
+    world = later.World(french=cold, **FIVE)
+    world.no_hour.add((ICON, 3, 13))
+    assert curve(await point_of(world, tmp_path), 3)[4] == 12.5  # (-2 + 18 + 14 + 20) / 4
 
 
 async def test_two_models_short(temperature: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

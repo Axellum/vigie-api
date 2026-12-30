@@ -54,10 +54,10 @@ Without IFS the gusts of the next day are no nearer by the hour, only better at 
 
    1. every model: as decided before, to the digit;
    2. **a model missing**: the mean of the rest, with the stand-in and the guard of the tables above;
-   3. too many missing, or our instance not answering: the last good read of the cell, for six hours (as before);
-   4. then **what was served without any mean**, hours of the French models or of `best_match`;
+   3. our instance not answering: the last read of the cell, for six hours (as before). An answer that came with too many models missing takes the place of that read;
+   4. then, or with too many missing, **what was served without any mean**, hours of the French models or of `best_match`;
    5. then the last answer held, marked `stale`, and at last no weather, said as such: this service never makes a number up.
-2. A model is missing as soon as it lacks one hour of the days told. It is then left out of all of them: no day is made of two different means.
+2. A model is missing as soon as it lacks one hour of the days told. It is then left out of all of them; the rain is told day by day, and leaves it out of that day only. No day is made of two different means.
 3. `ecmwf_aifs025_single` is asked with the three others (`VIGIE_TEMPERATURE_MEAN=1`), in the same request.
 4. No setting of its own: this is part of each forecast, and stops with it.
 5. The judgments written before are of the full means, and do not change.

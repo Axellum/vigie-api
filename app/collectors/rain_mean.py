@@ -12,7 +12,7 @@ Up to the third day after today the models are Météo-France's (the served one)
 and the fifth, where Open-Meteo's ``best_match`` is served, IFS and GFS.
 
 What does not change: today, the next six hours (told by steps of 5 and 15 minutes, past midnight too), the days after the fifth, everything but the rain and the weather codes it decides, places
-out of France. Up to the third day the mean goes on when one of its three other models lacks an hour (``enough``, ADR 0147). The rain of a day keeps its hours when more of its models lack one, when snow is forecast in it, and always when our own instance does
+out of France. Up to the third day the mean goes on when one of its three other models lacks an hour, but for ICON-EU tomorrow (``enough``, ADR 0147). The rain of a day keeps its hours when more of its models lack one, when snow is forecast in it, and always when our own instance does
 not answer; three hours with thunder, freezing rain or snow in one of the models are left alone too. The rain of a day is the sum of its hours,
 from midnight to midnight (Open-Meteo's goes from 23:00 to 23:00). Its weather code is that of its daytime (ADR 0127).
 """
