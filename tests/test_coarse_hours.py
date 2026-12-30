@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Optional
 
+import httpx
 import pytest
 
 from app.collectors.coarse_hours import (
@@ -14,7 +15,7 @@ from app.collectors.coarse_hours import (
     through_extremes,
     with_hours_through_extremes,
 )
-from app.collectors.weather import OpenMeteoCollector
+from app.collectors.weather import DEFAULT_OPEN_METEO_FORECAST_URL, OpenMeteoCollector
 
 NOW = int(datetime(2026, 12, 30, 20, tzinfo=timezone.utc).timestamp())
 PARIS = 3600
@@ -185,9 +186,105 @@ def test_only_our_own_instance_is_asked_for_them() -> None:
         public = OpenMeteoCollector.request_params(part, 48.85, 2.35)
         own = OpenMeteoCollector.own_params(part, public)
         assert own is not None and own["hourly"].endswith(EXTREMES_OF_STEPS) and "temperature_2m," in own["hourly"]
-        assert "temperature_2m_max" not in public["hourly"] and {**own, "hourly": ""} == {**public, "hourly": ""}
+        assert "temperature_2m_max" not in public["hourly"] and own | {"hourly": "", "forecast_days": ""} == public | {"hourly": "", "forecast_days": ""}
     assert OpenMeteoCollector.own_params("now", OpenMeteoCollector.request_params("now", 48.85, 2.35)) is None
 
 
 def test_lists_of_other_lengths_move_nothing() -> None:
     assert through_extremes(0, [1.0] * 7, [0.0] * 6, [2.0] * 7, 0) == {} and through_extremes(0, [1.0] * 7, None, [2.0] * 7, 0) == {}
+
+
+@pytest.mark.parametrize("ahead", range(-11, 13))
+def test_a_half_of_a_step_of_six_hours_is_never_one_of_three(ahead: int) -> None:
+    """The midnight of the place can be in the middle of six hours of UTC: Réunion, Japan. Extremes that the curve has already move nothing."""
+    start = MIDNIGHT + PARIS - 3600 * ahead
+
+    def told(k: int) -> float:
+        return 15.0 + abs((start // 3600 + k) % 24 - 12) / 2 + (start // 3600 + k) // 24 % 5
+
+    ends = [(start // 3600 + k - 1) // 6 * 6 - start // 3600 for k in range(24 * DAYS)]
+    said = [[told(k) for k in range(b, b + 7)] for b in ends]
+    lows, highs = [min(step) for step in said], [max(step) for step in said]
+    for hour in range(24):
+        assert through_extremes(start, [told(k) for k in range(24 * DAYS)], lows, highs, first_hour_moved(NOW + 3600 * hour, 3600 * ahead)) == {}
+
+
+def test_the_felt_temperature_and_the_dew_point_follow() -> None:
+    payload = answer(slope, around(slope, warmer=2.0, colder=2.0))
+    count = 24 * DAYS
+    payload["hourly"] |= {"apparent_temperature": [slope(k) - 3.0 for k in range(count)], "dew_point_2m": [slope(k) - 0.2 for k in range(count)]}
+    hourly = with_hours_through_extremes(payload, NOW)["hourly"]
+    pairs = list(zip(hourly["temperature_2m"], hourly["apparent_temperature"], hourly["dew_point_2m"], strict=True))
+    assert min(c for c, _felt, _dew in pairs) < min(slope(k) for k in range(count)) - 1.0
+    assert all(felt == pytest.approx(c - 3.0) and dew <= c for c, felt, dew in pairs)
+
+
+class OpenMeteo:
+    """Our own instance and the public API, with the steps of ``cold_front``: what each was asked for, and hours that go with it."""
+
+    def __init__(self, refuses: str = "") -> None:
+        self.asked: list[tuple[str, dict[str, str]]] = []
+        self.refuses = refuses
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        params = dict(request.url.params)
+        self.asked.append((request.url.host, params))
+        if self.refuses and self.refuses in params["hourly"]:
+            return httpx.Response(400, json={"error": True, "reason": "unknown"})
+        days = int(params["forecast_days"])
+        told = answer(cold_front, around(cold_front, warmer=2.0, colder=2.0), days=days)
+        names = params["hourly"].split(",")
+        hourly = {name: told["hourly"].get(name, [None] * 24 * days) for name in ("time", *names)}
+        if "daily" in params:
+            dates = list(dict.fromkeys(str(t)[:10] for t in hourly["time"]))
+            told["daily"] = {"time": dates, "temperature_2m_max": [30.0] * days, "temperature_2m_min": [-30.0] * days}
+        return httpx.Response(200, json={**told, "hourly": hourly})
+
+    async def collect(self, monkeypatch: pytest.MonkeyPatch, part: str, url: str) -> dict[str, Any]:
+        monkeypatch.setenv("VIGIE_OPEN_METEO_FORECAST_URL", url)
+        monkeypatch.setattr("app.clock.wall", lambda: float(NOW))
+        async with httpx.AsyncClient(transport=httpx.MockTransport(self)) as client:
+            return await OpenMeteoCollector()._collect(client, part=part, lat=48.85, lon=2.35)
+
+    def named(self) -> list[tuple[str, bool]]:
+        return [(host, EXTREMES_OF_STEPS in params["hourly"]) for host, params in self.asked]
+
+
+OWN = "http://open-meteo.internal:8081/v1/forecast"
+
+
+async def test_our_own_instance_tells_the_days_by_their_steps(monkeypatch: pytest.MonkeyPatch) -> None:
+    world = OpenMeteo()
+    days = (await world.collect(monkeypatch, "daily", OWN))["daily_10d"]
+    assert world.named() == [("open-meteo.internal", True)] and len(days) == DAYS
+    assert [(d.tmin, d.tmax) for d in days[:6]] == [(-30.0, 30.0)] * 6
+    # The last too, whose evening is of a step that ends the day after: 1 °C in it, and never under.
+    assert [(d.tmin, d.tmax) for d in days[9:]] == [(1.0, 5.0)] * 5
+
+
+async def test_our_own_instance_tells_the_hours_by_their_steps(monkeypatch: pytest.MonkeyPatch) -> None:
+    world = OpenMeteo()
+    points = (await world.collect(monkeypatch, "hourly", OWN))["temp_hours"]
+    assert world.named() == [("open-meteo.internal", True)]
+    told = [c for t, c in points if t >= MIDNIGHT + 10 * 86400]
+    assert (min(told), max(told)) == (1.0, 5.0)
+
+
+@pytest.mark.parametrize("part", ["daily", "hourly"])
+async def test_the_public_api_alone_is_asked_for_what_it_was(monkeypatch: pytest.MonkeyPatch, part: str) -> None:
+    world = OpenMeteo()
+    await world.collect(monkeypatch, part, DEFAULT_OPEN_METEO_FORECAST_URL)
+    assert world.named() == [("api.open-meteo.com", False)] and world.asked[0][1] == OpenMeteoCollector.request_params(part, 48.85, 2.35)
+
+
+@pytest.mark.parametrize("part", ["daily", "hourly"])
+async def test_an_instance_that_does_not_know_them_is_asked_again_without(monkeypatch: pytest.MonkeyPatch, part: str) -> None:
+    world = OpenMeteo(refuses="temperature_2m_max")
+    await world.collect(monkeypatch, part, OWN)
+    assert world.named() == [("open-meteo.internal", True), ("open-meteo.internal", False)]
+
+
+def test_the_hours_beside_the_highest_rise_with_it() -> None:
+    hours = moved(answer(lambda _k: 10.0, lambda _begin: (10.0, 14.0)))
+    step = hours[FIRST_STEP : FIRST_STEP + 7]
+    assert max(step) == 14.0 and step[0] == step[-1] == 10.0 and sum(10.0 < c < 14.0 for c in step) == 4

@@ -26,7 +26,7 @@ FIRST_DAY = 6
 #: A value of the model may be this far out of the lowest and the highest of the step that it ends: up to 0.8 °C on some coasts. Further in two
 #: steps: the extremes are of another run, one being published. They are found so in 999 places of 1,000 in France.
 OF_ANOTHER_RUN_C = 1.0
-#: A day is told by its hours when at least this many are of steps: the last step of the last day is cut by the end of the answer.
+#: A day is told by its hours when at least this many are of steps: the model can begin them in the middle of a day.
 WHOLE_DAY_H = 18
 _H = 3600
 _STEPS_H = (6, 3)
@@ -40,13 +40,19 @@ def _finite(value: Any) -> bool:
 def _steps(start: int, lows: Sequence[Any], highs: Sequence[Any], first: int) -> list[tuple[int, int]]:
     """The steps ``(index of the hour where it begins, hours)`` from the time ``first`` on. ``start``: the time of the first hour. A step is one
     when its hours all have the same lowest and the same highest: hour by hour, only a flat temperature does, and nothing moves it. A half of
-    a step of six hours whose other half is unknown, or beyond the end of the series, is not one of three."""
+    a step of six hours is not one of three, whether its other half is the same, unknown or beyond the end of the series: ``first`` is a midnight of
+    the place, which can be in the middle of six hours of UTC."""
 
     def one(begin: int, hours: int) -> bool:
         whole = begin - (start // _H + begin) % 6  # the six hours that hold it
         if (start // _H + begin) % hours or whole + 6 >= len(highs) or not all(_finite(v) for of in (lows, highs) for v in of[max(0, whole + 1) : whole + 7]):
             return False
-        return all(_finite(v[0]) and all(value == v[0] for value in v) for v in (values[begin + 1 : begin + hours + 1] for values in (lows, highs)))
+        if hours == 3 and same(max(0, whole + 1), whole + 7):
+            return False
+        return same(begin + 1, begin + hours + 1)
+
+    def same(since: int, until: int) -> bool:
+        return all(len(set(values[since:until])) == 1 for values in (lows, highs))
 
     out = []
     begin = max(0, -(-(first - start) // _H))
@@ -105,7 +111,8 @@ def first_hour_moved(now_s: float, offset_s: float) -> int:
 
 def with_hours_through_extremes(payload: Any, now_s: float, models: Sequence[str] = ("",)) -> Any:
     """An answer of Open-Meteo with the hours of ``temperature_2m`` of each of ``models`` (``""``: the one asked, without a name) through the
-    extremes of their steps; ``payload`` itself when nothing changes. The answer given is not modified."""
+    extremes of their steps; ``payload`` itself when nothing changes. The answer given is not modified. Of the one without a name, the felt
+    temperature moves by as much, and the dew point is never above the temperature (as in ``temperature_mean_served.py``)."""
     hourly = payload.get("hourly") if isinstance(payload, Mapping) else None
     offset = payload.get("utc_offset_seconds") if isinstance(payload, Mapping) else None
     times = hourly.get("time") if isinstance(hourly, Mapping) else None
@@ -125,6 +132,11 @@ def with_hours_through_extremes(payload: Any, now_s: float, models: Sequence[str
             moved = through_extremes(first, hours, lows, highs, first_hour_moved(now_s, offset))
             if moved:
                 changed[name] = [moved.get(k, c) for k, c in enumerate(hours)]
+                felt, dew = (hourly.get(key) if not model else None for key in ("apparent_temperature", "dew_point_2m"))
+                if isinstance(felt, list) and len(felt) == len(times):
+                    changed["apparent_temperature"] = [f + moved[k] - hours[k] if k in moved and _finite(f) else f for k, f in enumerate(felt)]
+                if isinstance(dew, list) and len(dew) == len(times):
+                    changed["dew_point_2m"] = [min(d, moved[k]) if k in moved and _finite(d) else d for k, d in enumerate(dew)]
     return {**payload, "hourly": {**hourly, **changed}} if changed else payload
 
 

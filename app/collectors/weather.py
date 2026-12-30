@@ -1155,11 +1155,12 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
     @staticmethod
     def own_params(part: str, params: Mapping[str, str]) -> Optional[dict[str, str]]:
         """What is asked of our own instance in the place of ``params``: the highest and the lowest of each step of the model too, where it has
-        no longer every hour (ADR 0150). The public API is not asked for them: it may refuse a name that it does not know."""
+        no longer every hour (ADR 0150). The public API is not asked for them: it may refuse a name that it does not know. A day more than those
+        told (``parse_daily``): the last evening is of a step that ends at the first hours of the next."""
         if part == "hourly":
             return {**params, "hourly": f"{params['hourly']},{EXTREMES_OF_STEPS}"}
         if part == "daily":
-            return {**params, "hourly": f"{params['hourly']},temperature_2m,{EXTREMES_OF_STEPS}"}
+            return {**params, "hourly": f"{params['hourly']},temperature_2m,{EXTREMES_OF_STEPS}", "forecast_days": str(MAX_FORECAST_DAYS + 1)}
         return None
 
     @property
@@ -1310,7 +1311,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         """
         _check_units(payload.get("daily_units"), OPEN_METEO_UNITS)
         daily = payload.get("daily") or {}
-        times = daily.get("time") or []
+        times = (daily.get("time") or [])[:MAX_FORECAST_DAYS]
         codes = daily.get("weather_code") or []
         hourly = payload.get("hourly") or {}
         tmins = daily.get("temperature_2m_min") or []
