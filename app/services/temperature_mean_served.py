@@ -16,6 +16,9 @@ the rest and with a stand-in, where the trial did better than what is served (``
 guard, since a mean is warmer than a cold night that one model sees: **a frost of the forecast served is never told warmer**, nor an afternoon at 25 °C or more cooler (``extremes_kept``). They need the
 two days before them, and are told in full or not at all; without them the two days are as above.
 
+**The sixth to the eighth day** go on in the same way when ``VIGIE_TEMPERATURE_MEAN_WEEK`` is on too (ADR 0149): the same two models, the same guard, no
+seam before them. They are told in full with the two days before, or not at all; the fourth and the fifth are then as without them.
+
 What does not change: today, tomorrow (the trial misses more mild afternoons there), the days after but for that passage, everything but the temperature, places out of
 France, an altitude asked by the caller.
 """
@@ -53,6 +56,8 @@ LATER = (IFS, AIFS)
 #: What the instance serves on these days when nothing is worked out, read with the others: a compact answer has none of its hours.
 SERVED = "best_match"
 LAST_LATER_DAY = 5
+ENV_FLAG_WEEK = "VIGIE_TEMPERATURE_MEAN_WEEK"
+LAST_WEEK_DAY = 8
 #: Above it (degrees C) the guard of the frost no longer counts; at 0 and under it counts in full.
 NO_FROST_C = 1.0
 #: The same for the warmth out of season: from the first (degrees C) the guard counts, from the second in full.
@@ -75,6 +80,11 @@ def later_enabled(env: Optional[Mapping[str, str]] = None) -> bool:
     return (os.environ if env is None else env).get(ENV_FLAG_LATER, "0").strip().lower() in {"1", "true", "yes", "on"}
 
 
+def week_enabled(env: Optional[Mapping[str, str]] = None) -> bool:
+    """Only after the fourth and the fifth day, that come before."""
+    return later_enabled(env) and (os.environ if env is None else env).get(ENV_FLAG_WEEK, "0").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def days_of(now_s: float, utc_offset_s: float, first: int = FIRST_DAY, last: int = LAST_DAY) -> dict[str, range]:
     """The days ``first`` to ``last`` (the two days) by their local date, each with the start of its 24 hours (UTC epoch); empty when one of them is
     out of the season."""
@@ -94,6 +104,7 @@ class TemperaturesOfModels:
     first_hour: int
     elevation_m: float
     temperature: Mapping[str, Sequence[float]]
+    week: bool = False  # the sixth to the eighth day were asked too
 
     def of(self, model: str, hours: range) -> Optional[list[float]]:
         """The temperature at every hour of ``hours`` (UTC), or ``None`` when one is unknown."""
@@ -109,7 +120,12 @@ def models_asked(later: bool) -> tuple[str, ...]:
     return (*WORLD, AIFS, SERVED) if later else (*WORLD, AIFS)
 
 
-def temperature_mean_params(lat: float, lon: float, later: bool = False) -> dict[str, str]:
+def names_told(later: bool, week: bool) -> tuple[str, ...]:
+    """What ``means_told`` calls the parts of the temperature that are switched on."""
+    return ("temperature", *(("temperature_later",) if later else ()), *(("temperature_week",) if week else ()))
+
+
+def temperature_mean_params(lat: float, lon: float, later: bool = False, week: bool = False) -> dict[str, str]:
     """No altitude: the answer says the height of the cell, and ``with_mean_temperature`` brings it to that of the place."""
     return {
         "latitude": coord_str(lat),
@@ -117,7 +133,7 @@ def temperature_mean_params(lat: float, lon: float, later: bool = False) -> dict
         "timezone": "auto",
         "models": ",".join(models_asked(later)),
         "hourly": "temperature_2m",
-        "forecast_days": str(LAST_LATER_DAY + 2 if later else FORECAST_DAYS),
+        "forecast_days": str(LAST_WEEK_DAY + 2 if week else LAST_LATER_DAY + 2 if later else FORECAST_DAYS),
     }
 
 
@@ -126,7 +142,7 @@ def _number(value: Any, limit: float) -> float:
     return float(value) if known else float("nan")
 
 
-def parse_temperature_mean(payload: Any, read_at: float, later: bool = False) -> TemperaturesOfModels:
+def parse_temperature_mean(payload: Any, read_at: float, later: bool = False, week: bool = False) -> TemperaturesOfModels:
     """An answer of ``temperature_mean_params``. Raises ``ValueError`` when it has no height, no temperature at all or hours that do not follow
     each other."""
     hourly = payload.get("hourly") if isinstance(payload, dict) else None
@@ -150,7 +166,7 @@ def parse_temperature_mean(payload: Any, read_at: float, later: bool = False) ->
     temperature = {model: series(model) for model in models_asked(later)}
     if all(value != value for values in temperature.values() for value in values):
         raise ValueError("no temperature of any model")
-    return TemperaturesOfModels(read_at=read_at, first_hour=hours[0], elevation_m=elevation, temperature=temperature)
+    return TemperaturesOfModels(read_at=read_at, first_hour=hours[0], elevation_m=elevation, temperature=temperature, week=week)
 
 
 class TemperatureMeanReader(CellReader[TemperaturesOfModels]):
@@ -161,13 +177,13 @@ class TemperatureMeanReader(CellReader[TemperaturesOfModels]):
 
     def __init__(self, collector: OpenMeteoCollector) -> None:
         super().__init__(collector)
-        self.later = later_enabled()
+        self.later, self.week = later_enabled(), week_enabled()
 
     def params(self, lat: float, lon: float) -> dict[str, str]:
-        return temperature_mean_params(lat, lon, self.later)
+        return temperature_mean_params(lat, lon, self.later, self.week)
 
     def parse(self, payload: Any) -> TemperaturesOfModels:
-        return parse_temperature_mean(payload, clock.monotonic(), self.later)
+        return parse_temperature_mean(payload, clock.monotonic(), self.later, self.week)
 
 
 def models_told(known: Collection[str]) -> tuple[str, ...]:
@@ -235,6 +251,24 @@ def later_days(forecast: TemperaturesOfModels, elevation_m: float, days: Mapping
     }
 
 
+def days_further(
+    forecast: TemperaturesOfModels, elevation_m: float, now_s: float, utc_offset_s: float, at_the_seam: float
+) -> tuple[dict[int, float], dict[str, range]]:
+    """The temperature of every hour from the fourth day, to the eighth when it was asked and can be told, else to the fifth, with these days.
+
+    The two days of ADR 0146 are the same with the three after as without: never GFS on them for an hour that IFS lacks after them."""
+
+    def with_ifs(days: Mapping[str, range]) -> bool:
+        ranges = list(days.values())
+        return forecast.of(IFS, range(ranges[0].start - _H, ranges[-1].stop, _H)) is not None
+
+    two = days_of(now_s, utc_offset_s, LAST_DAY + 1, LAST_LATER_DAY)
+    week = days_of(now_s, utc_offset_s, LAST_DAY + 1, LAST_WEEK_DAY) if forecast.week else {}
+    if week and with_ifs(week) == with_ifs(two) and (told := later_days(forecast, elevation_m, week, at_the_seam)):
+        return told, week
+    return later_days(forecast, elevation_m, two, at_the_seam), two
+
+
 def with_mean_temperature(
     bundle: dict[str, Any],
     forecast: Optional[TemperaturesOfModels],
@@ -250,7 +284,7 @@ def with_mean_temperature(
     offset = bundle.get("utc_offset_s")
     if forecast is None or offset is None or elevation_m is None:
         if forecast is not None:
-            for name in ("temperature", "temperature_later") if SERVED in forecast.temperature else ("temperature",):
+            for name in names_told(SERVED in forecast.temperature, forecast.week):
                 means_told.note(name, NOT_TOLD)
         return bundle
     days = days_of(now_s, offset)
@@ -263,8 +297,8 @@ def with_mean_temperature(
     whole = all(forecast.of(model, hours) is not None for model in WORLD)
     means_told.note("temperature", NOT_TOLD if mean is None else FULL if whole else SHORT, forecast.read_at)
     if mean is None:
-        if SERVED in forecast.temperature:
-            means_told.note("temperature_later", NOT_TOLD)  # never without the two days before
+        for name in names_told(SERVED in forecast.temperature, forecast.week)[1:]:
+            means_told.note(name, NOT_TOLD)  # never without the two days before
         return bundle
     told: dict[int, float] = {}
     for k, (t, c) in enumerate(zip(hours, mean, strict=True), start=1):
@@ -274,11 +308,14 @@ def with_mean_temperature(
 
     seam_of_later: list[int] = []
     if SERVED in forecast.temperature:
-        days_after = days_of(now_s, offset, LAST_DAY + 1, LAST_LATER_DAY)
-        later = later_days(forecast, elevation_m, days_after, told[hours[-1]])
+        later, days_after = days_further(forecast, elevation_m, now_s, offset, told[hours[-1]])
         if days_after:
             whole = forecast.of(IFS, range(hours[-1], max(later, default=0) + _H, _H)) is not None
-            means_told.note("temperature_later", NOT_TOLD if not later else FULL if whole else SHORT, forecast.read_at)
+            step = NOT_TOLD if not later else FULL if whole else SHORT
+            means_told.note("temperature_later", step, forecast.read_at)
+            if forecast.week and days_of(now_s, offset, LAST_DAY + 1, LAST_WEEK_DAY):
+                week_told = len(days_after) > LAST_LATER_DAY - LAST_DAY
+                means_told.note("temperature_week", step if week_told else NOT_TOLD, forecast.read_at)
         if later:
             seam_of_later.append(hours[-1])
             told |= later
@@ -338,7 +375,7 @@ def with_mean_temperature(
     }
     if seam_of_later:
         out["temp_told_until"] = last
-        out["attribution"] = merge_credits(out["attribution"], credit_text("temperature_of_two_models"))
+        out["attribution"] = merge_credits(out["attribution"], credit_text("temperature_of_two_models" if len(days_after) == LAST_LATER_DAY - LAST_DAY else "temperature_of_the_week"))
     for key in ("hourly_all", "medium_hours"):
         if bundle.get(key):
             out[key] = [of(point) for point in bundle[key]]

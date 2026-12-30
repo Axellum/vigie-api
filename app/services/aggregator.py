@@ -347,6 +347,7 @@ from app.services.storage_wal import DEFAULT_WATCHLIST_SEED, SQLiteWALStorage
 from app.services.temperature_mean_served import TemperatureMeanReader, TemperaturesOfModels, with_mean_temperature
 from app.services.temperature_mean_served import days_of as temperature_mean_days
 from app.services.temperature_mean_served import enabled as temperature_mean_enabled
+from app.services.temperature_mean_served import names_told as temperature_names_told
 from app.services.towns_weather import TownsWeatherService, load_towns, self_hosted_forecast_url
 from app.services.travel import TravelService
 from app.services.travel_store import TravelStore
@@ -2016,7 +2017,8 @@ class AggregatorService:
             bundle = with_mean_temperature(bundle, temperatures, french_hours, france.get("elevation_m"), clock.wall())
         if bundle is None or not isinstance(rain_of_models, tuple):
             return bundle
-        return with_mean_rain(bundle, *rain_of_models, france.get("later_hours") or [], clock.wall())
+        week = self.rain_mean is not None and self.rain_mean.week
+        return with_mean_rain(bundle, *rain_of_models, france.get("later_hours") or [], clock.wall(), week)
 
     async def _rain_of_models(self, lat: float, lon: float) -> Optional[tuple[Optional[RainOfModels], Optional[RainChance]]]:
         """What the models of the mean, and ECMWF's members, say of the rain of a place of France (ADR 0125); ``None`` elsewhere and when
@@ -2036,7 +2038,7 @@ class AggregatorService:
             return None
         forecast = await self.temperature_mean.at(*snap_to_grid(lat, lon, self.open_meteo.grid_deg))
         if forecast is None:
-            for name in ("temperature", "temperature_later") if self.temperature_mean.later else ("temperature",):
+            for name in temperature_names_told(self.temperature_mean.later, self.temperature_mean.week):
                 means_told.note(name, SERVED)
         return forecast
 

@@ -193,6 +193,13 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "temperature_of_the_week",
+            "Several models (through Open-Meteo), temperature of the fourth to the eighth day in France",
+            "Temperature in four to eight days in France: worked out by Vigie from the forecasts of ECMWF (CC BY 4.0), "
+            "NOAA and Deutscher Wetterdienst (CC BY 4.0)",
+            "ours",
+        ),
+        Credit(
             "wind_direction_of_several_models",
             "Several models (through Open-Meteo), direction of the wind of the next three days in France",
             "Direction of the wind of the next three days in France: worked out by Vigie from the forecasts of Météo-France (Licence Ouverte 2.0), "
