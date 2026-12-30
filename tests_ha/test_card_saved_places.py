@@ -10,6 +10,7 @@ the map itself (MapLibre, WebGL) are tried in a real Home Assistant.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -41,27 +42,25 @@ def test_a_point_picked_shows_its_weather_and_can_be_kept_or_shown_whole() -> No
     words = text(html)
     assert words.startswith("Point choisi 43,483° N · 1,559° O · Maintenant")
     assert f"{round(BIARRITZ['current']['temp_c'])}°" in words  # its weather, as a town's
-    assert "data-mine-name>" in html and "Garder ce lieu" in words and "data-at-show" in html and "Toute sa météo" in words
+    assert 'data-mine-name aria-pressed="false" title="Garder ce lieu"' in html and "Garder" in words and "data-at-show" in html and "Toute sa météo" in words
     # Read for its cell, not yet: said; an integration that cannot read it: said too.
     assert "Lecture de la météo de ce point…" in text(sheet({**PICKED, "savedReady": True, "savedCount": 0}))
     assert "La météo de ce point n’a pas pu être lue." in text(sheet({**PICKED, "failed": True, "savedReady": True, "savedCount": 0}))
     # Twenty places kept: no more, and why; the places not read yet: no button to keep.
     full = sheet({**PICKED, "weather": BIARRITZ, "savedReady": True, "savedCount": 20})
-    assert "data-mine-name disabled" in full and "20 lieux au plus : retirez-en un pour en garder un autre." in text(full)
+    assert re.search(r"data-mine-name [^>]*disabled>", full) and "20 lieux au plus : retirez-en un pour en garder un autre." in text(full)
     assert "data-mine-name" not in sheet({**PICKED, "weather": BIARRITZ, "savedReady": False, "savedCount": 0})
     # South and west, in English.
     en = text(sheet({"lat": -33.8688, "lon": 151.2093, "weather": None, "savedReady": True, "savedCount": 0}, "en"))
-    assert en.startswith("Point chosen 33.869° S · 151.209° E") and "Keep this place" in en and "All its weather" in en
+    assert en.startswith("Point chosen 33.869° S · 151.209° E") and "Keep All its weather" in en and "All its weather" in en
     assert "1,559° W" not in text(sheet({**PICKED, "savedReady": True, "savedCount": 0}, "en")) and "1.559° W" in text(sheet({**PICKED, "savedReady": True, "savedCount": 0}, "en"))
 
 
 def test_a_place_kept_shows_its_name_and_can_be_shown_renamed_or_removed() -> None:
     html = sheet({"lat": FISHING["lat"], "lon": FISHING["lon"], "place": FISHING, "weather": BIARRITZ, "savedReady": True, "savedCount": 1})
     assert text(html).startswith("Coin de pêche Lieu gardé · 43,527° N · 1,523° O · Maintenant")
-    assert "data-at-show" in html and 'data-mine-rename aria-label="Renommer"' in html and 'data-mine-remove aria-label="Retirer"' in html
+    assert "data-at-show" in html and 'data-mine-rename aria-label="Renommer"' in html and 'class="keep on" data-star aria-pressed="true" title="Retirer ce lieu de votre liste"' in html and "Gardé" in text(html)
     assert "data-mine-name" not in html  # already kept
-    ask = sheet({"lat": FISHING["lat"], "lon": FISHING["lon"], "place": FISHING, "removing": True, "savedReady": True, "savedCount": 1})
-    assert "Retirer «&nbsp;Coin de pêche&nbsp;» de vos lieux&nbsp;?" in ask and "data-mine-remove-ok" in ask and "data-mine-cancel" in ask
     error = sheet({"lat": 1, "lon": 1, "place": FISHING, "error": "unknown_error", "savedReady": True, "savedCount": 1})
     assert "Home Assistant n’a pas gardé ce changement." in text(error)
 
@@ -86,7 +85,7 @@ def test_the_list_of_the_places_has_the_place_of_home_assistant_first_then_the_p
         " c.saved = i.saved; c.mapSelectedId = i.saved[0].id; return placesPanel(c);",
         {"saved": [{**FISHING, "temp": 13.2}, {**COUNTRY, "temp": None}]},
     )
-    assert text(html).startswith("Lieux Biarritz le lieu de Home Assistant 14° Coin de pêche 13° Maison de campagne Double-clic ou appui long sur la carte")
+    assert text(html).startswith("Lieux Biarritz le lieu de Home Assistant 14° Coin de pêche 13° Maison de campagne L’étoile d’une fiche garde le lieu ou le retire. Double-clic ou appui long sur la carte")
     assert 'data-place-go="@home"' in html and f'class="lr on" data-place-go="{FISHING["id"]}"' in html
 
 
@@ -373,7 +372,7 @@ def test_the_place_of_home_assistant_has_a_sheet_of_its_own() -> None:
     assert out["stays"] == [{"kind": "mine", "id": "@home"}, False] and out["jumps"] == [[-1.2, 43.2]] and out["like"] is None
     # its weather and its page, no position, nothing to rename or remove
     assert text(out["sheet"]).startswith("Biarritz le lieu de Home Assistant · Maintenant") and "° N" not in text(out["sheet"])
-    assert "data-mine-remove" not in out["sheet"] and "data-mine-rename" not in out["sheet"] and "data-mine-name" not in out["sheet"]
+    assert "data-star" not in out["sheet"] and "data-mine-rename" not in out["sheet"] and "data-mine-name" not in out["sheet"]
     assert out["shown"] == [[None, True], ["Coin", True]]  # the card itself, then the card shown for the place
 
 
