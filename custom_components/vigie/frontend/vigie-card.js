@@ -2061,10 +2061,24 @@ function eclipseView(c, chips) {
     foot(c, providers(x.e.attribution));
 }
 
+// When a bulletin ends (or the summary of one): its end, else 26 h after it begins, as the API counts; null without a date.
+const NO_END_VALID_S = 26 * 3600;
+const bulletinEnd = (b) => { const from = isoTs(b?.valid_from); return isoTs(b?.valid_until) ?? (from === null ? null : from + NO_END_VALID_S); };
+// The answer of a station as it holds now: without the bulletins that are over, the strongest first. The integration keeps its last
+// answer when the instance is silent, so one may outlive its bulletin: with none left it reads as one that did not answer, never as
+// the danger of now, nor as "no bulletin" (the service has written the next one, which the card has not).
+function avalanchesInForce(A, now) {
+  if (A?.status !== 'active' || !Array.isArray(A.bulletins) || !A.bulletins.length) return A;
+  const max = (b) => (num(b.max_danger_level) ? b.max_danger_level : 0);
+  const held = A.bulletins.filter((b) => { const end = bulletinEnd(b); return b && (end === null || end > now); }).sort((a, b) => max(b) - max(a));
+  if (!held.length) return { ...A, status: 'unavailable', max_danger_level: null, bulletins: [] };
+  return { ...A, max_danger_level: held.length < A.bulletins.length ? max(held[0]) || null : A.max_danger_level, bulletins: held };
+}
+
 // The avalanche bulletin in force for the place (the massif of the position), or null: its level, words, end, issuer and problems.
 function avalancheOf(c) {
-  const av = c.point?.avalanche, until = isoTs(av?.valid_until);
-  if (!(av && av.status === 'active' && num(av.max_danger_level) && av.max_danger_level >= 1 && av.max_danger_level <= 5 && (until === null || until > c.now))) return null;
+  const av = c.point?.avalanche, until = isoTs(av?.valid_until), end = bulletinEnd(av);
+  if (!(av && av.status === 'active' && num(av.max_danger_level) && av.max_danger_level >= 1 && av.max_danger_level <= 5 && (end === null || end > c.now))) return null;
   const l = av.max_danger_level;
   return { av, l, word: c.t('aval_word')[l], until, issuer: AVALANCHE_ISSUER[av.covered_by],
     problems: (Array.isArray(av.problem_types) ? av.problem_types : []).map((p) => TEXT[c.lang][`problem_${p}`]).filter(Boolean) };
@@ -6876,7 +6890,8 @@ function mountainNearby(c, M) {
 function pageMountain(c) {
   const st = stationsOf(c.config);
   if (!st.length) return '';
-  const i = clamp(c.config._station || 0, 0, st.length - 1), M = c.mountain, S = stationRead(st[i], M);
+  const i = clamp(c.config._station || 0, 0, st.length - 1), S = stationRead(st[i], c.mountain);
+  const M = c.mountain ? { ...c.mountain, avalanches: avalanchesInForce(c.mountain.avalanches, c.now) } : c.mountain;
   const chips = st.length > 1 ? `<div class="schs" role="tablist">${st.map((s, j) => `<button role="tab" aria-selected="${j === i}" class="sch${j === i ? ' on' : ''}" data-station="${j}">${esc(stationName(c, j === i ? S : s, j))}</button>`).join('')}</div>` : '';
   const alt = S.top_m === null ? '' : `${num(S.base_m) ? `${metres(c, S.base_m)} \u2013 ` : ''}${metres(c, S.top_m)}`;
   const from = S.area ? `<div class="t3 mts2" style="font-size:12px">${c.t('mtn_heights_of', { n: esc(S.area.name) })}</div>` : '';
