@@ -418,7 +418,11 @@ def temp_hourly_of(bundle: Optional[Mapping[str, Any]], reference_utc: int) -> O
         if round(mismatch, 1):
             _fade_seam(values, last_own, mismatch)
             seams.append(last_own)
+    # The hours told by several models (``with_mean_temperature``) are not one run after another: no seam is looked for among them.
+    told_until = int(bundle.get("temp_told_until") or 0)
     for seam, mismatch in _run_seams(values, reference_utc):
+        if seam <= told_until:
+            continue
         _fade_seam(values, seam, mismatch)
         seams.append(seam)
     start = min(values)

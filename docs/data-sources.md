@@ -806,6 +806,7 @@ the change of the showers is 12 numbers a gauge in the file the gateway already 
 ## Temperature of two of the next days in France told by several models (off by default)
 
 `VIGIE_TEMPERATURE_MEAN=1`: the temperature in two and three days, from October to April ([ADR 0129](decisions/0129-the-temperature-in-two-and-three-days-told-by-four-models.md); `app/services/temperature_mean_served.py`).
+`VIGIE_TEMPERATURE_MEAN_LATER=1` as well: the fourth and the fifth day, from ECMWF's two models ([ADR 0146](decisions/0146-the-temperature-in-four-and-five-days-told-by-two-models.md)). The same request then names `ecmwf_aifs025_single` and `best_match` too, for 7 days.
 
 | Source | What is read | How often | Requests |
 | --- | --- | --- | --- |

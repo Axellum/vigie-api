@@ -1,0 +1,2 @@
+<!-- section: Commercial use (for the paid app to come) -->
+| `temperature_of_two_models` | Several models (through Open-Meteo), temperature of the fourth and fifth days in France | **allowed** | ECMWF's and the DWD's open data: CC BY 4.0, whose changes must be said, as the credit does. Read on a self-hosted Open-Meteo only, never on its free API. | [1](https://www.ecmwf.int/en/forecasts/datasets/open-data), [2](https://www.dwd.de/EN/service/legal_notice/legal_notice.html) | 2026-12-30 |
