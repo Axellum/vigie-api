@@ -12,7 +12,7 @@ the read of the models for a place, and the way into what is served:
 day out of the season, and what was served until then is served.
 
 **The fourth and the fifth day** follow when ``VIGIE_TEMPERATURE_MEAN_LATER`` is on too (ADR 0146): the mean of ECMWF's two models, IFS and AIFS, with a
-guard, since a mean is warmer than a cold night that one model sees: **a frost of the forecast served is never told warmer** (``frost_kept``). They need the
+guard, since a mean is warmer than a cold night that one model sees: **a frost of the forecast served is never told warmer**, nor an afternoon at 25 °C or more cooler (``extremes_kept``). They need the
 two days before them, and are told in full or not at all; without them the two days are as above.
 
 What does not change: today, tomorrow (the trial misses more mild afternoons there), the days after but for that passage, everything but the temperature, places out of
@@ -49,6 +49,8 @@ SERVED = "best_match"
 LAST_LATER_DAY = 5
 #: Above it (degrees C) the guard of the frost no longer counts; at 0 and under it counts in full.
 NO_FROST_C = 1.0
+#: The same for the warmth out of season: from the first (degrees C) the guard counts, from the second in full.
+WARM_C = (24.0, 25.0)
 MONTHS = frozenset({10, 11, 12, 1, 2, 3, 4})
 #: Today, the days up to the last one, and one more for an answer read before midnight.
 FORECAST_DAYS = LAST_DAY + 2
@@ -183,6 +185,13 @@ def frost_kept(served: float, told: float) -> float:
     return min(served, told) * frost + told * (1.0 - frost)
 
 
+def extremes_kept(served: float, told: float) -> float:
+    """``frost_kept``, and never under ``served`` when that one is at 25 °C or more, and less and less so down to 24."""
+    warm = min(1.0, max(0.0, (served - WARM_C[0]) / (WARM_C[1] - WARM_C[0])))
+    told = frost_kept(served, told)
+    return max(served, told) * warm + told * (1.0 - warm)
+
+
 def later_days(forecast: TemperaturesOfModels, elevation_m: float, days: Mapping[str, range], at_the_seam: float) -> dict[int, float]:
     """The temperature of every hour of ``days`` (that follow each other) at the height ``elevation_m``, from ``at_the_seam``, what is told at the
     hour before them; empty when one of ``LATER`` or what is served lacks an hour."""
@@ -197,8 +206,10 @@ def later_days(forecast: TemperaturesOfModels, elevation_m: float, days: Mapping
     higher = COOLING_C_PER_M * (elevation_m - forecast.elevation_m)
     mean = [sum(at) / len(at) - higher for at in zip(*known, strict=True)]
     step = at_the_seam - mean[0]
+    # What is served is not brought to the height of the place: a frost is kept as it was told, and at that height too.
+    colder = max(0.0, higher)
     return {
-        t: round(frost_kept(served[k] - higher, mean[k] + step * max(0, SEAM_FADE_HOURS - k) / SEAM_FADE_HOURS), 1) + 0.0
+        t: round(extremes_kept(served[k] - colder, mean[k] + step * max(0, SEAM_FADE_HOURS - k) / SEAM_FADE_HOURS), 1) + 0.0
         for k, t in enumerate(hours)
         if k > 0
     }

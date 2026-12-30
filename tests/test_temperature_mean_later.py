@@ -154,6 +154,17 @@ async def test_the_heights(switched_on: SimClock, tmp_path: Path) -> None:
     assert curve(await point_of(world, tmp_path), 5)[12] == pytest.approx(17.6)
 
 
+@pytest.mark.parametrize("height", [600.0, 200.0, 100.0])
+async def test_a_frost_and_a_warm_afternoon_stay_at_any_height(switched_on: SimClock, tmp_path: Path, height: float) -> None:
+    """The place is at 200 m; ``best_match`` is served as it is, at the height of the cell."""
+    world = World(best=lambda _day, hour: -0.2 if hour < 8 else 26.0 if hour == 15 else 9.0)
+    world.height = height
+    for day in (4, 5):
+        hours = curve(await point_of(world, tmp_path), day)
+        assert all(c <= -0.2 for c in hours[:8])
+        assert hours[15] >= 26.0 - max(0.0, (200.0 - height) * 0.0065) - 0.05
+
+
 def a_hole(model: str, day: int, hour: int) -> Callable[[World], None]:
     return lambda world: world.no_hour.add((model, day, hour))
 
