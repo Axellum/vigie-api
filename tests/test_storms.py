@@ -174,6 +174,7 @@ class LightningWcs:
         self.failing_hours = failing_hours or set()
         self.scale = scale
         self.published_until: dict[str, str] = {}  # a run being published: its last hour out
+        self.failing_runs: set[str] = set()
         self.asked: list[tuple[str, str]] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -191,7 +192,7 @@ class LightningWcs:
             return httpx.Response(404, text="not available")
         if valid_iso > self.published_until.get(run_str, "9"):
             return httpx.Response(404, text="not available yet")
-        if valid_iso in self.failing_hours:
+        if valid_iso in self.failing_hours or run_str in self.failing_runs:
             return httpx.Response(500, text="upstream error")
         run_dt = datetime.strptime(run_str, "%Y-%m-%dT%H.%M.%SZ").replace(tzinfo=timezone.utc)
         valid_dt = datetime.strptime(valid_iso, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
@@ -269,6 +270,25 @@ async def test_a_start_while_a_run_is_published_reads_the_run_before(sim_clock: 
     storms = await collector(server, sim_clock).storms(*PEAK)
     assert storms is not None and storms.run_utc == at("2026-11-29T06:00:00")
     assert storms.next_24h is not None and storms.next_24h_until_utc is None
+
+
+async def test_a_start_while_the_last_run_fails_reads_the_run_before_and_soon_asks_again(sim_clock: SimClock) -> None:
+    sim_clock.now = at("2026-11-29T12:10:00") - SimClock.EPOCH
+    server = LightningWcs(scale=100.0)
+    server.failing_runs.add("2026-11-29T09.00.00Z")
+    c = collector(server, sim_clock)
+    storms = await c.storms(*PEAK)
+    assert storms is not None and storms.run_utc == at("2026-11-29T06:00:00") and storms.next_24h is not None
+
+    # Ten minutes later it fails again: what is held answers, and the failure is counted.
+    sim_clock.advance(ml.RETRY_INCOMPLETE_S + 60)
+    again = await c.storms(*PEAK)
+    assert again is not None and again.run_utc == at("2026-11-29T06:00:00") and c.consecutive_failures == 1
+
+    server.failing_runs.clear()
+    sim_clock.advance(ml.RETRY_INCOMPLETE_S + 60)
+    last = await c.storms(*PEAK)
+    assert last is not None and last.run_utc == at("2026-11-29T09:00:00")
 
 
 async def test_the_probed_hour_is_the_last_one_of_the_next_24(sim_clock: SimClock) -> None:

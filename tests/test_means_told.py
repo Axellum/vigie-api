@@ -136,6 +136,8 @@ async def test_the_steps_of_the_gusts(all_on: SimClock, tmp_path: Path, missing:
 
 
 def test_health_says_both(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    for collector in world.aggregator.get_listed_collectors():  # shared by the whole session: a test before this one may have left a circuit open
+        monkeypatch.setattr(collector, "circuit_state", CircuitState.CLOSED)
     means_told.clear()
     for _ in range(FEWEST):
         means_told.note("gusts", "short")

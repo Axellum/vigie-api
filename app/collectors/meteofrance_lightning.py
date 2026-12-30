@@ -357,6 +357,7 @@ class MeteoFranceLightningCollector(BaseCollector[LightningField]):
         chosen: Optional[datetime] = None
         first: Optional[BlockGrid] = None
         last_exc: Optional[Exception] = None
+        complete = True
         for run in candidate_runs(now):
             hours = wanted_hours(run, now)
             if not hours:
@@ -373,6 +374,13 @@ class MeteoFranceLightningCollector(BaseCollector[LightningField]):
                 self._missing[run] = clock.monotonic()
                 last_exc = exc
                 continue
+            except BudgetExhaustedError:
+                raise
+            except Exception as exc:
+                if previous is not None:  # what is held answers, and the failure is told
+                    raise
+                last_exc, complete = exc, False  # nothing held (a start): the run before is better than no storm at all
+                continue
             chosen = run
             break
         if chosen is None:
@@ -382,7 +390,6 @@ class MeteoFranceLightningCollector(BaseCollector[LightningField]):
         grids: dict[int, BlockGrid] = {}
         if first is not None:
             grids[int(first.valid.timestamp())] = first
-        complete = True
         for valid in wanted_hours(chosen, now):
             key = int(valid.timestamp())
             if key in grids:
