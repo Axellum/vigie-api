@@ -1,6 +1,6 @@
 # 0144. The landscapes of the website in the card
 
-- Status: proposed (the licence of the folder is to be confirmed by the author before it is merged)
+- Status: accepted (the author chose the licence of the folder on 2026-12-30)
 - Date: 2026-12-30
 - Relates to: [ADR 0048](0048-home-assistant-card-map-page.md), [ADR 0084](0084-home-assistant-card-surf-and-beach-pages.md)
 
