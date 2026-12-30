@@ -220,8 +220,8 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
         CommercialUse(
             "temperature_of_two_models",
             "allowed",
-            "ECMWF's and the DWD's open data: CC BY 4.0, whose changes must be said, as the credit does. Read on a self-hosted Open-Meteo only, never on "
-            "its free API.",
+            "ECMWF's and the DWD's open data: CC BY 4.0, whose changes must be said, as the credit does. NOAA's: public domain. Read on a "
+            "self-hosted Open-Meteo only, never on its free API.",
             ("https://www.ecmwf.int/en/forecasts/datasets/open-data", "https://www.dwd.de/EN/service/legal_notice/legal_notice.html"),
             "2026-12-30",
         ),
