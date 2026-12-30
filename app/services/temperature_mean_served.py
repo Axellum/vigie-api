@@ -38,6 +38,8 @@ from app.collectors.rain_chance import CellReader
 from app.collectors.weather import SEAM_FADE_HOURS, OpenMeteoCollector, temp_hourly_of
 from app.models.schemas import DailyForecast, HourlyWeatherPoint
 from app.services import temperature_mean as tm
+from app.services.means_told import FULL, SHORT, means_told
+from app.services.means_told import SERVED as NOT_TOLD
 
 ENV_FLAG = "VIGIE_TEMPERATURE_MEAN"
 #: Those of the trial, without Météo-France's, which are read at the gateway with the rest of the weather.
@@ -247,6 +249,9 @@ def with_mean_temperature(
     ``elevation_m``. In ``bundle`` another forecast may already have taken their place (``with_later_temperatures``)."""
     offset = bundle.get("utc_offset_s")
     if forecast is None or offset is None or elevation_m is None:
+        if forecast is not None:
+            for name in ("temperature", "temperature_later") if SERVED in forecast.temperature else ("temperature",):
+                means_told.note(name, NOT_TOLD)
         return bundle
     days = days_of(now_s, offset)
     if not days:
@@ -255,7 +260,11 @@ def with_mean_temperature(
     hours = range(ranges[0].start, ranges[-1].stop, _H)
     french = {p.time_utc: p.temp_c for p in french_hours if isinstance(p, HourlyWeatherPoint) and p.temp_c is not None}
     mean = mean_of_days(forecast, french, elevation_m, hours)
+    whole = all(forecast.of(model, hours) is not None for model in WORLD)
+    means_told.note("temperature", NOT_TOLD if mean is None else FULL if whole else SHORT, forecast.read_at)
     if mean is None:
+        if SERVED in forecast.temperature:
+            means_told.note("temperature_later", NOT_TOLD)  # never without the two days before
         return bundle
     told: dict[int, float] = {}
     for k, (t, c) in enumerate(zip(hours, mean, strict=True), start=1):
@@ -267,6 +276,9 @@ def with_mean_temperature(
     if SERVED in forecast.temperature:
         days_after = days_of(now_s, offset, LAST_DAY + 1, LAST_LATER_DAY)
         later = later_days(forecast, elevation_m, days_after, told[hours[-1]])
+        if days_after:
+            whole = forecast.of(IFS, range(hours[-1], max(later, default=0) + _H, _H)) is not None
+            means_told.note("temperature_later", NOT_TOLD if not later else FULL if whole else SHORT, forecast.read_at)
         if later:
             seam_of_later.append(hours[-1])
             told |= later

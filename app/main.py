@@ -331,6 +331,7 @@ from app.services.fires import (
 )
 from app.services.forest_fire import query_forest_fire
 from app.services.geoindex import DEFAULT_RIVER_RADIUS_KM, MAX_RIVER_RADIUS_KM
+from app.services.means_told import means_told
 from app.services.nuclear_notices import DEFAULT_RADIUS_KM, MAX_DAYS, MAX_RADIUS_KM, query_notices
 from app.services.place_risks import query_place_risks
 from app.services.pollen_index import query_pollen_index
@@ -928,6 +929,19 @@ def french_source(provider_id: str) -> bool:
     return provider_id.startswith("meteofrance") or provider_id in FRENCH_SOURCES
 
 
+#: Without them the first thing the API is for, the weather and the warnings, is not what it should be: ``status`` says so (ADR 0148).
+CORE_SOURCES = ("meteofrance_weather", "open_meteo_hd", "meteofrance_vigilance")
+
+
+def health_status(providers: list[ProviderHealth]) -> str:
+    """``ok``; ``degraded`` when the circuit breaker of a core source is open, or those of a quarter of the sources; ``down`` when both
+    sources of the weather are out, or half of all."""
+    out = {p.provider_id for p in providers if p.circuit_state == CircuitState.OPEN}
+    if not providers or 2 * len(out) >= len(providers) or {"meteofrance_weather", "open_meteo_hd"} <= out:
+        return "down"
+    return "degraded" if 4 * len(out) >= len(providers) or not out.isdisjoint(CORE_SOURCES) else "ok"
+
+
 def _read_health_storage() -> tuple[str, int, dict[str, Any], dict[str, Any]]:
     return (
         aggregator.storage.get_journal_mode(),
@@ -944,7 +958,7 @@ async def get_health() -> dict[str, Any]:
     healthy_count = sum(1 for p in providers if p.healthy)
     journal_mode, watched_count, vig_health, surf_health = await clock.run_blocking(_read_health_storage)
     return {
-        "status": "ok" if healthy_count > 0 else "degraded",
+        "status": health_status(providers),
         "version": __version__,
         "server_utc": int(time.time()),
         "uptime_seconds": max(0, int(time.time()) - aggregator.started_at_utc),
@@ -978,6 +992,8 @@ async def get_health() -> dict[str, Any]:
                 p.provider_id for p in providers if p.circuit_state == CircuitState.OPEN and french_source(p.provider_id)
             ),
         },
+        # The means of several models: how they were told over the last hour, and those that ran on their backup (ADR 0147 and 0148).
+        "means": {"on_backup": means_told.on_backup(), "last_hour": means_told.last_hour()},
         "providers": [p.model_dump() for p in providers],
     }
 

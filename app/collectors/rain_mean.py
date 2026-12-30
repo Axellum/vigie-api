@@ -34,6 +34,7 @@ from app.collectors.grid import coord_str
 from app.collectors.meteofrance_overseas import weather_code
 from app.collectors.rain_chance import CellReader, RainChance
 from app.models.schemas import DailyForecast, HourlyWeatherPoint
+from app.services.means_told import SERVED, SHORT, means_told, step_of
 
 ENV_FLAG = "VIGIE_RAIN_MEAN"
 SERVED_LATER = "best_match"
@@ -224,6 +225,8 @@ def with_mean_rain(
     ``later_hours``: Météo-France's after those of ``hourly_all``. The bundle goes on with ``best_match``'s there while the day is
     Météo-France's: the hours of the third day are all Météo-France's here, so that they add up to its rain."""
     offset = bundle.get("utc_offset_s")
+    if forecast is None:
+        means_told.note("rain", SERVED)
     if forecast is None or offset is None:
         return bundle
     own = {point.time_utc: point for point in bundle.get("hourly_all") or [] if isinstance(point, HourlyWeatherPoint)}
@@ -232,6 +235,7 @@ def with_mean_rain(
     rank = {(today + timedelta(days=n)).date().isoformat(): n for n in range(1, LAST_DAY + 1)}
     told: dict[int, tuple[float, int]] = {}
     changed = False
+    steps: list[str] = []
     days = list(bundle.get("daily_10d") or [])
     for place, day in enumerate(days):
         if not isinstance(day, DailyForecast) or day.date not in rank:
@@ -255,12 +259,14 @@ def with_mean_rain(
             codes = [code_of(code, mm, cloud) for code, mm, cloud in zip(codes, served, at_end, strict=False)]  # those before are already
         known_served, known_codes = [mm for mm in served if mm is not None], [code for code in codes if code is not None]
         if len(known_served) < 24 or len(known_codes) < 24:
+            steps.append(SERVED)
             continue
         if n > FRENCH_DAYS and not _SNOW_CODES.isdisjoint(known_codes):  # it snows on the cell, not at the lower altitude asked
             continue
         others = [forecast.of(model, hours) for model in (WORLD if n <= FRENCH_DAYS else LATER)]
         known = [model for model in others if model is not None]
         rain, new_codes = known_served, known_codes
+        steps.append(step_of(len(known), len(others)) if enough(n, [model is not None for model in others]) else SERVED)
         if not snowy and enough(n, [model is not None for model in others]):
             left = [t < now_s + SOON_S or forecast.snow_in(range(t, t + _H, _H)) for t in hours]
             shares = [None if chance is None else chance.of_hour(t) for t in hours]
@@ -273,6 +279,8 @@ def with_mean_rain(
         again = day.model_copy(update={"rain_mm": round(sum(rain), 1), "code": max(new_codes[DAYTIME])})
         days[place] = told_dry(again, new_codes[DAYTIME])
         changed = changed or days[place] != day or rain != known_served or any(t not in own for t in hours)
+    if steps:
+        means_told.note("rain", steps[0] if len(set(steps)) == 1 else SHORT, forecast.read_at)
     if not changed:
         return bundle
 
