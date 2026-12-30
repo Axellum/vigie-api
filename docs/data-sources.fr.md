@@ -742,12 +742,12 @@ limites dans `app/data/daily-minimum.md`). Aucune source nouvelle, et aucune req
 ## Température de deux des prochains jours en France dite par plusieurs modèles (éteinte par défaut)
 
 `VIGIE_TEMPERATURE_MEAN=1` : la température dans deux et trois jours, d'octobre à avril ([ADR 0129](decisions/0129-the-temperature-in-two-and-three-days-told-by-four-models.md) (en anglais) ; `app/services/temperature_mean_served.py`).
-`VIGIE_TEMPERATURE_MEAN_LATER=1` en plus : le quatrième et le cinquième jour, par les deux modèles d'ECMWF ([ADR 0146](decisions/0146-the-temperature-in-four-and-five-days-told-by-two-models.md) (en anglais)). La même requête nomme alors aussi `ecmwf_aifs025_single` et `best_match`, sur 7 jours.
+`VIGIE_TEMPERATURE_MEAN_LATER=1` en plus : le quatrième et le cinquième jour, par les deux modèles d'ECMWF ([ADR 0146](decisions/0146-the-temperature-in-four-and-five-days-told-by-two-models.md) (en anglais)). La même requête nomme alors aussi `best_match`, sur 7 jours.
 
 | Source | Ce qui est lu | Fréquence | Requêtes |
 | --- | --- | --- | --- |
 | **Passerelle vigie-meteo** (`meteofrance_weather`) | Les heures de `meteofrance_seamless` déjà lues pour le point | Avec les jours du point | Aucune de plus |
-| **Open-Meteo auto-hébergé** (`open_meteo_hd`) | `hourly=temperature_2m` de `ecmwf_ifs`, `ncep_gfs013` et `dwd_icon_eu`, 5 jours | Une fois par heure au plus par maille de 0,05°, gardé 6 heures quand on ne peut pas le relire ; pas de mai à septembre | Une par maille ; jamais l'API publique |
+| **Open-Meteo auto-hébergé** (`open_meteo_hd`) | `hourly=temperature_2m` de `ecmwf_ifs`, `ncep_gfs013`, `dwd_icon_eu` et, comme remplaçant ([ADR 0147](decisions/0147-when-a-model-of-a-mean-is-missing.md), en anglais), `ecmwf_aifs025_single`, 5 jours | Une fois par heure au plus par maille de 0,05°, gardé 6 heures quand on ne peut pas le relire ; pas de mai à septembre | Une par maille ; jamais l'API publique |
 
 ## Vent des trois prochains jours en France dit par plusieurs modèles (éteint par défaut)
 

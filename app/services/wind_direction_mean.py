@@ -9,8 +9,8 @@
   to the one served there after the third day;
 - the direction of each of the three days is worked out again from its hours (``summarise_day``).
 
-**The three days in full, or nothing changes**: an hour that one of the three models lacks, an instance that does not answer, and what was served until
-then is served. Today stays as it is, and so do places out of France and an altitude asked by the caller.
+**The three days in full, or nothing changes**: an hour that Météo-France's models lack, an instance that does not answer, and what was served until
+then is served. When one of the two others lacks an hour, the mean is that of the two that are left (ADR 0147). Today stays as it is, and so do places out of France and an altitude asked by the caller.
 """
 
 from __future__ import annotations
@@ -186,7 +186,7 @@ def with_mean_direction(
         if isinstance(p, HourlyWeatherPoint) and p.wind_kmh is not None and p.wind_deg is not None
     }
     others = [winds for winds in (forecast.of(model, hours) for model in WORLD) if winds is not None]
-    if len(others) < len(WORLD) or any(t not in french for t in hours):
+    if not others or any(t not in french for t in hours):
         return bundle
 
     told: dict[int, int] = {}

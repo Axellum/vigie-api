@@ -4,6 +4,7 @@
 - Date: 2026-12-26
 - Relates to: [ADR 0028](0028-weather-of-france-from-the-meteo-france-models.md), [ADR 0116](0116-learned-daily-minimum-in-shadow.md), [ADR 0125](0125-the-rain-of-the-next-days-told-by-several-models.md), [ADR 0126](0126-the-temperature-corrected-by-the-stations-around-in-shadow.md)
 - Amends: [ADR 0124](0124-the-temperature-as-the-mean-of-seven-models-in-shadow.md), whose files were to come before anything is served
+- Amended by: [ADR 0147](0147-when-a-model-of-a-mean-is-missing.md): with one model missing, the rest goes on (decision 6)
 
 ## Context
 

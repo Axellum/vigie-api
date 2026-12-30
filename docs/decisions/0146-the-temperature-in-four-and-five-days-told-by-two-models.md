@@ -4,6 +4,7 @@
 - Date: 2026-12-30
 - Relates to: [ADR 0124](0124-the-temperature-as-the-mean-of-seven-models-in-shadow.md)
 - Extends: [ADR 0129](0129-the-temperature-in-two-and-three-days-told-by-four-models.md), whose rule wants four models: only three were left on the fifth day of its trial
+- Amended by: [ADR 0147](0147-when-a-model-of-a-mean-is-missing.md): with one model missing, the rest goes on
 
 ## Context
 

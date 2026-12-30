@@ -205,13 +205,13 @@ def a_hole(model: str, day: int, hour: int) -> Callable[[World], None]:
     "fail",
     [
         lambda world: setattr(world, "refuse_wind", True),
-        *(a_hole(model, day, 13) for model in WORLD for day in (1, 3)),
+        lambda world: world.no_hour.update((model, 2, 13) for model in WORLD),
         a_hole(FRENCH, 2, 5),
         a_hole(FRENCH, 3, 23),
     ],
-    ids=["the instance", *(f"{model}, day {day}" for model in WORLD for day in (1, 3)), "the French, day 2", "the French, last hour"],
+    ids=["the instance", "the two others", "the French, day 2", "the French, last hour"],
 )
-async def test_a_model_that_is_missing_leaves_what_was_served(
+async def test_too_few_models_leave_what_was_served(
     switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fail: Callable[[World], None]
 ) -> None:
     world = World()

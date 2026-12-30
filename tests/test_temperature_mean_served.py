@@ -202,11 +202,11 @@ def a_hole(model: str, day: int, hour: int) -> Callable[[World], None]:
         lambda world: setattr(world, "refuse_temperature", True),
         lambda world: setattr(world, "height", None),
         lambda world: setattr(world, "gateway_height", None),
-        *(a_hole(model, 2, 13) for model in WORLD),
-        *(a_hole(model, 3, 23) for model in WORLD),
+        a_hole("dwd_icon_eu", 2, 13),
+        a_hole("dwd_icon_eu", 3, 23),
         a_hole(FRENCH, 3, 23),
     ],
-    ids=["the instance", "the height of the cell", "that of the place", *(f"{m}, day {d}" for d in (2, 3) for m in WORLD), "the French"],
+    ids=["the instance", "the height of the cell", "that of the place", "ICON-EU, day 2", "ICON-EU, day 3", "the French"],
 )
 async def test_a_source_that_fails_leaves_what_was_served(
     switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fail: Callable[[World], None]

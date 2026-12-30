@@ -248,11 +248,11 @@ def no_gust(model: str, day: int, hour: int) -> Callable[[World], None]:
     "fail",
     [
         lambda world: setattr(world, "refuse_wind", True),
-                *(no_gust(model, day, 13) for model in WORLD for day in (1, 2)),
+        lambda world: world.no_gust.update((model, 2, 13) for model in WORLD),
         no_gust(FRENCH, 3, 0),
     ],
 )
-async def test_a_model_that_is_missing_leaves_what_was_served(
+async def test_too_few_models_leave_what_was_served(
     switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fail: Callable[[World], None]
 ) -> None:
     world = World()
