@@ -218,6 +218,14 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-12-26",
         ),
         CommercialUse(
+            "wind_direction_of_several_models",
+            "allowed",
+            "Météo-France's models: Licence Ouverte 2.0. ECMWF's and the DWD's open data: CC BY 4.0, whose changes must be said, as the credit "
+            "does. Read on a self-hosted Open-Meteo only, never on its free API.",
+            ("https://www.ecmwf.int/en/forecasts/datasets/open-data", "https://www.dwd.de/EN/service/legal_notice/legal_notice.html"),
+            "2026-12-26",
+        ),
+        CommercialUse(
             "era5",
             "allowed",
             "Copernicus licence: any lawful use (including commercial) with the credit 'Generated using Copernicus Climate Change "
