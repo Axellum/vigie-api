@@ -807,7 +807,7 @@ the change of the showers is 12 numbers a gauge in the file the gateway already 
 
 `VIGIE_TEMPERATURE_MEAN=1`: the temperature in two and three days, from October to April ([ADR 0129](decisions/0129-the-temperature-in-two-and-three-days-told-by-four-models.md); `app/services/temperature_mean_served.py`).
 `VIGIE_TEMPERATURE_MEAN_LATER=1` as well: the fourth and the fifth day, from ECMWF's two models ([ADR 0146](decisions/0146-the-temperature-in-four-and-five-days-told-by-two-models.md)). The same request then names `best_match` too, for 7 days.
-`VIGIE_TEMPERATURE_MEAN_WEEK=1` as well: up to the eighth day, for 10 days asked ([ADR 0149](decisions/0149-the-sixth-to-the-eighth-day-told-by-two-models.md)).
+`VIGIE_TEMPERATURE_MEAN_WEEK=1` as well: up to the eighth day, for 10 days asked, with the lowest and highest that each model says of the day (`temperature_2m_min`, `temperature_2m_max`) ([ADR 0149](decisions/0149-the-sixth-to-the-eighth-day-told-by-two-models.md)).
 
 | Source | What is read | How often | Requests |
 | --- | --- | --- | --- |

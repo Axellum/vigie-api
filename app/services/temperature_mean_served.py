@@ -17,7 +17,10 @@ guard, since a mean is warmer than a cold night that one model sees: **a frost o
 two days before them, and are told in full or not at all; without them the two days are as above.
 
 **The sixth to the eighth day** go on in the same way when ``VIGIE_TEMPERATURE_MEAN_WEEK`` is on too (ADR 0149): the same two models, the same guard, no
-seam before them. They are told in full with the two days before, or not at all; the fourth and the fifth are then as without them.
+seam before them. They are told in full with the two days before, or not at all; the fourth and the fifth are then as without them. Two things differ:
+- **their lowest and highest are the mean of those that each model says of the day** (``extremes_of_models``), as the trial had them, not those of the curve: so
+  far ahead IFS gives one hour of six, and its curve misses its own warmest hour, by up to 3 °C. They are never within those of the curve;
+- **the ninth day is as without them**: the passage back to what is served takes the last hours of the eighth.
 
 What does not change: today, tomorrow (the trial misses more mild afternoons there), the days after but for that passage, everything but the temperature, places out of
 France, an altitude asked by the caller.
@@ -28,7 +31,7 @@ from __future__ import annotations
 import os
 from array import array
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
@@ -106,6 +109,8 @@ class TemperaturesOfModels:
     elevation_m: float
     temperature: Mapping[str, Sequence[float]]
     week: bool = False  # the sixth to the eighth day were asked too
+    #: The lowest and the highest that a model says of a local day, asked with the week; ``nan`` where it says none.
+    of_the_day: Mapping[tuple[str, str], tuple[float, float]] = field(default_factory=dict)
 
     def of(self, model: str, hours: range) -> Optional[list[float]]:
         """The temperature at every hour of ``hours`` (UTC), or ``None`` when one is unknown."""
@@ -129,7 +134,9 @@ def names_told(later: bool, week: bool, now_s: float, utc_offset_s: float) -> tu
 
 def temperature_mean_params(lat: float, lon: float, later: bool = False, week: bool = False) -> dict[str, str]:
     """No altitude: the answer says the height of the cell, and ``with_mean_temperature`` brings it to that of the place."""
+    days = {"daily": "temperature_2m_max,temperature_2m_min"} if week else {}
     return {
+        **days,
         "latitude": coord_str(lat),
         "longitude": coord_str(lon),
         "timezone": "auto",
@@ -168,7 +175,26 @@ def parse_temperature_mean(payload: Any, read_at: float, later: bool = False, we
     temperature = {model: series(model) for model in models_asked(later)}
     if all(value != value for values in temperature.values() for value in values):
         raise ValueError("no temperature of any model")
-    return TemperaturesOfModels(read_at=read_at, first_hour=hours[0], elevation_m=elevation, temperature=temperature, week=week)
+    of_the_day = days_said(payload.get("daily")) if week else {}
+    return TemperaturesOfModels(
+        read_at=read_at, first_hour=hours[0], elevation_m=elevation, temperature=temperature, week=week, of_the_day=of_the_day
+    )
+
+
+def days_said(daily: Any) -> dict[tuple[str, str], tuple[float, float]]:
+    """The lowest and the highest of each day by model and local date. What is missing or makes no sense is left out: the hours tell the day then."""
+    dates = daily.get("time") if isinstance(daily, dict) else None
+    if not isinstance(daily, dict) or not isinstance(dates, list):
+        return {}
+    said = {}
+    for model in (*LATER, GFS):
+        lows, highs = (daily.get(f"temperature_2m_{which}_{model}") for which in ("min", "max"))
+        if isinstance(lows, list) and isinstance(highs, list) and len(lows) == len(highs) == len(dates):
+            for date, low, high in zip(dates, lows, highs, strict=True):
+                extremes = _number(low, WARMEST_C), _number(high, WARMEST_C)
+                if extremes[0] <= extremes[1]:  # False with a ``nan``
+                    said[model, str(date)] = extremes
+    return said
 
 
 class TemperatureMeanReader(CellReader[TemperaturesOfModels]):
@@ -229,15 +255,43 @@ def warmth_kept(served: float, told: float) -> float:
     return max(served, told) * warm + told * (1.0 - warm)
 
 
-def later_days(forecast: TemperaturesOfModels, elevation_m: float, days: Mapping[str, range], at_the_seam: float) -> dict[int, float]:
+def beside_aifs(forecast: TemperaturesOfModels, hours: range) -> str:
+    """The other of the two models: IFS, or GFS when IFS lacks one of ``hours`` (ADR 0147)."""
+    return GFS if forecast.of(IFS, hours) is None else IFS
+
+
+def extremes_of_models(
+    forecast: TemperaturesOfModels, elevation_m: float, days: Mapping[str, range], told: Mapping[int, float]
+) -> dict[str, tuple[float, float]]:
+    """The lowest and the highest of each of ``days``: the mean of those of the two models of ``told``, the temperature of the hours that they
+    gave, and never within these hours."""
+    ranges = list(days.values())
+    higher = COOLING_C_PER_M * (elevation_m - forecast.elevation_m)
+    models = AIFS, beside_aifs(forecast, range(min(told) - _H, max(told) + _H, _H))
+    out = {}
+    for date, hours in zip(days, ranges, strict=True):
+        lows, highs = [], []
+        for model in models:
+            of_hours = forecast.of(model, hours) or []
+            said = forecast.of_the_day.get((model, date), ())
+            lows.append(min((*of_hours, *said)))
+            highs.append(max((*of_hours, *said)))
+        shown = [told[t] for t in hours]
+        out[date] = (min(round(sum(lows) / 2 - higher, 1) + 0.0, *shown), max(round(sum(highs) / 2 - higher, 1) + 0.0, *shown))
+    return out
+
+
+def later_days(
+    forecast: TemperaturesOfModels, elevation_m: float, days: Mapping[str, range], at_the_seam: float, back_before_the_end: bool = False
+) -> dict[int, float]:
     """The temperature of every hour of ``days`` (that follow each other) at the height ``elevation_m``, from ``at_the_seam``, what is told at the
-    hour before them; empty when AIFS or what is served lacks an hour. GFS stands in for IFS (ADR 0147)."""
+    hour before them; empty when AIFS or what is served lacks an hour. ``back_before_the_end``: the last hours go to what is served after them."""
     if not days:
         return {}
     ranges = list(days.values())
     hours = range(ranges[0].start - _H, ranges[-1].stop, _H)
     served, aifs = forecast.of(SERVED, hours), forecast.of(AIFS, hours)
-    other = forecast.of(IFS, hours) or forecast.of(GFS, hours)
+    other = forecast.of(beside_aifs(forecast, hours), hours)
     if served is None or aifs is None or other is None:
         return {}
     higher = COOLING_C_PER_M * (elevation_m - forecast.elevation_m)
@@ -246,6 +300,9 @@ def later_days(forecast: TemperaturesOfModels, elevation_m: float, days: Mapping
     # What is served is not brought to the height of the place: a frost and a warm hour are kept as they were told, and as they are at that height.
     colder, warmer = max(0.0, higher), max(0.0, -higher)
     faded = [c + step * max(0, SEAM_FADE_HOURS - k) / SEAM_FADE_HOURS for k, c in enumerate(mean)]
+    if back_before_the_end:
+        for left in range(1, SEAM_FADE_HOURS):  # hours to the first one served
+            faded[-left] += (served[-left] - faded[-left]) * (SEAM_FADE_HOURS - left) / SEAM_FADE_HOURS
     return {
         t: round(warmth_kept(served[k] + warmer, frost_kept(served[k] - colder, faded[k])), 1) + 0.0
         for k, t in enumerate(hours)
@@ -266,7 +323,7 @@ def days_further(
 
     two = days_of(now_s, utc_offset_s, LAST_DAY + 1, LAST_LATER_DAY)
     week = days_of(now_s, utc_offset_s, LAST_DAY + 1, LAST_WEEK_DAY) if forecast.week else {}
-    if week and with_ifs(week) == with_ifs(two) and (told := later_days(forecast, elevation_m, week, at_the_seam)):
+    if week and with_ifs(week) == with_ifs(two) and (told := later_days(forecast, elevation_m, week, at_the_seam, True)):
         return told, week
     return later_days(forecast, elevation_m, two, at_the_seam), two
 
@@ -309,6 +366,7 @@ def with_mean_temperature(
     lowest_highest = {date: (min(told[t] for t in of_day), max(told[t] for t in of_day)) for date, of_day in days.items()}
 
     seam_of_later: list[int] = []
+    of_the_week: dict[str, range] = {}
     if SERVED in forecast.temperature:
         later, days_after = days_further(forecast, elevation_m, now_s, offset, told[hours[-1]])
         if days_after:
@@ -322,6 +380,10 @@ def with_mean_temperature(
             seam_of_later.append(hours[-1])
             told |= later
             lowest_highest |= {date: (min(told[t] for t in of_day), max(told[t] for t in of_day)) for date, of_day in days_after.items()}
+            two = days_of(now_s, offset, LAST_DAY + 1, LAST_LATER_DAY)
+            of_the_week = {date: of_day for date, of_day in days_after.items() if date not in two}
+            if of_the_week:
+                lowest_highest |= extremes_of_models(forecast, elevation_m, of_the_week, later)
 
     # What follows the last hour goes back to the forecast served there, from the difference of the two at that hour.
     curve = temp_hourly_of(bundle, int(now_s))
@@ -329,7 +391,9 @@ def with_mean_temperature(
     last = max(told)
     seams = [] if curve is None else [t for t in curve.seams_utc if t < hours.start - _H]
     seams += [hours.start - _H, *seam_of_later]
-    if last in served:
+    if of_the_week:  # already back at what is served when the eighth day ends: the ninth is left alone
+        seams.append(last - (SEAM_FADE_HOURS - 1) * _H)
+    elif last in served:
         for k in range(1, SEAM_FADE_HOURS):
             if last + k * _H in served:
                 back = served[last + k * _H] + (told[last] - served[last]) * (SEAM_FADE_HOURS - k) / SEAM_FADE_HOURS
