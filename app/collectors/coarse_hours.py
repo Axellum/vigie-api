@@ -112,7 +112,7 @@ def first_hour_moved(now_s: float, offset_s: float) -> int:
 def with_hours_through_extremes(payload: Any, now_s: float, models: Sequence[str] = ("",)) -> Any:
     """An answer of Open-Meteo with the hours of ``temperature_2m`` of each of ``models`` (``""``: the one asked, without a name) through the
     extremes of their steps; ``payload`` itself when nothing changes. The answer given is not modified. Of the one without a name, the felt
-    temperature moves by as much, and the dew point is never above the temperature (as in ``temperature_mean_served.py``)."""
+    temperature moves by as much, and the dew point is never above the temperature (as in ADR 0129)."""
     hourly = payload.get("hourly") if isinstance(payload, Mapping) else None
     offset = payload.get("utc_offset_seconds") if isinstance(payload, Mapping) else None
     times = hourly.get("time") if isinstance(hourly, Mapping) else None
