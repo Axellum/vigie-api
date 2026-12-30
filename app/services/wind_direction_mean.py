@@ -30,6 +30,7 @@ from app.collectors.grid import coord_str
 from app.collectors.rain_chance import CellReader
 from app.collectors.weather import SEAM_FADE_HOURS
 from app.models.schemas import DailyForecast, HourlyWeatherPoint
+from app.services.means_told import SERVED, means_told, step_of
 
 ENV_FLAG = "VIGIE_WIND_DIRECTION_MEAN"
 #: Those of the trial, without Météo-France's, which are read at the gateway with the rest of the weather.
@@ -187,7 +188,9 @@ def with_mean_direction(
     }
     others = [winds for winds in (forecast.of(model, hours) for model in WORLD) if winds is not None]
     if not others or any(t not in french for t in hours):
+        means_told.note("wind_direction", SERVED)
         return bundle
+    means_told.note("wind_direction", step_of(len(others), len(WORLD)))
 
     told: dict[int, int] = {}
     for k, t in enumerate(hours):

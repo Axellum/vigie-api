@@ -1,0 +1,1 @@
+- **`GET /v1/health` says when a forecast runs on its backup** (`means`, and `vigie_api_means_told_total` in the metrics; ADR 0148).

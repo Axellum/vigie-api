@@ -336,6 +336,7 @@ from app.services.geoindex import CountryIndex, GeometryIndex, default_countries
 from app.services.gust_mean import enabled as gust_mean_enabled
 from app.services.gust_mean import with_mean_gusts
 from app.services.health import HealthService
+from app.services.means_told import SERVED, means_told
 from app.services.measured_fog import measured_fog, read_visibility
 from app.services.moon import moon_sky
 from app.services.places import FaultIndex, NearPlacesService, PlaceSettings
@@ -2033,13 +2034,22 @@ class AggregatorService:
             return None
         if "FR" not in self.vigilances.countries.countries_for_point(lat, lon):
             return None
-        return await self.temperature_mean.at(*snap_to_grid(lat, lon, self.open_meteo.grid_deg))
+        forecast = await self.temperature_mean.at(*snap_to_grid(lat, lon, self.open_meteo.grid_deg))
+        if forecast is None:
+            for name in ("temperature", "temperature_later") if self.temperature_mean.later else ("temperature",):
+                means_told.note(name, SERVED)
+        return forecast
 
     async def _winds_of_models(self, lat: float, lon: float) -> Optional[WindsOfModels]:
         """What the two other models of the mean say of the wind of a place of France (ADR 0133 and 0145); ``None`` elsewhere and when it is switched off."""
         if self.winds_of_models is None or "FR" not in self.vigilances.countries.countries_for_point(lat, lon):
             return None
-        return await self.winds_of_models.at(*snap_to_grid(lat, lon, self.open_meteo.grid_deg))
+        forecast = await self.winds_of_models.at(*snap_to_grid(lat, lon, self.open_meteo.grid_deg))
+        if forecast is None:
+            for name, told in (("wind_direction", self.tells_wind_direction), ("gusts", self.tells_gusts)):
+                if told:
+                    means_told.note(name, SERVED)
+        return forecast
 
     async def _overseas_bundle(self, lat: float, lon: float, include_hourly: bool = False) -> Optional[dict[str, Any]]:
         """The weather of a point of the overseas territories from AROME-OM (``merge_overseas_bundle``); ``None`` when this is not configured,

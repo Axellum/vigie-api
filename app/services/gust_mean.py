@@ -30,6 +30,7 @@ from typing import Any, Optional
 from app.attribution import credit_text, merge_credits
 from app.collectors.weather import SEAM_FADE_HOURS
 from app.models.schemas import DailyForecast, HourlyWeatherPoint
+from app.services.means_told import SERVED, means_told, step_of
 from app.services.wind_direction_mean import WORLD, WindsOfModels, hours_of_days
 
 ENV_FLAG = "VIGIE_GUST_MEAN"
@@ -91,7 +92,9 @@ def with_mean_gusts(bundle: dict[str, Any], forecast: Optional[WindsOfModels], f
     }
     others = [gusts for gusts in (forecast.gusts_of(model, hours) for model in WORLD) if gusts is not None]
     if not others or any(t not in french for t in hours):
+        means_told.note("gusts", SERVED)
         return bundle
+    means_told.note("gusts", step_of(len(others), len(WORLD)))
 
     told: dict[int, float] = {}
     for k, t in enumerate(hours):
