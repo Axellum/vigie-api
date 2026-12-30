@@ -1,0 +1,51 @@
+name: Card landscapes
+
+# The landscapes of the card (custom_components/vigie/frontend/landscapes/) are built from the drawings of the website (vigie-web).
+# A pull request that touches them builds them again from the commit they say they come from: the files must be those. Each week they
+# are compared with the website as it is now: a red run says that it draws them otherwise since, and that they are to be built again.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - custom_components/vigie/frontend/landscapes/**
+      - tools/card_landscapes/**
+      - tools/build_card_landscapes.mjs
+      - .github/workflows/card-landscapes.yml
+  schedule:
+    - cron: "17 5 * * 3" # Wednesdays, 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  same:
+    name: The landscapes are the website's
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: source
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            echo "ref=$(jq -r .commit custom_components/vigie/frontend/landscapes/source.json)" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=main" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        with:
+          repository: Axellum/vigie-web
+          ref: ${{ steps.source.outputs.ref }}
+          path: .vigie-web
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: .vigie-web
+      - run: node tools/build_card_landscapes.mjs --web .vigie-web --check

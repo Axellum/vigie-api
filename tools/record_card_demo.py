@@ -286,6 +286,7 @@ def mountain_station(
         "avalanches": weather_data.mountain_avalanches(avalanches),
         "snow": weather_data.mountain_snow(snow),
         "runs": weather_data.ski_runs(runs) if own else None,
+        "landscape_area": own,
         "nearby": weather_data.nearby_areas(weather_data.ski_areas_near(areas), (own or {}).get("id")),
         "elevation_ignored": (top_point is None and isinstance(top, dict) and isinstance(top.get("daily"), list))
         or (

@@ -13,6 +13,7 @@ on:
       - demo/**
       - custom_components/vigie/frontend/vigie-card.js
       - custom_components/vigie/frontend/maplibre/**
+      - custom_components/vigie/frontend/landscapes/**
       - custom_components/vigie/brand/icon.png
       - tools/build_card_demo.py
       - tools/card_demo_fit.py
@@ -24,6 +25,7 @@ on:
       - demo/**
       - custom_components/vigie/frontend/vigie-card.js
       - custom_components/vigie/frontend/maplibre/**
+      - custom_components/vigie/frontend/landscapes/**
       - custom_components/vigie/brand/icon.png
       - tools/build_card_demo.py
       - tools/card_demo_fit.py

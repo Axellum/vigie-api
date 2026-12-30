@@ -208,7 +208,7 @@ def test_every_tab_ends_with_the_credit_of_the_sources_it_draws_and_of_them_only
             page = render({**station(), "snow": answer}, tab=tab)["page"]
             found = CREDIT.search(page)
             assert found and ("nivologie" in found.group(1)) == (tab in named), (answer.get("status"), tab)
-            assert ("Neige au sol" in text(page)) == (tab == "altitude" and "altitude" in named or tab == "domain" and "domain" in named), tab
+            assert ("Neige au sol" in text(page).replace("Neige au sol inconnue", "")) == (tab == "altitude" and "altitude" in named or tab == "domain" and "domain" in named), tab
     assert "Air quality: CAMS" in station()["top"]["weather_attribution"]  # the recorded answer carries it...
     attribution = (CARD_FILE.parents[3] / "app" / "attribution.py").read_text(encoding="utf-8")
     assert '"Air quality: CAMS' in attribution  # ...as the API writes it, which the card leaves out by its first words

@@ -1650,7 +1650,8 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
         An altitude left out is the one of the station's ski area (``pick_ski_area``: the one chosen, ``ski_area``, else the
         nearest of its ``name``, else the one it stands in): its highest lift end for the top, its lowest for the base. Without
         an area the base is the altitude of the model's cell, and without a top nothing is read at a height (``top_m`` ``None``
-        in the answer). The answer says the altitudes read and the area they come from (``area``, ``None`` when both were typed)."""
+        in the answer). The answer says the altitudes read and the area they come from (``area``, ``None`` when both were typed), and
+        the area whose landscape the page draws (``landscape_area``: the station's own, its altitudes typed or not)."""
         area = None
         # The areas near (read once a day for each place): the station's own when an altitude is left out, the others listed under
         # the page, and the one whose runs are drawn (the area of the altitudes, else the one chosen or named, never only the nearest).
@@ -1664,7 +1665,7 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
                 base_m = foot
         heights = {"area": area, "top_m": top_m, "base_m": base_m}
         if top_m is None:
-            return {"top": None, "base": None, "avalanches": None, "snow": None, "runs": None, "nearby": [], "elevation_ignored": False, **heights}
+            return {"top": None, "base": None, "avalanches": None, "snow": None, "runs": None, "landscape_area": None, "nearby": [], "elevation_ignored": False, **heights}
         runs_of = area or (pick_ski_area(areas, area_id=ski_area, name=name) if (ski_area or name) else None)
         key = (round(lat, 4), round(lon, 4), base_m, top_m)
         station = self._stations.pop(key, None) or _Station()
@@ -1698,6 +1699,7 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
             "avalanches": mountain_avalanches(avalanches),
             "snow": mountain_snow(snow),
             "runs": runs,
+            "landscape_area": runs_of,
             "nearby": nearby_areas(areas, (runs_of or {}).get("id")),
             # The instance answered, but without the altitude asked: older than `GET /v1/point?elevation=`.
             "elevation_ignored": (top_point is None and isinstance(top, dict) and isinstance(top.get("daily"), list))

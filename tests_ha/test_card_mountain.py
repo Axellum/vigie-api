@@ -98,9 +98,9 @@ def test_the_page_is_there_only_with_a_station_that_can_be_read() -> None:
         {"name": None, "latitude": 45.9, "longitude": 6.8, "ski_area": "ski-x-1", "top_m": None, "base_m": None},
         {"name": None, "latitude": 45.9, "longitude": 6.8, "ski_area": None, "top_m": 2000, "base_m": None},
     ]
-    # What the integration is asked: the altitudes typed, and the area and the name only when one is missing.
+    # What the integration is asked: the altitudes typed, the area and the name (they give the altitudes missing, the runs and the landscape).
     assert out["asks"] == [{"lat": 45.9, "lon": 6.8, "name": "No top"}, {"lat": 45.9, "lon": 6.8, "ski_area": "ski-x-1"}, {"lat": 45.9, "lon": 6.8, "top_m": 2000}]
-    assert render(station())["asks"][0] == {"lat": 45.92, "lon": 6.87, "top_m": 2400, "base_m": 1350}  # as before: no name sent
+    assert render(station())["asks"][0] == {"lat": 45.92, "lon": 6.87, "top_m": 2400, "base_m": 1350, "name": "Chamonix"}
     assert len(render(station(), stations=[STATIONS[0]] * 9)["stations"]) == 6
 
 
@@ -282,9 +282,10 @@ def test_the_snow_on_the_ground_from_the_top_down_with_the_station_on_its_row() 
 
 def test_no_snow_block_without_an_answer_or_outside_the_massifs() -> None:
     for tab in ("domain", "altitude"):
-        assert "Neige au sol" not in text(render(station(), tab=tab)["page"])
+        # The landscape says in three words that it shows none; no block, no bar.
+        assert "Neige au sol" not in text(render(station(), tab=tab)["page"]).replace("Neige au sol inconnue", "")
         outside = {"status": "outside_coverage", "levels": [], "station": None, "attribution": "x"}
-        assert "Neige au sol" not in text(render({**station(), "snow": outside}, tab=tab)["page"])
+        assert "Neige au sol" not in text(render({**station(), "snow": outside}, tab=tab)["page"]).replace("Neige au sol inconnue", "")
 
 
 def _snow_bars(depths: list[int]) -> tuple[list[float], str]:

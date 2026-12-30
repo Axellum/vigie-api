@@ -7,7 +7,8 @@ The page, its script and style, the recorded answers and the font come from `dem
 from; the icon is the integration's. The font is Roboto in the weights the card uses (`demo/fonts/roboto/`, with its licence),
 the files Home Assistant's frontend serves: the demo serves it itself, so that no visitor's browser asks another site for it.
 MapLibre GL JS, which draws the card's Map page, is the integration's too (`frontend/maplibre/`, with its licence), copied
-beside the card as the integration serves it: the card loads it from the folder it was loaded from. The background of that
+beside the card as the integration serves it: the card loads it from the folder it was loaded from. So are the landscapes of the
+Sea and Mountain pages (`frontend/landscapes/`, with their licences and their credits). The background of that
 map is OpenFreeMap's, as in Home Assistant and on the Vigie website: the one other site the page calls, and says so.
 """
 
@@ -21,6 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DEMO = ROOT / "demo"
 CARD = ROOT / "custom_components" / "vigie" / "frontend" / "vigie-card.js"
 MAPLIBRE = ROOT / "custom_components" / "vigie" / "frontend" / "maplibre"
+LANDSCAPES = ROOT / "custom_components" / "vigie" / "frontend" / "landscapes"
 LANGUAGES = ROOT / "custom_components" / "vigie" / "frontend" / "lang"
 ICON = ROOT / "custom_components" / "vigie" / "brand" / "icon.png"
 PAGE_FILES = ("index.html", "demo.js", "demo.css")
@@ -51,6 +53,9 @@ def build(out: Path) -> list[Path]:
     (out / MAPLIBRE.name).mkdir()
     for path in sorted(p for p in MAPLIBRE.iterdir() if p.is_file() and p.suffix != ".gz"):
         written.append(Path(shutil.copy2(path, out / MAPLIBRE.name / path.name)))
+    (out / LANDSCAPES.name).mkdir()
+    for path in sorted(p for p in LANDSCAPES.iterdir() if p.is_file()):
+        written.append(Path(shutil.copy2(path, out / LANDSCAPES.name / path.name)))
     written.append(Path(shutil.copy2(ICON, out / "icon.png")))
     (out / ".nojekyll").write_text("", encoding="utf-8")
     return written

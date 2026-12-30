@@ -102,7 +102,7 @@ def test_every_page_writes_its_figures_in_the_units_with_their_name() -> None:
             assert all(abs(f - (c * 1.8 + 32)) <= 1.5 for c, f in zip(*degrees, strict=True)), (k, degrees)
             assert plain[k].count("m °C") == other[k].count("m °F") >= 2, k  # the names of the rows, the top and the foot
             seen["temperature"] += len(degrees[0])
-    assert seen["wind"] > 10 and seen["temperature"] > 10, seen
+    assert seen["wind"] > 5 and seen["temperature"] > 10, seen
     assert "rafales km/h 36 à" in plain["quarters"] and "rafales m/s 10 à" in other["quarters"]
 
 

@@ -166,9 +166,9 @@ LINES = r"""([MARK, BAR, RULES]) => {
   // A fill is painted when the shape or one of its parents names it (a stroked line without a fill keeps the default black,
   // which an open path does not show).
   const painted = (e) => { for (let n = e; n && n.nodeType === 1 && !(n instanceof SVGSVGElement); n = n.parentElement) if (n.hasAttribute('fill') || (n.getAttribute('style') || '').includes('fill') || n.getAttribute('class')) return true; return false; };
-  // a weather pictogram (its group `v<letter>`) or the painted scene of the Sea page (`mc-scene`, hidden from assistive
+  // a weather pictogram (its group `v<letter>`) or the painted scene of the Sea page (`lsc`, hidden from assistive
   // technologies): drawings, not marks that carry a value
-  const picto = (e) => { for (let n = e; n && n.nodeType === 1; n = n.parentElement) if ((n instanceof SVGGElement && /^v[a-z]$/.test(n.getAttribute('class') || '')) || n.classList.contains('mc-scene')) return true; return false; };
+  const picto = (e) => { for (let n = e; n && n.nodeType === 1; n = n.parentElement) if ((n instanceof SVGGElement && /^v[a-z]$/.test(n.getAttribute('class') || '')) || n.classList.contains('lsc')) return true; return false; };
   // the box that clips this element (a strip that scrolls, a page): points outside it are not seen
   const clipOf = (e) => { for (let n = e.parentElement; n; n = n.parentElement) { const s = getComputedStyle(n); if (/(hidden|auto|scroll|clip)/.test(s.overflowX + s.overflowY) && !(n instanceof SVGElement)) return n.getBoundingClientRect(); } return null; };
   let id = 0;

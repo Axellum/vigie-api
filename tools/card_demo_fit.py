@@ -256,7 +256,7 @@ def set_width(page: Any, width: int) -> None:
 # The Sea page drawn for the beach of rank `i` (its answer of `vigie/card/beach` in, its head drawn), not the page of before.
 SHOWN_BEACH = r"""(i) => {
   const c = document.querySelector('vigie-card');
-  return (c._beachIdx || 0) === i && c._beach?.spot?.id === c._config.beaches[i] && !!c.shadowRoot.querySelector('.page .bh');
+  return (c._beachIdx || 0) === i && c._beach?.spot?.id === c._config.beaches[i] && !!c.shadowRoot.querySelector('.page .lsc');
 }"""
 
 
