@@ -40,8 +40,8 @@ class World(two_days.World):
     def __init__(self, french: Temperature = two_days.TEN, best: Temperature = two_days.ELEVEN, aifs: Temperature = SIXTEEN, **others: Any) -> None:
         super().__init__(french, best, **others)
         self.aifs = aifs
-        self.of_the_day: dict[str, tuple[Optional[float], Optional[float]]] = {}  # what a model says of each day, else that of its hours
-        self.asked_of_days = 0
+        self.of_steps: dict[str, tuple[Optional[float], Optional[float]]] = {}  # the lowest and the highest that a model says of its steps
+        self.asked_of_steps = 0
         self.best_with_the_models: Optional[Temperature] = None  # of another run than the weather
 
     def _open_meteo(self, request: httpx.Request) -> httpx.Response:
@@ -49,10 +49,11 @@ class World(two_days.World):
             if self.refuse_temperature:
                 return httpx.Response(503)
             answer = self.all_of_them(int(request.url.params["forecast_days"]))
-            if "daily" in request.url.params:
-                assert request.url.params["daily"] == "temperature_2m_max,temperature_2m_min"
-                self.asked_of_days += 1
-                answer["daily"] = self.days_of_models(answer["hourly"])
+            if "temperature_2m_max" in request.url.params["hourly"]:
+                self.asked_of_steps += 1
+                for model, extremes in self.of_steps.items():
+                    for which, value in zip(("min", "max"), extremes, strict=True):
+                        answer["hourly"][f"temperature_2m_{which}_{model}"] = [value] * len(answer["hourly"]["time"])
             return httpx.Response(200, json=answer)
         return super()._open_meteo(request)
 
@@ -62,19 +63,6 @@ class World(two_days.World):
         for model, of in (self.others_c | {AIFS: self.aifs, SERVED: self.best_with_the_models or self.best_c}).items():
             hourly[f"temperature_2m_{model}"] = self._said(model, of, labels)
         return {"utc_offset_seconds": rain.OFFSET, "elevation": self.height, "hourly": hourly}
-
-    def days_of_models(self, hourly: dict[str, Any]) -> dict[str, Any]:
-        count = len(hourly["time"]) // 24
-        daily: dict[str, Any] = {"time": [date(day) for day in range(count)]}
-        for name, hours in hourly.items():
-            if name == "time":
-                continue
-            model = name.removeprefix("temperature_2m_")
-            days = [[c for c in hours[24 * day : 24 * day + 24] if c is not None] for day in range(count)]
-            low, high = self.of_the_day.get(model, (min, max))
-            daily[f"temperature_2m_min_{model}"] = [min(day) for day in days] if low is min else [low] * count
-            daily[f"temperature_2m_max_{model}"] = [max(day) for day in days] if high is max else [high] * count
-        return daily
 
     def reads_of_all(self) -> int:
         return sum(request.url.params.get("models") == MODELS for request in self.open_meteo.requests)

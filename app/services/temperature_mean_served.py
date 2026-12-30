@@ -18,8 +18,8 @@ two days before them, and are told in full or not at all; without them the two d
 
 **The sixth to the eighth day** go on in the same way when ``VIGIE_TEMPERATURE_MEAN_WEEK`` is on too (ADR 0149): the same two models, the same guard, no
 seam before them. They are told in full with the two days before, or not at all; the fourth and the fifth are then as without them. Two things differ:
-- **their lowest and highest are the mean of those that each model says of the day** (``extremes_of_models``), not those of the curve: so
-  far ahead IFS gives one hour of six, and its curve misses its own warmest hour, by up to 3 °C. They are never within those of the curve;
+- **their lowest and highest are the mean of those of each model's own hours** (``extremes_of_models``), not those of the curve of the mean. So
+  far ahead IFS gives one hour of six: its hours go through the lowest and the highest that it says of each step (``coarse_hours``, ADR 0150);
 - **the ninth day is as without them**: the passage back to what is served takes the last hours of the eighth.
 
 What does not change: today, tomorrow (the trial misses more mild afternoons there), the days after but for that passage, everything but the temperature, places out of
@@ -31,7 +31,7 @@ from __future__ import annotations
 import os
 from array import array
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
@@ -39,6 +39,7 @@ import numpy as np
 
 from app import clock
 from app.attribution import credit_text, merge_credits
+from app.collectors.coarse_hours import EXTREMES_OF_STEPS, with_hours_through_extremes
 from app.collectors.grid import coord_str
 from app.collectors.rain_chance import CellReader
 from app.collectors.weather import SEAM_FADE_HOURS, OpenMeteoCollector, temp_hourly_of
@@ -109,8 +110,6 @@ class TemperaturesOfModels:
     elevation_m: float
     temperature: Mapping[str, Sequence[float]]
     week: bool = False  # the sixth to the eighth day were asked too
-    #: The lowest and the highest that a model says of a local day, asked with the week; ``nan`` where it says none.
-    of_the_day: Mapping[tuple[str, str], tuple[float, float]] = field(default_factory=dict)
 
     def of(self, model: str, hours: range) -> Optional[list[float]]:
         """The temperature at every hour of ``hours`` (UTC), or ``None`` when one is unknown."""
@@ -134,14 +133,12 @@ def names_told(later: bool, week: bool, now_s: float, utc_offset_s: float) -> tu
 
 def temperature_mean_params(lat: float, lon: float, later: bool = False, week: bool = False) -> dict[str, str]:
     """No altitude: the answer says the height of the cell, and ``with_mean_temperature`` brings it to that of the place."""
-    days = {"daily": "temperature_2m_max,temperature_2m_min"} if week else {}
     return {
-        **days,
         "latitude": coord_str(lat),
         "longitude": coord_str(lon),
         "timezone": "auto",
         "models": ",".join(models_asked(later)),
-        "hourly": "temperature_2m",
+        "hourly": f"temperature_2m,{EXTREMES_OF_STEPS}" if week else "temperature_2m",
         "forecast_days": str(LAST_WEEK_DAY + 2 if week else LAST_LATER_DAY + 2 if later else FORECAST_DAYS),
     }
 
@@ -154,6 +151,8 @@ def _number(value: Any, limit: float) -> float:
 def parse_temperature_mean(payload: Any, read_at: float, later: bool = False, week: bool = False) -> TemperaturesOfModels:
     """An answer of ``temperature_mean_params``. Raises ``ValueError`` when it has no height, no temperature at all or hours that do not follow
     each other."""
+    if week:
+        payload = with_hours_through_extremes(payload, clock.wall(), models_asked(later))
     hourly = payload.get("hourly") if isinstance(payload, dict) else None
     offset = payload.get("utc_offset_seconds") if isinstance(payload, dict) else None
     times = hourly.get("time") if isinstance(hourly, dict) else None
@@ -175,26 +174,7 @@ def parse_temperature_mean(payload: Any, read_at: float, later: bool = False, we
     temperature = {model: series(model) for model in models_asked(later)}
     if all(value != value for values in temperature.values() for value in values):
         raise ValueError("no temperature of any model")
-    of_the_day = days_said(payload.get("daily")) if week else {}
-    return TemperaturesOfModels(
-        read_at=read_at, first_hour=hours[0], elevation_m=elevation, temperature=temperature, week=week, of_the_day=of_the_day
-    )
-
-
-def days_said(daily: Any) -> dict[tuple[str, str], tuple[float, float]]:
-    """The lowest and the highest of each day by model and local date. What is missing or makes no sense is left out: the hours tell the day then."""
-    dates = daily.get("time") if isinstance(daily, dict) else None
-    if not isinstance(daily, dict) or not isinstance(dates, list):
-        return {}
-    said = {}
-    for model in (*LATER, GFS):
-        lows, highs = (daily.get(f"temperature_2m_{which}_{model}") for which in ("min", "max"))
-        if isinstance(lows, list) and isinstance(highs, list) and len(lows) == len(highs) == len(dates):
-            for date, low, high in zip(dates, lows, highs, strict=True):
-                extremes = _number(low, WARMEST_C), _number(high, WARMEST_C)
-                if extremes[0] <= extremes[1]:  # False with a ``nan``
-                    said[model, str(date)] = extremes
-    return said
+    return TemperaturesOfModels(read_at=read_at, first_hour=hours[0], elevation_m=elevation, temperature=temperature, week=week)
 
 
 class TemperatureMeanReader(CellReader[TemperaturesOfModels]):
@@ -273,9 +253,8 @@ def extremes_of_models(
         lows, highs = [], []
         for model in models:
             of_hours = forecast.of(model, hours) or []
-            said = forecast.of_the_day.get((model, date), ())
-            lows.append(min((*of_hours, *said)))
-            highs.append(max((*of_hours, *said)))
+            lows.append(min(of_hours))
+            highs.append(max(of_hours))
         shown = [told[t] for t in hours]
         out[date] = (min(round(sum(lows) / 2 - higher, 1) + 0.0, *shown), max(round(sum(highs) / 2 - higher, 1) + 0.0, *shown))
     return out

@@ -129,6 +129,19 @@ async def test_falls_back_to_the_public_api(sim_clock: Any, own: Any) -> None:
     assert collector.public_fallbacks == 1
 
 
+async def test_the_public_api_is_not_asked_for_what_is_ours_alone(sim_clock: Any) -> None:
+    asked: list[tuple[str, str]] = []
+
+    def answers(request: httpx.Request) -> httpx.Response:
+        asked.append((request.url.host, request.url.params["current"]))
+        return httpx.Response(503) if request.url.host == "open-meteo.internal" else httpx.Response(200, json=WITH_VALUES)
+
+    own = {**PARAMS, "current": "temperature_2m,more"}
+    async with httpx.AsyncClient(transport=httpx.MockTransport(answers)) as client:
+        await get_open_meteo(OpenMeteoCollector(), client, OWN, DEFAULT_OPEN_METEO_FORECAST_URL, PARAMS, own_params=own)
+    assert asked == [("open-meteo.internal", "temperature_2m,more"), ("api.open-meteo.com", "temperature_2m")]
+
+
 async def test_unreachable_instance_is_left_aside_for_a_while(sim_clock: Any) -> None:
     collector = OpenMeteoCollector()
     upstream = Upstream(own=httpx.ConnectError("refused"))

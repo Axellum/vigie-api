@@ -53,6 +53,7 @@ from app.collectors.base import (
     optional_float,
     response_lifetime_s,
 )
+from app.collectors.coarse_hours import EXTREMES_OF_STEPS, extremes_of_days, with_hours_through_extremes
 from app.collectors.day_code import daytime_codes, is_daytime
 from app.collectors.day_winds import summarise_days
 from app.collectors.dry_code import SEEN_MM, code_of, codes_of_block, daytime_of_block, told_dry
@@ -1151,6 +1152,16 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             params["forecast_minutely_15"] = "4"
         return params
 
+    @staticmethod
+    def own_params(part: str, params: Mapping[str, str]) -> Optional[dict[str, str]]:
+        """What is asked of our own instance in the place of ``params``: the highest and the lowest of each step of the model too, where it has
+        no longer every hour (ADR 0150). The public API is not asked for them: it may refuse a name that it does not know."""
+        if part == "hourly":
+            return {**params, "hourly": f"{params['hourly']},{EXTREMES_OF_STEPS}"}
+        if part == "daily":
+            return {**params, "hourly": f"{params['hourly']},temperature_2m,{EXTREMES_OF_STEPS}"}
+        return None
+
     @property
     def self_hosted(self) -> bool:
         """Whether the forecasts are read on an instance of our own rather than on the public API."""
@@ -1178,11 +1189,19 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             part, float(kwargs["lat"]), float(kwargs["lon"]), kwargs.get("elevation_m"), model=model
         )
         resp = await get_open_meteo(
-            self, client, self.BASE_URL, DEFAULT_OPEN_METEO_FORECAST_URL, params, kept=kwargs.get("previous")
+            self,
+            client,
+            self.BASE_URL,
+            DEFAULT_OPEN_METEO_FORECAST_URL,
+            params,
+            kept=kwargs.get("previous"),
+            own_params=self.own_params(part, params),
         )
         resp.raise_for_status()
         payload = resp.json()
         refuse_old_open_meteo(payload)
+        if part in ("daily", "hourly"):
+            payload = with_hours_through_extremes(payload, clock.wall())
         if part == "daily":
             return self.parse_daily(payload)
         if part == "hourly":
@@ -1305,6 +1324,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             stamps = hourly.get("time") or []
             hour_codes = codes_of_block(hourly, [str(stamp)[:10] in dry_days for stamp in stamps])
             daytime, in_daytime = daytime_codes(stamps, hour_codes), daytime_of_block(stamps, hour_codes)
+        of_hours = extremes_of_days(payload, clock.wall())
         probs = daily.get("precipitation_probability_max") or []
         winds = daily.get("wind_speed_10m_max") or []
         uvs = daily.get("uv_index_max") or []
@@ -1326,8 +1346,8 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
                         date=day_iso,
                         # The most severe of the 24 hours, when the source gives it, stands in for a day whose daytime is not all known.
                         code=daytime.get(day_iso, code_of(_wmo_code(at(codes, idx)), 0.0 if day_str in dry_days else None, None)),
-                        tmin=_temperature(at(tmins, idx)),
-                        tmax=_temperature(at(tmaxs, idx)),
+                        tmin=_temperature(of_hours[day_iso][0] if day_iso in of_hours else at(tmins, idx)),
+                        tmax=_temperature(of_hours[day_iso][1] if day_iso in of_hours else at(tmaxs, idx)),
                         rain_mm=_amount(at(rains, idx), MAX_DAILY_RAIN_MM),
                         rain_probability_pct=_percent(at(probs, idx)),
                         wind_max=_amount(at(winds, idx), MAX_WIND_KMH),
