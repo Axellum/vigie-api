@@ -303,7 +303,8 @@ def later_days(
     mean = [(a + b) / 2 - higher for a, b in zip(other, aifs, strict=True)]
     step = at_the_seam - mean[0]
     # What is served is not brought to the height of the place: a frost and a warm hour are kept as they were told, and as they are at that height.
-    colder, warmer = max(0.0, higher), max(0.0, -higher)
+    # The last hours lose that height too: what follows them is served without it.
+    height = [higher] * len(mean)
     faded = [c + step * max(0, SEAM_FADE_HOURS - k) / SEAM_FADE_HOURS for k, c in enumerate(mean)]
     if back_to is not None:
         end = hours[-(SEAM_FADE_HOURS - 1) :]
@@ -311,8 +312,9 @@ def later_days(
             served[-len(end) :] = [back_to[t] for t in end]
         for left in range(1, SEAM_FADE_HOURS):  # hours to the first one served
             faded[-left] += (served[-left] - faded[-left]) * (SEAM_FADE_HOURS - left) / SEAM_FADE_HOURS
+            height[-left] = higher * left / SEAM_FADE_HOURS
     return {
-        t: round(warmth_kept(served[k] + warmer, frost_kept(served[k] - colder, faded[k])), 1) + 0.0
+        t: round(warmth_kept(served[k] + max(0.0, -height[k]), frost_kept(served[k] - max(0.0, height[k]), faded[k])), 1) + 0.0
         for k, t in enumerate(hours)
         if k > 0
     }

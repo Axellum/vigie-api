@@ -169,6 +169,19 @@ async def test_no_step_at_the_end_when_the_weather_is_of_another_run(switched_on
     assert steps[-1] == weather and max(abs(b - a) for a, b in zip(steps, steps[1:], strict=False)) <= abs(12 - weather) / 6 + 0.11
 
 
+@pytest.mark.parametrize(("weather", "models", "higher"), [(-2.0, 0.0, 500.0), (-2.0, 0.0, 1000.0), (27.0, 25.0, -500.0), (27.0, 25.0, -1000.0)])
+async def test_no_step_at_the_end_in_the_hills(switched_on: SimClock, tmp_path: Path, weather: float, models: float, higher: float) -> None:
+    """A frost (a warm hour) is kept as it is at the height of the place, and the ninth day is served at that of the grid."""
+    world = later.World(best=flat(weather), ecmwf_ifs=flat(models), aifs=flat(models))
+    world.height -= higher
+    point = await two_days.point_of(world, tmp_path)
+    before, *steps = [*curve(point, 8)[18:], *curve(point, 9)[:1]]
+    assert steps[-1] == weather and abs(before - weather) > 3
+    assert max(abs(b - a) for a, b in zip([before, *steps], steps, strict=False)) <= abs(before - weather) / 6 + 0.11
+    kept = [c <= weather for c in steps] if weather < 0 else [c >= weather for c in steps]
+    assert all(kept)
+
+
 async def test_a_compact_answer_has_the_same_days(switched_on: SimClock, tmp_path: Path) -> None:
     world = later.World(ecmwf_ifs=flat(18.0), aifs=lambda _day, hour: 12.0 if hour < 15 else 20.0)
     world.of_the_day[IFS] = (9.0, 22.0)
