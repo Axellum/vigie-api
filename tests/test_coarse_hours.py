@@ -256,7 +256,7 @@ OWN = "http://open-meteo.internal:8081/v1/forecast"
 async def test_our_own_instance_tells_the_days_by_their_steps(monkeypatch: pytest.MonkeyPatch) -> None:
     world = OpenMeteo()
     days = (await world.collect(monkeypatch, "daily", OWN))["daily_10d"]
-    assert world.named() == [("open-meteo.internal", True)] and len(days) == DAYS
+    assert world.named() == [("open-meteo.internal", True)] and len(days) == DAYS and world.asked[0][1]["forecast_days"] == str(DAYS + 1)
     assert [(d.tmin, d.tmax) for d in days[:6]] == [(-30.0, 30.0)] * 6
     # The last too, whose evening is of a step that ends the day after: 1 °C in it, and never under.
     assert [(d.tmin, d.tmax) for d in days[9:]] == [(1.0, 5.0)] * 5

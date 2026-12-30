@@ -27,10 +27,10 @@ ECMWF IFS, which tells most places after some days, gives an hour of three after
 **Left as they are**: hours that a model gives one by one; places whose time is not a whole number of hours from UTC (India, Newfoundland), where no hour of the answer is one of the model; a step whose extremes are missing or are more than 1 °C away from the value that ends it. Two such steps in a place, and nothing
 moves there: the hours and the extremes are of two runs, one of them being published. Tried with the extremes of the day before in 49,248 cases of the autumn: 99.9 % were found.
 
-**What it costs**: where the curve falls or rises from end to end of a step, the extreme is reached one hour after its first hour. In 451 places of the world, the strongest move in one hour goes from 1.8 to 2.3 °C on average; it is over 3.5 °C in 45 places instead of 21.
-Placing it further from the ends was tried: more of these moves (90 places), and nothing nearer to the truth.
+**What it costs**: where the curve falls or rises from end to end of a step, the extreme is reached one hour after its first hour. In 451 places (413 of them in France), the strongest move in one hour goes from 1.8 to 2.3 °C on average; it is over 3.5 °C in 45 places instead of 21.
+Placing it further from the ends was tried: more of these moves (90 places or more), and hardly nearer to the truth (0.002 °C an hour).
 
-**Steps are counted in UTC**, and the midnight of a place can be in the middle of one (Réunion, Japan): half of a step of six hours is not one of three. Checked for the 24 whole offsets from -11 to +12 on the answers of 451 places.
+**Steps are counted in UTC**, and the midnight of a place can be in the middle of one (Réunion, Japan): half of a step of six hours is not one of three. Checked for the 24 whole offsets from -11 to +12, the answers of the same 451 places being told in each.
 
 ## How it was checked
 
