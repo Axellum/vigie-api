@@ -55,7 +55,7 @@ def page(sea: Any, air: Any, *, detailed: int = 24, picked: int = 0) -> dict[str
             {"time_utc": x, "swell_m": 1.5, "wind_kmh": sea(i)[0], "gust_kmh": sea(i)[1], "wind_deg": 270, "daylight": True}
             for i, x in enumerate(t)
         ],
-        "weather": {"current": {}, "daily": [], "hourly": [
+        "weather": {"weather_attribution": "Météo-France", "current": {}, "daily": [], "hourly": [
             {"time_utc": x, "temp_c": 12, "weather_code": 3, "is_day": 1, "wind_kmh": air(i)[0], "wind_gust_kmh": air(i)[1]}
             for i, x in enumerate(t)
         ]},
@@ -71,6 +71,12 @@ def line(drawn: dict[str, Any], which: str) -> list[tuple[float, float]]:
     width = ' stroke-width="2.2"' if which == "wind" else ' stroke-dasharray="3 3"'
     found = re.search(rf'<path d="([^"]+)" fill="none" stroke="{re.escape(drawn["palette"][which])}"{width}', drawn["plage"])
     return [(float(x), float(y)) for x, y in re.findall(r"[ML]([\d.-]+) ([\d.-]+)", found[1])] if found else []
+
+
+def curve(drawn: dict[str, Any], which: str) -> list[float]:
+    """The heights of the wind or of the gusts on the curve of the Wind tab, an hour a dot."""
+    colour = re.escape(drawn["palette"][which])
+    return [float(y) for y in re.findall(rf'<circle cx="[\d.-]+" cy="([\d.-]+)" r="[\d.]+" fill="{colour}"/>', drawn["wind"].split('viewBox="0 0', 2)[-1])]
 
 
 def text(html: str) -> str:
@@ -109,12 +115,26 @@ def test_the_weather_gives_the_wind_the_sea_does_not(sea: Pair, picked: int) -> 
     assert "no wind" not in text(drawn["wind"]).lower()
     assert "Gusts 90 km/h" in text(drawn["wind"])
     assert drawn["land"] == wind
+    winds, gusts = curve(drawn, "wind"), curve(drawn, "gust")
+    assert len(winds) == len(gusts) == 24 and max(gusts) < min(winds)
+    assert (93 - winds[0]) / (93 - gusts[0]) == pytest.approx(wind / 90, abs=0.01)
+    assert all("Météo-France" in text(drawn[tab]) for tab in ("plage", "surf", "wind"))  # its credit with it
+
+
+@pytest.mark.parametrize("picked", [0, 7, 30])
+def test_the_tiles_say_the_weather_of_the_hour_chosen(picked: int) -> None:
+    drawn = page(lambda i: (None, None), lambda i: (20 + i, 50 + i), picked=picked)
+    assert f"Wind {20 + picked} km/h gusts {50 + picked}" in text(drawn["surf"])
+    assert f"Gusts {50 + picked} km/h" in text(drawn["wind"])
+    assert str(50 + picked) in row(drawn["wind"], "Gusts")
+    assert drawn["land"] == 20 + picked
 
 
 def test_the_wind_of_the_sea_comes_first() -> None:
     drawn = page(lambda i: (36, 50), STORM)
     assert set(row(drawn["wind"], "Wind")) == {"36"} and set(row(drawn["wind"], "Gusts")) == {"50"}
     assert "Wind 36 km/h gusts 50" in text(drawn["surf"])
+    assert "Météo-France" not in text(drawn["surf"]) + text(drawn["wind"])  # nothing of the weather there, nor its credit
 
 
 @pytest.mark.parametrize(("sea", "air", "gust"), [

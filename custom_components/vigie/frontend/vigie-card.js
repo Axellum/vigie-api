@@ -7865,6 +7865,8 @@ function seaWindOf({ sea, out, air } = {}) {
   return { speed_kmh: speed, gust_kmh: gust !== null && (own !== null || over(gust)) ? gust : over(blown) ? blown : null,
     from_deg: of(w.from_deg, out?.wind_deg), relative: w.relative ?? out?.wind_rel ?? null };
 }
+// The credit of that weather, where a page takes a wind from it: some hour whose forecast of the sea lacks the wind or the gusts.
+const windCredit = (B, hours) => (hours.some((h) => { const own = seaWindOf({ sea: h.sea, out: h.out }), said = seaWindOf(h); return own.speed_kmh !== said.speed_kmh || own.gust_kmh !== said.gust_kmh; }) ? B.weather?.weather_attribution : null);
 const airHours = (B) => (Array.isArray(B?.weather?.hourly) ? B.weather.hourly : []).filter((h) => num(h?.time_utc));
 function marineHours(c) {
   const B = c.beach, byTime = new Map(), start = hourFrom(c);
@@ -8159,7 +8161,7 @@ function marineWind(whole) {
   const units = ['marine_kn', 'kmh'].map((k, i) => `<button data-marine-unit="${i}" aria-pressed="${c.knots === !i}">${c.t(k)}</button>`).join('');
   return `<div class="pile mc-wind"><div class="mc-row"><b>${esc(F.name)}</b>${c.spdUnit === 'kn' ? '' : `<div class="mc-switch">${units}</div>`}</div>
     ${tiles.length ? `<div class="mc-summary">${tiles.join('')}</div>` : `<div class="note">${c.t('marine_no_wind')}</div>`}
-    ${rose}${chart}${marineTable(whole, whole.hours, true)}${beachActivities(c, B, w, 46)}</div>${foot(c, providers(B.forecast?.attribution, B.activities?.attribution))}`;
+    ${rose}${chart}${marineTable(whole, whole.hours, true)}${beachActivities(c, B, w, 46)}</div>${foot(c, providers(B.forecast?.attribution, B.activities?.attribution, windCredit(B, whole.hours)))}`;
 }
 
 function marineView(c, index) {
@@ -8268,7 +8270,7 @@ function pageSurf(c) {
   const air = new Map(airHours(B).map((h) => [hourOf(h.time_utc), h]));
   const days = surfDays(c, hours.map((x) => ({ ...x, wind_kmh: seaWindOf({ out: x, air: air.get(hourOf(x.time_utc)) }).speed_kmh })));
   const sc = floor ? seabedCredit(c, B.seabed) : null;
-  const credit = foot(c, [...providers(B.forecast?.attribution, B.activities?.attribution), ...(sc ? [sc] : [])]);
+  const credit = foot(c, [...providers(B.forecast?.attribution, B.activities?.attribution, windCredit(B, c.hours || [])), ...(sc ? [sc] : [])]);
   // Of the survey only with a survey drawn; the rest of the note, the breaking point with it.
   // The breaking point only with the section drawn (a floor and the tide) and a height of the sea to break: without either there is
   // none, and no word of it.
