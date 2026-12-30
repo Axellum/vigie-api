@@ -30,5 +30,5 @@ With ADR 0147 a forecast goes on when a model is missing, so nothing on the page
 - A model whose copy stopped still answers with its last run, and its mean stays `full`: the age of the copies is watched where they are made.
 - **Our Open-Meteo down shows in `means`, not in `status`**: the public API then answers in its place and its circuit breaker stays closed. The forecasts go on for six hours with the
   last read, `kept` after an hour and a half, then `served`.
-- Nothing is counted while the gateway of Météo-France's models is out: France is then told by Open-Meteo alone, and `status` is `degraded`.
+- While the gateway of Météo-France's models is out, no mean is told and little is counted here: France is told by Open-Meteo alone, and `status` is `degraded`.
 - A circuit breaker stays open until its source is asked again: where few people ask, `degraded` can last longer than the outage.
