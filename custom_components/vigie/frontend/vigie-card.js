@@ -12087,7 +12087,7 @@ class VigieCard extends HTMLElement {
   // two places of the coast can be 100 m apart).
   _savedAs(t) {
     const near = (km) => savedOf(this._saved).map((p) => ({ p, km: kmApart(p, t) })).filter((x) => x.km < km).sort((x, y) => x.km - y.km).map((x) => x.p);
-    return near(t.kind === 'ski_area' ? PLACE_SPOT_KM : SAME_TOWN_KM).find((p) => nameKey(p.name) === nameKey(t.name) && [null, t.kind || null].includes(savedKind(p))) ||
+    return (!t.unnamed && near(t.kind === 'ski_area' ? PLACE_SPOT_KM : SAME_TOWN_KM).find((p) => nameKey(p.name) === nameKey(t.name) && [null, t.kind || null].includes(savedKind(p)))) ||
       near(0.02).find((p) => savedKind(p) === (t.kind || null)) || null;
   }
   // The stations of the user's own list (or of the configuration's), without the mountains kept nor the one shown for a while.
@@ -12097,6 +12097,7 @@ class VigieCard extends HTMLElement {
   // the sheet of a place of the map.
   _keptAs(t) {
     const none = { place: null, station: -1, spot: null };
+    if (t.back) return none;
     if (t.gone) return { ...none, place: t.was && savedOf(this._saved).some((p) => p.id === t.was) ? t.was : null };
     if (t.place) return { ...none, place: t.place };
     if (num(t.station)) return { ...none, station: t.station };
@@ -12125,7 +12126,12 @@ class VigieCard extends HTMLElement {
     if (sel?.kind === 'place') { const p = (this._places?.list || []).find((x) => x.id === sel.id); return p ? this._coastPlace(p) : null; }
     return sel?.kind === 'point' && sel.point.name ? { ...sel.point, gone: true } : null;
   }
-  _coastPlace(p) { return { id: p.id, name: p.name || this._word(`pl_${p.type}`), lat: p.lat, lon: p.lon, kind: p.type === 'bathing' ? 'beach' : null }; }
+  _coastPlace(p) { return { id: p.id, unnamed: !p.name, name: p.name || this._word(`pl_${p.type}`), lat: p.lat, lon: p.lon, kind: p.type === 'bathing' ? 'beach' : null }; }
+  // The star of a surf spot: the beach was kept as a place too, both come back.
+  _spotStar(id) {
+    const both = this._gone?.spot === id && this._gone.place && !keptOf(this._config).includes(id);
+    return both ? this._starToggle({ back: true }) : this._keep(id);
+  }
   async _starToggle(t) {
     if (!t || this._starring) return; // a finger that taps twice does one thing
     this._starring = true;
@@ -12133,35 +12139,41 @@ class VigieCard extends HTMLElement {
     try {
       const k = this._keptAs(t);
       if (k.place || k.station >= 0) {
-        const gone = { station: k.station >= 0 ? await this._stationDrop(k.station) : null, place: null, spot: null };
+        const gone = { from: t.id ?? null, station: k.station >= 0 ? await this._stationDrop(k.station) : null, place: null, spot: null };
         if (k.station >= 0 && !gone.station) return;
         if (k.place) gone.place = await this._placeDrop(k.place);
         if (k.spot && gone.place) { await this._keep(k.spot); gone.spot = k.spot; }
         if (gone.station || gone.place) this._gone = gone;
         return;
       }
-      const g = this._gone, same = g && (t.was ? g.place?.place.id === t.was : t.gone ? !!g.station && kmApart(stationPoint(g.station.station), t) < 0.001
-        : (g.place && kmApart(g.place.place, t) < 0.02 && savedKind(g.place.place) === (t.kind || null)) || (g.station && t.kind === 'ski_area' && stationLike(this._config, [g.station.station], stationOf(t))));
+      const g = this._gone, same = g && (t.back || (t.id && !t.gone && t.id === g.from) || (t.was ? g.place?.place.id === t.was : t.gone ? !!g.station && kmApart(stationPoint(g.station.station), t) < 0.001
+        : (g.place && kmApart(g.place.place, t) < 0.02 && savedKind(g.place.place) === (t.kind || null)) || (g.station && t.kind === 'ski_area' && stationLike(this._config, [g.station.station], stationOf(t)))));
       const station = same ? g.station : t.gone && t.raw ? { station: t.raw, at: MAX_STATIONS } : null, place = same ? g.place : null;
       if (station && this._ownStations().length < MAX_STATIONS) {
         if (!(await this._stationBack(station))) return;
         if (place) await this._placeStar(t, place);
-      } else await this._placeStar(t, place);
+      } else {
+        const now = await this._placeStar(t, place);
+        // No room in the stations: a place now, which the star of its tab takes away.
+        if (now && t.raw && this._tempStation?.gone) { this._tempStation = { ...this._tempStation, was: now.id }; this._config = { ...this._config, _tempStation: this._tempStation }; this._render(); }
+      }
       if (same && g.spot && !keptOf(this._config).includes(g.spot)) await this._keep(g.spot);
     } finally { this._starring = false; }
   }
   // Kept with its own name and the icon of its kind; one whose star was just taken away (`gone`) comes back as it was, at its rank.
   async _placeStar(t, gone = null) {
     const list = savedOf(this._saved);
-    if (!this._savedReady || list.length >= MAX_SAVED_PLACES) return;
+    if (!this._savedReady || list.length >= MAX_SAVED_PLACES) return null;
     const place = gone?.place || { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: String(t.name).trim().slice(0, SAVED_NAME_MAX), lat: t.lat, lon: t.lon,
       icon: SAVED_ICONS[t.icon] ? t.icon : Object.keys(SAVED_KINDS).find((k) => SAVED_KINDS[k] === t.kind) || 'pin' };
     const next = [...list], sel = this._mapSel;
     next.splice(gone ? gone.at : list.length, 0, place);
-    if (!(await this._saveSaved(next.map(savedRecord)))) return;
-    this._gone = null;
+    if (!(await this._saveSaved(next.map(savedRecord)))) return null;
+    if (gone) this._gone = null;
     this._atKept(place);
-    if (this._page === 'map' && sel && this._mapSel === sel) this._mapSelect('mine', place.id); // unless another sheet was opened meanwhile
+    // Its sheet, unless another one was opened meanwhile, or the star was the head's and the sheet another place's.
+    if (this._page === 'map' && sel && this._mapSel === sel && (!t.point || sel.point?.was === place.id)) this._mapSelect('mine', place.id);
+    return place;
   }
   // The place shown by the card, kept from now on: it is the one of the list.
   _atKept(place) {
@@ -12250,7 +12262,7 @@ class VigieCard extends HTMLElement {
       const area = nearestWithin(list.filter((x) => nameKey(x.name) === nameKey(p.name)), p, PLACE_SPOT_KM) || nearestWithin(list, p, PLACE_SPOT_KM);
       return area && { name: p.name, latitude: area.lat, longitude: area.lon, ski_area: area.id, place: p.id };
     }).filter(Boolean);
-    if (JSON.stringify(all) === JSON.stringify(this._mountains || [])) return;
+    if (JSON.stringify(all) === JSON.stringify(this._mountains || [])) { this._awaitMountain(); return; }
     this._mountains = all;
     this._restation({ _mountains: all });
   }
@@ -12290,6 +12302,15 @@ class VigieCard extends HTMLElement {
     this._stationsReady = true;
     this._restation({ _stations: this._stations });
   }
+  // The Mountain page was asked for before its stations were known (`start_page: mountain`): shown once there is one, unless another was
+  // chosen, and no longer waited for once the lists, and the ski areas of the mountains kept, have come without any.
+  _awaitMountain() {
+    if (!this._mountainAwaited) return;
+    const any = stationsOf(this._config).length > 0, marks = (p) => this._placeMarks?.has(`${ownMarkKey(p)}|ski_area`);
+    if (any && this._page === this._mountainAwaited) this._page = 'mountain';
+    const coming = (!this._stationsReady && !this._stationsOff) || (!this._savedReady && !this._savedOff) || savedOf(this._saved).some((p) => savedKind(p) === 'ski_area' && !marks(p));
+    if (any || !coming) this._mountainAwaited = null;
+  }
   _restation(change) {
     const key = (s) => (s ? stationKey(this._config, s) : null), was = stationsOf(this._config);
     const shown = key(was[this._station || 0]), before = key(was[this._stationBefore || 0]), opened = this._station === this._stationOpened;
@@ -12297,9 +12318,7 @@ class VigieCard extends HTMLElement {
     const now = stationsOf(this._config).map(key), at = now.indexOf(shown), back = now.indexOf(before);
     if (at >= 0) { this._station = at; if (opened) this._stationOpened = at; }
     if (back >= 0) this._stationBefore = back;
-    // The Mountain page was asked for before its stations were known (`start_page: mountain`): shown now, unless another was chosen.
-    if (this._mountainAwaited && this._page === this._mountainAwaited && now.length) this._page = 'mountain';
-    if (now.length || !savedOf(this._saved).some((p) => savedKind(p) === 'ski_area')) this._mountainAwaited = null; // the mountains kept may still come
+    this._awaitMountain();
     this._fetchMountain();
     this._renderSoon();
   }
@@ -14534,7 +14553,7 @@ class VigieCard extends HTMLElement {
         const mo = ev.target.closest('[data-moment]');
         if (mo) { ev.stopPropagation(); this._townMoment = Number(mo.dataset.moment) || 0; this._touched = Date.now(); this._render(); this._mapTownsLayout(); return; }
         const kp = ev.target.closest('[data-keep]');
-        if (kp) { ev.stopPropagation(); this._keep(kp.dataset.keep); return; }
+        if (kp) { ev.stopPropagation(); this._spotStar(kp.dataset.keep); return; }
         const os = ev.target.closest('[data-open-sea]');
         if (os) { ev.stopPropagation(); this._mapOpenSea(os.dataset.openSea); return; }
         const om = ev.target.closest('[data-open-mountain]');
@@ -14637,7 +14656,7 @@ class VigieCard extends HTMLElement {
     c.savedReady = !!this._savedReady;
     c.savedError = this._savedError || null;
     // The star of the station shown: a station of the list has room again once taken away, anything else needs a place of the list.
-    const own = S && (!S.place && (!S.temp || (S.gone && !S.was)));
+    const own = S && !S.place && (!S.temp || (S.gone && !S.was && this._ownStations().length < MAX_STATIONS));
     c.stationStar = S && (own ? this._stationsReady : this._savedReady) ? { on: S.temp ? !!this._starOf(this._stationTarget(S))?.on : true, full: !own && c.saved.length >= MAX_SAVED_PLACES } : null;
     // The beaches and the stations kept, in the lists of the places too, for the pages the card has.
     const wants = (page) => c.savedReady && this._config._pages.includes(page), known = [...(this._spotNames || []), ...(Array.isArray(this._mapData?.spots) ? this._mapData.spots : [])];

@@ -265,7 +265,7 @@ def test_a_beach_kept_twice_goes_and_comes_back_whole() -> None:
     was = {"id": "p", "name": "la Plage Nord", "lat": 43.701, "lon": -1.44, "icon": "waves"}
     out = star("""
       open(i.nord); await press(); const gone = [names(), kept.spots, card._starOf(card._starred())];
-      open({ kind: 'point', id: 'x', extra: { point: { lat: 43.701, lon: -1.44, name: 'la Plage Nord', icon: 'waves', was: 'p' } } }); await press(); return { gone, back: [kept.places, kept.spots] };
+await card._spotStar('s-nord'); await tick(); return { gone, back: [kept.places, kept.spots] };
     """, spots=SPOTS, nord=NORD, places=[was], spotsKept=["s-nord"])  # fmt: skip
     assert out == {"gone": [[], [], {"twin": "s-nord"}], "back": [[was], ["s-nord"]]}
 
@@ -301,3 +301,51 @@ def test_why_the_star_is_shut_is_said_in_plain_characters() -> None:
     out = star("const c = makeContext('fr', true, 420, { point: null }, { _pages: PAGE_IDS }); c.saved = card._saved; return placeStar(c, false);",
                places=[{"id": f"p{k}", "name": f"P{k}", "lat": 40 + k, "lon": 10, "icon": "pin"} for k in range(20)])  # fmt: skip
     assert "&amp;" not in out and "20 lieux au plus" in out
+
+
+def test_two_places_of_the_coast_without_a_name_are_not_one() -> None:
+    coast = [{"id": f"q{k}", "name": None, "type": "slipway", "lat": 43.7, "lon": -1.44 - k / 100} for k in range(2)]
+    out = star("""
+      card._places = { list: i.coast }; open({ kind: 'place', id: 'q0' }); await press();
+      open({ kind: 'place', id: 'q0' }); const same = card._starOf(card._starred()); open({ kind: 'place', id: 'q1' }); return [same, card._starOf(card._starred())];
+    """, coast=coast)  # fmt: skip
+    assert out == [{"on": True}, {"on": False}]
+
+
+def test_a_place_found_by_its_name_comes_back_as_it_was() -> None:
+    port = {"id": "p", "name": "Port", "lat": 43.7, "lon": -1.446, "icon": "pin"}
+    other = {"id": "z", "name": "Z", "lat": 45, "lon": 1, "icon": "pin"}
+    # its icon says no kind: the port of the map is known by its name, 500 m away
+    out = star("card._places = { list: i.coast }; open({ kind: 'place', id: 'q1' }); await press(); const gone = names(); await press(); return [gone, kept.places];",
+               coast=COAST, places=[port, other])  # fmt: skip
+    assert out == [["Z"], [port, other]]
+
+
+def test_a_station_put_back_without_room_is_one_place_that_the_star_takes_away() -> None:
+    six = [{"name": f"S{k}", "latitude": 45 + k / 10, "longitude": 6} for k in range(6)]
+    out = star("""
+      const go = async () => { await card._stationStar(); await tick(); }, on = () => card._starOf(card._stationTarget(card._stationNow())).on;
+      card._page = 'mountain'; card._station = 0; await go(); card._applyStations([...kept.stations, { name: 'New', latitude: 47, longitude: 6 }]);
+      card._station = card._stationOpened = stationsOf(card._config).findIndex((s) => s.temp);
+      await go(); const first = [names(), on()]; await go(); return { first, then: [names(), on()] };
+    """, stations=six)  # fmt: skip
+    assert out == {"first": [["S0"], True], "then": [[], False]}
+
+
+def test_the_star_of_the_head_leaves_the_sheet_of_another_place_open() -> None:
+    out = star("""
+      card._at = { id: null, name: 'Dax', lat: 43.71, lon: -1.05, icon: 'pin' }; open(i.lake); card._atStar(); await tick(); return [names(), card._mapSel.id];
+    """, lake=LAKE)  # fmt: skip
+    assert out == [["Dax"], "b2"]
+
+
+def test_the_mountain_page_asked_for_opens_with_a_mountain_kept_and_is_not_waited_for_without_end() -> None:
+    chalet = {"id": "p", "name": "Chalet", "lat": 43.05, "lon": -1.4, "icon": "mountain"}
+    script = """
+      card._page = 'home'; card._mountainAwaited = 'home'; card._saved = []; card._savedReady = false; card._placeMarks = new Map();
+      card._applyStations([]); const early = card._mountainAwaited; card._applySaved(i.places); const read = card._mountainAwaited;
+      card._placeMarks.set(`${ownMarkKey(i.places[0])}|ski_area`, { list: i.areas }); card._applyMountains(); return [early, read, card._mountainAwaited, card._page];
+    """
+    areas = [{"id": "ski-x", "name": "Iraty", "kind": "ski_area", "lat": 43.02, "lon": -1.36}]
+    assert star(script, places=[chalet], areas=areas) == ["home", "home", None, "mountain"]
+    assert star(script, places=[chalet], areas=[]) == ["home", "home", None, "home"]
