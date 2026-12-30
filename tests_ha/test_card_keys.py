@@ -62,8 +62,8 @@ out.in_menu = [['.lieux-menu'], ['.clq-menu'], ['.fiche']].map((inside) => press
 out.back = press(card('details'), 'ArrowLeft', [], { altKey: true });
 // Escape: one thing at a time, the last opened first; nothing open, the key is left to Home Assistant.
 const map = card('map');
-map._mapSel = { kind: 'spot', id: 'a' }; map._mapMenu = true; map._atMenuOpen = true; map._removing = 'a';
-const state = () => ({ at: !!map._atMenuOpen, layers: !!map._mapMenu, removing: !!map._removing, sheet: !!map._mapSel });
+map._mapSel = { kind: 'spot', id: 'a' }; map._mapMenu = true; map._atMenuOpen = true; map._naming = { name: '', icon: 'pin' };
+const state = () => ({ at: !!map._atMenuOpen, layers: !!map._mapMenu, naming: !!map._naming, sheet: !!map._mapSel });
 out.escape = [];
 for (let i = 0; i < 5; i++) { const did = press(map, 'Escape'); out.escape.push({ ...state(), stopped: did.stopped }); }
 const places = card('map'); places._placesOpen = true; press(places, 'Escape'); out.places = places._placesOpen;
@@ -145,11 +145,11 @@ def test_the_back_key_of_the_browser_is_left_to_it(keys: dict[str, Any]) -> None
 
 def test_escape_closes_one_thing_at_a_time_then_is_left_to_home_assistant(keys: dict[str, Any]) -> None:
     assert keys["escape"] == [
-        {"at": False, "layers": True, "removing": True, "sheet": True, "stopped": True},
-        {"at": False, "layers": False, "removing": True, "sheet": True, "stopped": True},
-        {"at": False, "layers": False, "removing": False, "sheet": True, "stopped": True},
-        {"at": False, "layers": False, "removing": False, "sheet": False, "stopped": True},
-        {"at": False, "layers": False, "removing": False, "sheet": False, "stopped": False},
+        {"at": False, "layers": True, "naming": True, "sheet": True, "stopped": True},
+        {"at": False, "layers": False, "naming": True, "sheet": True, "stopped": True},
+        {"at": False, "layers": False, "naming": False, "sheet": True, "stopped": True},
+        {"at": False, "layers": False, "naming": False, "sheet": False, "stopped": True},
+        {"at": False, "layers": False, "naming": False, "sheet": False, "stopped": False},
     ]
     assert keys["places"] is False and keys["menu_home"] is False
 
