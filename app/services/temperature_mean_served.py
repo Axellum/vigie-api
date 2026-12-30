@@ -203,10 +203,9 @@ def frost_kept(served: float, told: float) -> float:
     return min(served, told) * frost + told * (1.0 - frost)
 
 
-def extremes_kept(served: float, told: float) -> float:
-    """``frost_kept``, and never under ``served`` when that one is at 25 °C or more, and less and less so down to 24."""
+def warmth_kept(served: float, told: float) -> float:
+    """``told``, but never under ``served`` when that one is at 25 °C or more, and less and less so down to 24."""
     warm = min(1.0, max(0.0, (served - WARM_C[0]) / (WARM_C[1] - WARM_C[0])))
-    told = frost_kept(served, told)
     return max(served, told) * warm + told * (1.0 - warm)
 
 
@@ -224,10 +223,11 @@ def later_days(forecast: TemperaturesOfModels, elevation_m: float, days: Mapping
     higher = COOLING_C_PER_M * (elevation_m - forecast.elevation_m)
     mean = [(a + b) / 2 - higher for a, b in zip(other, aifs, strict=True)]
     step = at_the_seam - mean[0]
-    # What is served is not brought to the height of the place: a frost is kept as it was told, and at that height too.
-    colder = max(0.0, higher)
+    # What is served is not brought to the height of the place: a frost and a warm hour are kept as they were told, and as they are at that height.
+    colder, warmer = max(0.0, higher), max(0.0, -higher)
+    faded = [c + step * max(0, SEAM_FADE_HOURS - k) / SEAM_FADE_HOURS for k, c in enumerate(mean)]
     return {
-        t: round(extremes_kept(served[k] - colder, mean[k] + step * max(0, SEAM_FADE_HOURS - k) / SEAM_FADE_HOURS), 1) + 0.0
+        t: round(warmth_kept(served[k] + warmer, frost_kept(served[k] - colder, faded[k])), 1) + 0.0
         for k, t in enumerate(hours)
         if k > 0
     }
@@ -282,7 +282,7 @@ def with_mean_temperature(
         for k in range(1, SEAM_FADE_HOURS):
             if last + k * _H in served:
                 back = served[last + k * _H] + (told[last] - served[last]) * (SEAM_FADE_HOURS - k) / SEAM_FADE_HOURS
-                told[last + k * _H] = round(frost_kept(served[last + k * _H], back) if seam_of_later else back, 1)
+                told[last + k * _H] = round(warmth_kept(served[last + k * _H], frost_kept(served[last + k * _H], back)) if seam_of_later else back, 1)
         seams.append(last)
         # The day after the last one told has its first hours moved: its lowest and highest follow them when its 24 hours are known.
         after = range(last + _H, last + 25 * _H, _H)
@@ -292,11 +292,12 @@ def with_mean_temperature(
             lowest_highest[date] = (min(moved), max(moved))
 
     if seam_of_later:
-        # The lowest of a day comes from the source, and can be under every one of its hours: a frost it says stays too.
+        # The lowest and the highest of a day come from the source, and can be beyond every one of its hours: a frost or a heat they say stays too.
         first_later = min(days_after)
         for day in bundle.get("daily_10d") or []:
             if isinstance(day, DailyForecast) and day.tmin is not None and day.date >= first_later and day.date in lowest_highest:
                 low, high = lowest_highest[day.date]
+                high = high if day.tmax is None else round(warmth_kept(day.tmax, high), 1)
                 lowest_highest[day.date] = round(frost_kept(day.tmin, low), 1), high
 
     def of(point: Any) -> Any:

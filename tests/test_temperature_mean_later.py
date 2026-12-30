@@ -124,14 +124,15 @@ async def test_a_frost_that_was_served_stays(switched_on: SimClock, tmp_path: Pa
     assert curve(point, 5)[12] == 15.0
 
 
-async def test_a_frost_of_the_day_alone_stays(switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The source can say a lowest of the day under every one of its hours."""
+async def test_a_frost_or_a_heat_of_the_day_alone_stays(switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The source can say a lowest of the day under every one of its hours, and a highest above them."""
     plain = World._open_meteo
 
     def colder(self: World, request: httpx.Request) -> httpx.Response:
         payload = plain(self, request).json()
         if "daily" in payload:
             payload["daily"]["temperature_2m_min"] = [-0.4] * len(payload["daily"]["time"])
+            payload["daily"]["temperature_2m_max"] = [25.4] * len(payload["daily"]["time"])
         return httpx.Response(200, json=payload)
 
     monkeypatch.setattr(World, "_open_meteo", colder)
@@ -139,7 +140,7 @@ async def test_a_frost_of_the_day_alone_stays(switched_on: SimClock, tmp_path: P
     for compact in (False, True):
         point = await point_of(world, tmp_path, compact=compact)
         assert [day.tmin for day in point.daily[4:7]] == [-0.4] * len(point.daily[4:7])
-        assert point.daily[4].tmax == 15.0
+        assert [day.tmax for day in point.daily[4:7]] == [25.4] * len(point.daily[4:7])
 
 
 async def test_a_frost_the_mean_sees_is_told(switched_on: SimClock, tmp_path: Path) -> None:
@@ -154,7 +155,7 @@ async def test_the_heights(switched_on: SimClock, tmp_path: Path) -> None:
     assert curve(await point_of(world, tmp_path), 5)[12] == pytest.approx(17.6)
 
 
-@pytest.mark.parametrize("height", [600.0, 200.0, 100.0])
+@pytest.mark.parametrize("height", [600.0, 200.0, 187.0, 0.0])
 async def test_a_frost_and_a_warm_afternoon_stay_at_any_height(switched_on: SimClock, tmp_path: Path, height: float) -> None:
     """The place is at 200 m; ``best_match`` is served as it is, at the height of the cell."""
     world = World(best=lambda _day, hour: -0.2 if hour < 8 else 26.0 if hour == 15 else 9.0)
@@ -162,7 +163,7 @@ async def test_a_frost_and_a_warm_afternoon_stay_at_any_height(switched_on: SimC
     for day in (4, 5):
         hours = curve(await point_of(world, tmp_path), day)
         assert all(c <= -0.2 for c in hours[:8])
-        assert hours[15] >= 26.0 - max(0.0, (200.0 - height) * 0.0065) - 0.05
+        assert hours[15] >= 26.0
 
 
 def a_hole(model: str, day: int, hour: int) -> Callable[[World], None]:
