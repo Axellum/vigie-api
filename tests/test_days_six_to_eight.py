@@ -265,16 +265,102 @@ async def test_the_instance_refuses(switched_on: SimClock, tmp_path: Path, monke
     assert told_as("rain_week") == "served"
 
 
-@pytest.mark.parametrize("what", ["snow", "thunder"])
-async def test_snow_and_thunder_are_left_alone(switched_on: SimClock, tmp_path: Path, what: str) -> None:
+@pytest.mark.parametrize("what", ["snow", "thunder", "snow of the day", "snow of the night"])
+async def test_snow_and_thunder_are_left_alone(switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, what: str) -> None:
     seen = every((10, 1.0))
     world = RainWorld(best=seen, ecmwf_ifs=seen)
     if what == "snow":
         world.frozen = {(GFS, day, 17) for day in DAYS}
-    else:
+    elif what == "thunder":
         world.thunder = {(day, 17) for day in DAYS}
+    elif what == "snow of the day":
+        world.snow_on = 7
+    else:
+        plain = world.mean_answer
+
+        def with_snow(days: int = 8) -> dict[str, Any]:
+            answer = plain(days)
+            answer["hourly"][f"weather_code_{SERVED_LATER}"][7 * 24 + 23] = 71  # the hour of 22:00
+            return answer
+
+        monkeypatch.setattr(world, "mean_answer", with_snow)
     point = await point_of(world, tmp_path)
-    assert [day.rain_mm for day in point.daily[6:9]] == [1.0] * 3
+    alone = [6, 7, 8] if what in ("snow", "thunder") else [7]
+    assert [day for day in DAYS if point.daily[day].rain_mm == 1.0] == alone
+    assert all(point.daily[day].rain_mm == 0.0 for day in DAYS if day not in alone)
+
+
+async def test_a_day_of_snow_keeps_the_total_of_its_altitude(switched_on: SimClock, tmp_path: Path) -> None:
+    """Its hours are those of the cell: their sum, 1.8 mm here, is not that of the place."""
+
+    def seen(day: int, hour: int) -> float:
+        return 1.0 if hour == 10 else 0.8 if (day, hour) == (7, 23) else 0.0
+
+    world = RainWorld(best=seen, ecmwf_ifs=seen)
+    world.snow_on = 7
+    point = await point_of(world, tmp_path)
+    assert (point.daily[7].rain_mm, point.daily[7].code) == (1.0, 61)
+
+
+async def test_the_snow_of_aifs_changes_nothing_before(switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    world = RainWorld(served=at((2, 10, 0.3)), best=at((4, 10, 0.3)))
+    plain = world.mean_answer
+
+    def with_snow(days: int = 8) -> dict[str, Any]:
+        answer = plain(days)
+        answer["hourly"] = SnowOfAifs(answer["hourly"])
+        return answer
+
+    monkeypatch.setattr(world, "mean_answer", with_snow)
+    point = await point_of(world, tmp_path)
+    assert (point.daily[2].rain_mm, point.daily[4].rain_mm) == (0.0, 0.0)
+    assert told_as("rain_week") == "full"
+
+
+class SnowOfAifs(dict[str, Any]):
+    """Hours in which AIFS has snow, whatever the instance is said to have."""
+
+    def __setitem__(self, key: str, value: Any) -> None:
+        super().__setitem__(key, [0.7] * len(value) if key == f"snowfall_{AIFS}" else value)
+
+
+@pytest.mark.parametrize(
+    ("today", "said"),
+    [
+        ("2027-07-10", {"rain"}),
+        ("2027-04-21", {"rain", "rain_week", "temperature", "temperature_later", "temperature_week"}),
+        ("2027-04-24", {"rain", "rain_week", "temperature", "temperature_later"}),  # the sixth day is 30 April
+        ("2027-04-27", {"rain", "temperature"}),
+    ],
+)
+async def test_no_backup_is_said_of_what_is_out_of_its_season(
+    switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, today: str, said: set[str]
+) -> None:
+    """An outage counts only what would be told without it."""
+    set_time(switched_on, monkeypatch, f"{today}T10:10")
+    for refused in (True, False):
+        means_told.clear()
+        world = Both()
+        world.refuse_mean = world.refuse_temperature = refused
+        await point_of(world, tmp_path)
+        assert set(means_told.last_hour()) == said, refused
+
+
+class Both(RainWorld, later.World):
+    """The rain of one and the temperature of the other."""
+
+    def __init__(self) -> None:
+        later.World.__init__(self)
+        self.aifs_rain = dry
+
+    def _open_meteo(self, request: Any) -> Any:
+        if request.url.params.get("models") == rain_mean_params(*LYON, week=True)["models"]:
+            self.aifs, kept = dry, self.aifs
+            try:
+                return RainWorld._open_meteo(self, request)
+            finally:
+                self.aifs = kept
+        return later.World._open_meteo(self, request)
 
 
 async def test_the_other_days_and_the_rest_stay(switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

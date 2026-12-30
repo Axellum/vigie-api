@@ -149,7 +149,8 @@ def parse_rain_mean(payload: Any, read_at: float, week: bool = False) -> RainOfM
     if all(value != value for values in rain.values() for value in values):
         raise ValueError("no rain of any model")
     codes = array("b", (int(code) if code == code and code < 100 else -1 for code in series("weather_code", SERVED_LATER)))
-    snow = bytes(any(value > 0 for value in hour) for hour in zip(*(series("snowfall", model) for model in models), strict=True))
+    # Not that of AIFS: it would leave alone rains of the first five days that are told without it.
+    snow = bytes(any(value > 0 for value in hour) for hour in zip(*(series("snowfall", model) for model in (SERVED_LATER, *WORLD)), strict=True))
     # An instant value is the one of its label: one hour after the amounts, which are those of the hour before theirs.
     sky = [int(round(pct)) if pct <= 100 else -1 for pct in series("cloud_cover", SERVED_LATER)]
     clouds = array("b", [-1, *sky[:-1]])
@@ -289,14 +290,15 @@ def with_mean_rain(
     ``later_hours``: Météo-France's after those of ``hourly_all``. The bundle goes on with ``best_match``'s there while the day is
     Météo-France's: the hours of the third day are all Météo-France's here, so that they add up to its rain."""
     offset = bundle.get("utc_offset_s")
+    today = datetime.fromtimestamp(now_s + (offset or 0), tz=timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     if forecast is None:
-        for name in ("rain", "rain_week") if week else ("rain",):
-            means_told.note(name, SERVED)
+        means_told.note("rain", SERVED)
+        if week and any((today + timedelta(days=n)).month in WEEK_MONTHS for n in range(LAST_DAY + 1, LAST_WEEK_DAY + 1)):
+            means_told.note("rain_week", SERVED)
     if forecast is None or offset is None:
         return bundle
     own = {point.time_utc: point for point in bundle.get("hourly_all") or [] if isinstance(point, HourlyWeatherPoint)}
     points = {point.time_utc: point for point in later_hours} | own
-    today = datetime.fromtimestamp(now_s + offset, tz=timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     rank = {(today + timedelta(days=n)).date().isoformat(): n for n in range(1, (LAST_WEEK_DAY if week else LAST_DAY) + 1)}
     told: dict[int, tuple[float, int]] = {}
     changed = False

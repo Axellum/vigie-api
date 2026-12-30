@@ -10,7 +10,7 @@
 From the sixth day on, a place in France is told by Open-Meteo's `best_match`, which is ECMWF's IFS alone there. Its icon shows rain far too often.
 
 A trial, by a rule written before any measure was read, compared what is served with means of several models: forecasts of 00 UTC, days of 2026-10-01 to 12-24. What it learned came from half of 853 French stations up to 14 November;
-it was scored once on the other half, from 18 November to 24 December. The days are local ones, today being day 0.
+it was scored once on the other half, from 18 November to 24 December. The days are local ones, today being day 0. The icon served is the one that is shown: rain from 0.1 mm in one hour of the daytime.
 
 | Days 6 to 8 | served | the mean of IFS and AIFS |
 |---|---|---|
@@ -22,6 +22,9 @@ it was scored once on the other half, from 18 November to 24 December. The days 
 | Days of 1 mm missed; of 5 mm missed (%) | 29; 17 | 32; 18 |
 | Days of 10 mm in 24 hours missed (%) | 65.5 | 65.6 |
 | Water, told over measured | 0.96 | 0.92 |
+
+**A part of this comes from the threshold, not from the mean.** With a threshold learned for each, so that both show as many days of rain as are measured, 26.2 days of 100 are wrong as served and 21.4 with the mean: -18 % (99 % interval 13 to 24),
+which is the measure that the rule had named. On the days of the learning the gain is smaller: 16 % against the icon as shown (7 to 26), and 5 % with both thresholds learned, not proven (-5 to 16).
 
 ### A model missing
 
@@ -35,6 +38,8 @@ By a rule written before these scores: a lower error (the whole 95 % interval), 
 
 ### What this does not prove
 
+- **That it is worth telling, day by day.** Against the season alone, the temperature of the mean is proven better up to the seventh day, not on the eighth (+8 %, -11 to 25). Rain or no rain is not proven better on any of the three: 19 % on the sixth (-14 to 37), 9 % on the seventh,
+  -5 % on the eighth, where "always dry" is wrong 23 times of 100 and the mean 24. It is better than what is served, no more.
 - **One autumn**, about five spells of weather in the days scored. No winter, spring nor summer.
 - The guards of the temperature, the way the rain is told and the table of the missing models were scored **after** the single read of the trial, on the same days: they choose, they do not prove.
 - What is served was rebuilt from the kept forecasts. It is 0.6 to 0.8 °C away from what the instance really served, from 22 to 28 December.
@@ -49,7 +54,7 @@ By a rule written before these scores: a lower error (the whole 95 % interval), 
    - else `best_match` has 0.2 mm or more: its hours are kept as they are;
    - else: the mean, in the hours where it stands out.
 
-   The night stays. Since `best_match` is IFS there, a daytime with 3.4 mm or more in it is never told dry. The icon, the codes of the hours and the total of the day, from midnight to midnight, follow.
+   The night stays. As long as IFS, which is `best_match` there, is one of the two, a daytime with 3.4 mm or more in it is never told dry; with AIFS alone it can be. The icon, the codes of the hours and the total of the day, from midnight to midnight, follow.
 4. **A model missing**, by day for the rain, for the five days together for the temperature:
    - temperature: without IFS, AIFS and GFS; without AIFS, what was served. IFS and GFS passed the rule here, but not on the fifth day (ADR 0147): it would take one more passage in the middle of the week for a gain of 5 %. When IFS stops after the fifth day, the fourth and the fifth keep it and the three others are as served;
    - rain: without IFS, AIFS alone; without AIFS, IFS and GFS; else what was served.
@@ -57,7 +62,8 @@ By a rule written before these scores: a lower error (the whole 95 % interval), 
    Then, as in ADR 0147: the last read of the cell for six hours, then what was served.
 5. **Left alone**: a day with snow, and a daytime with thunder, freezing rain or, in one of the models, snow; every other day, the wind, the chance of rain.
 6. `means` of `/v1/health` says both, as `temperature_week` and `rain_week`.
-7. **Nothing after the eighth day**: from there on, no forecast was proven better than the season.
+7. **Nothing after the eighth day**: the trial proved nothing better there, whose gain against what is served may only be that of a forecast drawn toward the season.
+8. **The season ends** by 1 May: the rain day by day, the temperature for the three days at once as soon as the eighth is in May.
 
 ## How it is judged
 
@@ -78,6 +84,7 @@ Written on 2026-12-30, before any score of these days.
 - **Requests: none more.** That of the rain takes one model and three days more (17 to 29 kB, 5.5 to 6.7 ms on the instance), that of the temperature three days more.
 - **Data: none more.** Read on the instance on 2026-12-30: AIFS has its temperature and its rain up to 2027-01-14, without a hole; they are copied since ADR 0122 and 0124.
 - The rain of a daytime can stop at 8:00 and start again at 20:00, where the night keeps a rain that the day lost.
+- **A cloudy icon can stand beside a large total** when the rain is that of the night (La Rochelle, seen on the copy below: 11.7 mm, and no rain from 8:00 to 20:00). `night_rain`, which says it for the first days, stops at the fifth.
 - At midnight the sixth day becomes the fifth, and its rain goes from the rule of the daytime to that of the three hours.
 
 ## Not chosen
@@ -91,4 +98,4 @@ Written on 2026-12-30, before any score of these days.
 
 On a local copy of the service, sixteen places of France, in full and compact, on 30 December 2026: IFS, AIFS or GFS cut alone, IFS and AIFS together, our Open-Meteo refusing, answering after 12 s or
 giving half an answer, the gateway refusing, everything refusing. Every answer was a 200. Of the 48 days told, 26 had a rain icon instead of 35; no frost was told warmer while the two settings were at work. Once the
-models had been read (the first answer of a cold cell can come before them, ADR 0125), days 0 to 5 were the same as with the two settings off, with the same source cut. When our Open-Meteo refuses on a cold start, these days are missing, as they are without the settings.
+models had been read (the first answer of a cold cell can come before them, ADR 0125), days 0 to 5 were the same as with the two settings off, without an outage and with each of these nine. When our Open-Meteo refuses on a cold start, these days are missing, as they are without the settings.

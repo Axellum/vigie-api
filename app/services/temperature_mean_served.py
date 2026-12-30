@@ -69,6 +69,7 @@ FORECAST_DAYS = LAST_DAY + 2
 COOLING_C_PER_M = 0.0065
 #: No air near the ground was ever measured beyond: a larger number is not a temperature.
 WARMEST_C = 70.0
+SUMMER_TIME_S = 7200  # that of France at both ends of the season
 _H = 3600
 
 
@@ -120,9 +121,10 @@ def models_asked(later: bool) -> tuple[str, ...]:
     return (*WORLD, AIFS, SERVED) if later else (*WORLD, AIFS)
 
 
-def names_told(later: bool, week: bool) -> tuple[str, ...]:
-    """What ``means_told`` calls the parts of the temperature that are switched on."""
-    return ("temperature", *(("temperature_later",) if later else ()), *(("temperature_week",) if week else ()))
+def names_told(later: bool, week: bool, now_s: float, utc_offset_s: float) -> tuple[str, ...]:
+    """What ``means_told`` calls the parts of the temperature that are switched on and whose days are in the season."""
+    parts = (("temperature_later", later, LAST_LATER_DAY), ("temperature_week", week, LAST_WEEK_DAY))
+    return ("temperature", *(name for name, on, last in parts if on and days_of(now_s, utc_offset_s, LAST_DAY + 1, last)))
 
 
 def temperature_mean_params(lat: float, lon: float, later: bool = False, week: bool = False) -> dict[str, str]:
@@ -284,7 +286,7 @@ def with_mean_temperature(
     offset = bundle.get("utc_offset_s")
     if forecast is None or offset is None or elevation_m is None:
         if forecast is not None:
-            for name in names_told(SERVED in forecast.temperature, forecast.week):
+            for name in names_told(SERVED in forecast.temperature, forecast.week, now_s, SUMMER_TIME_S if offset is None else offset):
                 means_told.note(name, NOT_TOLD)
         return bundle
     days = days_of(now_s, offset)
@@ -297,7 +299,7 @@ def with_mean_temperature(
     whole = all(forecast.of(model, hours) is not None for model in WORLD)
     means_told.note("temperature", NOT_TOLD if mean is None else FULL if whole else SHORT, forecast.read_at)
     if mean is None:
-        for name in names_told(SERVED in forecast.temperature, forecast.week)[1:]:
+        for name in names_told(SERVED in forecast.temperature, forecast.week, now_s, offset)[1:]:
             means_told.note(name, NOT_TOLD)  # never without the two days before
         return bundle
     told: dict[int, float] = {}

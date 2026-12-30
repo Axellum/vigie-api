@@ -2038,7 +2038,7 @@ class AggregatorService:
             return None
         forecast = await self.temperature_mean.at(*snap_to_grid(lat, lon, self.open_meteo.grid_deg))
         if forecast is None:
-            for name in temperature_names_told(self.temperature_mean.later, self.temperature_mean.week):
+            for name in temperature_names_told(self.temperature_mean.later, self.temperature_mean.week, clock.wall(), 7200):
                 means_told.note(name, SERVED)
         return forecast
 
