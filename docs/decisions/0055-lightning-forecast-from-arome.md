@@ -48,6 +48,10 @@ storm may come within a day, and the columns of the 24 hours carry a bolt.
 5. **A model forecast, never a warning**: `storms` is never part of `local_alert_level`, its note and its credit say so, and the warnings
    of Météo-France stay in `nearby_hazards`. Outside the domain of AROME, without a key, or before a first run is read, `storms` is
    null. The compact profile keeps `next_24h` without the hours.
+   **Added on 2026-12-30**: Météo-France puts the hours of a run out one after another. A run is taken once it covers the next 24 hours
+   (the hour that ends them is the one asked to know whether a run is out); until then the one before answers. An hour the run cannot
+   give is kept from the run before, and `run_utc` is then the older of the two. Before, the new run was taken at its first hour: that
+   day at 15:13 UTC, `storms` stopped at 18 UTC and a strong storm forecast for the night in Chamonix was gone.
 6. **CAPE is not read.** Neither sketch chosen uses it, and an energy is hard to say in a short sentence without overselling it; the
    lightning of the model already includes the storms CAPE would let happen. **Measured the same day**
    ([`tools/measure_cape_lightning.py`](../../tools/measure_cape_lightning.py), 11 times from 2026-11-27 to 2026-11-29, against

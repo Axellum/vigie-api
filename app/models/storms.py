@@ -32,11 +32,11 @@ class StormSpan(BaseModel):
 
 
 class Storms(BaseModel):
-    """The lightning of the next hours (up to 48) around the point, from one run of AROME. Informative only: never part of
+    """The lightning of the next hours (up to 48) around the point, from the last run of AROME that covers the next 24. Informative only: never part of
     `local_alert_level`, never an official warning (those are `nearby_hazards`; the thunderstorm warnings of Météo-France are there)."""
 
     source_model: str = Field(default="meteofrance-arome")
-    run_utc: int = Field(description="start of the model run, UTC seconds (a run every 3 hours, published 2 to 4 hours later)")
+    run_utc: int = Field(description="start of the model run, UTC seconds (a run every 3 hours, published 2 to 4 hours later); the oldest one when an hour the last run did not give is kept from the run before")
     area_km: int = Field(
         description="the size of the square around the point whose largest value is given, about (the model's grid read in blocks of 0.1 degree, "
         "the block of the point and its eight neighbours)"
