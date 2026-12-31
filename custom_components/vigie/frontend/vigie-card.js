@@ -12089,7 +12089,7 @@ class VigieCard extends HTMLElement {
     this._bathings = all;
     this._rebeach({ _bathings: all });
   }
-  _bathOf(p) { return { id: `place:${p.id}`, place: p.id, name: p.name, lat: p.lat, lon: p.lon, spot: this._twinOf({ kind: 'beach', name: p.name, lat: p.lat, lon: p.lon }) }; }
+  _bathOf(p) { return { id: `place:${p.id}`, place: p.id, name: p.name, lat: p.lat, lon: p.lon, spot: this._placeTwin(p) }; }
   // By the sea or not (null: not read yet), and the class of the water of the bathing site there, for the page of a beach that is no spot.
   _waterOf(b) {
     const { mark } = this._ownPlace({ id: b.place, name: b.name, lat: b.lat, lon: b.lon, icon: 'waves' });
@@ -12150,9 +12150,18 @@ class VigieCard extends HTMLElement {
     }
     return (spot && sea.some((t) => t.id === spot)) || !!place || (station !== null && st.some((s) => s.at === station)) || false;
   }
+  // The surf spot that a beach kept is: looked for once while the spots are the same, as it is asked at each drawing.
+  _placeTwin(p) {
+    const spots = this._mapData?.spots, pages = this._config?._pages, ready = this._keptReady, key = `${p.name}|${p.lat}|${p.lon}`;
+    if (this._twins?.spots !== spots || this._twins.pages !== pages || this._twins.ready !== ready) this._twins = { spots, pages, ready, of: new Map() };
+    const of = this._twins.of;
+    if (!of.has(key)) of.set(key, this._twinOf({ kind: 'beach', name: p.name, lat: p.lat, lon: p.lon }));
+    return of.get(key);
+  }
   // The surf spot, or the station, kept as well that a place kept is: one tab for the two.
   _sameKept(p) {
-    const kind = savedKind(p), twin = kind === 'beach' ? this._twinOf({ kind, name: p.name, lat: p.lat, lon: p.lon }) : null, area = kind === 'ski_area' ? this._areaOf(p) : null;
+    const kind = savedKind(p), twin = kind === 'beach' ? this._placeTwin(p) : null;
+    const area = kind === 'ski_area' && this._stationsReady ? this._areaOf(p) : null; // before the list of the entry is read, the one known may be another
     const own = area && stationLike(this._config, this._ownStations(), { name: p.name, latitude: area.lat, longitude: area.lon, ski_area: area.id });
     return { spot: keptOf(this._config).includes(twin) ? twin : null, station: own ? own.at : null };
   }
@@ -12168,7 +12177,7 @@ class VigieCard extends HTMLElement {
     // Kept twice, as a place and as a spot or a station: told and changed together, as one tab shows the two.
     const same = p ? this._sameKept(p) : null, rank = k.station >= 0 ? k.station : same?.station ?? -1;
     spot ||= same?.spot || null;
-    p ||= savedOf(this._saved).find((x) => { const s = this._sameKept(x); return (spot && s.spot === spot) || (rank >= 0 && s.station === rank); }) || null;
+    if (!p && (spot || rank >= 0)) p = savedOf(this._saved).find((x) => { const s = this._sameKept(x); return (spot && s.spot === spot) || (rank >= 0 && s.station === rank); }) || null;
     const station = rank >= 0 ? this._ownStations()[rank] : null, kind = spot || savedKind(p) === 'beach' ? 'sea' : station || savedKind(p) === 'ski_area' ? 'mountain' : null;
     if (!kind || !pages.includes(kind) || (kind === 'mountain' && !station && !this._areaOf(p))) return null;
     const page = this._isOnPage({ place: p?.id, spot, station: station ? rank : null });
@@ -12415,7 +12424,7 @@ class VigieCard extends HTMLElement {
   _stationTarget(S) {
     if (S.place) return { place: S.place };
     // One of the list too when it is of the home page only, opened from the menu: known by its position, its rank may have changed.
-    const own = S.gone ? null : S.temp ? this._ownStations().find((s) => s.latitude === S.latitude && s.longitude === S.longitude) : S;
+    const own = S.gone ? null : S.temp ? this._stationsReady && this._ownStations().find((s) => s.latitude === S.latitude && s.longitude === S.longitude) : S;
     if (own) return { station: own.at };
     const t = { id: S.ski_area, name: S.name || this._mountain?.area?.name || this._word('mp_icon_mountain'), lat: S.latitude, lon: S.longitude, kind: 'ski_area' };
     return S.gone ? { ...t, gone: true, was: S.was, raw: S.was ? null : S } : t;
@@ -12432,7 +12441,13 @@ class VigieCard extends HTMLElement {
     }
     await this._starToggle(t);
     // Back in the list, or never out of it: nothing is shown for a while any more.
-    if (this._tempStation?.gone && !this._stationNow()?.temp) { this._tempStation = null; this._stationAway = false; this._config = { ...this._config, _tempStation: null }; }
+    const T = this._tempStation;
+    if (T?.gone && !this._stationNow()?.temp) { this._tempStation = null; this._stationAway = false; this._config = { ...this._config, _tempStation: null }; }
+    // In the list, but of the home page only: it has no tab of its own, the one shown for a while says that it is kept.
+    else if (T?.gone && !T.was && this._stationsReady && this._ownStations().some((s) => s.latitude === T.latitude && s.longitude === T.longitude)) {
+      this._tempStation = { ...T, gone: false };
+      this._config = { ...this._config, _tempStation: this._tempStation };
+    }
   }
   async _saveStations(next) {
     const msg = { type: 'vigie/card/stations/set', stations: next.map(stationRecord) };

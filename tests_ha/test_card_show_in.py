@@ -211,3 +211,21 @@ def test_a_card_without_the_map_page_asks_the_spots_to_know_which_beach_is_one()
     script = """card._config = { ...card._config, _pages: ['home', 'sea'] }; card._mapData = null; card._bathings = null; answers['vigie/card/map'] = { spots: i.spots };
         card._applyBeaches(); await tick(); await tick(); return card._bathings[0].spot;"""
     assert show(script, places=[{"id": "p1", "name": "Chez nous", "lat": 43.7, "lon": -1.44, "icon": "waves"}]) == "s-nord"
+
+
+def test_the_star_of_a_station_of_the_home_page_only_takes_it_away_and_back_without_a_double() -> None:
+    station = {"name": "Chamonix", "latitude": 45.92, "longitude": 6.87, "show": "home"}
+    script = """card._applyStations(kept.stations); card._keptGo('station:0');
+        const now = () => [card._ownStations().map((s) => s.name), card._starOf(card._stationTarget(card._stationNow())).on];
+        const out = []; for (let n = 0; n < 4; n++) { await card._stationStar(); await tick(); out.push(now()); }
+        const call = hass.callWS; hass.callWS = async (m) => { if (m.type.endsWith('/set')) throw { code: 'error' }; return call(m); };
+        await card._stationStar(); out.push(now()); return out;"""
+    off, on = [["Autre"], False], [["Chamonix", "Autre"], True]
+    assert show(script, stations=[station, {"name": "Autre", "latitude": 44.1, "longitude": 6.2}]) == [off, on, off, on, on]
+
+
+def test_the_stations_of_the_entry_not_read_yet_are_never_written_over() -> None:
+    script = AREAS + """card._stationsReady = false; card._stations = null; card._config = { ...card._config, _stations: null, stations: i.old_ones };
+        card._mapSel = { kind: 'mine', id: 'm1' }; await touch('page'); await touch('home'); return sent.map((m) => m.type);"""
+    old = [{"name": "Vieille", "latitude": 45.2, "longitude": 6.5, "ski_area": "ski-m1"}]
+    assert "vigie/card/stations/set" not in show(script, places=[mountain(1)], old_ones=old)
