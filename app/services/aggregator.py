@@ -336,6 +336,8 @@ from app.services.geoindex import CountryIndex, GeometryIndex, default_countries
 from app.services.gust_mean import enabled as gust_mean_enabled
 from app.services.gust_mean import with_mean_gusts
 from app.services.health import HealthService
+from app.services.icon_certainty import ScenarioShareFile, with_icon_certainty
+from app.services.icon_certainty import file_from_env as icon_certainty_file
 from app.services.means_told import SERVED, means_told
 from app.services.measured_fog import measured_fog, read_visibility
 from app.services.moon import moon_sky
@@ -857,6 +859,8 @@ class AggregatorService:
         self.volcano = volcano or USGSVolcanoCollector()
         self.open_meteo = open_meteo or OpenMeteoCollector()
         # The rain of the next days in France told by several models (ADR 0125): off unless ``VIGIE_RAIN_MEAN`` is on, read at start.
+        certainty_file = icon_certainty_file()
+        self.scenario_shares = ScenarioShareFile(certainty_file) if certainty_file is not None else None
         self.rain_mean = RainMeanReader(self.open_meteo) if rain_mean_enabled() and self.open_meteo.self_hosted else None
         # The temperature of two of the next days in France as the mean of several models (ADR 0129): off unless ``VIGIE_TEMPERATURE_MEAN`` is on.
         self.temperature_mean = TemperatureMeanReader(self.open_meteo) if temperature_mean_enabled() and self.open_meteo.self_hosted else None
@@ -2019,6 +2023,14 @@ class AggregatorService:
             return bundle
         week = self.rain_mean is not None and self.rain_mean.week
         return with_mean_rain(bundle, *rain_of_models, france.get("later_hours") or [], clock.wall(), week)
+
+    async def _with_icon_certainty(self, days: list[Any], lat: float, lon: float, offset_s: Optional[int]) -> tuple[list[Any], Optional[str]]:
+        """``days`` with how far the scenarios agree with their icon, and the credit when one says it (ADR 0151); as they are out of France."""
+        if self.scenario_shares is None or "FR" not in self.vigilances.countries.countries_for_point(lat, lon):
+            return days, None
+        told = with_icon_certainty(days, await self.scenario_shares.current(), lat, lon, offset_s, clock.wall())
+        marked = any(getattr(day, "icon_certainty", None) is not None for day in told)
+        return told, credit_text("icon_certainty") if marked else None
 
     async def _rain_of_models(self, lat: float, lon: float) -> Optional[tuple[Optional[RainOfModels], Optional[RainChance]]]:
         """What the models of the mean, and ECMWF's members, say of the rain of a place of France (ADR 0125); ``None`` elsewhere and when
@@ -3460,6 +3472,7 @@ class AggregatorService:
         against_yesterday = None
         code_hourly = None
         moon = None
+        certainty_credit = None
         daily = list(weather_bundle.get("daily_10d") or [])[:days_count] if weather_bundle else []
         if not compact:
             now_wall = int(clock.wall())
@@ -3490,6 +3503,7 @@ class AggregatorService:
             if weather_bundle:
                 daily = with_night_rain(daily, weather_bundle.get("utc_offset_s"), now_wall, rain_hourly, code_hourly)
                 daily = with_day_extremes(daily, lat, lon, weather_bundle.get("utc_offset_s"), temp_hourly)
+                daily, certainty_credit = await self._with_icon_certainty(daily, lat, lon, weather_bundle.get("utc_offset_s"))
             if aqi_status is not None:
                 air_hourly = aqi_status.hourly_series
 
@@ -3513,7 +3527,7 @@ class AggregatorService:
             weather_provider=str(weather_bundle["provider_name"]) if weather_bundle else None,
             fallback_used=bool(weather_bundle) and fallback_used,
             weather_attribution=(
-                merge_credits(weather_bundle.get("attribution"), aqi_status.attribution if aqi_status else None)
+                merge_credits(weather_bundle.get("attribution"), certainty_credit, aqi_status.attribution if aqi_status else None)
                 if weather_bundle
                 else None
             ),

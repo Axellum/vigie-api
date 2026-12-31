@@ -200,6 +200,13 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "icon_certainty",
+            "ECMWF's ensemble (through Open-Meteo's archive), how far it agrees with the icon of a day in France",
+            "Agreement of the scenarios with the icon of the day in France: worked out by Vigie from the ensemble forecast of ECMWF (CC BY 4.0), "
+            "read in the open data archive of Open-Meteo (CC BY 4.0)",
+            "ours",
+        ),
+        Credit(
             "wind_direction_of_several_models",
             "Several models (through Open-Meteo), direction of the wind of the next three days in France",
             "Direction of the wind of the next three days in France: worked out by Vigie from the forecasts of Météo-France (Licence Ouverte 2.0), "

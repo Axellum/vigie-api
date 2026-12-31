@@ -750,6 +750,15 @@ limites dans `app/data/daily-minimum.md`). Aucune source nouvelle, et aucune req
 | **Passerelle vigie-meteo** (`meteofrance_weather`) | Les heures de `meteofrance_seamless` déjà lues pour le point | Avec les jours du point | Aucune de plus |
 | **Open-Meteo auto-hébergé** (`open_meteo_hd`) | `hourly=temperature_2m` de `ecmwf_ifs`, `ncep_gfs013`, `dwd_icon_eu` et, comme remplaçant ([ADR 0147](decisions/0147-when-a-model-of-a-mean-is-missing.md), en anglais), `ecmwf_aifs025_single`, 5 jours | Une fois par heure au plus par maille de 0,05°, gardé 6 heures quand on ne peut pas le relire ; pas de mai à septembre | Une par maille ; jamais l'API publique |
 
+## L'accord des scénarios avec une icône, en France (à l'essai, éteint par défaut)
+
+`VIGIE_ICON_CERTAINTY_FILE` : `icon_certainty` du quatrième au treizième jour ([ADR 0151](decisions/0151-an-icon-says-when-the-scenarios-disagree.md) (en anglais) ; `app/services/icon_certainty.py`).
+L'API ne demande rien à personne : elle lit un fichier écrit par un programme à part, `sidecars/scenario_share`.
+
+| Source | Ce qui est lu | Fréquence | Requêtes |
+| --- | --- | --- | --- |
+| **Archive d'Open-Meteo chez AWS** (lue par le programme, pas par l'API) | La pluie des 51 scénarios d'`ecmwf_ifs_europe_ensemble`, calcul de 00 h UTC, pour les 8 417 points de France métropolitaine | Une fois par jour, vers 7 h 15 UTC ; réessayé chaque heure de la matinée jusqu'à ce qu'elle soit là | Environ 770 plages d'octets, 35 Mo (mesuré le 31/12/2026) |
+
 ## Vent des trois prochains jours en France dit par plusieurs modèles (éteint par défaut)
 
 `VIGIE_WIND_DIRECTION_MEAN=1` : la direction de demain au troisième jour ; la force et les rafales ne changent pas ([ADR 0133](decisions/0133-the-direction-of-the-wind-told-by-three-models.md) (en anglais) ; `app/services/wind_direction_mean.py`).

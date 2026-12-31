@@ -263,6 +263,8 @@ The number of calls to the providers must not grow with the number of clients. W
   the wind of the next three days is the mean of three models, its speed and its gusts unchanged (`with_mean_direction`, ADR 0133).
   With `VIGIE_GUST_MEAN=1`, the gusts of the
   first two come from the same three models, a strong gust of Météo-France's never lowered (`with_mean_gusts`, ADR 0145).
+  With `VIGIE_ICON_CERTAINTY_FILE`, on trial, the days from the fourth on say how far ECMWF's scenarios agree with their icon, from a file that a program
+  beside the API writes once a day (`with_icon_certainty`, `sidecars/scenario_share`, ADR 0151).
   With `VIGIE_CLOUD_IMAGE=1`, the clouds of now and of the next hours in France take in the image of Meteosat, read once for everyone (`cloud_image.py`, ADR 0134), and the light of `sky_hourly` follows them (that of `hourly` does not). The passes of the Moon over the place (`moon`) are computed, not asked: `app/services/moon.py`, with
   astronomy-engine, in a thread, kept for the day.
 - **A call budget per source.** Every request goes through `BaseCollector._get`, which counts it
