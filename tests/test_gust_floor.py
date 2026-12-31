@@ -6,19 +6,23 @@ the second below the first. The numbers are those of a beach on 2026-12-31: a wi
 from __future__ import annotations
 
 import copy
+from types import SimpleNamespace
 from typing import Any, Optional
 
 import pytest
 
 from app.collectors.day_winds import MIN_HOURS
 from app.collectors.gust_floor import gust_over_wind
-from app.collectors.meteofrance_overseas import current_weather, hourly_points, parse_gateway_overseas
+from app.collectors.meteofrance_overseas import current_weather, daily_forecasts, hourly_points, parse_gateway_overseas
 from app.collectors.surf import parse_wind
 from app.collectors.weather import OpenMeteoCollector
+from app.models.schemas import DailyForecast, HourlyWeatherPoint
 from app.services import surf
 from app.services import towns_weather as tw
+from app.services.gust_mean import DAYS, with_mean_gusts
+from app.services.wind_direction_mean import hours_of_days
 from tests.test_hour_labels import T13, T14, open_meteo_hours
-from tests.test_meteofrance_overseas import NOW, hour, payload
+from tests.test_meteofrance_overseas import NOW, hour, iso, local_midnight_hour, payload
 from tests.test_surf import NOW as SURF_NOW
 from tests.test_surf import SPOT_FILE, SWELL, WIND, parse_swell
 from tests.test_towns_weather import GATEWAY_ITEMS
@@ -65,6 +69,24 @@ def test_overseas() -> None:
     now = current_weather(raw, NOW)
     assert now is not None and (now.wind_kmh, now.gust_kmh) == (18.0, 18.0)
     assert [p.wind_gust_kmh for p in hourly_points(raw)] == [18.0, 40.0, None]
+
+
+def test_an_overseas_day_whose_strongest_wind_is_at_the_last_step() -> None:
+    midnight = local_midnight_hour() - 1
+    steps = [hour(midnight + k, gust=30.0) for k in range(24)]
+    steps[23]["wind_kmh"] = 70.0  # 23:00: the series stops there, so the gust of that hour is not known
+    (day,) = daily_forecasts(parse_gateway_overseas(payload(steps)))
+    assert (day.wind_max, day.gust_max) == (70.0, 70.0)
+
+
+def test_a_day_told_by_several_models() -> None:
+    hours = hours_of_days(NOW, 0)[: DAYS * 24]
+    points = [HourlyWeatherPoint(time_utc=t, wind_kmh=10.0, wind_gust_kmh=20.0) for t in hours]
+    dates = [iso(t)[:10] for t in (hours[0], hours[24])]
+    days = [DailyForecast(date=dates[0], wind_max=70.0), DailyForecast(date=dates[1], wind_max=10.0)]
+    said: Any = SimpleNamespace(gusts_of=lambda model, asked: [20.0] * len(asked))
+    told = with_mean_gusts({"utc_offset_s": 0, "daily_10d": days, "hourly_all": points}, said, points, NOW, counted=False)["daily_10d"]
+    assert told[0].gust_max == 70.0 and 10.0 < told[1].gust_max < 40.0
 
 
 def test_a_town() -> None:
