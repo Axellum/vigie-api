@@ -37,6 +37,7 @@ MAX_AGE_S = 3600
 MAX_AHEAD_S = 15 * 60
 COMPARE_MAX_DIFF_S = 30 * 60
 WIND_MODEL = "Open-Meteo hourly wind forecast"
+WIND_OF_PLACE = "Météo-France hourly wind forecast (AROME, ARPEGE), that of the weather of the place"
 READING_NOTE = (
     "The station is the nearest coastal Météo-France station whose latest 6-minute wind observation is at most `max_age_hours` old: "
     "a nearer station without a wind reading is passed over. The distance, `comparable`, `age_minutes` and `wind_relative` are "
@@ -113,9 +114,10 @@ async def _compare_with_forecast(
         if measure.wind_relative is None or model_rel is None
         else (measure.wind_relative == model_rel)
     )
+    of_place = wind.get("of_place")
     return StationWindComparison(
         status="ok",
-        wind_model=WIND_MODEL,
+        wind_model=WIND_OF_PLACE if of_place is not None and forecast_time in of_place.hours else WIND_MODEL,
         forecast_time_utc=forecast_time,
         model_wind_speed_kmh=model_speed,
         speed_diff_kmh=speed_diff,
@@ -150,7 +152,9 @@ async def spot_reading(
     ]
 
     def answer(status: str, comparison: Optional[StationWindComparison] = None, **more: Any) -> SpotStationReading:
-        credits = ("meteofrance_obs", "open_meteo") if comparison and comparison.status == "ok" else ("meteofrance_obs",)
+        credits = ["meteofrance_obs"]
+        if comparison and comparison.status == "ok":
+            credits.append("meteofrance_weather" if comparison.wind_model == WIND_OF_PLACE else "open_meteo")
         return SpotStationReading(
             spot_id=spot.id,
             spot_name=spot.name,

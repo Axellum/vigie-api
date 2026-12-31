@@ -76,11 +76,13 @@ def guarded(own: float, told: float) -> float:
     return max(own, told) * strong + told * (1.0 - strong)
 
 
-def with_mean_gusts(bundle: dict[str, Any], forecast: Optional[WindsOfModels], french_hours: Sequence[Any], now_s: float) -> dict[str, Any]:
+def with_mean_gusts(
+    bundle: dict[str, Any], forecast: Optional[WindsOfModels], french_hours: Sequence[Any], now_s: float, *, counted: bool = True
+) -> dict[str, Any]:
     """``bundle`` (a point of France, every part of its hours set) with the gusts of the two days told by the three models, on the hours, the steps
     of three hours and the days; the bundle itself when there is nothing to change.
 
-    ``french_hours``: the hours of Météo-France's models as the gateway gave them."""
+    ``french_hours``: the hours of Météo-France's models as the gateway gave them. ``counted``: as for the direction (``with_mean_direction``)."""
     offset = bundle.get("utc_offset_s")
     if forecast is None or offset is None:
         return bundle
@@ -92,9 +94,11 @@ def with_mean_gusts(bundle: dict[str, Any], forecast: Optional[WindsOfModels], f
     }
     others = [gusts for gusts in (forecast.gusts_of(model, hours) for model in WORLD) if gusts is not None]
     if not others or any(t not in french for t in hours):
-        means_told.note("gusts", SERVED)
+        if counted:
+            means_told.note("gusts", SERVED)
         return bundle
-    means_told.note("gusts", step_of(len(others), len(WORLD)), forecast.read_at)
+    if counted:
+        means_told.note("gusts", step_of(len(others), len(WORLD)), forecast.read_at)
 
     told: dict[int, float] = {}
     for k, t in enumerate(hours):

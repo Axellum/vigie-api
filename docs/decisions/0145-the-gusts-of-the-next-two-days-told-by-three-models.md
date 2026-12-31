@@ -3,7 +3,7 @@
 - Status: accepted, **as a trial**. Off by default; the owner decides whether an instance turns it on.
 - Date: 2026-12-30
 - Relates to: [ADR 0028](0028-weather-of-france-from-the-meteo-france-models.md), [ADR 0133](0133-the-direction-of-the-wind-told-by-three-models.md)
-- Amended by: [ADR 0147](0147-when-a-model-of-a-mean-is-missing.md): with one model missing, the rest goes on
+- Amended by: [ADR 0147](0147-when-a-model-of-a-mean-is-missing.md): with one model missing, the rest goes on; [ADR 0152](0152-the-wind-of-a-beach-is-that-of-the-weather.md): the beaches of France tell them too
 
 ## Context
 

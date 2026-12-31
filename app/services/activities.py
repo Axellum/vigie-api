@@ -1,6 +1,6 @@
 """The activities forecast of a surf spot: a verdict for surf, kite or wing or windsurf, boat and shore fishing (ADR 0016).
 
-It reads what the surf page already reads (``app/services/surf.py``: the swell and the wind of Open-Meteo, the tide computed by Vigie,
+It reads what the surf page already reads (``app/services/surf.py``: the swell and the wind, the tide computed by Vigie,
 the rating of ours), adds the high and low waters with the coefficient Vigie estimates, and the official coastal warnings that cover the
 spot (``VigilanceService.for_point``), and turns them into hour by hour verdicts with the thresholds of ``RULES`` (ours, not a school's
 nor a federation's: only the Beaufort scale, the 50 km/h of the official strong-wind notice and the colours of a warning come from an
@@ -18,7 +18,6 @@ from dataclasses import dataclass
 from typing import Any, Optional
 
 from app import clock
-from app.attribution import SURF, credit_text
 from app.collectors.surf import SurfForecastCollector
 from app.models.activities import (
     ActivitiesForecast,
@@ -572,7 +571,7 @@ def build(
         rules=RULES,
         derived=DERIVED,
         stale=forecast.stale,
-        attribution=credit_text(*SURF),
+        attribution=forecast.attribution,
     )
 
 

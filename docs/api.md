@@ -643,7 +643,9 @@ GET /v1/surf/overview                                      every spot now, and i
 ```
 
 - **As the providers give it**: the sea state, the primary and secondary swell (height, period, direction) and the wind waves of
-  Météo-France's MFWAM model (Copernicus Marine, through Open-Meteo Marine), the wind and its gusts (Open-Meteo), sunrise and sunset.
+  Météo-France's MFWAM model (Copernicus Marine, through Open-Meteo Marine), the wind and its gusts, sunrise and sunset (Open-Meteo). For the next 72
+  hours the wind is the one `GET /v1/point` tells at the same place (Météo-France's models, [ADR 0152](decisions/0152-the-wind-of-a-beach-is-that-of-the-weather.md)), then
+  Open-Meteo's; `attribution` names those that were read.
 - **Worked out by Vigie** (`derived`): the direction the beach faces (from the OpenStreetMap coastline), the swell's angle to it and its
   power, the wind relative to the coast (offshore, onshore, cross-shore), the tide at the spot (FES2022b, as `GET /v1/tides`), and **a
   rating of ours**, 2 points at most per criterion, every threshold in `rules` and every criterion shown with its value. The **best slot**

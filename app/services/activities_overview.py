@@ -20,7 +20,6 @@ import logging
 from typing import Any, Optional
 
 from app import clock
-from app.attribution import SURF, credit_text
 from app.collectors.surf import SurfForecastCollector
 from app.models.activities import (
     ActivitiesOverview,
@@ -137,7 +136,7 @@ def build(
             "spots.coastal_level",
         ],
         stale=stale,
-        attribution=credit_text(*SURF),
+        attribution=surf.credit_of((wind or {}).values()),
     )
 
 

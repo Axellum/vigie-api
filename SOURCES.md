@@ -310,7 +310,8 @@ where it covers the point, as the service published it ([ADR 0073](docs/decision
 `GET /v1/surf/spots` lists the surf spots of the French Atlantic and Channel coasts, **bundled in the repository**
 (`app/data/surf-spots.json`, rebuilt by [`tools/build_spots.py`](tools/build_spots.py) from OpenStreetMap; nothing is read from it
 while the API runs). `GET /v1/surf/spots/{id}` asks Open-Meteo for the hourly swell of Météo-France's MFWAM model and the hourly wind of
-the spot (`open_meteo_surf`, the same free quota as the other Open-Meteo APIs), adds the tide computed by Vigie (FES2022b) and a rating
+the spot (`open_meteo_surf`, the same free quota as the other Open-Meteo APIs), puts the wind of the weather of the place over it for the next 72 hours where the instance
+reads it (`meteofrance_weather`, credited then, [ADR 0152](docs/decisions/0152-the-wind-of-a-beach-is-that-of-the-weather.md)), adds the tide computed by Vigie (FES2022b) and a rating
 of ours, explained criterion by criterion. **Not for safety.**
 
 | Data (id) | Licence | Terms | Credit in the responses | Clauses, and what is not verified |

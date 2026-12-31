@@ -366,15 +366,7 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
                 return await self.fetch_point(lat, lon, elevation_m)
         now, daily = await asyncio.gather(
             self.fetch(now_key, lat=s_lat, lon=s_lon, part="now", elevation_m=elevation_m, allow_stale_on_error=False),
-            self.fetch(
-                daily_key,
-                lat=s_lat,
-                lon=s_lon,
-                part="daily",
-                elevation_m=elevation_m,
-                ttl_seconds=DAILY_TTL_SECONDS,
-                allow_stale_on_error=False,
-            ),
+            self._fetch_daily(daily_key, s_lat, s_lon, elevation_m),
             return_exceptions=True,
         )
         if counted_at is not None and (isinstance(now, BaseException) or isinstance(daily, BaseException)):
@@ -397,9 +389,25 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
             "grid_deg": step,
         }
 
+    async def _fetch_daily(self, daily_key: str, s_lat: float, s_lon: float, elevation_m: Optional[int]) -> dict[str, Any]:
+        return await self.fetch(
+            daily_key,
+            lat=s_lat,
+            lon=s_lon,
+            part="daily",
+            elevation_m=elevation_m,
+            ttl_seconds=DAILY_TTL_SECONDS,
+            allow_stale_on_error=False,
+        )
+
+    async def fetch_hours(self, lat: float, lon: float) -> dict[str, Any]:
+        """The hours of ``fetch_point`` alone (``utc_offset_s``, ``hourly_all``, ``later_hours``), from the same cache entry: for the wind of
+        a beach (ADR 0152). Raises when the gateway cannot give them."""
+        return await self._fetch_daily(self.cache_keys_for(lat, lon)[1], *snap_to_grid(lat, lon, self.grid_deg), None)
+
     async def hours_of_places(self, params: Mapping[str, str]) -> bytes:
-        """The answer of the gateway for a list of places, for what is worked out in shadow (ADR 0116, ADR 0121). Raises when it fails or
-        answers from an expired cache. Never an answer to a client."""
+        """The answer of the gateway for a list of places, for what is worked out in shadow (ADR 0116, ADR 0121) and for the wind of every
+        beach (ADR 0152). Raises when it fails or answers from an expired cache."""
         response = await self._get(self._http_client(), f"{self.base_url}/v1/forecast", params=params, follow_redirects=False)
         response.raise_for_status()
         if response.headers.get("X-Cache-Status") == "stale":

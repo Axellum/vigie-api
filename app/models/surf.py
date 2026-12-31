@@ -1,6 +1,6 @@
 """Models of the surf forecast (``GET /v1/surf/spots``, ``GET /v1/surf/spots/{spot_id}``, ``GET /v1/surf/overview``).
 
-The swell and the wind are the providers' (Météo-France's MFWAM and Open-Meteo, through Open-Meteo); the tide is computed by
+The swell and the wind are the providers' (Météo-France's MFWAM through Open-Meteo; the wind of the weather of the place, then Open-Meteo's, ADR 0152); the tide is computed by
 Vigie (FES2022b, as ``GET /v1/tides``). Everything else is worked out by Vigie and named in ``derived``: the facing of a spot and its
 unobstructed open-water sectors (from the OpenStreetMap coastline and harbour breakwaters over 20 km), the seafloor category (from
 SHOM Natures de fond at 1/50 000, where mapped), the wind relative to the coast, the swell's angle to the beach and whether the

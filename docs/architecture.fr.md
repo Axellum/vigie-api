@@ -47,7 +47,7 @@ Deux dépôts coopèrent : **cette API** (Python, tourne sur le PC) et le **fir
 | `app/collectors/flood_air.py` | Débit des rivières (GloFAS), qualité de l'air et poussières, volcans de l'USGS. |
 | `app/collectors/weather.py` | Open-Meteo (principal), MET Norway (repli), RainViewer (radar). |
 | `app/collectors/marine.py`, `space_weather.py` | Open-Meteo Marine, indice Kp de NOAA SWPC. |
-| `app/collectors/surf.py` | La prévision de surf d'un spot : la houle horaire de MFWAM (Open-Meteo Marine, `models=meteofrance_wave`) et le vent horaire avec lever et coucher du soleil (Open-Meteo), chacun mis en cache par spot ; ou tous les spots en une requête par type, pour la vue d'ensemble, que la prévision propre d'un spot lit tant qu'elle est fraîche. |
+| `app/collectors/surf.py` | La prévision de surf d'un spot : la houle horaire de MFWAM (Open-Meteo Marine, `models=meteofrance_wave`) et le vent horaire avec lever et coucher du soleil (Open-Meteo), chacun mis en cache par spot ; ou tous les spots en une requête par type, pour la vue d'ensemble, que la prévision propre d'un spot lit tant qu'elle est fraîche. Le vent des 72 prochaines heures est celui de la météo du lieu, posé sur celui d'Open-Meteo par `app/services/beach_wind.py` (ADR 0152). |
 | `app/services/aggregator.py` | Orchestration : chaîne de repli météo, fusion des dangers, `build_snapshot`, `build_point_response`, trame, GeoJSON, CAP, simulateur. |
 | `app/models/vigilance.py` | Le modèle `Vigilance` (une vigilance officielle) et les réponses construites dessus. |
 | `app/geo.py`, `app/services/geoindex.py` | Polygones d'un message CAP ; le pays d'un point et la forme d'un code (shapely), à partir des fichiers de `app/data/`. |
