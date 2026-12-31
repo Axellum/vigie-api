@@ -53,7 +53,7 @@ instance.
    mountain kept near a ski area was already one of the Mountain page, and the sheet of what is kept has two boxes, the home page and the
    page of its kind, both ticked at first. The three lists of the entry (spots, places, stations) stay as they are: merging them would
    have rewritten what every home has kept, for the same screen. Each only gains `show`, absent for both, so nothing kept before moves
-   and an older version still reads the files. The rule is in the card alone, six at most on a page and nothing kept ever out of
+   and an older version still reads the files (going back to it, its first change of a list drops `show`, and the spots past the sixth). The rule is in the card alone, six at most on a page and nothing kept ever out of
    sight: what is of its page only comes back to the menu while that page has no room for it.
 
 ## Consequences

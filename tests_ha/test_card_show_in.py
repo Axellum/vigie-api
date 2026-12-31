@@ -179,3 +179,35 @@ def test_a_beach_kept_that_is_a_spot_shows_the_page_of_that_spot_once_the_spots_
         places=[{"id": "p1", "name": "Chez nous", "lat": 43.7, "lon": -1.44, "icon": "waves"}],
     )
     assert out == {"before": None, "id": "place:p1", "spot": "s-nord", "key": True}
+
+
+def test_the_sea_page_opened_after_a_star_on_the_map_has_its_beach_read_already() -> None:
+    out = show("const read = [], call = hass.callWS; hass.callWS = async (m) => { read.push(m.type); return call(m); }; open(i.lake); await press(); await tick(); return [read.filter((x) => x === 'vigie/card/data_at').length, !!card._beach];", lake=LAKE, at={"point": recorded(POINT)})
+    assert out == [1, True]
+
+
+def test_a_station_of_the_home_page_only_keeps_its_star_once_its_ski_area_is_known_and_opens_the_right_tab() -> None:
+    station = {"name": "Chamonix", "latitude": 45.92, "longitude": 6.87, "show": "home"}
+    script = AREAS + """card._applyStations(kept.stations); card._keptGo('station:0'); const S = card._stationNow();
+        keepAnswer(stationKey(card._config, S), { area: { id: 'ski-x', name: 'X' } }); return [S.name, card._starOf(card._stationTarget(S)), mountain()];"""
+    assert show(script, stations=[station], places=[mountain(1)]) == ["Chamonix", {"on": True}, ["Mont 1", "Chamonix"]]
+    # The same ski area is there as a mountain kept: its tab, not the last one.
+    out = show(script, stations=[{**station, "ski_area": "ski-m1"}], places=[mountain(1), mountain(2)])
+    assert out[0] == "Mont 1" and out[2] == ["Mont 1", "Mont 2"]
+
+
+def test_what_is_kept_twice_is_told_and_changed_together() -> None:
+    twin = {"id": "p1", "name": "Chez nous", "lat": 43.7, "lon": -1.44, "icon": "waves"}
+    sea = show("card._mapSel = { kind: 'mine', id: 'p1' }; const at = where(); return [at, await touch('home'), await touch('home'), await touch('page')];", places=[twin], spotsKept=["s-nord"])
+    assert sea[0] == ["sea", True, True, False] and sea[1][0] == ["sea", False, True, False] and sea[1][3] == []
+    assert sorted(sea[2][3]) == ["Chez nous", "Plage du Nord"] and sea[3][0] == ["sea", True, False, False] and sea[3][1] == []
+    station = {"name": "La station", "latitude": 45.2, "longitude": 6.5, "ski_area": "ski-m1"}
+    peak = show(AREAS + "card._applyStations(kept.stations); card._mapSel = { kind: 'mine', id: 'm1' }; const at = where(); return [at, await touch('home'), await touch('home'), await touch('page')];", places=[mountain(1)], stations=[station])
+    assert peak[0] == ["mountain", True, True, False] and peak[1][0] == ["mountain", False, True, False] and peak[1][3] == []
+    assert peak[3][0] == ["mountain", True, False, False] and peak[3][2] == []
+
+
+def test_a_card_without_the_map_page_asks_the_spots_to_know_which_beach_is_one() -> None:
+    script = """card._config = { ...card._config, _pages: ['home', 'sea'] }; card._mapData = null; card._bathings = null; answers['vigie/card/map'] = { spots: i.spots };
+        card._applyBeaches(); await tick(); await tick(); return card._bathings[0].spot;"""
+    assert show(script, places=[{"id": "p1", "name": "Chez nous", "lat": 43.7, "lon": -1.44, "icon": "waves"}]) == "s-nord"

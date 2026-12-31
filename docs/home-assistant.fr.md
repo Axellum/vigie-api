@@ -481,9 +481,11 @@ du bouton « Lieux » et le menu du nom en tête montrent les trois ensemble, et
 « Accueil » (le menu du nom en tête), la page de son genre (« Mer » ou « Montagne »), ou les deux, comme au moment de la garder. L'un
 des deux reste coché : c'est l'étoile qui retire un lieu. La liste du bouton « Lieux » et la carte montrent toujours tout ce qui est
 gardé. Une page en montre six au plus : la septième est gardée à l'accueil, et sa fiche le dit. Le choix appartient à l'entrée (`show`,
-`home` ou `page`, sur le lieu ou la station ; à côté de la liste pour les spots de surf) ; une carte ou une intégration d'avant le
-laisse tel quel. Une plage qui n'est pas un spot de surf a aussi son onglet dans la page Mer, avec sa météo, les vagues au large et la
-marée, et dit qu'il n'y a pas de prévision détaillée ; celle d'un lac ou d'une rivière n'a ni vagues ni marée.
+`home` ou `page`, sur le lieu ou la station ; à côté de la liste pour les spots de surf) ; une carte d'avant le laisse tel quel. Une
+intégration d'avant l'efface à son premier changement de la liste (tout se montre alors aux deux endroits), et ne garde que six
+spots de surf. Une plage qui n'est pas un spot de surf a aussi son onglet dans la page Mer, avec sa météo, les vagues au large et la
+marée, et dit qu'il n'y a pas de prévision détaillée ; celle qui est à moins d'un kilomètre d'une
+plage de lac ou de rivière connue n'a ni vagues ni marée.
 
 **Les plages gardées pour la page Mer** appartiennent à l'entrée, dans le stockage de Home Assistant
 (`.storage/vigie.favorites`), pas à un tableau de bord : une étoile sur le téléphone se voit sur la tablette aussitôt

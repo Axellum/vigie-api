@@ -12073,8 +12073,8 @@ class VigieCard extends HTMLElement {
   // Other tabs on the Sea page: the one shown stays shown.
   _rebeach(change, shownId = this._tabShown()) {
     this._config = { ...this._config, ...change, _temp: this._temp || null };
-    if (!shownId) return;
-    const i = beachesOf(this._config).indexOf(shownId);
+    // Read at once, from any page: the Sea page is opened on it.
+    const i = shownId ? beachesOf(this._config).indexOf(shownId) : -1;
     if (i >= 0) this._beachIdx = i;
     const b = this._beachNow();
     if (b && beachKey(this._config, b) !== this._bKey) this._fetchBeach();
@@ -12083,6 +12083,8 @@ class VigieCard extends HTMLElement {
   // page of that spot.
   _applyBeaches() {
     const all = savedOf(this._saved).filter((p) => savedKind(p) === 'beach' && onPageOf(p.show)).map((p) => this._bathOf(p));
+    // Which of them is a surf spot is known from the spots of the map: asked here for a card without the Map page.
+    if (all.length && !this._mapData && !this._mapError && this._config?._pages?.includes('sea') && !this._config._pages.includes('map')) this._fetchMap();
     if (JSON.stringify(all) === JSON.stringify(this._bathings || [])) return;
     this._bathings = all;
     this._rebeach({ _bathings: all });
@@ -12142,22 +12144,36 @@ class VigieCard extends HTMLElement {
   _isOnPage({ place = null, spot = null, station = null }) {
     const pages = this._config?._pages || [], sea = pages.includes('sea') ? seaKept(this._config) : [];
     const st = pages.includes('mountain') ? stationsOf({ ...this._config, _tempStation: null }) : [];
-    return (spot && sea.some((t) => t.id === spot)) || (place && (sea.some((t) => t.place === place) || st.some((s) => s.place === place))) || (station !== null && st.some((s) => s.at === station)) || false;
+    if (place && !sea.some((t) => t.place === place) && !st.some((s) => s.place === place)) { // behind the tab of the spot or of the station it is
+      const same = this._sameKept(savedOf(this._saved).find((p) => p.id === place));
+      return (same.spot && sea.some((t) => t.id === same.spot)) || (same.station !== null && st.some((s) => s.at === same.station)) || false;
+    }
+    return (spot && sea.some((t) => t.id === spot)) || !!place || (station !== null && st.some((s) => s.at === station)) || false;
+  }
+  // The surf spot, or the station, kept as well that a place kept is: one tab for the two.
+  _sameKept(p) {
+    const kind = savedKind(p), twin = kind === 'beach' ? this._twinOf({ kind, name: p.name, lat: p.lat, lon: p.lon }) : null, area = kind === 'ski_area' ? this._areaOf(p) : null;
+    const own = area && stationLike(this._config, this._ownStations(), { name: p.name, latitude: area.lat, longitude: area.lon, ski_area: area.id });
+    return { spot: keptOf(this._config).includes(twin) ? twin : null, station: own ? own.at : null };
   }
   // What the menu of the head leaves out: what is shown on its page only, while it is there.
   _awayOf(show, k) { return show === 'page' && this._isOnPage(k); }
   // What of the lists `t` is (`t`: that of a star, or `{ spot }`), for the row of its sheet: null when it is not kept, or has no such page.
   _whereOf(t) {
     if (!t || !this._keptShow) return null;
-    const pages = this._config._pages || [], k = t.spot ? { place: null, station: -1, spot: t.spot } : this._keptAs(t), p = k.place ? savedOf(this._saved).find((x) => x.id === k.place) : null;
+    const pages = this._config._pages || [], k = t.spot ? { place: null, station: -1, spot: t.spot } : this._keptAs(t);
+    let p = k.place ? savedOf(this._saved).find((x) => x.id === k.place) : null;
     let spot = k.spot || (!k.place && k.station < 0 && !t.point && !t.gone ? this._twinOf(t) : null);
-    if (!spot && p && savedKind(p) === 'beach') spot = this._twinOf({ kind: 'beach', name: p.name, lat: p.lat, lon: p.lon });
     if (!keptOf(this._config).includes(spot)) spot = null;
-    const station = k.station >= 0 ? this._ownStations()[k.station] : null, kind = spot || savedKind(p) === 'beach' ? 'sea' : station || savedKind(p) === 'ski_area' ? 'mountain' : null;
+    // Kept twice, as a place and as a spot or a station: told and changed together, as one tab shows the two.
+    const same = p ? this._sameKept(p) : null, rank = k.station >= 0 ? k.station : same?.station ?? -1;
+    spot ||= same?.spot || null;
+    p ||= savedOf(this._saved).find((x) => { const s = this._sameKept(x); return (spot && s.spot === spot) || (rank >= 0 && s.station === rank); }) || null;
+    const station = rank >= 0 ? this._ownStations()[rank] : null, kind = spot || savedKind(p) === 'beach' ? 'sea' : station || savedKind(p) === 'ski_area' ? 'mountain' : null;
     if (!kind || !pages.includes(kind) || (kind === 'mountain' && !station && !this._areaOf(p))) return null;
-    const page = this._isOnPage({ place: p?.id, spot, station: station ? k.station : null });
+    const page = this._isOnPage({ place: p?.id, spot, station: station ? rank : null });
     const only = (show) => show === 'page' && page, home = (!!p && !only(p.show)) || (!!spot && !only(this._keptShow[spot])) || (!!station && !only(station.show));
-    return { kind, home, page, full: !page && this._pageFull(kind), of: { place: p?.id || null, spot, station: station ? k.station : null } };
+    return { kind, home, page, full: !page && this._pageFull(kind), of: { place: p?.id || null, spot, station: station ? rank : null } };
   }
   // One of the two touched, on the sheet open.
   async _showIn(which) {
@@ -12398,7 +12414,9 @@ class VigieCard extends HTMLElement {
   // The station shown, as its star keeps it: one of the list by its rank, a mountain kept by its id, one shown for a while by what it is.
   _stationTarget(S) {
     if (S.place) return { place: S.place };
-    if (!S.temp) return { station: S.at };
+    // One of the list too when it is of the home page only, opened from the menu: known by its position, its rank may have changed.
+    const own = S.gone ? null : S.temp ? this._ownStations().find((s) => s.latitude === S.latitude && s.longitude === S.longitude) : S;
+    if (own) return { station: own.at };
     const t = { id: S.ski_area, name: S.name || this._mountain?.area?.name || this._word('mp_icon_mountain'), lat: S.latitude, lon: S.longitude, kind: 'ski_area' };
     return S.gone ? { ...t, gone: true, was: S.was, raw: S.was ? null : S } : t;
   }
@@ -12406,7 +12424,7 @@ class VigieCard extends HTMLElement {
     const S = this._stationNow();
     if (!S || this._starring) return;
     const t = this._stationTarget(S);
-    if (!S.temp) { // it stays shown, its star empty, until another page is chosen
+    if (!S.temp || num(t.station)) { // it stays shown, its star empty, until another page is chosen
       if (!this._stationAway) this._stationBefore = this._station;
       this._stationOpened = this._station; this._stationAway = true;
       this._tempStation = { ...S, was: S.place || null, gone: true };
@@ -13146,6 +13164,7 @@ class VigieCard extends HTMLElement {
   // The point of the sheet kept in view above it.
   _mapKeepInView(root) {
     const sel = this._mapSel, map = this._gl, sheet = root.querySelector('.fiche'), zone = root.querySelector('.carte-zone');
+    if (!sel) this._sheetAt = null; // closed: opened again from its top
     if (sel && sheet && this._sheetAt?.id === sel.id) sheet.scrollTop = this._sheetAt.top; // drawn again under the finger
     // Looked at again when the sheet changes its height (a point's weather read, the form of its name), never twice for one.
     if (!sel || !map || !sheet || !zone || this._mapPanned === `${sel.id}|${sheet.offsetHeight}`) return;
@@ -14357,7 +14376,8 @@ class VigieCard extends HTMLElement {
       this._stationAway = true;
       this._tempStation = { name: s.name, latitude: s.latitude, longitude: s.longitude, ski_area: s.ski_area, top_m: s.top_m, base_m: s.base_m };
       this._config = { ...this._config, _tempStation: this._tempStation };
-      this._station = this._stationOpened = stationsOf(this._config).length - 1;
+      const tabs = stationsOf(this._config), own = tabs.findIndex((x) => x.temp); // none when a mountain kept is the same ski area: its tab
+      this._station = this._stationOpened = own >= 0 ? own : Math.max(0, tabs.findIndex((x) => x.ski_area && x.ski_area === s.ski_area));
     } else this._station = Math.max(0, at);
     this._page = 'mountain'; this._mtnTab = null; this._mtnTime = null; this._mtnRunsAll = false;
     this._fetchMountain();

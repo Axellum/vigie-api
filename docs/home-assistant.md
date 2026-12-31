@@ -472,9 +472,10 @@ menu of the name in the head show the three kinds together, and a place shown by
 name in the head), the page of its kind ("Sea" or "Mountain"), or both, as it is when it is kept. One stays ticked: the star is what
 takes a place away. The list of the "Places" button and the map always show everything kept. A page shows six at most: a seventh is
 kept on the home page, and its sheet says so. The choice belongs to the entry (`show`, `home` or `page`, on the place or the station;
-beside the list for the surf spots), and a card or an integration of before leaves it as it is. A beach that is not a surf spot has its
-tab on the Sea page too, with its weather, the waves offshore and the tide, and says that there is no detailed forecast; one of a lake or
-a river has neither waves nor tide.
+beside the list for the surf spots), and a card of before leaves it as it is. An integration of before drops it at its first change of the list
+(everything is then shown in both), and keeps six surf spots at most. A beach that is not a surf spot has its
+tab on the Sea page too, with its weather, the waves offshore and the tide, and says that there is no detailed forecast; one within a kilometre of
+a beach listed on a lake or a river has neither waves nor tide.
 
 **The beaches kept for the Sea page** belong to the entry, in Home Assistant's storage (`.storage/vigie.favorites`), not to a
 dashboard: a star on the phone shows on the tablet at once (`vigie/card/favorites/subscribe`), and it needs neither the rights
