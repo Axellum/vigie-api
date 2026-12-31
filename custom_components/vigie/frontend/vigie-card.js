@@ -9490,6 +9490,10 @@ const townsNowKept = new Map(); // `entry|cell`: { at, row } of the summary of t
 const townsAllKept = new Map(); // `entry`: the whole summary (`vigie/card/towns_now`): { rows, of its cells, tag, at, nextAt, attribution, asking }
 let townsRev = 0; // counts the changes of what is kept of the towns: their pills are worked out again when it moved
 const TOWN_NOW_MAX_S = 2 * 3600; // a row of the summary read longer ago draws nothing (vigie-web `TOWNS_NOW_MAX_AGE_S`)
+const TOWN_KEPT_MS = 3 * 3600 * 1000; // a forecast of a town read longer ago draws nothing, as the integration no longer serves it (`KEPT_S`)
+const townTooOld = (e, nowMs) => nowMs - (e.readAt ?? e.at) > TOWN_KEPT_MS;
+// The weather kept of a cell, for a sheet or a list: none past that age, as on its pill.
+const keptWeather = (k, nowMs = Date.now()) => { const e = townsKept.get(k); return e?.weather && !townTooOld(e, nowMs) ? e.weather : null; };
 function townCell(lat, lon) {
   const snap = (v) => Math.round(Math.round(v / TOWN_GRID) * TOWN_GRID * 1e4) / 1e4 + 0;
   let lo = snap(lon);
@@ -9511,7 +9515,7 @@ function keepTowns(key, towns, at, withNow = false, againS = TOWN_FRESH_MS / 100
       if (!t.weather && t.now && typeof t.now === 'object') continue;
     }
     if (t.weather && typeof t.weather === 'object') townsKept.set(k, { at, weather: t.weather, readAt: num(t.age_s) && t.age_s > 0 ? at - t.age_s * 1000 : at });
-    else townsKept.set(k, was?.weather ? was : { at, weather: null, readAt: at, until: at + 1000 * againS }); // kept as it was, asked again when it says
+    else townsKept.set(k, was?.weather && !townTooOld(was, at) ? was : { at, weather: null, readAt: at, until: at + 1000 * againS }); // kept as it was, asked again when it says
   }
 }
 // The row of the summary kept for a cell: the one of the whole summary, or of a later answer about the towns of a view.
@@ -9606,12 +9610,16 @@ function townReadNow(row, nowS) {
     wind: strongWind(val(row.gust_kmh), val(row.wind_kmh)), deg: val(row.wind_deg) };
 }
 // When the first forecast drawn at "now" beside a row of the summary is more than 15 minutes old (read, not received: the row draws
-// "now" from then on), ms; Infinity when none.
+// "now" from then on), or when the first of any becomes too old to be drawn, ms; Infinity when none.
 function townsStaleAt(key, cellKeys, at) {
   let soonest = Infinity;
   for (const k of cellKeys) {
-    const e = townsKept.get(`${key}|${k}`), end = e?.weather && townRow(key, k) ? (e.readAt ?? e.at) + TOWN_FRESH_MS + 1 : Infinity;
-    if (end > at) soonest = Math.min(soonest, end);
+    const e = townsKept.get(`${key}|${k}`);
+    if (!e?.weather) continue;
+    for (const lasts of townRow(key, k) ? [TOWN_FRESH_MS, TOWN_KEPT_MS] : [TOWN_KEPT_MS]) {
+      const end = (e.readAt ?? e.at) + lasts + 1;
+      if (end > at) soonest = Math.min(soonest, end);
+    }
   }
   return soonest;
 }
@@ -9670,14 +9678,14 @@ const townFits = (t, z) => z >= t.minz && !t.no.some(([from, to]) => z >= from &
 const townSoon = (t, z) => t.from <= z && !townFits(t, z) && [t.minz, ...t.no.map((no) => no[1])].some((to) => to > z && to <= z + TOWN_SOON);
 // What a town shows at a moment (vigie-web `TownLayer`): at "now", its forecast read in full while it is fresh (read from the
 // instance less than `TOWN_FRESH_MS` ago, not merely received: a cell the integration kept is older), else the row of the summary
-// while it is not too old, else the forecast read before; at another moment, its forecast.
+// while it is not too old, else the forecast read before; at another moment, its forecast. None read more than `TOWN_KEPT_MS` ago.
 function townAt(full, row, m, nowS, nowMs, town) {
   if (m.kind === 'now') {
     if (full?.weather && nowMs - (full.readAt ?? full.at) <= TOWN_FRESH_MS) return townReadAt(full.weather, m, nowS, town);
     const r = townReadNow(row?.row, nowS);
     if (r) return r;
   }
-  return full?.weather ? townReadAt(full.weather, m, nowS, town) : null;
+  return full?.weather && !townTooOld(full, nowMs) ? townReadAt(full.weather, m, nowS, town) : null;
 }
 // Whether a pill shows its drop: from the bound of a wet day for a whole day, of 0.2 mm for the 3 hours of a moment.
 const pillRain = (r) => r.rain >= (r.whole ? WET_DAY_MM : RAIN_SHOWN_MM);
@@ -12560,13 +12568,16 @@ class VigieCard extends HTMLElement {
   // The spots and their verdicts, asked when the page is shown, again every REFRESH_MS while it is (the integration keeps them
   // 30 minutes for every screen); the last answer is kept, so the page draws at once.
   async _fetchMap() {
-    if (!this._hass || !this._config || this._askingMap) return;
+    if (!this._hass || !this._config) return;
+    // The page opened while it is asked ahead waits for it: made without the spots, the map opened on the place, not on the kept beaches.
+    if (this._askingMap) return this._askingMap;
     const key = this._mapKey();
     if (key !== this._mapFor) { this._mapFor = key; this._mapData = lastAnswer(key); this._mapError = null; this._mapSel = null; }
     const msg = { type: 'vigie/card/map' };
     if (this._config.entry_id) msg.entry_id = this._config.entry_id;
     const gone = () => ['unknown_command', 'not_found'].includes(this._mapError), wasGone = gone();
-    this._askingMap = true;
+    let answered;
+    this._askingMap = new Promise((resolve) => { answered = resolve; });
     try {
       const data = await this._hass.callWS(msg);
       keepAnswer(key, data);
@@ -12576,6 +12587,7 @@ class VigieCard extends HTMLElement {
     } finally {
       this._askingMap = false;
       this._mapAt = Date.now();
+      answered();
     }
     if (this._mapKey() !== key) { this._fetchMap(); return; } // another entry was chosen meanwhile
     this._mapDraw();
@@ -14669,7 +14681,7 @@ class VigieCard extends HTMLElement {
     c.dayAsked = this._day?.date || null; c.dayTime = this._day?.time ?? null; c.dayBack = this._day?.from ? this._day.from.page : null;
     c.homeName = this._config.name || placeName(this._data?.title);
     c.homePlace = num(this._data?.point?.coordinates?.lat) ? { name: c.homeName, temp: pointTemp(this._data?.point) } : null;
-    c.saved = savedOf(this._saved).map((p) => ({ ...p, temp: pointTemp(townsKept.get(`${mkey}|${cellKey(townCell(p.lat, p.lon))}`)?.weather) }));
+    c.saved = savedOf(this._saved).map((p) => ({ ...p, temp: pointTemp(keptWeather(`${mkey}|${cellKey(townCell(p.lat, p.lon))}`)) }));
     c.savedReady = !!this._savedReady;
     c.savedError = this._savedError || null;
     // The star of the station shown: a station of the list has room again once taken away, anything else needs a place of the list.
@@ -14717,8 +14729,8 @@ class VigieCard extends HTMLElement {
       if (['spot', 'place', 'wind'].includes(this._mapSel?.kind) && this._tidesFirst()) this._mapSel = null; // what the tides hold back
       const sel = this._mapSel, spot = sel?.kind === 'spot' ? this._mapSpot(sel.id) : null;
       const place = sel?.kind === 'place' ? (this._places?.list || []).find((p) => p.id === sel.id) : null;
-      const read = sel?.kind === 'town' ? townsKept.get(`${this._mapKey()}|${cellKey(townCell(sel.town.lat, sel.town.lon))}`) : null;
-      const town = sel?.kind === 'town' ? { ...sel.town, weather: read?.weather || null, failed: !read?.weather && this._townSheetFailed === sel.id } : null;
+      const read = sel?.kind === 'town' ? keptWeather(`${this._mapKey()}|${cellKey(townCell(sel.town.lat, sel.town.lon))}`) : null;
+      const town = sel?.kind === 'town' ? { ...sel.town, weather: read, failed: !read && this._townSheetFailed === sel.id } : null;
       if (town?.kind) Object.assign(town, this._placeSheetOf(town, sel.id));
       if (town) town.star = this._starOf(this._starred());
       c.mapSelected = spot ? { spot } : place ? { place: { ...place, star: this._starOf(this._coastPlace(place)) } } : town ? { town } : null;
@@ -14749,7 +14761,7 @@ class VigieCard extends HTMLElement {
       try { c.pickHint = !localStorage.getItem(PICK_HINT_KEY); } catch (err) { c.pickHint = false; }
       const mine = sel?.kind === 'mine' ? this._mineOf(sel.id) : null, like = mine || sel?.kind === 'point' ? this._sheetPlace() : null, pt = mine || (sel?.kind === 'point' ? sel.point : null);
       if (pt) {
-        const got = (mine?.home ? this._data?.point : townsKept.get(`${mkey}|${cellKey(townCell(pt.lat, pt.lon))}`)?.weather) || null;
+        const got = (mine?.home ? this._data?.point : keptWeather(`${mkey}|${cellKey(townCell(pt.lat, pt.lon))}`)) || null;
         c.mapSelected = { point: { lat: pt.lat, lon: pt.lon, name: mine ? null : pt.name, icon: pt.icon, place: mine, like: like ? { ...like, ...this._placeSheetOf(like, like.id) } : null, weather: got, failed: !got && (!!this._townsOff || !!this._mineFailed),
           naming: this._naming, savedReady: c.savedReady, savedCount: c.saved.length, error: this._savedError } };
       }

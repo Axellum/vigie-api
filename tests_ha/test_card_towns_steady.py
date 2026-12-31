@@ -190,20 +190,20 @@ def test_a_wide_card_asks_for_all_its_towns_a_question_after_the_other() -> None
 
 @pytest.mark.parametrize("late", [False, True])
 def test_the_towns_the_pace_of_the_integration_left_without_weather_are_the_ones_asked_again(late: bool) -> None:
-    """A question every four seconds at most (``GAP_S``): those that come too soon come back without weather. A very wide card has three
+    """The questions past the pace of the integration (one every 6 s once its burst is used, ``EACH_S``) come back without weather. A very wide card has three
     of them; ``late``: the first one too, as when the map had moved just before. Every town has its weather a few seconds later."""
     out = steady("""
       const real = Date.now, timers = []; let clock = real(), last = i.late ? clock - 1000 : 0; Date.now = () => clock;
       setTimeout = (f, ms) => { if (ms >= 1000) timers.push([f, clock + ms]); return timers.length; };
       const send = card._hass.callWS;
       card._hass.callWS = async (m) => { const a = await send(m); if (m.type !== 'vigie/card/towns') return a;
-        const early = clock - last < 4000; if (!early) last = clock;
-        return early ? { ...a, retry_s: 4, towns: a.towns.map((t) => ({ ...t, weather: null })) } : a; };
+        const early = clock - last < 6000; if (!early) last = clock;
+        return early ? { ...a, retry_s: 6, towns: a.towns.map((t) => ({ ...t, weather: null })) } : a; };
       const read = () => box.seen().filter((k) => k.innerHTML.includes('°</b>')).length;
       globalThis.document = { ...globalThis.document, hidden: false }; card.isConnected = true; card._mapLayersDrawn = () => ({ towns: true });
       W = 2600; H = 1200; box.clientWidth = W; box.clientHeight = H; card._mapTowns(); await settle();
       const first = read(), drawn = box.seen().length;
-      for (let s = 1; s <= 25; s++) { clock += 1000; // its timers, and its own round of 5 s (`_idle`)
+      for (let s = 1; s <= 35; s++) { clock += 1000; // its timers, and its own round of 5 s (`_idle`)
         for (const [f] of timers.splice(0).filter((t) => (t[1] <= clock ? true : (timers.push(t), false)))) f();
         if (s % 5 === 0 && clock >= (card._townsNextAt || Infinity)) card._fetchTowns(true);
         await settle(); }
@@ -280,3 +280,28 @@ def test_the_pin_of_a_spot_stops_at_the_side_of_the_map_and_is_not_thrown_over_t
             continue
         assert pin["box"][0] == pytest.approx(max(4, pin["x"] - 9 - width), abs=1) and int(pin["drawn"]) == pytest.approx(446 - pin["box"][2], abs=1)
     assert any(pin["box"] and pin["box"][0] == pytest.approx(4, abs=1) for pin in rest)
+
+
+def test_a_forecast_read_hours_ago_is_no_longer_drawn_whether_the_integration_answers_or_not() -> None:
+    """The API down, the map left open: past 3 hours the integration gives no weather, and the card kept the one it had without an end."""
+    out = steady("""
+      const key = card._mapKey(), t = i.features[0], cell = townCell(t.lat, t.lon), k = cellKey(cell), t0 = Date.now(), HOUR = 3600e3;
+      const give = (h, more) => keepTowns(key, [{ lat: cell[0], lon: cell[1], weather: null, now: null, ...more }], t0 + h * HOUR, true, 60);
+      const shown = (h, kind = 'now') => !!townAt(townsKept.get(`${key}|${k}`), null, { kind, day: 0 }, Math.floor((t0 + h * HOUR) / 1000), t0 + h * HOUR, t);
+      give(0, { weather: i.weather });
+      const silent = [shown(0), shown(2.9), shown(3.1)]; // Home Assistant does not answer: nothing is kept again
+      give(2.9, {}); const held = shown(2.9);
+      give(3.1, {}); const past = [shown(3.1), !!townsKept.get(`${key}|${k}`).weather];
+      give(4, { weather: i.weather }); const again = townsStaleAt(key, [k], t0 + 4 * HOUR) - (t0 + 4 * HOUR);
+      return { silent, held, past, again };
+    """, "too-old")  # fmt: skip
+    assert out == {"silent": [True, True, False], "held": True, "past": [False, False], "again": 3 * 3600 * 1000 + 1}  # drawn again without it at 3 hours
+
+
+def test_a_sheet_and_the_list_of_the_places_show_no_weather_their_pill_no_longer_shows() -> None:
+    out = run(
+        "const H = 3600 * 1000, k = 'sheet|1,1'; townsKept.set(k, { at: 5 * H, readAt: 2 * H, weather: { current: { temp_c: 14.6 } }, until: 0 });"
+        " return [4.9, 5.1].map((h) => keptWeather(k, h * H)).map((w) => pointTemp(w)).concat(keptWeather('sheet|2,2', 0));",
+        {},
+    )
+    assert out == [14.6, None, None]
