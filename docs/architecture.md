@@ -47,7 +47,7 @@ Two repositories cooperate: **this API** (Python, runs on the PC) and the **disp
 | `app/collectors/flood_air.py` | River discharge (GloFAS), air quality and dust, USGS volcanoes. |
 | `app/collectors/weather.py` | Open-Meteo (primary), MET Norway (fallback), RainViewer (radar). |
 | `app/collectors/marine.py`, `space_weather.py` | Open-Meteo Marine, NOAA SWPC Kp index. |
-| `app/collectors/surf.py` | The surf forecast of a spot: the hourly swell of MFWAM (Open-Meteo Marine, `models=meteofrance_wave`) and the hourly wind with sunrise and sunset (Open-Meteo), each cached by spot; or every spot in one request per kind, for the overview, which a spot's own forecast reads while it is fresh. |
+| `app/collectors/surf.py` | The surf forecast of a spot: the hourly swell of MFWAM (Open-Meteo Marine, `models=meteofrance_wave`) and the hourly wind with sunrise and sunset (Open-Meteo), each cached by spot; or every spot in one request per kind, for the overview, which a spot's own forecast reads while it is fresh. The wind of the next 72 hours is that of the weather of the place, put over Open-Meteo's by `app/services/beach_wind.py` (ADR 0152). |
 | `app/services/aggregator.py` | Orchestration: weather fallback chain, hazard fusion, `build_snapshot`, `build_point_response`, frame, GeoJSON, CAP, simulator. |
 | `app/models/vigilance.py` | The `Vigilance` model (an official warning) and the answers built on it. |
 | `app/geo.py`, `app/services/geoindex.py` | Polygons of a CAP message; the country of a point and the shape of a code (shapely), from the files of `app/data/`. |

@@ -9,6 +9,8 @@ what is stored is what was already fetched for the surf pages (``tests/test_fore
   ``issued_utc`` is the instant the API read it, not the model run: the lead time is ``valid_utc - issued_utc`` to within the
   age of the provider's data.
 - Only the hours that are a multiple of ``STEP_S`` (3 hours, the native step of MFWAM) and under ``MAX_LEAD_S`` ahead are kept.
+- **The wind kept is Open-Meteo's**, for every hour, also where the pages tell that of the weather of the place (ADR 0152): one series, without a
+  break.
 - The values are the provider's, untouched, in the units asked (m, s, degrees, km/h). A variable the provider left out stays NULL.
 - ``VIGIE_FORECAST_ARCHIVE_KEEP_DAYS`` (default 90, 0 = for ever) sets how long an issued forecast is kept.
 """

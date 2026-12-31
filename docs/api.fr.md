@@ -654,8 +654,9 @@ GET /v1/surf/overview                                      tous les spots mainte
 ```
 
 - **Tel que les sources le donnent** : l'état de la mer, la houle principale et secondaire (hauteur, période, direction) et la mer du
-  vent du modèle MFWAM de Météo-France (Copernicus Marine, par Open-Meteo Marine), le vent et ses rafales (Open-Meteo), le lever et le
-  coucher du soleil.
+  vent du modèle MFWAM de Météo-France (Copernicus Marine, par Open-Meteo Marine), le vent et ses rafales, le lever et le
+  coucher du soleil (Open-Meteo). Pour les 72 prochaines heures, le vent est celui que `GET /v1/point` dit au même endroit, sur sa grille de 0,05 degré (modèles de Météo-France,
+  [ADR 0152](decisions/0152-the-wind-of-a-beach-is-that-of-the-weather.md), en anglais), puis celui d'Open-Meteo ; `attribution` nomme ceux qui ont été lus.
 - **Calculé par Vigie** (`derived`) : la direction vers laquelle la plage regarde (d'après le trait de côte d'OpenStreetMap), l'angle de
   la houle avec elle et sa puissance, le vent par rapport à la côte (de terre, de mer, parallèle), la marée au spot (FES2022b, comme
   `GET /v1/tides`), et **une note à nous**, 2 points au plus par critère, chaque seuil dans `rules` et chaque critère montré avec sa

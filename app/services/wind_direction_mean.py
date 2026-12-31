@@ -171,12 +171,13 @@ def _whole(deg: float) -> int:
 
 
 def with_mean_direction(
-    bundle: dict[str, Any], forecast: Optional[WindsOfModels], french_hours: Sequence[Any], now_s: float
+    bundle: dict[str, Any], forecast: Optional[WindsOfModels], french_hours: Sequence[Any], now_s: float, *, counted: bool = True
 ) -> dict[str, Any]:
     """``bundle`` (a point of France, every part of its hours set) with the direction of the three days told by the mean, on the hours, the steps
     of three hours and the days; the bundle itself when there is nothing to change.
 
-    ``french_hours``: the hours of Météo-France's models as the gateway gave them, those after ``hourly_all`` included."""
+    ``french_hours``: the hours of Météo-France's models as the gateway gave them, those after ``hourly_all`` included.
+    ``counted=False``: not one of the answers that ``means_told`` counts (the beaches, ADR 0152)."""
     offset = bundle.get("utc_offset_s")
     if forecast is None or offset is None:
         return bundle
@@ -188,9 +189,11 @@ def with_mean_direction(
     }
     others = [winds for winds in (forecast.of(model, hours) for model in WORLD) if winds is not None]
     if not others or any(t not in french for t in hours):
-        means_told.note("wind_direction", SERVED)
+        if counted:
+            means_told.note("wind_direction", SERVED)
         return bundle
-    means_told.note("wind_direction", step_of(len(others), len(WORLD)), forecast.read_at)
+    if counted:
+        means_told.note("wind_direction", step_of(len(others), len(WORLD)), forecast.read_at)
 
     told: dict[int, int] = {}
     for k, t in enumerate(hours):

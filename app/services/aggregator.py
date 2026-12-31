@@ -305,6 +305,8 @@ from app.models.watch import WatchedPointsStatus, WatchedSource
 from app.services import activities as activities_service
 from app.services import surf as surf_service
 from app.services.aurora import AuroraService
+from app.services.beach_wind import BeachWind
+from app.services.beach_wind import enabled as beach_wind_enabled
 from app.services.budget_memory import BudgetMemory
 from app.services.cloud_image import (
     CloudImageReader,
@@ -996,6 +998,15 @@ class AggregatorService:
             self.rain_mean is not None or self.temperature_mean is not None or self.winds_of_models is not None
         ):
             meteofrance_weather.with_later_hours = True
+        # The wind of the beaches is that of the weather of the same place (ADR 0152): ``VIGIE_SURF_WIND_METEOFRANCE=0`` leaves it to Open-Meteo.
+        if meteofrance_weather is not None and beach_wind_enabled():
+            self.surf.near_wind = BeachWind(
+                meteofrance_weather,
+                self.open_meteo,
+                self.winds_of_models,
+                tells_direction=self.tells_wind_direction,
+                tells_gusts=self.tells_gusts,
+            )
         uv_key, uv_problem = meteofrance_uv_key_from_env()
         if uv_problem is not None:
             log.warning(uv_problem)

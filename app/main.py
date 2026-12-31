@@ -2156,8 +2156,9 @@ async def get_surf_spots(response: Response) -> SurfSpots:
     responses=SURF_ERRORS,
     description=(
         "The surf forecast of a spot, hour by hour from the current hour for `days` (1 to 7): the sea state, the primary and secondary "
-        "swell and the wind waves of Météo-France's MFWAM model (through Open-Meteo Marine), the wind (Open-Meteo), the tide computed "
-        "by Vigie (FES2022b), and what Vigie works out from them (`derived`): whether it is daylight, the primary and secondary swell's power "
+        "swell and the wind waves of Météo-France's MFWAM model (through Open-Meteo Marine), the wind (for the next 72 hours in France "
+        "that of `/v1/point` where this instance reads Météo-France's models, then Open-Meteo's), the tide computed by Vigie (FES2022b), "
+        "and what Vigie works out from them (`derived`): whether it is daylight, the primary and secondary swell's power "
         "and angle to the beach, whether the primary swell arrives from a sheltered azimuth (`swell_sheltered`), the wind relative to the "
         "coast, the tide stage, a **rating of ours** with each criterion, its value and its points (`rules` gives the thresholds), the best "
         "daylight slot of the next 72 hours, and the runs of consecutive daylight hours (`windows`) where the rating reaches at least half "

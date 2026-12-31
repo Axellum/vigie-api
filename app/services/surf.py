@@ -1,8 +1,8 @@
 """The surf forecast of a spot: the providers' swell and wind, the tide computed by Vigie, and a rating of ours, explained.
 
 The spots are ``app/data/surf-spots.json`` (``tools/build_spots.py``: OpenStreetMap, GIP Littoral and SHOM Natures de fond 1/50 000).
-For each hour of the days asked: the sea state, the primary and secondary swell and the wind waves (MFWAM), the wind (Open-Meteo),
-the tide (FES2022b), and what Vigie works out from them, named in ``derived``. The rating gives each criterion its points by the
+For each hour of the days asked: the sea state, the primary and secondary swell and the wind waves (MFWAM), the wind (that of the
+weather of the place for three days, ADR 0152, then Open-Meteo's), the tide (FES2022b), and what Vigie works out from them, named in ``derived``. The rating gives each criterion its points by the
 thresholds of ``RULES`` (ours, not a surf school's), leaves out a criterion whose value is unknown and says so, and never guesses
 a value.
 
@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import json
 import math
+from collections.abc import Iterable, Mapping
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal, Optional
@@ -22,7 +23,7 @@ from typing import Any, Literal, Optional
 import numpy as np
 
 from app import clock
-from app.attribution import SURF, SURF_SPOTS, credit_text
+from app.attribution import SURF, SURF_SPOTS, credit_text, merge_credits
 from app.collectors.surf import MARINE_MODEL, SurfForecastCollector
 from app.models.surf import (
     Criterion,
@@ -473,8 +474,14 @@ def build_forecast(
         rules=RULES,
         derived=[*DERIVED, surf_correction.CORRECTED_FIELD] if correction.factor is not None else DERIVED,
         stale=stale,
-        attribution=credit_text(*SURF),
+        attribution=credit_of([wind]),
     )
+
+
+def credit_of(winds: Iterable[Optional[Mapping[str, Any]]]) -> str:
+    """The credits of the surf, and those of the weather where the wind of a beach is told by it (``app/services/beach_wind.py``)."""
+    places = [wind["of_place"] for wind in winds if wind is not None and "of_place" in wind]
+    return merge_credits(credit_text(*SURF), *dict.fromkeys(place.attribution for place in places)) or ""
 
 
 async def fetch(collector: SurfForecastCollector, spot: SurfSpot) -> tuple[dict[str, Any], Optional[dict[str, Any]], bool]:
@@ -565,7 +572,7 @@ def build_overview(
         rules=RULES,
         derived=["spots.facing_deg", "spots.place", "spots.now.wind.relative", "spots.now.tide", "spots.now.rating", "spots.best_slot"],
         stale=stale,
-        attribution=credit_text(*SURF),
+        attribution=credit_of((wind or {}).values()),
     )
 
 
@@ -612,7 +619,7 @@ async def warm_overview(collector: SurfForecastCollector, now_unix: float) -> bo
     """
     points = _overview_points()
     refreshed = [await collector.warm_all(kind, points) for kind in ("swell", "wind")]
-    if collector.all_fresh("swell") and collector.all_fresh("wind"):  # never a request of its own: only what the cache holds
+    if collector.all_fresh("swell") and collector.all_fresh("wind"):  # what the cache holds, and the wind of the weather, read once an hour from servers of our own (ADR 0152)
         await overview(collector, now_unix, demand=False)
     return any(refreshed)
 

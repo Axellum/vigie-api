@@ -1,5 +1,8 @@
 """The hourly swell and wind of a surf spot: Météo-France's wave model through Open-Meteo Marine, and Open-Meteo's wind.
 
+The wind of the next three days is that of the weather of the place when ``near_wind`` is set (``app/services/beach_wind.py``, ADR 0152): it takes the
+place of Open-Meteo's in what ``fetch_wind`` and ``fetch_all`` give, never in the cache entries nor in the archive.
+
 Two requests per spot, each refreshed at the pace of what it carries (``docs/data-sources.md``, "Surf"):
 
 - ``swell``: the waves, the primary and secondary swell and the wind waves of **MFWAM** (Météo-France, Copernicus Marine;
@@ -21,8 +24,9 @@ the wind while it is under an hour old) instead of being asked again.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Mapping
-from typing import Any, Optional
+from typing import Any, Optional, Protocol
 
 import httpx
 
@@ -121,7 +125,7 @@ def parse_wind(payload: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def _items(payload: Any, count: int) -> list[Optional[Mapping[str, Any]]]:
+def items_of(payload: Any, count: int) -> list[Optional[Mapping[str, Any]]]:
     """The items of a multi-location answer, in the order of the locations asked (``location_id``, absent on the first)."""
     items: list[Optional[Mapping[str, Any]]] = [None] * count
     if not isinstance(payload, list):
@@ -137,6 +141,18 @@ def _items(payload: Any, count: int) -> list[Optional[Mapping[str, Any]]]:
 
 
 Point = tuple[str, float, float]
+
+
+class NearWind(Protocol):
+    """What tells the wind of the beaches nearer than Open-Meteo's (``BeachWind``). Neither read raises."""
+
+    async def at(self, lat: float, lon: float) -> Any: ...
+
+    async def at_every(self, points: tuple[Point, ...], cache_only: bool = False) -> Mapping[str, Any]: ...
+
+    def joined(self, wind: dict[str, Any], place: Any) -> dict[str, Any]: ...
+
+    def joined_every(self, winds: dict[str, dict[str, Any]], places: Mapping[str, Any]) -> dict[str, dict[str, Any]]: ...
 
 
 def _model_cell(parsed: Mapping[str, Any]) -> Optional[tuple[float, float]]:
@@ -164,6 +180,7 @@ class SurfForecastCollector(BaseCollector[dict[str, Any]]):
     def __init__(self, http_client: Optional[httpx.AsyncClient] = None) -> None:
         # Told of every answer read from the provider (never of a cache hit): ``(kind, {spot id: parsed answer})``, set by the archive.
         self.on_fetched: Optional[Callable[[str, dict[str, dict[str, Any]]], None]] = None
+        self.near_wind: Optional[NearWind] = None  # set by the aggregator when it reads the weather of France
         self._asked_all_at: Optional[float] = None  # monotonic time of the last client that asked for an every-spot answer
         self._warm_retry_at: dict[str, float] = {}
         self.MARINE_URL = open_meteo_marine_url()
@@ -218,14 +235,18 @@ class SurfForecastCollector(BaseCollector[dict[str, Any]]):
         already cached without ever sending an upstream request."""
         if demand:
             self._asked_all_at = clock.monotonic()
-        fetched = await self.fetch_ex(
+        read = self.fetch_ex(
             cache_key=f"surf-{kind}:all",
             kind=kind,
             points=points,
             ttl_seconds=self._all_ttl(kind),
             cache_only=cache_only,
         )
-        return fetched.value, fetched.stale
+        if kind != "wind" or self.near_wind is None:
+            fetched = await read
+            return fetched.value, fetched.stale
+        fetched, places = await asyncio.gather(read, self.near_wind.at_every(points, cache_only))
+        return self.near_wind.joined_every(fetched.value, places), fetched.stale
 
     def all_fresh(self, kind: str) -> bool:
         """Whether the every-spot answer of ``kind`` is in the cache and not expired (a read of it then sends no request)."""
@@ -273,6 +294,12 @@ class SurfForecastCollector(BaseCollector[dict[str, Any]]):
 
     async def fetch_wind(self, spot_id: str, lat: float, lon: float) -> tuple[dict[str, Any], bool]:
         """The hourly wind and the daylight of a spot, and whether it is a stale copy."""
+        if self.near_wind is None:
+            return await self._fetch_open_meteo_wind(spot_id, lat, lon)
+        (wind, stale), place = await asyncio.gather(self._fetch_open_meteo_wind(spot_id, lat, lon), self.near_wind.at(lat, lon))
+        return self.near_wind.joined(wind, place), stale
+
+    async def _fetch_open_meteo_wind(self, spot_id: str, lat: float, lon: float) -> tuple[dict[str, Any], bool]:
         shared = self._from_all("wind", spot_id, self.WIND_TTL_SECONDS) or self._from_peer_cell(
             "wind", spot_id, self.WIND_TTL_SECONDS
         )
@@ -337,7 +364,7 @@ class SurfForecastCollector(BaseCollector[dict[str, Any]]):
         rep_parsed: dict[str, dict[str, Any]] = {}
         cell_answers: dict[tuple[float, float], dict[str, Any]] = {}
         known = self._cell_of[kind]
-        for (spot_id, _, _), item in zip(req_points, _items(response.json(), len(req_points)), strict=True):
+        for (spot_id, _, _), item in zip(req_points, items_of(response.json(), len(req_points)), strict=True):
             if item is None:
                 continue
             try:

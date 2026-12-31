@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from app import clock
 from app.attribution import CREDITS
 from app.collectors.base import CollectorUnavailableError
-from app.collectors.surf import FORECAST_DAYS, MARINE_MODEL, SurfForecastCollector, _items, parse_swell, parse_wind
+from app.collectors.surf import FORECAST_DAYS, MARINE_MODEL, SurfForecastCollector, items_of, parse_swell, parse_wind
 from app.collectors.weather import OpenMeteoCollector
 from app.main import aggregator, app
 from app.models.surf import SurfTide, SurfWind, Swell
@@ -424,8 +424,8 @@ def three_spots(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 
 
 def bulk_parsed() -> tuple[dict[str, Any], dict[str, Any]]:
-    swell = {spot: parse_swell(item) for spot, item in zip(THREE, _items(BULK_SWELL, 3), strict=True) if item is not None}
-    wind = {spot: parse_wind(item) for spot, item in zip(THREE, _items(BULK_WIND, 3), strict=True) if item is not None}
+    swell = {spot: parse_swell(item) for spot, item in zip(THREE, items_of(BULK_SWELL, 3), strict=True) if item is not None}
+    wind = {spot: parse_wind(item) for spot, item in zip(THREE, items_of(BULK_WIND, 3), strict=True) if item is not None}
     return swell, wind
 
 
@@ -438,13 +438,13 @@ def bulk_or_one(request: httpx.Request) -> httpx.Response:
 
 
 def test_a_multi_location_answer_is_read_in_the_order_asked() -> None:
-    items = _items(BULK_SWELL, 3)
+    items = items_of(BULK_SWELL, 3)
     assert [i["latitude"] for i in items if i is not None] == [45.041664, 43.625, 43.458336]
     # By ``location_id`` (absent on the first one), not by the place in the list.
-    reordered = _items(list(reversed(BULK_SWELL)), 3)
+    reordered = items_of(list(reversed(BULK_SWELL)), 3)
     assert [i["latitude"] for i in reordered if i is not None] == [45.041664, 43.625, 43.458336]
-    assert _items(SWELL, 1)[0] is SWELL  # one location: an object, not a list
-    assert _items(BULK_SWELL[:2], 3)[2] is None  # a location the answer lacks stays unknown
+    assert items_of(SWELL, 1)[0] is SWELL  # one location: an object, not a list
+    assert items_of(BULK_SWELL[:2], 3)[2] is None  # a location the answer lacks stays unknown
 
 
 @pytest.mark.asyncio
