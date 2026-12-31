@@ -94,9 +94,9 @@ def test_the_page_is_there_only_with_a_station_that_can_be_read() -> None:
            {"name": "No place", "top_m": 2000}]
     out = render(station(), stations=odd)
     assert out["stations"] == [
-        {"name": "No top", "latitude": 45.9, "longitude": 6.8, "ski_area": None, "top_m": None, "base_m": None},
-        {"name": None, "latitude": 45.9, "longitude": 6.8, "ski_area": "ski-x-1", "top_m": None, "base_m": None},
-        {"name": None, "latitude": 45.9, "longitude": 6.8, "ski_area": None, "top_m": 2000, "base_m": None},
+        {"at": 0, "name": "No top", "latitude": 45.9, "longitude": 6.8, "ski_area": None, "top_m": None, "base_m": None},
+        {"at": 1, "name": None, "latitude": 45.9, "longitude": 6.8, "ski_area": "ski-x-1", "top_m": None, "base_m": None},
+        {"at": 2, "name": None, "latitude": 45.9, "longitude": 6.8, "ski_area": None, "top_m": 2000, "base_m": None},
     ]
     # What the integration is asked: the altitudes typed, the area and the name (they give the altitudes missing, the runs and the landscape).
     assert out["asks"] == [{"lat": 45.9, "lon": 6.8, "name": "No top"}, {"lat": 45.9, "lon": 6.8, "ski_area": "ski-x-1"}, {"lat": 45.9, "lon": 6.8, "top_m": 2000}]

@@ -48,6 +48,13 @@ instance.
    towns' list has ([ADR 0095](0095-beaches-and-ski-areas-of-france-in-the-towns-list.md)), read when it is opened: the sea
    (`vigie/card/data_at`), or the ski area of its name within 30 km, else the nearest within 10 km (`vigie/card/ski_areas`, then
    `vigie/card/mountain` at the area), named with its distance. The flag of a beach is never drawn in the green of the card. The place of Home Assistant opens a sheet too, without its position.
+6. **Where it is shown (2026-12-31).** The author kept beaches and did not find them on the Sea page, which had the surf spots only, and
+   asked to choose where a place is shown, the same way for the beaches and the mountains. A beach kept is now a tab of the Sea page, as a
+   mountain kept near a ski area was already one of the Mountain page, and the sheet of what is kept has two boxes, the home page and the
+   page of its kind, both ticked at first. The three lists of the entry (spots, places, stations) stay as they are: merging them would
+   have rewritten what every home has kept, for the same screen. Each only gains `show`, absent for both, so nothing kept before moves
+   and an older version still reads the files. The rule is in the card alone, six at most on a page and nothing kept ever out of
+   sight: what is of its page only comes back to the menu while that page has no room for it.
 
 ## Consequences
 

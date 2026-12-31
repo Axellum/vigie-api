@@ -468,9 +468,17 @@ Mountain page too, after the stations and six in all; the star in the tab of the
 configuration writes the list of the entry, as the editor does, see below). The list of the "Places" button and the
 menu of the name in the head show the three kinds together, and a place shown by the card has its star beside its name.
 
+**Where a beach or a mountain kept is shown** is chosen in its sheet, under its star, the same way for both: "Home" (the menu of the
+name in the head), the page of its kind ("Sea" or "Mountain"), or both, as it is when it is kept. One stays ticked: the star is what
+takes a place away. The list of the "Places" button and the map always show everything kept. A page shows six at most: a seventh is
+kept on the home page, and its sheet says so. The choice belongs to the entry (`show`, `home` or `page`, on the place or the station;
+beside the list for the surf spots), and a card or an integration of before leaves it as it is. A beach that is not a surf spot has its
+tab on the Sea page too, with its weather, the waves offshore and the tide, and says that there is no detailed forecast; one of a lake or
+a river has neither waves nor tide.
+
 **The beaches kept for the Sea page** belong to the entry, in Home Assistant's storage (`.storage/vigie.favorites`), not to a
 dashboard: a star on the phone shows on the tablet at once (`vigie/card/favorites/subscribe`), and it needs neither the rights
-of an administrator nor a dashboard saved again. At most 6, each a spot of the instance, near the place or not. Until some are
+of an administrator nor a dashboard saved again. At most 20, 6 of them on the page, each a spot of the instance, near the place or not. Until some are
 kept, the card shows the beaches of its configuration (`beaches`); removing the entry removes its list. A beach the instance no
 longer lists stays kept until it is taken away, and does not keep the others from changing. When Home Assistant does not keep a
 change made in the editor, the list of before comes back and the editor says so.

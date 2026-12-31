@@ -24,7 +24,7 @@ from custom_components.vigie.const import (
     CONF_WEATHER_AND_CARD,
     DOMAIN,
     FAVORITES_STORAGE_KEY,
-    MAX_BEACHES,
+    MAX_KEPT_BEACHES,
     MAX_PLACES,
     PLACES_PAGE,
 )
@@ -188,22 +188,22 @@ async def test_the_kept_beaches_are_written_read_and_sent_to_every_open_card(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator, hass_storage: dict[str, Any], biarritz: MockConfigEntry
 ) -> None:
     # None kept yet: the card keeps the beaches of its own configuration.
-    assert (await ask(hass_ws_client, hass, {"type": "vigie/card/favorites"}))["result"] == {"entry_id": biarritz.entry_id, "spots": None}
+    assert (await ask(hass_ws_client, hass, {"type": "vigie/card/favorites"}))["result"] == {"entry_id": biarritz.entry_id, "spots": None, "show": {}}
     # A screen that follows them: the list at once, then each change.
     follower = await hass_ws_client(hass)
     await follower.send_json_auto_id({"type": "vigie/card/favorites/subscribe"})
     assert (await follower.receive_json())["success"]
-    assert (await follower.receive_json())["event"] == {"entry_id": biarritz.entry_id, "spots": None}
+    assert (await follower.receive_json())["event"] == {"entry_id": biarritz.entry_id, "spots": None, "show": {}}
     # A star on another screen, on a beach far from the place: kept, in this order, and written to the storage.
     answer = await ask(hass_ws_client, hass, {"type": "vigie/card/favorites/set", "spots": [SPOT, FAR]})
-    assert answer["success"] and answer["result"] == {"entry_id": biarritz.entry_id, "spots": [SPOT, FAR]}
-    assert (await follower.receive_json())["event"] == {"entry_id": biarritz.entry_id, "spots": [SPOT, FAR]}
+    assert answer["success"] and answer["result"] == {"entry_id": biarritz.entry_id, "spots": [SPOT, FAR], "show": {}}
+    assert (await follower.receive_json())["event"] == {"entry_id": biarritz.entry_id, "spots": [SPOT, FAR], "show": {}}
     await hass.async_block_till_done()
-    assert hass_storage[FAVORITES_STORAGE_KEY]["data"] == {"entries": {biarritz.entry_id: [SPOT, FAR]}}
+    assert hass_storage[FAVORITES_STORAGE_KEY]["data"] == {"entries": {biarritz.entry_id: [SPOT, FAR]}, "show": {biarritz.entry_id: {}}}
     assert (await ask(hass_ws_client, hass, {"type": "vigie/card/favorites"}))["result"]["spots"] == [SPOT, FAR]
     # Every star taken away: an empty list, not "none kept" (the card's configuration does not come back).
     assert (await ask(hass_ws_client, hass, {"type": "vigie/card/favorites/set", "spots": []}))["result"]["spots"] == []
-    assert (await follower.receive_json())["event"] == {"entry_id": biarritz.entry_id, "spots": []}
+    assert (await follower.receive_json())["event"] == {"entry_id": biarritz.entry_id, "spots": [], "show": {}}
 
 
 @pytest.mark.parametrize(
@@ -211,7 +211,7 @@ async def test_the_kept_beaches_are_written_read_and_sent_to_every_open_card(
     [
         (["nowhere-plage"], "not_found"),  # not a spot of the instance
         ([SPOT, SPOT], "invalid_format"),
-        ([f"spot-{n}" for n in range(MAX_BEACHES + 1)], "invalid_format"),  # more than the tabs of the Sea page
+        ([f"spot-{n}" for n in range(MAX_KEPT_BEACHES + 1)], "invalid_format"),  # more than are kept
         ([""], "invalid_format"),
     ],
 )
@@ -264,7 +264,7 @@ async def test_a_removed_entry_takes_its_beaches_with_it(
     await ask(hass_ws_client, hass, {"type": "vigie/card/favorites/set", "spots": [SPOT]})
     await async_remove_entry(hass, biarritz)
     await hass.async_block_till_done()
-    assert hass_storage[FAVORITES_STORAGE_KEY]["data"] == {"entries": {}}
+    assert hass_storage[FAVORITES_STORAGE_KEY]["data"] == {"entries": {}, "show": {}}
 
 
 async def test_without_the_weather_option_there_is_no_map(

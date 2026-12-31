@@ -6,7 +6,8 @@ tablet of the hall and the phone show the same places, and keeping one needs nei
 dashboard saved again. The place of Home Assistant itself is not in the list: it stays the place of the entry.
 
 A place is ``{"id", "name", "lat", "lon", "icon"}``: an identifier the card makes, the name typed, the position at four decimals
-(about 10 m) and one of ``SAVED_PLACE_ICONS``. The file is ``.storage/vigie.saved_places``: ``{"entries": {entry_id: [place, ...]}}``.
+(about 10 m) and one of ``SAVED_PLACE_ICONS``, with ``show`` when it is shown in one place only (``SHOWN_ONLY``). The file
+is ``.storage/vigie.saved_places``: ``{"entries": {entry_id: [place, ...]}}``.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from .const import (
     SAVED_PLACE_NAME_MAX,
     SAVED_PLACES_STORAGE_KEY,
     SAVED_PLACES_STORAGE_VERSION,
+    SHOWN_ONLY,
     SIGNAL_SAVED_PLACES,
 )
 
@@ -48,6 +50,7 @@ def clean_place(raw: Any) -> dict[str, Any] | None:
         "lat": round(float(lat), 4),
         "lon": round(float(lon), 4),
         "icon": icon if icon in SAVED_PLACE_ICONS else SAVED_PLACE_ICONS[0],
+        **({"show": raw["show"]} if raw.get("show") in SHOWN_ONLY else {}),
     }
 
 
@@ -78,10 +81,12 @@ class VigieSavedPlaces:
         return [dict(place) for place in places]
 
     async def async_set(self, entry_id: str, places: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """Keep these places for the entry (already checked by the caller), write them, and tell the open cards."""
-        kept = [place for raw in places if (place := clean_place(raw)) is not None]
+        """Keep these places for the entry (already checked by the caller), write them, and tell the open cards. One given without
+        ``show`` (a card of before) keeps the one it had."""
         async with self._lock:
             entries = await self._async_load()
+            shown = {place["id"]: place.get("show") for place in entries.get(entry_id) or []}
+            kept = [place for raw in places if (place := clean_place({"show": shown.get(raw.get("id")), **raw})) is not None]
             entries[entry_id] = kept
             await self._store.async_save({"entries": entries})
         async_dispatcher_send(self._hass, SIGNAL_SAVED_PLACES, entry_id, [dict(place) for place in kept])

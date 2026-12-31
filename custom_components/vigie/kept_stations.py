@@ -5,7 +5,7 @@ and the phone show the same stations. Until the list is written once, an entry h
 ``stations`` written in its own configuration.
 
 A station is ``{"latitude", "longitude"}`` (four decimals, about 10 m), with what was typed of ``name``, ``ski_area``, ``base_m``
-and ``top_m``: what was not typed is left out, never filled in. The file is ``.storage/vigie.stations``:
+and ``top_m``, and ``show`` when it is shown in one place only (``SHOWN_ONLY``): what was not typed is left out, never filled in. The file is ``.storage/vigie.stations``:
 ``{"entries": {entry_id: [station, ...]}}``.
 """
 
@@ -23,6 +23,7 @@ from .const import (
     MAX_ELEVATION_M,
     MAX_STATIONS,
     MIN_ELEVATION_M,
+    SHOWN_ONLY,
     SIGNAL_STATIONS,
     STATION_TEXT_MAX,
     STATIONS_STORAGE_KEY,
@@ -52,6 +53,8 @@ def clean_station(raw: Any) -> dict[str, Any] | None:
     for key in ("base_m", "top_m"):
         if (altitude := _number(raw.get(key), MIN_ELEVATION_M, MAX_ELEVATION_M)) is not None:
             station[key] = int(altitude)
+    if raw.get("show") in SHOWN_ONLY:
+        station["show"] = raw["show"]
     return station
 
 
@@ -86,10 +89,12 @@ class VigieStations:
         return [dict(station) for station in stations] if stations is not None else None
 
     async def async_set(self, entry_id: str, stations: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """Keep these stations for the entry (already checked by the caller), write them, and tell the open cards."""
-        kept = _clean(stations)
+        """Keep these stations for the entry (already checked by the caller), write them, and tell the open cards. One given without
+        ``show`` (the editor) keeps the one it had."""
         async with self._lock:
             entries = await self._async_load()
+            shown = {(station["latitude"], station["longitude"]): station.get("show") for station in entries.get(entry_id) or []}
+            kept = _clean([{"show": shown.get((round(raw["latitude"], 4), round(raw["longitude"], 4))), **raw} for raw in stations])
             entries[entry_id] = kept
             await self._store.async_save({"entries": entries})
         async_dispatcher_send(self._hass, SIGNAL_STATIONS, entry_id, [dict(station) for station in kept])
