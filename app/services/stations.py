@@ -37,7 +37,8 @@ MAX_AGE_S = 3600
 MAX_AHEAD_S = 15 * 60
 COMPARE_MAX_DIFF_S = 30 * 60
 WIND_MODEL = "Open-Meteo hourly wind forecast"
-WIND_OF_PLACE = "Météo-France hourly wind forecast (AROME, ARPEGE), that of the weather of the place"
+#: Names only: the site shows a name it does not know as it is, whatever the language.
+WIND_OF_PLACE = "Météo-France (AROME, ARPEGE)"
 READING_NOTE = (
     "The station is the nearest coastal Météo-France station whose latest 6-minute wind observation is at most `max_age_hours` old: "
     "a nearer station without a wind reading is passed over. The distance, `comparable`, `age_minutes` and `wind_relative` are "

@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import clock
+from app.attribution import CREDITS
 from app.collectors.meteofrance_obs import (
     FALLBACK_KEY_ENV,
     KEY_ENV,
@@ -23,6 +24,7 @@ from app.collectors.meteofrance_obs import (
 from app.main import aggregator, app
 from app.models.stations import StationMeasure
 from app.services import stations, surf
+from app.services.beach_wind import WindOfPlace
 
 KEY = "mf-obs-test-token-1234567890=="
 NOW = datetime(2026, 11, 15, 11, 42, tzinfo=timezone.utc).timestamp()
@@ -208,7 +210,14 @@ def test_spot_station_route_and_wind_forecast_comparison(monkeypatch: pytest.Mon
     assert comp["model_wind_gust_kmh"] == 22.0 and comp["gust_diff_kmh"] == 6.8
     assert comp["model_wind_from_deg"] == 90 and comp["direction_diff_deg"] == 10
     assert comp["model_wind_relative"] == "offshore" and comp["regime_match"] is True
-    assert "comparison" in compared["derived"] and "Open-Meteo" in compared["attribution"]
+    assert comp["wind_model"] == stations.WIND_MODEL
+    assert "comparison" in compared["derived"] and CREDITS["open_meteo"].text in compared["attribution"]
+    # The same hour told by the weather of the place: its name, and its credit alone.
+    place = WindOfPlace({forecast_hour: (14.0, 90.0, 22.0)}, forecast_hour, CREDITS["meteofrance_weather"].text)
+    monkeypatch.setattr(aggregator.surf, "fetch_wind", AsyncMock(return_value=({**wind_data, "of_place": place}, False)))
+    compared = client.get(f"/v1/surf/spots/{HOSSEGOR}/station", params={"compare": "true"}).json()
+    assert compared["comparison"]["wind_model"] == "Météo-France (AROME, ARPEGE)"
+    assert CREDITS["meteofrance_weather"].text in compared["attribution"] and CREDITS["open_meteo"].text not in compared["attribution"]
     assert client.get("/v1/surf/spots/nowhere/station").status_code == 404
 
 

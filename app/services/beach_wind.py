@@ -7,7 +7,8 @@ told by several models included (ADR 0133 and 0145).
 
 - **One beach** (``at``): the entries that the weather of the place keeps already (``MeteoFranceWeatherCollector.fetch_hours``, ``WindDirectionReader``),
   so that a beach and the weather of the same place tell the same number;
-- **every beach** (``at_every``): one read of each of our two servers for the list of their cells, kept an hour and served three at most.
+- **every beach** (``at_every``): one read of each of our two servers for the list of their cells, kept an hour or until midnight, when the days
+  that several models tell change, and served three hours at most.
 
 Never raises, and never holds an answer back for longer than ``WAIT_S``. Without Météo-France's hours the surf page tells what it told until then, and
 so it does after their last hour, by a passage of ``SEAM_FADE_HOURS`` hours (``with_wind_of_place``).
@@ -34,6 +35,7 @@ from app.collectors.meteofrance_weather import (
     MeteoFranceWeatherCollector,
     in_france_box,
 )
+from app.collectors.rain_chance import RAIN_CHANCE_KEEP_S
 from app.collectors.surf import WIND_VARIABLES, Point, items_of
 from app.collectors.weather import SEAM_FADE_HOURS, OpenMeteoCollector
 from app.models.schemas import HourlyWeatherPoint
@@ -58,6 +60,7 @@ PLACES_A_REQUEST = 100
 _WARN_EVERY_S = 3600.0
 _H = 3600
 _T = TypeVar("_T")
+Node = tuple[float, float]
 HourOfWind = tuple[float, float, float]  # km/h, degrees it comes from, strongest gust of the hour (km/h)
 
 
@@ -141,7 +144,9 @@ class BeachWind:
         self._every: Mapping[str, WindOfPlace] = {}
         # The last list joined: Open-Meteo's, the weather's, both together. The overviews are worked out again when the object changes.
         self._joined: Optional[tuple[Any, Any, dict[str, dict[str, Any]]]] = None
-        self._read_at = self._retry_at = self._warned_until = float("-inf")
+        #: What the two other models of the means said last, by cell: kept as long as by the reader of one place, for when they give no answer.
+        self._winds: dict[Node, WindsOfModels] = {}
+        self._read_at = self._next_at = self._warned_until = float("-inf")
         self._reading: Optional[asyncio.Task[None]] = None
         self._late: set[asyncio.Task[Any]] = set()  # the loop holds a task by a weak reference only
 
@@ -170,7 +175,7 @@ class BeachWind:
     async def at_every(self, points: Sequence[Point], cache_only: bool = False) -> Mapping[str, WindOfPlace]:
         """The wind of the weather of each place, by id, those that have none left out. The same object until it is read again.
         ``cache_only``: what is kept, without a request."""
-        if not cache_only and clock.monotonic() >= max(self._read_at + TTL_S, self._retry_at):
+        if not cache_only and clock.monotonic() >= self._next_at:
             if self._reading is None or self._reading.done() or self._reading.get_loop() is not asyncio.get_running_loop():
                 self._reading = asyncio.create_task(self._read(tuple(points)))
             await asyncio.wait({self._reading}, timeout=WAIT_S)
@@ -208,33 +213,36 @@ class BeachWind:
     async def _read(self, points: tuple[Point, ...]) -> None:
         """One read of the list, shared by its callers and made to the end without them; never raises."""
         try:
-            cells: dict[tuple[float, float], list[Point]] = {}
+            cells: dict[Node, list[Point]] = {}
             for point in points:
                 if in_france_box(*point[1:]):
                     cells.setdefault(snap_to_grid(*point[1:], self.french.grid_deg), []).append(point)
             every: dict[str, WindOfPlace] = {}
-            nodes = list(cells)
+            nodes, next_in = list(cells), TTL_S
             for start in range(0, len(nodes), PLACES_A_REQUEST):
                 part = nodes[start : start + PLACES_A_REQUEST]
                 french, world = await asyncio.gather(self._french_hours(part), self._winds_of_models(part))
-                told = await clock.run_blocking(self._told_of_list, french, world, len(part))
+                told, winds, midnight_in = await clock.run_blocking(self._told_of_list, french, world, part)
+                self._winds |= winds
+                next_in = min(next_in, midnight_in, RETRY_S if self.models is not None and not winds else TTL_S)
                 every |= {spot_id: wind for node, wind in zip(part, told, strict=True) if wind is not None for spot_id, _, _ in cells[node]}
             if not every:
                 raise ValueError("no wind in the answer")
             self._every, self._read_at = every, clock.monotonic()
+            self._next_at = self._read_at + next_in
         except Exception as exc:
             now = clock.monotonic()
-            self._retry_at = now + RETRY_S
+            self._next_at = now + RETRY_S
             if now >= self._warned_until:
                 self._warned_until = now + _WARN_EVERY_S
                 why = str(exc) if type(exc) is ValueError else type(exc).__name__  # the text of an error of the network has the address
                 log.warning("the wind of the beaches could not be read from the weather of France (%s)", why)
 
     @staticmethod
-    def _of_nodes(nodes: Sequence[tuple[float, float]]) -> dict[str, str]:
+    def _of_nodes(nodes: Sequence[Node]) -> dict[str, str]:
         return {"latitude": ",".join(coord_str(lat) for lat, _ in nodes), "longitude": ",".join(coord_str(lon) for _, lon in nodes)}
 
-    async def _french_hours(self, nodes: Sequence[tuple[float, float]]) -> bytes:
+    async def _french_hours(self, nodes: Sequence[Node]) -> bytes:
         return await self.french.hours_of_places(
             {
                 **self._of_nodes(nodes),
@@ -245,8 +253,8 @@ class BeachWind:
             }
         )
 
-    async def _winds_of_models(self, nodes: Sequence[tuple[float, float]]) -> Optional[bytes]:
-        """What the two other models of the means say, or ``None``: the direction and the gusts are then Météo-France's, as in the weather."""
+    async def _winds_of_models(self, nodes: Sequence[Node]) -> Optional[bytes]:
+        """What the two other models of the means say, or ``None``."""
         if self.models is None:
             return None
         try:
@@ -254,13 +262,24 @@ class BeachWind:
         except Exception:
             return None
 
-    def _told_of_list(self, french: bytes, world: Optional[bytes], count: int) -> list[Optional[WindOfPlace]]:
-        now_s = clock.wall()
-        others = items_of(json.loads(world), count) if world is not None else [None] * count
-        out: list[Optional[WindOfPlace]] = []
-        for said, other in zip(items_of(json.loads(french), count), others, strict=True):
-            out.append(None if said is None else self._told(_hours_of(said, now_s), _winds_of(other), now_s))
-        return out
+    def _told_of_list(
+        self, french: bytes, world: Optional[bytes], nodes: Sequence[Node]
+    ) -> tuple[list[Optional[WindOfPlace]], dict[Node, WindsOfModels], float]:
+        """The wind of each cell, what the two other models said, and the seconds before midnight there. Where those two have no answer, what they
+        said last; without it the direction and the gusts are Météo-France's, as in the weather."""
+        now_s, now = clock.wall(), clock.monotonic()
+        winds = _winds_of_list(world, nodes)
+        told: list[Optional[WindOfPlace]] = []
+        midnight_in = 86400.0
+        for node, said in zip(nodes, items_of(json.loads(french), len(nodes)), strict=True):
+            if said is None:
+                told.append(None)
+                continue
+            kept = winds.get(node) or self._winds.get(node)
+            hours = _hours_of(said, now_s)
+            told.append(self._told(hours, kept if kept is not None and now - kept.read_at < RAIN_CHANCE_KEEP_S else None, now_s))
+            midnight_in = min(midnight_in, 86400.0 - (now_s + (hours["utc_offset_s"] or 0)) % 86400.0)
+        return told, winds, midnight_in
 
 
 def _hours_of(said: Mapping[str, Any], now_s: float) -> dict[str, Any]:
@@ -274,13 +293,19 @@ def _hours_of(said: Mapping[str, Any], now_s: float) -> dict[str, Any]:
     }
 
 
-def _winds_of(said: Optional[Mapping[str, Any]]) -> Optional[WindsOfModels]:
-    if said is None:
-        return None
+def _winds_of_list(world: Optional[bytes], nodes: Sequence[Node]) -> dict[Node, WindsOfModels]:
+    """By cell, those that cannot be read left out."""
     try:
-        return parse_winds(dict(said), clock.monotonic())
+        said = items_of(json.loads(world or b"[]"), len(nodes))
     except ValueError:
-        return None
+        return {}
+    winds: dict[Node, WindsOfModels] = {}
+    for node, item in zip(nodes, said, strict=True):
+        try:
+            winds[node] = parse_winds(item, clock.monotonic())
+        except ValueError:
+            continue
+    return winds
 
 
 async def _nothing() -> None:

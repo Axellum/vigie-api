@@ -887,7 +887,7 @@ d'égalité.
 `app/services/beach_wind.py`) : AROME puis ARPEGE de Météo-France, lus par la passerelle vigie-meteo, avec la direction et les rafales de plusieurs modèles quand elles sont
 allumées. Après elles, et chaque fois que la passerelle n'a rien à donner, c'est celui d'Open-Meteo, toujours demandé comme avant ; l'écart entre les deux s'efface sur les cinq heures qui
 suivent la dernière. La page d'un spot lit les entrées de cache de la météo de sa case (0,05 degré). Le survol lit les cases de tous les spots en une liste : une requête par
-heure à la passerelle, et une à l'Open-Meteo auto-hébergé pour les moyennes, redemandée après cinq minutes quand la passerelle échoue, la dernière liste servie trois heures au plus. Les deux
+heure et une à minuit à la passerelle, et autant à l'Open-Meteo auto-hébergé pour les moyennes, redemandées après cinq minutes quand l'un des deux échoue, la dernière liste servie trois heures au plus. Les deux
 serveurs sont ceux de l'instance : rien ne s'ajoute aux appels ci-dessous. Sans `VIGIE_METEO_GATEWAY_URL`, ou avec `VIGIE_SURF_WIND_METEOFRANCE=0`, le vent est celui d'Open-Meteo
 (`tests/test_beach_wind.py`).
 

@@ -950,7 +950,7 @@ tie.
 `app/services/beach_wind.py`): Météo-France's AROME then ARPEGE, read through the vigie-meteo gateway, with the direction and the gusts of several models when they are
 on. After them, and whenever the gateway has nothing to give, it is Open-Meteo's, which stays asked as it was; the difference between the two fades out over the five hours after
 the last one. The page of a spot reads the cache entries of the weather of its cell (0.05 degrees). The overview reads the cells of every spot in one list: one request an
-hour to the gateway, and one to the self-hosted Open-Meteo for the means, asked again after five minutes when the gateway fails, the last list served three hours at most. Both servers are the
+hour and one at midnight to the gateway, and as many to the self-hosted Open-Meteo for the means, asked again after five minutes when one of them fails, the last list served three hours at most. Both servers are the
 instance's own: nothing is added to the calls below. Without `VIGIE_METEO_GATEWAY_URL`, or with `VIGIE_SURF_WIND_METEOFRANCE=0`, the wind is Open-Meteo's
 (`tests/test_beach_wind.py`).
 

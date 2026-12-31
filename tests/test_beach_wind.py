@@ -52,6 +52,7 @@ class World(gusts.World):
         super().__init__(french, **others)
         self.gateway_down = False
         self.stale = False
+        self.garbled = False  # our Open-Meteo answers something else than what was asked
         self.hole: Optional[int] = None  # an hour (UTC) without a wind at the gateway
         self.surf = Provider(answer=self._surf)
 
@@ -87,6 +88,8 @@ class World(gusts.World):
         return None if self.hole is None else rain.label(self.hole)
 
     def _open_meteo(self, request: httpx.Request) -> httpx.Response:
+        if self.garbled and request.url.params.get("models") == MODELS:
+            return httpx.Response(200, content=b"<html>")
         if request.url.params.get("models") != MODELS or "," not in request.url.params["latitude"]:
             return super()._open_meteo(request)
         answer = self._each(request, super()._open_meteo)
@@ -153,6 +156,30 @@ async def page(service: AggregatorService, spot: str = SPOT, days: int = 7) -> A
     return await surf.forecast(service.surf, spot, days, clock.wall())
 
 
+async def every_hour(service: AggregatorService) -> dict[str, tuple[dict[int, Any], dict[int, Any]]]:
+    """The wind of each hour from now on, as the list and as the page of each beach read it."""
+    points = tuple((spot, *place) for spot, place in PLACES.items())
+    every, _ = await service.surf.fetch_all("wind", points)
+    first = int(clock.wall()) // H * H
+
+    def told(wind: dict[str, Any]) -> dict[int, Any]:
+        row = {t: i for i, t in enumerate(wind["times"])}
+        return {t: (wind["wind_speed_10m"][i], wind["wind_direction_10m"][i], surf.gust_of_hour(wind, row, t)) for t, i in row.items() if t >= first}
+
+    return {point[0]: (told(every[point[0]]), told((await service.surf.fetch_wind(*point))[0])) for point in points}
+
+
+def turned_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("VIGIE_WIND_DIRECTION_MEAN", "VIGIE_GUST_MEAN"):
+        monkeypatch.setenv(name, "1")
+
+
+def later(clock_: SimClock, monkeypatch: pytest.MonkeyPatch, seconds: float) -> None:
+    """The time goes by, for the simulated servers too."""
+    clock_.advance(seconds)
+    monkeypatch.setattr(rain, "NOW", int(clock_.time()))
+
+
 # ------------------------------------------------------------------------------------------------------------- the same number
 
 
@@ -177,14 +204,7 @@ async def test_the_list_and_the_activities_tell_that_of_the_page(with_means: boo
     assert {spot.id: (spot.best_slot.time_utc, spot.best_slot.points) for spot in listed.spots} == {
         spot: (of.best_slot.time_utc, of.best_slot.rating.points) for spot, of in pages.items()
     }
-    # Every hour, not the current one only: what the two reads of the wind give.
-    every, _ = await service.surf.fetch_all("wind", tuple((spot, *place) for spot, place in PLACES.items()))
-    for spot, place in PLACES.items():
-        alone, _ = await service.surf.fetch_wind(spot, *place)
-        now = alone["times"].index(HOUR)
-        for name in ("wind_speed_10m", "wind_direction_10m"):
-            assert every[spot][name][now:] == alone[name][now:]
-        assert every[spot]["wind_gusts_10m"][now + 1 :] == alone["wind_gusts_10m"][now + 1 :]
+    assert all(listed == alone for listed, alone in (await every_hour(service)).values())  # every hour, not the current one only
     one = await activities.forecast(service.surf, service.vigilances, SPOT, 2, clock.wall())
     all_of_them = await activities_overview.overview(service.surf, service.vigilances, clock.wall())
     assert one.attribution == pages[SPOT].attribution and CREDIT in listed.attribution and CREDIT in all_of_them.attribution
@@ -312,17 +332,66 @@ async def test_a_gateway_that_hangs_holds_no_page_back(tmp_path: Path, monkeypat
     assert simulated.count == asked
 
 
-async def test_without_the_two_other_models_the_wind_stays_that_of_the_weather(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("VIGIE_WIND_DIRECTION_MEAN", "VIGIE_GUST_MEAN"):
-        monkeypatch.setenv(name, "1")
+@pytest.mark.parametrize("fault", ["refuse_wind", "garbled"])
+async def test_without_the_two_other_models_the_wind_stays_that_of_the_weather(fault: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    turned_on(monkeypatch)
     world = World()
-    world.refuse_wind = True
+    setattr(world, fault, True)
     service = world.service(tmp_path)
     beach, listed = await page(service), await surf.overview(service.surf, clock.wall())
     point = await service.build_point_response(*PLACES[SPOT], device_type=DeviceType.WEB, compact=False)
     weather, sea = told_by(point.hourly), told_by(beach.hours)
     assert {t: sea[t] for t in weather} == weather and listed.spots[0].now.wind == beach.hours[0].wind
     assert CREDITS["gusts_of_several_models"].text not in beach.attribution
+
+
+@pytest.mark.parametrize("fault", ["refuse_wind", "garbled"])
+async def test_the_two_other_models_silent_for_a_moment(fault: str, beaches: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """What they said last stands in, on the list as on the page, and they are asked again after five minutes, not after an hour."""
+    turned_on(monkeypatch)
+    world = World()
+    service = world.service(tmp_path)
+    first = await every_hour(service)
+    without = World()
+    without.refuse_wind = True
+    alone = await every_hour(without.service(tmp_path))
+    assert first[SPOT][0] != alone[SPOT][0]  # the two models do change what is told here
+    later(beaches, monkeypatch, TTL_S + 1)
+    setattr(world, fault, True)
+    for spot, (listed, of_page) in (await every_hour(service)).items():
+        assert listed == of_page
+        the_day_after = range(rain.MIDNIGHT + 2 * 86400, rain.MIDNIGHT + 3 * 86400, H)
+        assert [listed[t] for t in the_day_after] == [first[spot][0][t] for t in the_day_after] != [alone[spot][0][t] for t in the_day_after]
+    asked = world.lists()
+    setattr(world, fault, False)
+    later(beaches, monkeypatch, RETRY_S + 1)
+    await every_hour(service)
+    assert world.lists() == asked + 1
+
+
+async def test_after_midnight_the_list_and_the_page_tell_the_same_days(beaches: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The several models tell tomorrow and the days after it: at midnight these are other days."""
+    turned_on(monkeypatch)
+    service = World().service(tmp_path)
+    later(beaches, monkeypatch, rain.MIDNIGHT + 86400 - 600 - beaches.time())
+    before = await every_hour(service)
+    later(beaches, monkeypatch, 1200)
+    after = await every_hour(service)
+    assert all(listed == of_page for listed, of_page in before.values())
+    end = rain.MIDNIGHT + 86400 + 70 * H  # the page still reads the hours of ten to midnight, which end one hour sooner
+    for spot, (listed, of_page) in after.items():
+        told = {t: wind for t, wind in listed.items() if t < end}
+        assert len(told) == 70 and told == {t: wind for t, wind in of_page.items() if t < end}
+        assert any(wind != before[spot][0][t] for t, wind in told.items())
+
+
+async def test_more_beaches_than_a_request_takes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    turned_on(monkeypatch)
+    monkeypatch.setattr(beach_wind, "PLACES_A_REQUEST", 1)
+    world = World()
+    told = await every_hour(world.service(tmp_path))
+    assert world.lists() == 0 and all(listed == of_page for listed, of_page in told.values())
+    assert told[FAR][0][HOUR][0] > told[SPOT][0][HOUR][0] + 4
 
 
 async def test_the_setting_puts_the_wind_back_and_asks_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -341,8 +410,7 @@ async def test_the_setting_puts_the_wind_back_and_asks_nothing(tmp_path: Path, m
 
 
 async def test_a_day_of_visitors_costs_each_server_one_read_an_hour(beaches: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("VIGIE_WIND_DIRECTION_MEAN", "VIGIE_GUST_MEAN"):
-        monkeypatch.setenv(name, "1")
+    turned_on(monkeypatch)
     world = World()
     service = world.service(tmp_path)
     surfing = 0
@@ -351,7 +419,7 @@ async def test_a_day_of_visitors_costs_each_server_one_read_an_hour(beaches: Sim
         await asyncio.gather(*(surf.overview(service.surf, clock.wall()) for _ in range(20)))
         surfing = max(surfing, step)
         beaches.advance(600)
-    assert 23 <= world.lists() <= 25 and world.reads() <= 25
+    assert 24 <= world.lists() <= 25 and world.reads() <= 25  # every hour, and at midnight
     nodes = [request.url.params["latitude"].split(",") for request in world.gateway.requests]
     assert all(len(lats) == 2 for lats in nodes)  # one place for the two beaches of a cell
     assert surfing == 143 and sum("marine" not in r.url.host for r in world.surf.requests) <= 9  # the surf's own requests: as before
@@ -414,8 +482,7 @@ async def test_the_archive_keeps_the_wind_of_open_meteo(tmp_path: Path) -> None:
 
 
 async def test_the_reads_of_the_beaches_are_not_counted_among_the_answers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("VIGIE_WIND_DIRECTION_MEAN", "VIGIE_GUST_MEAN"):
-        monkeypatch.setenv(name, "1")
+    turned_on(monkeypatch)
     noted: list[Any] = []
     monkeypatch.setattr(means_told, "note", lambda *said: noted.append(said))
     service = World().service(tmp_path)

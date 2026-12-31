@@ -29,7 +29,7 @@ The surf page missed four strong winds out of five. AROME finds most of them, at
 1. **For the next 72 hours, the wind of a beach is that of the weather of the same place**: speed, direction and gusts, the hours that `/v1/point` tells, what several models tell included (ADR 0133 and 0145, when they are on). One fact, one number.
 2. **After them, Open-Meteo's as before**, up to the seventh day. In the five hours after the last one the difference between the two fades out.
 3. **Without them, nothing changes.** A gateway that does not answer, answers from an expired cache or takes more than three seconds, an hour without a speed, a direction or a gust: Open-Meteo's wind, as until then, and its credit alone.
-4. **A beach reads the entries of the weather** (the same cache, the same cell of 0.05 degrees). **The list of all the beaches is one read** of each of our two servers, kept an hour, and served three hours at most when the next ones fail.
+4. **A beach reads the entries of the weather** (the same cache, the same cell of 0.05 degrees). **The list of all the beaches is one read** of each of our two servers, kept an hour or until midnight (the days that several models tell change then), and served three hours at most when the next ones fail. What the two other models said last stands in while they give no answer, as long as on the page.
 5. The swell, the sunrise and the sunset, the tide and the rules of the rating and of the activities do not move. No field is added: the credit of the answer names Météo-France, and the comparison with a station says whose forecast it was compared with.
 6. **The archive of the forecasts keeps Open-Meteo's wind** for every hour: a series without a break, to be judged as it was planned.
 7. **On by default** where the gateway is set. **Going back**: `VIGIE_SURF_WIND_METEOFRANCE=0` and a restart. Nothing is stored.
@@ -40,9 +40,12 @@ It holds for the surf (`/v1/surf/spots/{id}`, `/v1/surf/overview`), the activiti
 
 - **On the forecasts of the day itself** (171 beaches, 72 hours from 14:00, a storm on its way): 3,075 hours at 40 km/h or more instead of 1,533, and 3,016 gusts of 70 km/h or more instead of 2,038. By daylight the rating was the same at 87 % of the hours, the verdict at 93 % for the surf, 92 % for the kite and 99 % for the boat.
 - **False alarms rise** (the table above): a wind of 40 km/h can be announced and not come.
-- **Requests**: none to a provider. The gateway gets 24 lists a day at most, and so does our Open-Meteo when the means are on, while a client asks for an overview. The list of the 171 beaches is 95 cells: under 0.2 s and 0.6 MB for each server, measured, then 0.4 s of calculation in a worker thread. A page costs one request by cell and by hour, shared with the weather.
+- **Requests**: none to a provider. The gateway gets 25 lists a day at most, and so does our Open-Meteo when the means are on, while a client asks for an overview; a server that fails is asked again every five minutes. The list of the 171 beaches is 95 cells: under 0.2 s and 0.6 MB for each server, measured, then 0.4 s of calculation in a worker thread. A page costs one request by cell and by hour, shared with the weather.
 - The first visitor after an hour without a read waits for it, three seconds at most. The scheduler reads it for them while it keeps the overview ready.
 - The wind of the hour in progress is the forecast of that hour, the current conditions of `/v1/point` those of its quarter: the two can differ, as they do on the page of the weather.
+- **The list and the page of a beach are each read at their own time**, an hour apart at most: a new run in between is on one before the other. The page is the one that says what the weather says.
+- `/v1/point` asked with `forecast_grid=0.01` ([ADR 0098](0098-fine-forecast-nodes-in-france-for-watched-places.md)) reads a finer cell; the beaches keep that of 0.05 degrees, and the two winds can differ by what separates two cells.
+- When the gateway gives the hours but not the current conditions, `/v1/point` tells Open-Meteo's weather and the beach keeps Météo-France's hours.
 - Where Météo-France's own hours tell a gust under the wind of its hour (it happens, rarely), the beach tells it too.
 
 ## What this does not prove
