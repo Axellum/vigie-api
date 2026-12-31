@@ -168,7 +168,7 @@ def test_a_day_holds_the_values_of_its_own_hours_from_midnight_to_midnight() -> 
     raw = parse_gateway_overseas(payload(list(steps.values())))
     first, second = daily_forecasts(raw)
     assert (first.tmin, first.tmax, first.wind_max, first.gust_max, first.rain_mm) == (21.0, 28.0, 50.0, 80.0, 2.0)
-    assert (second.tmin, second.tmax, second.wind_max, second.gust_max, second.rain_mm) == (28.0, 35.0, 70.0, 30.0, 0.0)
+    assert (second.tmin, second.tmax, second.wind_max, second.gust_max, second.rain_mm) == (28.0, 35.0, 70.0, 70.0, 0.0)  # a gust is not below the wind
     hours = hourly_points(raw)
     for n, day in enumerate((first, second)):
         own = hours[24 * n : 24 * (n + 1)]

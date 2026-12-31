@@ -24,6 +24,7 @@ import numpy as np
 
 from app import clock
 from app.attribution import SURF, SURF_SPOTS, credit_text, merge_credits
+from app.collectors.gust_floor import gust_over_wind
 from app.collectors.surf import MARINE_MODEL, SurfForecastCollector
 from app.models.surf import (
     Criterion,
@@ -390,8 +391,8 @@ def _at(series: dict[str, Any], name: str, index: Optional[int]) -> Optional[flo
 def gust_of_hour(wind: dict[str, Any], wind_index: dict[int, int], start: int) -> Optional[float]:
     """The strongest gust of the hour that starts at ``start``, as the hours of ``/v1/point`` give it. Open-Meteo's ``wind_gusts_10m`` is
     the maximum of the hour that ends at its time, where its wind and direction are those of that instant (ADR 0080): it is read one hour
-    later, and the last hour of an answer has none."""
-    return _at(wind, "wind_gusts_10m", wind_index.get(start + HOUR))
+    later, and the last hour of an answer has none. It is never below the wind of ``start`` (``gust_over_wind``)."""
+    return gust_over_wind(_at(wind, "wind_gusts_10m", wind_index.get(start + HOUR)), _at(wind, "wind_speed_10m", wind_index.get(start)))
 
 
 def build_forecast(
