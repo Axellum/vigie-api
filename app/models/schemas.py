@@ -341,8 +341,9 @@ class DailyForecast(ZoneDailyForecast):
     icon_certainty: Optional[Literal["low", "medium", "high"]] = Field(
         default=None,
         description="On trial (ADR 0151). How far ECMWF's 51 scenarios agree with what `code` says of the rain from 8:00 to 20:00, from the "
-        "fourth to the thirteenth day after today in metropolitan France: `low` under 40 % of them, `medium` under 75 %, else `high`. Over eight "
-        "weeks of one autumn such icons were right about 1 time of 3, 2 of 3 and 9 of 10; not yet checked on a winter. With `compact=false` "
+        "fourth to the thirteenth day after today in metropolitan France: `low` under 40 % of them, `medium` under 75 %, else `high`. Over 47 "
+        "days of one autumn, icons made from ECMWF's single forecast were right about 1 time of 3, 2 of 3 and 9 of 10 at these levels; `code`, which can come "
+        "from several models, was not measured, nor any winter. With `compact=false` "
         "only; the key is left out when it is unknown or not switched on, which never means a sure day",
     )
     #: Its code if it is dry (``app/collectors/dry_code.py``), from the very hours ``code`` comes from: it goes with the day, out of the answers.

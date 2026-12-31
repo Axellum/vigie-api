@@ -6,8 +6,8 @@
 
 ## Context
 
-From the fourth day on, the icon of a day is often wrong, and nothing tells a sure one from a guess. ECMWF runs 51 scenarios of the same days. Over eight weeks of one autumn (47 days, 55 French stations, the days four to fourteen),
-the icon was right:
+From the fourth day on, the icon of a day is often wrong, and nothing tells a sure one from a guess. ECMWF runs 51 scenarios of the same days. Over 47 days of one autumn (55 French stations, the days four to fourteen),
+an icon made from ECMWF's single forecast was right:
 
 | Scenarios that agree with the icon | Icon right, of 100 | On the days kept for the examination |
 |---|---|---|
@@ -27,7 +27,7 @@ some 94 days, so it is read between 25 February and 10 March 2027.
 3. **The scenarios are read by a program beside the API** (`sidecars/scenario_share`, an image of its own), run by a timer in the morning. It writes one file of 80 kB; the API reads that file and asks nobody.
    - Its reader, `omfiles`, is under the GPL, version 2 only, which cannot be combined with the AGPL, version 3, of the API. The two programs share a file of numbers, no code. The program is under the MIT licence.
    - **The reader can crash**: on Windows it ended with an access violation in most of the reads of the whole country, with its asynchronous and its ordinary reader alike. The likely cause, not proven, is a decoder that reads a few bytes past
-     the end of its buffer. On Linux (x86-64), three reads of three ended well with the numbers expected. In the API such a crash would stop the service; here the file of the day before stays, and the next turn of the timer tries again.
+     the end of its buffer. On Linux (x86-64), three reads of three ended well; the image was then built and read once on x86-64 and once on ARM64. In the API such a crash would stop the service; here the file of the day before stays, and the next turn of the timer tries again.
    - Its memory and its time are not the API's.
 4. It reads the **whole of metropolitan France**, never a place.
 
@@ -37,8 +37,8 @@ some 94 days, so it is read between 25 February and 10 March 2027.
 - The API takes 0.4 MB of memory and, for a place, the nearest of 8,417 points.
 - **The archive may go without a word.** Its page says that ensemble models are not published on AWS, yet the files of this one are there each day since 2026-10-31. Without them the levels stop after 36 hours, and nothing else changes.
   `vigie_api_icon_certainty_run_timestamp_seconds` gives the age of the run held.
-- **The icon served is not quite the one of the trial**, which was that of ECMWF's single forecast. Since ADR 0149 the days six to eight are told by the mean of two models where that setting is on. The level is about the icon served, whatever tells it;
-  how often it is right there has not been measured.
+- **The icon served is not quite the one of the trial**, which was that of ECMWF's single forecast. Where their settings are on, the days four and five are told by IFS and GFS (ADR 0125) and the days six to eight by
+  the mean of two models (ADR 0149). The level is about the icon served, whatever tells it; how often that one is right has not been measured, and the rule of February asks for a week of comparison of the two icons before anything is turned on for everybody.
 - At midnight the days move by one while the run stays: the thirteenth day has no level until the run of the morning.
 
 ## Going back

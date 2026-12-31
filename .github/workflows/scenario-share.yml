@@ -48,3 +48,12 @@ jobs:
           share = held['share']
           print(held['run'], share.shape, 'unknown:', int(np.isnan(share).sum()), 'mean:', round(float(np.nanmean(share)), 3))
           assert share.shape == (10, 8417) and np.nanmin(share) >= 0 and np.nanmax(share) <= 1"
+          docker run --rm --volume out:/out scenario-share:ci cat /out/scenario-share.npz > scenario-share.npz
+
+      - name: Keep the file, to compare it with another calculation
+        if: ${{ hashFiles('scenario-share.npz') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: scenario-share-${{ matrix.runner }}
+          path: scenario-share.npz
+          retention-days: 7

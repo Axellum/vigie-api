@@ -4,7 +4,8 @@
 more from 8:00 to 20:00, and writes it to the file ``VIGIE_ICON_CERTAINTY_FILE`` names. The API only reads that file: no request, no provider.
 
 **The level.** The agreement is the share when the icon served shows rain or snow (code 51 and more), and the rest of it when it shows a dry day:
-``low`` under 40 %, ``medium`` under 75 %, else ``high``. Over eight weeks of one autumn the icon was right 35, 67 and 90 times of 100. **On trial**: the two
+``low`` under 40 %, ``medium`` under 75 %, else ``high``. Over 47 days of one autumn an icon made from ECMWF's single forecast was
+right 35, 67 and 90 times of 100; that of the icon served was not measured. **On trial**: the two
 cuts were chosen on those same weeks; what is said of them is judged on the winter, once, by a rule written before.
 
 Nothing is told (the key is left out) without the setting, out of France, before the fourth day, when the file is missing or cannot be read, and
@@ -68,9 +69,11 @@ def parse_share(data: bytes) -> ScenarioShare:
     try:
         with np.load(io.BytesIO(data), allow_pickle=False) as held:
             run, lat, lon, days, share = date.fromisoformat(str(held["run"])), held["lat"], held["lon"], held["days"], held["share"]
+        if any(part.dtype.kind not in "iuf" for part in (lat, lon, days, share)) or lat.ndim != 1 or days.ndim != 1:
+            raise ValueError("a part is not a list of numbers")
     except Exception as exc:
         raise ValueError(f"not a file of the scenarios: {type(exc).__name__}") from exc
-    if lat.ndim != 1 or not len(lat) or lon.shape != lat.shape or share.shape != (len(days), len(lat)) or not len(days):
+    if not len(lat) or lon.shape != lat.shape or share.shape != (len(days), len(lat)) or not len(days):
         raise ValueError("the parts of the file of the scenarios do not fit together")
     if (np.diff(days) != 1).any() or not np.isfinite(lat).all() or not np.isfinite(lon).all():
         raise ValueError("the days or the points of the file of the scenarios are not readable")
