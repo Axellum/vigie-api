@@ -318,7 +318,7 @@ class DailyForecast(ZoneDailyForecast):
         default=None,
         ge=0.0,
         description="Strongest hourly gust of the day (km/h). Ours, worked out from the hours of the forecast; unknown when fewer "
-        "than 18 of the 24 hours have a gust",
+        "than 18 of the 24 hours have a gust; never below `wind_max`",
     )
     night_rain: Optional[NightRain] = Field(
         default=None,

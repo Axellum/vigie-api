@@ -18,6 +18,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+from app.collectors.gust_floor import gust_over_wind
 from app.models.schemas import DailyForecast, HourlyWeatherPoint
 
 MIN_HOURS = 18
@@ -84,7 +85,8 @@ def winds_of_points(points: Iterable[object], utc_offset_s: Optional[int]) -> li
 def with_day_winds(days: Sequence[DailyForecast], *sources: Iterable[Sequence[object]]) -> list[DailyForecast]:
     """``days`` with ``wind_deg`` and ``gust_max`` set from ``sources``, each a list of ``(date, wind_deg, gust_max)``: for a day,
     the first source that has it (the two values of one source together, never one of each); a day no source has stays as it was
-    (``None``), and a value a day already has is kept."""
+    (``None``), and a value a day already has is kept. The gust set is never below the ``wind_max`` of the day, which counts all its
+    hours when the gust may lack some."""
     tables: list[Mapping[str, Sequence[object]]] = [{str(row[0]): row for row in source if len(row) >= 3} for source in sources]
     out: list[DailyForecast] = []
     for day in days:
@@ -95,7 +97,7 @@ def with_day_winds(days: Sequence[DailyForecast], *sources: Iterable[Sequence[ob
         deg, gust = row[1], row[2]
         update = {
             "wind_deg": day.wind_deg if day.wind_deg is not None else (int(deg) if isinstance(deg, (int, float)) else None),
-            "gust_max": day.gust_max if day.gust_max is not None else (float(gust) if isinstance(gust, (int, float)) else None),
+            "gust_max": day.gust_max if day.gust_max is not None else gust_over_wind(float(gust) if isinstance(gust, (int, float)) else None, day.wind_max),
         }
         out.append(day.model_copy(update=update))
     return out

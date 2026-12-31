@@ -17,6 +17,7 @@ from typing import Any, Optional
 
 from app.attribution import credit_text
 from app.collectors.base import CollectorUnavailableError
+from app.collectors.gust_floor import gust_over_wind
 from app.collectors.meteofrance_obs import MeteoFranceObsCollector, StationReading
 from app.collectors.surf import SurfForecastCollector
 from app.models.stations import (
@@ -95,7 +96,8 @@ async def _compare_with_forecast(
     model_speed = surf._round(surf._at(wind, "wind_speed_10m", index), 1)
     # The gust is that of the hour the measure falls in, not the one that ends at the nearest hour (a measure at 12:00 ends 11:00 to 12:00).
     measured_hour = (measure.measured_utc - 1) // surf.HOUR * surf.HOUR
-    model_gust = surf._round(surf.gust_of_hour(wind, {t: i for i, t in enumerate(times)}, measured_hour), 1)
+    # The two hours can differ: the gust is not told below the wind compared either.
+    model_gust = gust_over_wind(surf._round(surf.gust_of_hour(wind, {t: i for i, t in enumerate(times)}, measured_hour), 1), model_speed)
     model_dir = surf._direction(surf._at(wind, "wind_direction_10m", index))
     model_rel = surf.wind_relative(model_dir, spot.facing_deg)
 

@@ -203,6 +203,7 @@ def daily_forecasts(raw: OverseasRaw) -> list[DailyForecast]:
         rains = [h.precipitation_mm for h in hours if h.precipitation_mm is not None]
         winds = [h.wind_kmh for h in hours if h.wind_kmh is not None]
         codes = [h.weather_code for h in hours[DAYTIME] if h.weather_code is not None]
+        wind_max = max(winds) if len(winds) >= MIN_HOURS else None
         wind_deg, gust_max = summarise_day((h.wind_kmh, h.wind_gust_kmh, h.wind_deg) for h in hours)
         out.append(
             told_dry(
@@ -212,9 +213,9 @@ def daily_forecasts(raw: OverseasRaw) -> list[DailyForecast]:
                     tmin=min(temps),
                     tmax=max(temps),
                     rain_mm=_round(sum(rains), 1) if len(rains) == 24 else None,
-                    wind_max=max(winds) if len(winds) >= MIN_HOURS else None,
+                    wind_max=wind_max,
                     wind_deg=wind_deg,
-                    gust_max=gust_max,
+                    gust_max=gust_over_wind(gust_max, wind_max),
                 ),
                 codes,
             )

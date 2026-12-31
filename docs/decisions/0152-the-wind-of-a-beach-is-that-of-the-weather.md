@@ -46,7 +46,7 @@ It holds for the surf (`/v1/surf/spots/{id}`, `/v1/surf/overview`), the activiti
 - **The list and the page of a beach are each read at their own time**, an hour apart at most: a new run in between is on one before the other. The page is the one that says what the weather says.
 - `/v1/point` asked with `forecast_grid=0.01` ([ADR 0098](0098-fine-forecast-nodes-in-france-for-watched-places.md)) reads a finer cell; the beaches keep that of 0.05 degrees, and the two winds can differ by what separates two cells.
 - When the gateway gives the hours but not the current conditions, `/v1/point` tells Open-Meteo's weather and the beach keeps Météo-France's hours.
-- Where Météo-France's own hours tell a gust under the wind of its hour (it happens, rarely), the beach tells it too.
+- Where Météo-France's own hours have a gust under the wind of its hour, the beach and the weather both tell that wind as the gust ([ADR 0080](0080-hourly-values-labelled-by-the-start-of-their-hour.md), amended on 2026-12-31).
 
 ## What this does not prove
 
