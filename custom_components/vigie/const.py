@@ -124,6 +124,7 @@ SEABED_REFRESH: Final = timedelta(hours=24)
 BEACH_OUTLOOK_HOURS: Final = 72
 BEACH_WEATHER_HOURS: Final = BEACH_OUTLOOK_HOURS
 BEACH_WEATHER_DAYS: Final = 7
+MAX_KEPT_BEACHES: Final = 20  # with those shown on the home page only
 MAX_BEACHES: Final = 6
 BEACH_HOURS: Final = 27
 BATHING_ASK_KM: Final = 2.0
@@ -168,6 +169,8 @@ SAVED_PLACES_STORAGE_KEY: Final = f"{DOMAIN}.saved_places"
 SAVED_PLACES_STORAGE_VERSION: Final = 1
 SIGNAL_SAVED_PLACES: Final = f"{DOMAIN}_saved_places"
 MAX_SAVED_PLACES: Final = 20
+# Where the card shows a place kept, a beach or a station: its home page ("home"), the page of its kind ("page"), or both, said by nothing.
+SHOWN_ONLY: Final = ("home", "page")
 SAVED_PLACE_NAME_MAX: Final = 40
 SAVED_PLACE_ICONS: Final = ("pin", "home", "fish", "mountain", "waves", "star")
 # The stations of the Mountain page (at most MAX_STATIONS), one list per entry like the beaches, written by the card's editor.

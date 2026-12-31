@@ -28,9 +28,11 @@ card's demand, and kept for 30 minutes.
   ``vigie/card/tide_ports``: the high and low waters of ten ports of France about six days ahead, what their gauges measure on top
   and two weeks of coefficients (``status``: ``ok``, ``off`` for an instance without the website, or ``unavailable``).
 - ``vigie/card/favorites``: the beaches kept for the Sea page of an entry (``favorites.py``), ``null`` until some are kept;
-  ``vigie/card/favorites/set`` keeps a new list (``spots``, at most ``MAX_BEACHES``: a spot added must be one of the instance, one
+  ``vigie/card/favorites/set`` keeps a new list (``spots``, at most ``MAX_KEPT_BEACHES``, ``MAX_BEACHES`` of them shown on that page: a spot added must be one of the instance, one
   already kept passes even when the instance no longer lists it), and
   ``vigie/card/favorites/subscribe`` sends the list at once, then each time it changes, so every open card follows a star.
+  ``show`` says which are shown on the home page only (``home``) or on the Sea page only (``page``), ``both`` to say it no more; a
+  place and a station kept have the same ``show`` of their own. Not given, what was said before stays.
 - ``vigie/card/towns``: the weather of the towns the Map page shows (``at``: 1 to 40 positions ``[lat, lon]``), for the cell of the
   weather grid of each, in their order (``towns.py``: kept 15 minutes, asked at the pace the public server allows; ``retry_s``
   says when to ask again for the cells still missing). With ``now`` (the moment "now" of the card), each town also has ``now``:
@@ -74,13 +76,14 @@ from .const import (
     CONF_WEATHER_AND_CARD,
     DEFAULT_WEATHER_AND_CARD,
     DOMAIN,
-    MAX_BEACHES,
     MAX_ELEVATION_M,
+    MAX_KEPT_BEACHES,
     MAX_SAVED_PLACES,
     MAX_STATIONS,
     MIN_ELEVATION_M,
     SAVED_PLACE_ICONS,
     SAVED_PLACE_NAME_MAX,
+    SHOWN_ONLY,
     SIGNAL_FAVORITES,
     SIGNAL_SAVED_PLACES,
     SIGNAL_STATIONS,
@@ -477,7 +480,10 @@ async def ws_favorites(hass: HomeAssistant, connection: websocket_api.ActiveConn
     if entry is None or not _with_weather(entry):
         connection.send_error(msg["id"], "not_found", NO_WEATHER)
         return
-    connection.send_result(msg["id"], {"entry_id": entry.entry_id, "spots": await favorites_of(hass).async_get(entry.entry_id)})
+    connection.send_result(msg["id"], {"entry_id": entry.entry_id, **await favorites_of(hass).async_kept(entry.entry_id)})
+
+
+_SHOW = vol.In(("both", *SHOWN_ONLY))  # where a place kept is shown
 
 
 def _unique(spots: list[str]) -> list[str]:
@@ -490,7 +496,8 @@ def _unique(spots: list[str]) -> list[str]:
     {
         vol.Required("type"): "vigie/card/favorites/set",
         vol.Optional("entry_id"): str,
-        vol.Required("spots"): vol.All([vol.All(str, vol.Length(min=1, max=200))], vol.Length(max=MAX_BEACHES), _unique),
+        vol.Required("spots"): vol.All([vol.All(str, vol.Length(min=1, max=200))], vol.Length(max=MAX_KEPT_BEACHES), _unique),
+        vol.Optional("show"): {str: _SHOW},
     }
 )
 @websocket_api.async_response
@@ -508,8 +515,9 @@ async def ws_set_favorites(hass: HomeAssistant, connection: websocket_api.Active
         if spot not in kept and await weather.async_spot(spot) is None:  # type: ignore[union-attr]
             connection.send_error(msg["id"], "not_found", f"No spot {spot} on the instance of the entry, or no list of spots yet")
             return
-    spots = await favorites_of(hass).async_set(entry.entry_id, msg["spots"])
-    connection.send_result(msg["id"], {"entry_id": entry.entry_id, "spots": spots})
+    store = favorites_of(hass)
+    await store.async_set(entry.entry_id, msg["spots"], msg.get("show"))
+    connection.send_result(msg["id"], {"entry_id": entry.entry_id, **await store.async_kept(entry.entry_id)})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "vigie/card/favorites/subscribe", vol.Optional("entry_id"): str})
@@ -523,16 +531,16 @@ async def ws_subscribe_favorites(hass: HomeAssistant, connection: websocket_api.
         return
     entry_id = entry.entry_id
     # Read before subscribing, and nothing awaited after: a star that lands meanwhile comes after this first list.
-    current = await favorites_of(hass).async_get(entry_id)
+    current = await favorites_of(hass).async_kept(entry_id)
 
     @callback
-    def forward(changed: str, spots: list[str]) -> None:
+    def forward(changed: str, spots: list[str], show: dict[str, str]) -> None:
         if changed == entry_id:
-            connection.send_message(websocket_api.event_message(msg["id"], {"entry_id": entry_id, "spots": spots}))
+            connection.send_message(websocket_api.event_message(msg["id"], {"entry_id": entry_id, "spots": spots, "show": show}))
 
     connection.subscriptions[msg["id"]] = async_dispatcher_connect(hass, SIGNAL_FAVORITES, forward)
     connection.send_result(msg["id"])
-    connection.send_message(websocket_api.event_message(msg["id"], {"entry_id": entry_id, "spots": current}))
+    connection.send_message(websocket_api.event_message(msg["id"], {"entry_id": entry_id, **current}))
 
 
 @websocket_api.websocket_command({vol.Required("type"): "vigie/card/saved_places", vol.Optional("entry_id"): str})
@@ -559,6 +567,7 @@ _SAVED_PLACE = vol.Schema(
         vol.Required("lat"): _LAT,
         vol.Required("lon"): _LON,
         vol.Optional("icon", default=SAVED_PLACE_ICONS[0]): vol.In(SAVED_PLACE_ICONS),
+        vol.Optional("show"): _SHOW,
     }
 )
 
@@ -622,6 +631,7 @@ _STATION = vol.Schema(
         vol.Optional("ski_area"): _WORDS,
         vol.Optional("base_m"): vol.Any(None, _ALTITUDE),
         vol.Optional("top_m"): vol.Any(None, _ALTITUDE),
+        vol.Optional("show"): _SHOW,
     }
 )
 
