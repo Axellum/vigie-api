@@ -323,7 +323,8 @@ def test_without_an_altitude_the_answer_is_the_same_byte_for_byte(
 ) -> None:
     """The answers recorded on ``main`` before altitudes were taken (``edd94d6``), with the same simulated providers and clock;
     ``medium`` has the 3-hourly hours of ``medium_hourly``. Since then the days also tell ``night_low`` and ``day_high`` (ADR 0142):
-    taken out, every byte is the one of before."""
+    taken out, every byte is the one of before, but for four days of ``medium`` whose gust was below their strongest wind (41 and 42 km/h
+    in these made-up answers): it is now that wind (ADR 0080, amended on 2026-12-31)."""
     _with_provider(world, monkeypatch, router())
     response = world.client.get(ask)
     assert response.status_code == 200
