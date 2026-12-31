@@ -1,6 +1,6 @@
 # 0080. Every hourly value of the point weather is the hour that starts at its time
 
-- Status: accepted. Amends ADR 0040 (the hourly series of `/v1/point`) on the time of the amounts of an hour.
+- Status: accepted. Amends ADR 0040 (the hourly series of `/v1/point`) on the time of the amounts of an hour. Amended on 2026-12-27 and 2026-12-31.
 - Date: 2026-12-09
 
 ## Context
@@ -69,3 +69,22 @@ of the ski areas, `tools/measure_forecast_models.py`).
 "AROME-OM's days, which already group each step with the day of its middle" was right for the rain and the gust, and wrong for the
 temperature and the wind: those of midnight, an instant, went to the day before. A day is now worked out from the hours of `hourly`,
 00:00 to 23:00, so it needs the step of its own midnight; without the step that closes it, its rain total is not the model's.
+
+## Amendment (2026-12-31): a gust is never told below the wind of its hour
+
+The wind of an hour is the instant it starts, its gust the strongest of the hour that follows. Behind a front the wind drops at once, and the second
+is below the first: `/v1/surf/overview` of 2026-12-31, 16:00 UTC, had 15 of the 171 beaches so (49.4 km/h of wind, gusts of 38.9). In an answer of
+Météo-France's models at 213 places of the coast (56,019 hours: seven days past and four ahead, read on that day), 2.3 % of the hours were so, by
+1.7 km/h at the median and 39 at the most; 0.8 % of the hours ahead, by 5.2 km/h at the median. The two also cross at one same time in 1.7 % of all, so
+`current` is concerned too.
+
+Both numbers are right for their own time, but a reader sees them side by side. **The gust told is the stronger of the two** (`gust_over_wind`):
+
+- in `current` and in the hours, for Open-Meteo, the gateway of France, AROME-OM, the towns and the beaches;
+- in the days: `gust_max` follows from the hours, and is not below `wind_max` where some of its hours are missing;
+- in the comparison of a beach with a station, whose gust and wind can be those of two hours.
+
+A gust that is not known stays unknown. ADR 0145 already had this rule for the gusts told by several models.
+
+At the coastal stations, over the 67 hours of the seven days past where this happened, the error against the gust measured goes from 9.7 to 6.7 km/h.
+Taking the gust of the hour before where it is stronger does the same there (6.6), but it would tell a gust that is over: not kept.

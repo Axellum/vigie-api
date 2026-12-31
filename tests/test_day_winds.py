@@ -191,6 +191,8 @@ def test_with_day_winds_sets_the_two_fields_from_the_first_source_that_has_the_d
     out = with_day_winds(days, [("2026-12-01", 90, 55.0)], [("2026-12-01", 270, 10.0), ("2026-12-02", 180, None)])
     assert [(d.wind_deg, d.gust_max) for d in out] == [(90, 55.0), (180, None), (None, None)]
     assert with_day_winds(days, []) == days  # an answer cached before the change has no wind_days: the fields stay unknown
+    # The gust of a day that lacks some hours is not below the strongest wind of the day (30 km/h here).
+    assert with_day_winds(days[:1], [("2026-12-01", 90, 25.0)])[0].gust_max == 30.0
     already = [day("2026-12-01", wind_deg=10, gust_max=20.0)]
     assert with_day_winds(already, [("2026-12-01", 90, 55.0)]) == already  # what a day has is kept
 
@@ -331,8 +333,9 @@ async def test_overseas_days_past_the_model_take_the_wind_of_open_meteos_hours(s
     late = [date for date in days if date in by_date][-5:]
     assert len(late) == 5
     # The model's steps blow from 80 degrees with gusts of 30 (tests/test_meteofrance_overseas.py) and stop about 40 hours ahead: the
-    # last days are Open-Meteo's, from 270 degrees with gusts of 40.
-    assert [by_date[date] for date in late] == [(270, 40.0)] * 5
+    # last days are Open-Meteo's, from 270 degrees with gusts of 40, or the strongest wind of the day where the daily part has more.
+    strongest = {d.date: d.wind_max for d in point.daily}
+    assert [by_date[date] for date in late] == [(270, max(40.0, strongest[date] or 0.0)) for date in late]
     assert all(deg is not None and gust is not None for deg, gust in by_date.values())
     assert (80, 30.0) in by_date.values()  # a day the model covers keeps its own wind
     assert point.weather_attribution is not None and "Open-Meteo" in point.weather_attribution

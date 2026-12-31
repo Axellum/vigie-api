@@ -227,7 +227,7 @@ class CurrentWeather(BaseModel):
     humidity_pct: Optional[int] = Field(default=None, ge=0, le=100, description="Relative humidity (%)")
     pressure_hpa: Optional[float] = Field(default=None, description="Mean sea-level pressure (hPa)")
     wind_kmh: Optional[float] = Field(default=None, ge=0.0, description="Wind speed at 10 m (km/h)")
-    gust_kmh: Optional[float] = Field(default=None, ge=0.0, description="Wind gusts at 10 m (km/h)")
+    gust_kmh: Optional[float] = Field(default=None, ge=0.0, description="Wind gusts at 10 m (km/h), never below `wind_kmh`")
     wind_deg: Optional[int] = Field(default=None, ge=0, le=360, description="Wind direction (degrees)")
     rain_1h_mm: Optional[float] = Field(
         default=None, ge=0.0, description="Precipitation reported by the provider for the current period (mm)"
@@ -318,7 +318,7 @@ class DailyForecast(ZoneDailyForecast):
         default=None,
         ge=0.0,
         description="Strongest hourly gust of the day (km/h). Ours, worked out from the hours of the forecast; unknown when fewer "
-        "than 18 of the 24 hours have a gust",
+        "than 18 of the 24 hours have a gust; never below `wind_max`",
     )
     night_rain: Optional[NightRain] = Field(
         default=None,
@@ -395,7 +395,7 @@ class HourlyWeatherPoint(BaseModel):
     )
     wind_kmh: Optional[float] = Field(default=None, ge=0.0, description="Wind speed at 10 m (km/h)")
     wind_gust_kmh: Optional[float] = Field(
-        default=None, ge=0.0, description="Strongest wind gust at 10 m of the hour that starts at `time_utc` (km/h)"
+        default=None, ge=0.0, description="Strongest wind gust at 10 m of the hour that starts at `time_utc` (km/h), never below `wind_kmh`"
     )
     wind_deg: Optional[int] = Field(default=None, ge=0, le=360, description="Wind direction at 10 m (degrees)")
     cloud_cover_pct: Optional[int] = Field(default=None, ge=0, le=100, description="Total cloud cover (%)")
@@ -1480,7 +1480,7 @@ class PointsHour(BaseModel):
     )
     wind_kmh: Optional[float] = Field(default=None, ge=0.0, description="Wind speed at 10 m (km/h)")
     wind_gust_kmh: Optional[float] = Field(
-        default=None, ge=0.0, description="Strongest wind gust at 10 m of the hour that starts at `time_utc` (km/h)"
+        default=None, ge=0.0, description="Strongest wind gust at 10 m of the hour that starts at `time_utc` (km/h), never below `wind_kmh`"
     )
     wind_deg: Optional[int] = Field(default=None, ge=0, le=360, description="Wind direction at 10 m (degrees)")
     cloud_cover_pct: Optional[int] = Field(default=None, ge=0, le=100, description="Total cloud cover (%)")

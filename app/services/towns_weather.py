@@ -80,6 +80,7 @@ from app.attribution import credit_text
 from app.collectors.base import BaseCollector, Collected
 from app.collectors.budget import QUOTAS, budget_fraction_from_env
 from app.collectors.grid import coord_str, snap_to_grid
+from app.collectors.gust_floor import gust_over_wind
 from app.collectors.meteofrance_weather import MODELS as METEOFRANCE_MODELS
 from app.collectors.meteofrance_weather import in_france_box
 from app.collectors.warm_snow import rain_if_warm
@@ -318,7 +319,7 @@ def parse_location(item: Any, source: str) -> Optional[Reading]:
         is_day=bool(day) if day is not None else None,
         wind_kmh=field("wind_speed_10m"),
         wind_dir_deg=int(round(direction)) % 360 if direction is not None else None,
-        gust_kmh=field("wind_gusts_10m"),
+        gust_kmh=gust_over_wind(field("wind_gusts_10m"), field("wind_speed_10m")),
         rain_1h_mm=rain,
         rain_3h_mm=rain_3h,
     )

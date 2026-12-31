@@ -32,6 +32,7 @@ from app.collectors.day_code import DAYTIME
 from app.collectors.day_winds import MIN_HOURS, summarise_day
 from app.collectors.dry_code import told_dry
 from app.collectors.grid import DEFAULT_FORECAST_GRID_DEG, coord_str, snap_to_grid
+from app.collectors.gust_floor import gust_over_wind
 from app.models.schemas import CurrentWeather, DailyForecast, HourlyWeatherPoint
 
 PROVIDER_ID = "meteofrance_overseas"
@@ -175,7 +176,7 @@ def current_weather(raw: OverseasRaw, now_s: float) -> Optional[CurrentWeather]:
         humidity_pct=None if nearest.humidity_pct is None else int(round(nearest.humidity_pct)),
         pressure_hpa=_round(nearest.pressure_hpa),
         wind_kmh=_round(nearest.wind_kmh),
-        gust_kmh=_round(nearest.gust_kmh),
+        gust_kmh=_round(gust_over_wind(nearest.gust_kmh, nearest.wind_kmh)),
         wind_deg=None if nearest.wind_deg is None else int(round(nearest.wind_deg)) % 360,
         rain_1h_mm=_round(nearest.rain_mm, 2),
         weather_code=weather_code(nearest.rain_mm, nearest.cloud_pct),
@@ -202,6 +203,7 @@ def daily_forecasts(raw: OverseasRaw) -> list[DailyForecast]:
         rains = [h.precipitation_mm for h in hours if h.precipitation_mm is not None]
         winds = [h.wind_kmh for h in hours if h.wind_kmh is not None]
         codes = [h.weather_code for h in hours[DAYTIME] if h.weather_code is not None]
+        wind_max = max(winds) if len(winds) >= MIN_HOURS else None
         wind_deg, gust_max = summarise_day((h.wind_kmh, h.wind_gust_kmh, h.wind_deg) for h in hours)
         out.append(
             told_dry(
@@ -211,9 +213,9 @@ def daily_forecasts(raw: OverseasRaw) -> list[DailyForecast]:
                     tmin=min(temps),
                     tmax=max(temps),
                     rain_mm=_round(sum(rains), 1) if len(rains) == 24 else None,
-                    wind_max=max(winds) if len(winds) >= MIN_HOURS else None,
+                    wind_max=wind_max,
                     wind_deg=wind_deg,
-                    gust_max=gust_max,
+                    gust_max=gust_over_wind(gust_max, wind_max),
                 ),
                 codes,
             )
@@ -274,7 +276,8 @@ def hourly_points(raw: OverseasRaw) -> list[HourlyWeatherPoint]:
     hour that ENDS at its time for the rain and the gust (``precip_mm``, "Pluie de l'heure qui finit à `time`", and ``gust_kmh``,
     "Rafale maximale de l'heure qui finit à `time`", in the gateway's ``OverseasStep``). So the hour that starts at a step takes
     the instants of that step and the rain, the gust and the weather code (ours, from that rain and the cloud cover at the end of
-    the hour, as Open-Meteo's code) of the step one hour later; the last hour of the series has none of them (``None``)."""
+    the hour, as Open-Meteo's code) of the step one hour later; the last hour of the series has none of them (``None``). The gust of
+    an hour is never below its wind (``gust_over_wind``)."""
     by_time = {h.time_utc: h for h in raw.hours}
     points: list[HourlyWeatherPoint] = []
     for h in raw.hours:
@@ -285,7 +288,7 @@ def hourly_points(raw: OverseasRaw) -> list[HourlyWeatherPoint]:
                 temp_c=_round(h.temp_c),
                 precipitation_mm=None if end is None else _round(end.rain_mm, 2),
                 wind_kmh=_round(h.wind_kmh),
-                wind_gust_kmh=None if end is None else _round(end.gust_kmh),
+                wind_gust_kmh=None if end is None else _round(gust_over_wind(end.gust_kmh, h.wind_kmh)),
                 wind_deg=None if h.wind_deg is None else int(round(h.wind_deg)) % 360,
                 cloud_cover_pct=None if h.cloud_pct is None else int(round(h.cloud_pct)),
                 pressure_hpa=_round(h.pressure_hpa),

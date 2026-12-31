@@ -240,6 +240,24 @@ async def test_the_gust_compared_is_that_of_the_hour_of_the_measure(minutes: int
     assert (compared.model_wind_speed_kmh, compared.model_wind_gust_kmh) == (speed, gust)
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("minutes", "speed", "gust"), [(-10, 49.4, 49.4), (0, 49.4, 49.4), (10, 49.4, 49.4), (40, 20.0, 49.4)])
+async def test_the_gust_compared_is_not_below_the_wind_compared(minutes: int, speed: float, gust: float) -> None:
+    """A measure of 11:50 is compared with the wind of 12:00 and the gust of the hour from 11:00: that gust is not told below that wind."""
+    noon = int(datetime(2026, 11, 15, 12, 0, tzinfo=timezone.utc).timestamp())
+    wind = {
+        "times": [noon - 3600, noon, noon + 3600],
+        "wind_speed_10m": [30.0, 49.4, 20.0],
+        "wind_gusts_10m": [40.0, 38.9, 31.0],
+        "wind_direction_10m": [270, 270, 270],
+    }
+    surf_collector = AsyncMock()
+    surf_collector.fetch_wind.return_value = (wind, False)
+    measure = StationMeasure(measured_utc=noon + minutes * 60, measured_at="", age_minutes=0, wind_speed_kmh=45.0, wind_gust_kmh=60.0)
+    compared = await stations._compare_with_forecast(surf_collector, surf.find_spot(HOSSEGOR), measure)
+    assert (compared.model_wind_speed_kmh, compared.model_wind_gust_kmh, compared.gust_diff_kmh) == (speed, gust, 10.6)
+
+
 def test_health_lists_meteofrance_obs_as_disabled_without_key_and_provider_with_key(monkeypatch: pytest.MonkeyPatch) -> None:
     client = TestClient(app)
     monkeypatch.setattr(aggregator, "meteofrance_obs", None)

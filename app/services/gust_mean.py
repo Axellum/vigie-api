@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from app.attribution import credit_text, merge_credits
+from app.collectors.gust_floor import gust_over_wind
 from app.collectors.weather import SEAM_FADE_HOURS
 from app.models.schemas import DailyForecast, HourlyWeatherPoint
 from app.services.means_told import SERVED, means_told, step_of
@@ -116,7 +117,9 @@ def with_mean_gusts(
     out = {
         **bundle,
         "daily_10d": [
-            day.model_copy(update={"gust_max": highest[day.date]}) if isinstance(day, DailyForecast) and day.date in highest else day
+            day.model_copy(update={"gust_max": gust_over_wind(highest[day.date], day.wind_max)})
+            if isinstance(day, DailyForecast) and day.date in highest
+            else day
             for day in bundle.get("daily_10d") or []
         ],
         "attribution": merge_credits(bundle.get("attribution"), credit_text("gusts_of_several_models")),

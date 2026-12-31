@@ -64,6 +64,7 @@ from app.collectors.grid import (
     grid_step_from_env,
     snap_to_grid,
 )
+from app.collectors.gust_floor import gust_over_wind
 from app.collectors.named_models import (
     NamedModel,
     named_hours,
@@ -1268,13 +1269,14 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         _check_units(payload.get("minutely_15_units"), OPEN_METEO_UNITS)
         min15 = payload.get("minutely_15") or {}
 
+        wind_kmh = _amount(curr.get("wind_speed_10m"), MAX_WIND_KMH)
         current_weather = CurrentWeather(
             temp_c=_temperature(curr.get("temperature_2m")),
             feels_like_c=_temperature(curr.get("apparent_temperature"), FELT_TEMPERATURE_BOUNDS_C),
             humidity_pct=_percent(curr.get("relative_humidity_2m")),
             pressure_hpa=_pressure(curr.get("pressure_msl")),
-            wind_kmh=_amount(curr.get("wind_speed_10m"), MAX_WIND_KMH),
-            gust_kmh=_amount(curr.get("wind_gusts_10m"), MAX_WIND_KMH),
+            wind_kmh=wind_kmh,
+            gust_kmh=gust_over_wind(_amount(curr.get("wind_gusts_10m"), MAX_WIND_KMH), wind_kmh),
             wind_deg=_direction(curr.get("wind_direction_10m")),
             rain_1h_mm=_amount(curr.get("precipitation"), MAX_HOURLY_RAIN_MM, 2),
             weather_code=_wmo_code(curr.get("weather_code")),
@@ -1471,7 +1473,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         probability, the gust, the UV index, the radiation, the weather code) is read at the time one hour later: Open-Meteo gives
         there the value of the hour that starts at the point's time. The last hour of the answer has no later time, so those values
         are ``None`` on it. With ``extra_hour`` the answer was asked one hour longer than it is kept: its last time is read only
-        for the hour before it and gives no point.
+        for the hour before it and gives no point. The gust of an hour is never below its wind (``gust_over_wind``).
 
         Missing variables stay ``None``; rows with an unparseable timestamp or where every weather variable is ``None``
         (e.g. past a regional model's horizon) are skipped.
@@ -1507,6 +1509,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             nxt = row_at.get(epoch + 3600)
             freezing = _within(read("freezing_level_height", idx, nxt), *FREEZING_LEVEL_BOUNDS_M)
             mm = _amount(read("precipitation", idx, nxt), MAX_HOURLY_RAIN_MM, 2)
+            wind_kmh = _amount(read("wind_speed_10m", idx, nxt), MAX_WIND_KMH)
             clouds = hourly.get("cloud_cover")
             # A dry code tells the clouds of the end of the hour, ``cloud_cover_pct`` those of its start.
             end_cloud = _percent(clouds[nxt]) if nxt is not None and isinstance(clouds, list) and nxt < len(clouds) else None
@@ -1518,8 +1521,8 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
                 precipitation_mm=mm,
                 precipitation_probability_pct=_percent(read("precipitation_probability", idx, nxt)),
                 precipitation_probability_3h_pct=None,
-                wind_kmh=_amount(read("wind_speed_10m", idx, nxt), MAX_WIND_KMH),
-                wind_gust_kmh=_amount(read("wind_gusts_10m", idx, nxt), MAX_WIND_KMH),
+                wind_kmh=wind_kmh,
+                wind_gust_kmh=gust_over_wind(_amount(read("wind_gusts_10m", idx, nxt), MAX_WIND_KMH), wind_kmh),
                 wind_deg=_direction(read("wind_direction_10m", idx, nxt)),
                 cloud_cover_pct=_percent(read("cloud_cover", idx, nxt)),
                 cloud_low_pct=_percent(read("cloud_cover_low", idx, nxt)),
