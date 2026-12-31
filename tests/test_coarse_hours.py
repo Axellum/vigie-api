@@ -163,7 +163,8 @@ def test_a_day_has_not_the_highest_of_the_evening_before() -> None:
     assert set(days) == {f"2027-01-{day:02d}" for day in range(5, 13)}
 
 
-def test_the_days_and_the_hours_agree() -> None:
+def test_the_days_and_the_hours_agree(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.clock.wall", lambda: float(NOW))  # the days told by the hours are counted from today
     payload = {**answer(cold_front, around(cold_front, warmer=2.0)), "daily_units": {}}
     payload["daily"] = {
         "time": [f"2026-12-{day}" for day in (30, 31)] + [f"2027-01-{day:02d}" for day in range(1, 13)],
