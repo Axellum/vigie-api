@@ -5386,7 +5386,8 @@ function frieze(c, groups, w) {
 // and the next hours by 3 hours. A tile without its value is not drawn. Without a beach, while the spot of `spot` is asked, or
 // with an integration that does not answer `vigie/card/beach` (the online demo): the page of before, the tide of the place, its
 // sea and the verdicts of its spot.
-const MAX_BEACHES = 6, MAX_KEPT_BEACHES = 20; // on the page, and kept in all with those of the home page only
+const MAX_BEACHES = 6; // on the page
+const MAX_KEPT_BEACHES = 20; // kept in all, with those of the home page only
 // Where what is kept is shown: the menu of the head, on the home page, and the page of its kind (Sea, Mountain), both unless its `show`
 // says "home" or "page". One rule for the beaches and the mountains; `_keptShow`, that of the spots, is null with an older integration.
 const onPageOf = (show) => show !== 'home';
