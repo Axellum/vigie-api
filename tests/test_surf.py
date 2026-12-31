@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 from unittest.mock import AsyncMock
 
 import httpx
@@ -155,6 +155,70 @@ def test_the_rating_gives_each_criterion_its_points_and_leaves_out_the_unknown()
     assert surf._band(0.5, surf.SWELL_HEIGHT_BANDS) == 1 and surf._band(4.0, surf.SWELL_HEIGHT_BANDS) == 0
     assert surf._band(11.0, surf.SWELL_PERIOD_BANDS) == 2 and surf._band(60.0, surf.SWELL_ANGLE_BANDS) == 0
     assert set(surf.RULES) == {"swell_height", "swell_period", "swell_direction", "wind", "tide", "best_slot", "windows"}
+
+
+@pytest.mark.parametrize(
+    ("relative", "speed", "points", "limited"),
+    [
+        ("onshore", 29.9, 6, False),
+        ("onshore", 30.0, 5, True),
+        ("onshore", 39.9, 5, True),
+        ("onshore", 40.0, 3, True),
+        ("onshore", 73.0, 3, True),
+        ("cross-shore", 29.9, 6, False),
+        ("cross-shore", 30.0, 5, True),
+        ("cross-shore", 40.0, 3, True),
+        ("offshore", 34.9, 8, False),  # the wind the waves like, up to the limit it had
+        ("offshore", 35.0, 5, True),
+        ("offshore", 40.0, 3, True),
+        (None, 34.9, 6, False),  # the direction is not known: not guessed to be a bad one
+        (None, 35.0, 4, True),  # of 6: the wind itself is left out
+        (None, 40.0, 2, True),
+    ],
+)
+def test_a_strong_wind_limits_the_rating_of_a_perfect_swell(relative: Any, speed: float, points: int, limited: bool) -> None:
+    rating = surf.rate(Swell(height_m=1.6, period_s=12.0), 10.0, SurfWind(speed_kmh=speed, relative=relative), None, None)
+    assert rating is not None
+    assert (rating.points, rating.limited_by) == (points, "wind" if limited else None)
+    assert (sum(c.points or 0 for c in rating.criteria) > rating.points) is limited  # the criteria keep their own points
+
+
+@pytest.mark.parametrize("best_tide", [None, "mid"])
+@pytest.mark.parametrize("speed", [30.0, 40.0])
+def test_a_limited_rating_is_the_most_points_under_the_limit(speed: float, best_tide: Optional[str]) -> None:
+    limit = 0.75 if speed < 40 else 0.5
+    tide = SurfTide(height_m=0.4, trend="rising", stage="mid")
+    rating = surf.rate(Swell(height_m=1.6, period_s=12.0), 10.0, SurfWind(speed_kmh=speed, relative="onshore"), tide, best_tide)
+    assert rating is not None and rating.limited_by == "wind" and rating.out_of == (8 if best_tide is None else 10)
+    assert rating.points / rating.out_of < limit <= (rating.points + 1) / rating.out_of
+
+
+def test_a_strong_wind_gives_no_point_and_takes_none_from_a_low_rating() -> None:
+    low = surf.rate(Swell(height_m=0.7, period_s=9.0), 80.0, SurfWind(speed_kmh=60.0, relative="onshore"), None, None)
+    assert low is not None and (low.points, low.limited_by) == (2, None)
+
+
+def test_the_rule_of_the_wind_says_the_limits_of_the_code() -> None:
+    text = surf.RULES["wind"]
+    for number in (surf.STRONG_WIND_KMH, surf.OFFSHORE_MAX_KMH, surf.TOO_STRONG_WIND_KMH, 100 * surf.GOOD_SHARE, 100 * surf.WINDOW_MIN_SHARE):
+        assert f"{number:g}" in text
+
+
+def test_the_best_slot_and_the_windows_avoid_a_strong_wind(spot_file: dict[str, Any]) -> None:
+    """The same swell all along: the hours of a storm are neither the best ones nor in a window."""
+    spot = surf.find_spot("hossegor-plage-centrale")
+    swell, air = parse_swell(SWELL), parse_wind(WIND)
+    n = len(swell["times"])
+    swell |= {"swell_wave_height": [1.6] * n, "swell_wave_period": [12.0] * n, "swell_wave_direction": [float(spot.facing_deg)] * n}
+    storm = {t for t in air["times"] if t < NOW + 30 * 3600}
+    air |= {
+        "wind_speed_10m": [60.0 if t in storm else 15.0 for t in air["times"]],
+        "wind_direction_10m": [float(spot.facing_deg)] * len(air["times"]),
+    }
+    forecast = surf.build_forecast(spot, swell, air, 3, NOW)
+    assert forecast.best_slot is not None and forecast.best_slot.time_utc not in storm and forecast.best_slot.rating.points == 6
+    assert forecast.windows and not storm & {t for w in forecast.windows for t in range(w.start_utc, w.end_utc + 1, 3600)}
+    assert {h.rating.points for h in forecast.hours if h.rating and h.time_utc in storm} == {3}
 
 
 # ------------------------------------------------------------------------------------------------------------- the forecast

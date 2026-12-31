@@ -136,6 +136,10 @@ class SurfCriterionScore(BaseModel):
 class SurfRating(BaseModel):
     points: int
     out_of: int = Field(description="The most the criteria that could be scored can give")
+    limited_by: Optional[Literal["wind"]] = Field(
+        default=None,
+        description="Ours: `wind` when a strong wind keeps `points` under the sum of the points of `criteria` (`rules.wind`); null otherwise",
+    )
     criteria: list[SurfCriterionScore]
     unknown: list[Criterion] = Field(description="The criteria left out because a value is unknown")
 

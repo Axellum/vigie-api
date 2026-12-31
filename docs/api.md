@@ -648,7 +648,8 @@ GET /v1/surf/overview                                      every spot now, and i
   Open-Meteo's; `attribution` names those that were read.
 - **Worked out by Vigie** (`derived`): the direction the beach faces (from the OpenStreetMap coastline), the swell's angle to it and its
   power, the wind relative to the coast (offshore, onshore, cross-shore), the tide at the spot (FES2022b, as `GET /v1/tides`), and **a
-  rating of ours**, 2 points at most per criterion, every threshold in `rules` and every criterion shown with its value. The **best slot**
+  rating of ours**, 2 points at most per criterion, every threshold in `rules` and every criterion shown with its value. A strong wind limits it
+  whatever the swell (`limited_by`, [ADR 0016](decisions/0016-activity-verdicts-from-rules-of-ours.md)): under 75 % of the points from 30 km/h (35 from the land side), under 50 % from 40 km/h. The **best slot**
   is the daylight hour of the next 72 with the best share of points.
 - **Not known, so `null`**: the bottom of a spot (sand, reef), the tide and the swell it works best with. No open source gives them and
   none is guessed; the tide does not count in the rating until a spot's best tide is given with a source.

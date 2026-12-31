@@ -44,7 +44,9 @@ official number. A federation or a school has its own, and they differ with the 
    fewer than three criteria scored (the rule of the best slot there). **A primary swell worth 0 points (under 0.5 m, or 4 m and over) makes
    the verdict `poor` whatever the other criteria give**, with the reason `swell_height.too_small` or `swell_height.too_big` (added the day
    of the first version, 2026-11-08, after its first look at a real day: a swell of 0.4 m at Hossegor with an offshore wind scored 5 of 8,
-   `possible`; the owner chose to make it `poor`).
+   `possible`; the owner chose to make it `poor`). **A strong wind limits the rating itself, whatever the swell** (added on 2026-12-31): from
+   30 km/h (35 when it blows from the land side, or from a direction not known) it stays under 75 %, `possible` at best; from 40 km/h, whatever the side, under 50 %, `poor`.
+   The reason is then `wind.strong`, and `rating.limited_by` says that the points are fewer than the sum of the criteria. See below.
 6. **Kite, wing, windsurf**: the wind in knots against **a range the person sets** (default 12 to 25; within 3 knots of it, `possible`);
    the gust gap (mean to gusts, 5 knots or less `good`, 6 to 8 `possible`, more `poor`); a wind from the land side (offshore) is `possible` at
    best, because it carries a rider out to sea. The range is a query parameter: the owner's default is not everyone's.
@@ -63,6 +65,30 @@ official number. A federation or a school has its own, and they differ with the 
    says `vigilance.status: "unknown"`: an empty list is not read as "nothing to fear".
 10. **No request is added to a provider.** The swell and the wind are the two answers the surf page reads (kept 3 hours and 1 hour); the
     sunrise and the sunset come from the wind answer; the tide is computed; the warnings are the cached ones of `GET /v1/vigilances`.
+
+### Why a strong wind limits the surf (2026-12-31)
+
+The wind is one criterion of four, 2 points of 8, and an onshore wind loses both from 10 km/h: 12 and 80 km/h counted alike, and a swell with its
+6 points was `good` in a storm. It showed when the wind of the beaches became that of the weather
+([ADR 0152](0152-the-wind-of-a-beach-is-that-of-the-weather.md)), stronger, and the rating of a good swell
+did not move with it. Read that day for the next one, La Torche: 73 km/h from the sea, gusts of 100, 6 of 8, `good`.
+
+Tried on the daylight hours of the 171 spots from 2026-12-24 to 2027-01-03 (16,929 hours: the days before as forecast then, the last ones ahead):
+
+| Rule | Hours at 40 km/h and over, with a swell that scores, not `poor` (of 1,382) | Verdicts changed | Of them under 30 km/h |
+|---|---|---|---|
+| Before | 1,019 | | |
+| **30 and 40 km/h, offshore 35 and 40** (kept) | 0 | 6.0 % | none |
+| 30 and 40 km/h, offshore 40 and 50 | 8 | 6.0 % | none |
+| 40 and 60 km/h | 700 | 2.2 % | none |
+| 20 and 30 km/h, cross-shore 25 and 35, offshore 35 and 45 | 5 | 8.4 % | 2 hours |
+| The wind counted twice, out of 10 | 516 | 21.8 % | 2,716 hours |
+
+The 40 km/h are the start of force 6, where the boat is already `poor`. The owner chose the rule on six real examples. The rating is limited, not
+the verdict alone, so that the figure, its colour, the best slot and the session windows say the same thing.
+
+It is a choice, not a finding: no surfer nor camera was asked. Eleven days of a windy winter, no summer; no hour among them had a strong wind from
+the land side on a swell with its 6 points; the gusts are not counted.
 
 ## What this does not do
 

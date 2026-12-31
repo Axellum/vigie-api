@@ -660,7 +660,8 @@ GET /v1/surf/overview                                      tous les spots mainte
 - **Calculé par Vigie** (`derived`) : la direction vers laquelle la plage regarde (d'après le trait de côte d'OpenStreetMap), l'angle de
   la houle avec elle et sa puissance, le vent par rapport à la côte (de terre, de mer, parallèle), la marée au spot (FES2022b, comme
   `GET /v1/tides`), et **une note à nous**, 2 points au plus par critère, chaque seuil dans `rules` et chaque critère montré avec sa
-  valeur. Le **meilleur créneau** est l'heure de jour des 72 prochaines qui a la meilleure part des points.
+  valeur. Un vent fort la limite, quelle que soit la houle (`limited_by`, [ADR 0016](decisions/0016-activity-verdicts-from-rules-of-ours.md), en anglais) : moins de 75 % des points
+  dès 30 km/h (35 par vent de terre), moins de 50 % dès 40 km/h. Le **meilleur créneau** est l'heure de jour des 72 prochaines qui a la meilleure part des points.
 - **Inconnu, donc `null`** : le fond d'un spot (sable, récif), la marée et la houle qui lui conviennent le mieux. Aucune source ouverte
   ne les donne et rien n'est deviné ; la marée ne compte pas dans la note tant que la meilleure marée d'un spot n'est pas donnée avec
   une source.
