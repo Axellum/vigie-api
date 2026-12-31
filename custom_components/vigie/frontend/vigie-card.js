@@ -8966,7 +8966,11 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .fav{position:absolute;pointer-events:none;z-index:4;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
 .fiche:focus{outline:none}
 .fiche{position:absolute;left:8px;right:8px;bottom:8px;z-index:5;max-width:440px;box-sizing:border-box;background:var(--vc-carte);border:1.5px solid var(--vc-filet);border-radius:12px;padding:12px 12px 10px;display:flex;flex-direction:column;gap:8px;box-shadow:0 6px 18px rgba(0,0,0,.35);line-height:normal;color:var(--vc-texte)}
+/* On the narrowest phones a full sheet is taller than the map: it scrolls, its name and its cross stay. */
+.fiche{max-height:calc(100% - 16px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.fiche>*{flex-shrink:0}
 .fiche .fh{display:flex;align-items:flex-start;gap:8px}
+.fiche>.fh{position:sticky;top:-12px;z-index:1;margin-top:-12px;padding-top:12px;background:var(--vc-carte)}
 .fiche .fn{flex:1 1 auto;min-width:0}
 .fiche .fn b{display:block;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fiche .fn small{display:block;font-size:13px;color:var(--vc-t3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -8982,9 +8986,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .fiche .acts button{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;padding:8px 12px;font-size:13px;font-weight:700;border:1.5px solid var(--vc-filet);white-space:nowrap}
 .fiche .acts button.go{flex:1 1 auto;background:var(--vc-accent);border-color:var(--vc-accent);color:var(--vc-sur)}
 .fiche .plein{font-size:11px;color:var(--vc-t2)}
-.fiche .ou{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--vc-t2)}
+.fiche .ou{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--vc-t2)}
 .fiche .ou>span{flex:none}
-.fiche .ou button{flex:1 1 0;min-width:0;min-height:40px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;padding:6px 10px;font-size:13px;font-weight:700;border:1.5px solid var(--vc-filet)}
+.fiche .ou div{flex:1 1 210px;display:flex;gap:8px}
+.fiche .ou button{flex:1 1 auto;min-width:0;min-height:40px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;padding:6px 10px;font-size:13px;font-weight:700;border:1.5px solid var(--vc-filet)}
 .fiche .ou button.on{border-color:var(--vc-accent);color:var(--vc-accent);background:color-mix(in srgb,var(--vc-accent) 14%,transparent)}
 .fiche .ou button:disabled{cursor:default}
 .fiche .ou button:disabled:not(.on){opacity:.45}
@@ -9353,7 +9358,7 @@ function whereRow(c, w) {
     const last = on && !(w.home && w.page), full = !on && k === 'page' && w.full;
     return `<button data-show-in="${k}" aria-pressed="${on}" class="${on ? 'on' : ''}"${last || full ? ` disabled title="${c.t(last ? 'mp_show_last' : `mp_show_full_${w.kind}`)}"` : ''}>${on ? glyph('coche', 14, 'currentColor', 3) : ''}<span>${name}</span></button>`;
   };
-  return `<div class="ou" role="group" aria-label="${c.t('mp_show_in')}"><span>${c.t('mp_show_in')}</span>${one('home', w.home, c.t('page_home'))}${one('page', w.page, c.t(`page_${w.kind}`))}</div>` +
+  return `<div class="ou" role="group" aria-label="${c.t('mp_show_in')}"><span>${c.t('mp_show_in')}</span><div>${one('home', w.home, c.t('page_home'))}${one('page', w.page, c.t(`page_${w.kind}`))}</div></div>` +
     (w.full && !w.page ? `<div class="plein">${c.t(`mp_show_full_${w.kind}`)}</div>` : '');
 }
 // That of any other place: the list of the places, twenty at most.
@@ -13141,6 +13146,7 @@ class VigieCard extends HTMLElement {
   // The point of the sheet kept in view above it.
   _mapKeepInView(root) {
     const sel = this._mapSel, map = this._gl, sheet = root.querySelector('.fiche'), zone = root.querySelector('.carte-zone');
+    if (sel && sheet && this._sheetAt?.id === sel.id) sheet.scrollTop = this._sheetAt.top; // drawn again under the finger
     // Looked at again when the sheet changes its height (a point's weather read, the form of its name), never twice for one.
     if (!sel || !map || !sheet || !zone || this._mapPanned === `${sel.id}|${sheet.offsetHeight}`) return;
     this._mapPanned = `${sel.id}|${sheet.offsetHeight}`;
@@ -14647,6 +14653,7 @@ class VigieCard extends HTMLElement {
         root.querySelector('.page').scrollTop = scroll;
         this.shadowRoot.querySelector('.mc button[aria-pressed=true][data-marine-' + (d.marineTab ? 'tab' : d.marineUnit !== undefined ? 'unit' : 'profile') + ']')?.focus({ preventScroll: true });
       });
+      root.addEventListener('scroll', (ev) => { if (ev.target.classList?.contains('fiche')) this._sheetAt = { id: this._mapSel?.id, top: ev.target.scrollTop }; }, true);
       root.addEventListener('click', (ev) => {
         // The Mountain page: its tabs, and the hour of its ribbon (the arrows, the table, "now").
         const mtn = ev.target.closest('[data-mtn-tab],[data-mtn-hour],[data-mtn-step],[data-mtn-runs],[data-open-area]');
