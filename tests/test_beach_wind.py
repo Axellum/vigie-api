@@ -369,6 +369,19 @@ async def test_the_two_other_models_silent_for_a_moment(fault: str, beaches: Sim
     assert world.lists() == asked + 1
 
 
+async def test_what_the_two_other_models_said_is_forgotten_after_six_hours(beaches: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    turned_on(monkeypatch)
+    world = World()
+    service = world.service(tmp_path)
+    points = tuple((spot, *place) for spot, place in PLACES.items())
+    several = CREDITS["gusts_of_several_models"].text
+    for hours, still in ((0, True), (5, True), (2, False)):
+        world.refuse_wind = hours > 0
+        later(beaches, monkeypatch, hours * H)
+        listed, of_page = (await service.surf.near_wind.at_every(points))[SPOT], await service.surf.near_wind.at(*PLACES[SPOT])
+        assert (several in listed.attribution, several in of_page.attribution) == (still, still)
+
+
 async def test_after_midnight_the_list_and_the_page_tell_the_same_days(beaches: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The several models tell tomorrow and the days after it: at midnight these are other days."""
     turned_on(monkeypatch)
@@ -409,8 +422,7 @@ async def test_the_setting_puts_the_wind_back_and_asks_nothing(tmp_path: Path, m
 # ------------------------------------------------------------------------------------------------------------- how many reads
 
 
-async def test_a_day_of_visitors_costs_each_server_one_read_an_hour(beaches: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    turned_on(monkeypatch)
+async def test_a_day_of_visitors_costs_each_server_one_read_an_hour(with_means: bool, beaches: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     world = World()
     service = world.service(tmp_path)
     surfing = 0
@@ -419,7 +431,7 @@ async def test_a_day_of_visitors_costs_each_server_one_read_an_hour(beaches: Sim
         await asyncio.gather(*(surf.overview(service.surf, clock.wall()) for _ in range(20)))
         surfing = max(surfing, step)
         beaches.advance(600)
-    assert 24 <= world.lists() <= 25 and world.reads() <= 25  # every hour, and at midnight
+    assert 24 <= world.lists() <= 25 and world.reads() == (world.lists() if with_means else 0)  # every hour, and at midnight
     nodes = [request.url.params["latitude"].split(",") for request in world.gateway.requests]
     assert all(len(lats) == 2 for lats in nodes)  # one place for the two beaches of a cell
     assert surfing == 143 and sum("marine" not in r.url.host for r in world.surf.requests) <= 9  # the surf's own requests: as before
