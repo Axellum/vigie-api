@@ -65,15 +65,21 @@ LIGHT_WIND_KMH = 10.0
 OFFSHORE_MAX_KMH = 35.0
 CROSS_SHORE_MAX_KMH = 20.0
 SIDE_DEG = 45.0
+# A strong wind keeps the rating down whatever the swell (ADR 0016, 2026-12-31): from STRONG_WIND_KMH (OFFSHORE_MAX_KMH from the land side) it
+# stays under GOOD_SHARE of what could be scored, from TOO_STRONG_WIND_KMH (Beaufort 6, where a boat is `poor` too) under WINDOW_MIN_SHARE.
+STRONG_WIND_KMH = 30.0
+TOO_STRONG_WIND_KMH = 40.0
 MIN_OUT_OF_FOR_BEST = 6  # the best slot is chosen among hours where at least three criteria could be scored
 WINDOW_MIN_SHARE = 0.5  # a session window asks for at least half of the points of what could be scored
+GOOD_SHARE = 0.75  # the share of the points from which the surf is `good` (``app/services/activities.py``)
 
 RULES: dict[str, str] = {
     "swell_height": "primary swell under 0.5 m: 0; 0.5 to 1 m: 1; 1 to 2.5 m: 2; 2.5 to 4 m: 1; 4 m and over: 0",
     "swell_period": "under 8 s: 0; 8 to 11 s: 1; 11 s and over: 2",
     "swell_direction": "angle between where the swell comes from and `best_swell_from_deg` when given, else the facing of the spot: up to 30 degrees: 2; up to 60: 1; more: 0",
     "wind": "under 10 km/h: 2; offshore (from the land side, within 45 degrees) under 35 km/h: 2; cross-shore under 20 km/h: 1; "
-    "anything else: 0",
+    "anything else: 0. A strong wind also limits the whole rating, whatever the swell: from 30 km/h (offshore: 35) it stays under 75 % of what "
+    "could be scored, from 40 km/h under 50 %",
     "tide": "2 when the tide stage is the one the spot works best with (or `best_tide` is `any`), 0 otherwise; left out while that is unknown (every spot today, unless `best_tide` is given)",
     "best_slot": "the daylight hour of the next 72 with the most points for what could be scored, at least three criteria; the first on a tie",
     "windows": "consecutive daylight hours where the rating reaches at least half of what could be scored, at least three criteria",
@@ -204,6 +210,17 @@ def _band(value: float, bands: tuple[tuple[float, int], ...]) -> int:
     return next(points for bound, points in bands if value < bound)
 
 
+def wind_limit(wind: SurfWind) -> Optional[float]:
+    """The share of the points that a rating stays under because of the wind alone; ``None`` when it does not limit it. A wind whose direction is
+    not known has the limits of the kindest one."""
+    if wind.speed_kmh is None:
+        return None
+    if wind.speed_kmh >= TOO_STRONG_WIND_KMH:
+        return WINDOW_MIN_SHARE
+    strong = STRONG_WIND_KMH if wind.relative in ("onshore", "cross-shore") else OFFSHORE_MAX_KMH
+    return GOOD_SHARE if wind.speed_kmh >= strong else None
+
+
 def rate(
     swell: Swell, swell_angle: Optional[float], wind: SurfWind, tide: Optional[SurfTide], best_tide: Optional[str]
 ) -> Optional[SurfRating]:
@@ -239,9 +256,12 @@ def rate(
         tide_points = 2 if best_tide in ("any", tide.stage) else 0
     score("tide", None if tide is None else tide.height_m, "m", tide_points)
     known = [s for s in scores if s.points is not None]
+    points, out_of, limit = sum(s.points or 0 for s in known), sum(s.max_points for s in known), wind_limit(wind)
+    most = out_of if limit is None else math.ceil(limit * out_of) - 1  # the last whole number of points under the limit
     return SurfRating(
-        points=sum(s.points or 0 for s in known),
-        out_of=sum(s.max_points for s in known),
+        points=min(points, most),
+        out_of=out_of,
+        limited_by="wind" if points > most else None,
         criteria=scores,
         unknown=unknown,
     )

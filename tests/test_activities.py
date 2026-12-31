@@ -352,17 +352,45 @@ def test_the_surf_verdict_is_the_share_of_the_points_of_the_rating() -> None:
 
 
 def test_the_surf_reason_is_the_criterion_that_lost_the_most() -> None:
-    hour = make_hour(speed_kn=18.0, relative="onshore", rating=rating(2, 2, 1, 0, 1))
+    hour = make_hour(speed_kn=12.0, relative="onshore", rating=rating(2, 2, 1, 0, 1))
     verdict, reason, criteria, points, out_of = activities._judge_surf(hour)
     assert (verdict, reason, points, out_of) == ("possible", "wind.onshore", 6, 10)  # 0.6; only the wind lost both points
     assert [c.name for c in criteria] == ["swell_height", "swell_period", "swell_direction", "wind", "tide"]
     assert all(c.max_points == 2 for c in criteria) and [c.points for c in criteria] == [2, 2, 1, 0, 1]
     assert [c.verdict for c in criteria] == ["good", "good", "possible", "poor", "possible"]
-    short = make_hour(speed_kn=18.0, relative="onshore", rating=rating(2, 0, 2, 0, 0, period_s=6.0))
+    short = make_hour(speed_kn=12.0, relative="onshore", rating=rating(2, 0, 2, 0, 0, period_s=6.0))
     verdict, reason, *_ = activities._judge_surf(short)
     assert verdict == "poor" and reason == "swell_period.short"  # three criteria at 0 of 2: the first of them gives the reason
-    verdict, reason, *_ = activities._judge_surf(make_hour(speed_kn=18.0, relative="onshore", rating=rating(2, 2, 2, 0, 2)))
+    verdict, reason, *_ = activities._judge_surf(make_hour(speed_kn=12.0, relative="onshore", rating=rating(2, 2, 2, 0, 2)))
     assert (verdict, reason) == ("good", None)  # 8 of 10: 0.8
+
+
+@pytest.mark.parametrize(
+    ("relative", "speed_kmh", "verdict", "reason"),
+    [
+        ("onshore", 20.0, "good", None),
+        ("onshore", 35.0, "possible", "wind.strong"),
+        ("onshore", 73.0, "poor", "wind.strong"),
+        ("cross-shore", 45.0, "poor", "wind.strong"),
+        ("offshore", 30.0, "good", None),
+        ("offshore", 37.0, "possible", "wind.strong"),
+        ("offshore", 45.0, "poor", "wind.strong"),
+        (None, 45.0, "poor", "wind.strong"),
+    ],
+)
+def test_no_swell_makes_up_for_a_strong_wind(relative: Any, speed_kmh: float, verdict: str, reason: Optional[str]) -> None:
+    wind = SurfWind(speed_kmh=speed_kmh, relative=relative)
+    hour = make_hour(rating=surf.rate(Swell(height_m=1.6, period_s=12.0), 10.0, wind, None, None)).model_copy(update={"wind": wind})
+    told = activities._judge_surf(hour)
+    assert told[:2] == (verdict, reason)
+    if relative is not None and reason:
+        assert states(told[2])["wind"] == ("strong", "poor")
+
+
+def test_a_swell_too_big_stays_the_reason_in_a_strong_wind() -> None:
+    wind = SurfWind(speed_kmh=60.0, relative="onshore")
+    hour = make_hour(rating=surf.rate(Swell(height_m=4.5, period_s=12.0), 10.0, wind, None, None)).model_copy(update={"wind": wind})
+    assert activities._judge_surf(hour)[:2] == ("poor", "swell_height.too_big")
 
 
 @pytest.mark.parametrize(("height_m", "state"), [(0.3, "too_small"), (0.49, "too_small"), (4.0, "too_big"), (6.5, "too_big")])
@@ -418,6 +446,7 @@ def test_the_surf_wind_states_follow_the_rating() -> None:
     assert activities._surf_state("wind", 25.0, 2, make_hour(speed_kn=14.0, relative="offshore")) == "offshore"
     assert activities._surf_state("wind", 15.0, 1, make_hour(speed_kn=8.0, relative="cross-shore")) == "cross_shore"
     assert activities._surf_state("wind", 30.0, 0, make_hour(speed_kn=16.0, relative="onshore")) == "onshore"
+    assert activities._surf_state("wind", 31.0, 0, make_hour(speed_kn=17.0, relative="onshore")) == "strong"
     assert activities._surf_state("wind", 40.0, 0, make_hour(speed_kn=22.0, relative="offshore")) == "strong"
 
 

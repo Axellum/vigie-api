@@ -51,7 +51,7 @@ DEFAULT_WIND_MAX_KN = 25.0
 MAX_WIND_KN = 60.0
 
 # The thresholds (ours). A band is "below this bound".
-SURF_GOOD_SHARE = 0.75
+SURF_GOOD_SHARE = surf.GOOD_SHARE
 SURF_POSSIBLE_SHARE = 0.5
 WIND_RANGE_MARGIN_KN = 3.0
 GUST_GAP_GOOD_KN = 5.0
@@ -210,7 +210,7 @@ def _surf_state(name: str, value: Optional[float], points: Optional[int], hour: 
             return "light" if (hour.wind.speed_kmh or 0.0) < surf.LIGHT_WIND_KMH else "offshore"
         if points == 1:
             return "cross_shore"
-        return "onshore" if hour.wind.relative == "onshore" else "strong"
+        return "onshore" if hour.wind.relative == "onshore" and surf.wind_limit(hour.wind) is None else "strong"
     return "right_stage" if points == 2 else "wrong_stage"
 
 
@@ -235,7 +235,9 @@ def _judge_surf(hour: SurfHour) -> tuple[Optional[Verdict], Optional[str], list[
     share = rating.points / rating.out_of
     verdict = "good" if share >= SURF_GOOD_SHARE else "possible" if share >= SURF_POSSIBLE_SHARE else "poor"
     reason = None
-    if verdict != "good":
+    if verdict != "good" and rating.limited_by == "wind":
+        reason = "wind.strong"
+    elif verdict != "good":
         scored = [c for c in criteria if c.points is not None and c.max_points]
         worst = min(scored, key=lambda c: (c.points or 0) / (c.max_points or 1))
         reason = f"{worst.name}.{worst.state}"
