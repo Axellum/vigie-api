@@ -658,7 +658,7 @@ async def test_two_screens_never_draw_two_summaries_when_it_changes_during_a_rea
     first = await one
     second = await towns.read(CELLS, summary=True)
     assert [t["now"] for t in first["towns"]] == [t["now"] for t in second["towns"]] == [None] * len(CELLS)
-    assert first["retry_s"] == second["retry_s"] <= GAP_S
+    assert first["retry_s"] <= GAP_S and all(t["weather"] for t in second["towns"])
 
 
 async def test_a_row_read_more_than_two_hours_ago_is_not_drawn_and_its_cell_is_read_as_before(
@@ -668,6 +668,35 @@ async def test_a_row_read_more_than_two_hours_ago_is_not_drawn_and_its_cell_is_r
     wall.now = SUMMARY["oldest_time_utc"] + SUMMARY_MAX_AGE_S + 1
     answer = await towns.read(IN_SUMMARY, summary=True)
     assert client.asked == [IN_SUMMARY] and all(t["now"] is None and t["weather"] for t in answer["towns"])
+
+
+@pytest.mark.parametrize("whole", [True, False])
+async def test_after_hours_without_a_screen_the_summary_is_waited_for_and_the_towns_are_not_read_one_by_one(whole: bool) -> None:
+    # Every row held is too old to draw. Read behind, the summary came with no row, the card asked again 5 s later, and the towns of the
+    # view went through /v1/points, which takes seconds for 40 of them.
+    client, clock, wall = SummaryClient(), Clock(), Wall()
+    jobs: list[Any] = []
+    towns = TownsReader(client, clock, wall=wall, spawn=lambda job: jobs.append(asyncio.ensure_future(job)) or jobs[-1])  # type: ignore[arg-type]
+    await towns.read(IN_SUMMARY, summary=True)
+    for step in (clock, wall):
+        step.now += SUMMARY_MAX_AGE_S + 3600
+    f = SUMMARY["fields"].index("time_utc")
+    client.tag, client.summary = '"later"', {**SUMMARY, "towns": [[*row[:f], row[f] + SUMMARY_MAX_AGE_S + 3600, *row[f + 1:]] for row in SUMMARY["towns"]]}
+    if whole:
+        answer = await towns.everywhere(TAG)
+        assert answer["rows"] and answer["retry_s"] == SUMMARY_FRESH_S
+    else:
+        assert all(t["now"] for t in (await towns.read(IN_SUMMARY, summary=True))["towns"])
+    assert client.asked == [] and jobs == [] and len(client.summary_asked) == 2
+    # The API down since: the second screen does not wait for it, the first one did.
+    for step in (clock, wall):
+        step.now += SUMMARY_MAX_AGE_S + 3600
+    client.summary_error = VigieConnectionError("down")
+    await towns.everywhere()
+    clock.now += SUMMARY_RETRY_S
+    await towns.everywhere()
+    assert len(jobs) == 1
+    await asyncio.gather(*jobs)
 
 
 async def test_a_summary_the_api_says_cannot_be_used_is_dropped_at_once(reader: tuple[TownsReader, SummaryClient, Clock, Wall]) -> None:

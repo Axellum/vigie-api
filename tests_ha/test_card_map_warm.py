@@ -62,10 +62,20 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
   };
   for (let i = 0; i < 5; i += 1) await tick();
   const before = [...asked], waiting = idle.length;
+  // The page opened while the spots are asked ahead: what makes the map waits for the same answer.
+  let race = null;
+  if (input.race) {
+    let give; const send = card.hass ? card.hass.callWS : card._hass.callWS;
+    card._hass.callWS = (msg) => (msg.type === 'vigie/card/map' ? new Promise((resolve) => { asked.push(msg.type); give = () => resolve({ spots: [{ id: 's' }] }); }) : send(msg));
+    card._fetchMap();
+    let had = 'not waited'; const second = card._fetchMap().then(() => { had = !!card._mapData; });
+    await tick(); race = { early: had, asks: asked.filter((t) => t === 'vigie/card/map').length };
+    give(); await second; race.had = had;
+  }
   idle.splice(0).forEach((fn) => fn());
   const libAsked = vm.runInContext('mapLib !== null', context); // the import under way (it fails in Node, after this line)
   for (let i = 0; i < 5; i += 1) await tick();
-  process.stdout.write(JSON.stringify({ before, waiting, after: asked, libAsked, map: !!card._mapData, gl: !!card._gl, places: !!card._places }));
+  process.stdout.write(JSON.stringify({ before, waiting, after: asked, libAsked, map: !!card._mapData, gl: !!card._gl, places: !!card._places, race }));
 })().catch((err) => { console.error(err); process.exit(1); });
 """
 
@@ -78,10 +88,10 @@ ANSWER: dict[str, Any] = {
 }  # fmt: skip
 
 
-def warm(config: dict[str, Any]) -> dict[str, Any]:
+def warm(config: dict[str, Any], race: bool = False) -> dict[str, Any]:
     result = subprocess.run(
         ["node", "-e", RUNNER, str(CARD_FILE)],
-        input=json.dumps({"config": config, "data": ANSWER}),
+        input=json.dumps({"config": config, "data": ANSWER, "race": race}),
         capture_output=True, text=True, encoding="utf-8", check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -96,6 +106,12 @@ def test_the_map_page_is_made_ready_when_the_browser_is_idle() -> None:
     assert "vigie/card/map" in out["after"] and "vigie/card/places" in out["after"]
     assert out["map"] is True and out["places"] is True
     assert out["gl"] is False  # the map itself is made when the page opens
+
+
+def test_the_page_opened_while_the_spots_are_asked_ahead_waits_for_them() -> None:
+    # Not waited for, the map was made without the kept beaches: centred on the place, with no beach in view on a phone.
+    out = warm({"pages": ["home", "map"]}, race=True)
+    assert out["race"] == {"early": "not waited", "asks": 1, "had": True}
 
 
 def test_nothing_is_made_ready_for_a_card_without_the_map_page() -> None:

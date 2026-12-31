@@ -4,8 +4,9 @@ background names in view, kept per cell of the weather grid and asked at the pac
 The public server answers ``/v1/points`` 20 times a minute and 100 times an hour for an address (vigie-web
 ``deploy/vps/Caddyfile``, zones ``points_minute`` and ``points_hour``), and every screen of a house shares that address. So one
 reader per instance, for every entry and every card of Home Assistant: a cell is kept as long as a point's forecast (15 minutes);
-the cells the screens ask meanwhile go in one request of 40 at most, one request every ``GAP_S`` seconds and ``PER_HOUR`` an hour
-at most (three quarters of the limits: a quarter is left to another client of the house); a 429 waits for its ``Retry-After``.
+the cells the screens ask meanwhile go in one request of 40 at most, ``BURST`` requests in any ``BURST_S`` seconds and ``PER_HOUR`` an
+hour at most (three quarters of the limits: a quarter is left to another client of the house); a 429 waits for its ``Retry-After``.
+The first requests of a gesture go at once: one every 4 s, the same pace, left the towns of a map just moved without weather.
 A screen that asks too soon gets what is kept and the seconds to wait.
 
 What was read is kept on disk too (``kept.py``, ``.storage/vigie.towns.<digest of the address>``) with the time it was read, and
@@ -22,7 +23,7 @@ card asks for "now" and the one held is older than its ``max-age`` (``SUMMARY_FR
 not read its towns again, twice an hour); a row read more than ``SUMMARY_MAX_AGE_S`` ago is not served, and an answer the API says
 cannot be used (not ``ok``, ``stale``, without ``rain_3h_mm``, on another grid) is dropped at once: those cells are read as before. The
 summary is the API's other zone of the public server (300 a minute for an address), not ``/v1/points``'s: it does not count in
-``GAP_S`` nor ``PER_HOUR``.
+``BURST`` nor ``PER_HOUR``.
 
 **The card may hold the whole summary** (``everywhere``): every row of it at once, so that a town drawn while the map moves has its
 weather without another question. Nothing more is asked of the API for it; a card that holds the rows of the last answer (its ``tag``)
@@ -58,9 +59,10 @@ HOURS = 40  # enough for tomorrow afternoon at any hour of today
 DAYS = 4  # today and the next three
 FRESH_S = 900  # as a point's forecast
 RETRY_S = 60  # a cell the API could not read, asked again after a minute
-GAP_S = 4  # 15 a minute: three quarters of the 20 a minute of the public server
+BURST, BURST_S = 5, 20  # 5 requests in any 20 seconds, so 15 in any minute: three quarters of the 20 a minute of the public server
+GAP_S = 4  # the least wait after a refusal of the server
 PER_HOUR = 75  # three quarters of the 100 an hour of the public server
-KEPT_S = 3 * 3600  # a cell nobody asked for so long is forgotten
+KEPT_S = 3 * 3600  # a cell nobody asked for so long is forgotten, and a reading older than this is not served
 MAX_CELLS = 3000
 SUMMARY_FRESH_S = 300  # the summary's own max-age (the API's docs/towns-weather.md): asked again no sooner
 SUMMARY_RETRY_S = 60  # a summary that could not be read, asked again after a minute (what was read stays served meanwhile)
@@ -410,8 +412,8 @@ class TownsReader:
         while self._sent and now - self._sent[0] >= 3600:
             self._sent.popleft()
         wait = self._not_before - now
-        if self._sent:
-            wait = max(wait, self._sent[-1] + GAP_S - now)
+        if len(self._sent) >= BURST:
+            wait = max(wait, self._sent[-BURST] + BURST_S - now)
         if len(self._sent) >= PER_HOUR:
             wait = max(wait, self._sent[0] + 3600 - now)
         return max(0.0, wait)
@@ -447,6 +449,8 @@ class TownsReader:
                 if cell in rows and cell not in self._cells:
                     continue  # drawn from the summary, never read here: nothing to keep
                 read_at, weather, _ = self._cells.get(cell, (-1e9, None, now))
+                if weather is not None and now - read_at > KEPT_S:  # nobody asked for hours: not the weather of now, read before it is served
+                    read_at, weather = -1e9, None
                 self._cells[cell] = (read_at, weather, now)
             due = [cell for cell in cells if cell not in rows and self._due_in(cell, now) <= 0]
             if due and self._wait(now) == 0:
@@ -607,7 +611,9 @@ class TownsReader:
 
     async def _ask_summary(self, *, until_held: bool = False) -> None:
         """The summary, asked when the one held is older than its time: waited for the first time (nothing to draw "now"
-        without it), read again behind afterwards, what is held being served meanwhile. ``until_held`` (the places of a box):
+        without it), read again behind afterwards, what is held being served meanwhile. Waited for too when every row held is too
+        old to draw (no screen asked for two hours): served empty, it sent the towns of the view through /v1/points, one by one,
+        which takes seconds, and the card came back for it 5 s later. ``until_held`` (the places of a box):
         waited for while no place is held, after a first one that could not be read too (else the card would get none a second
         time though the API answers again). The towns of a screen, which are read through /v1/points without it, never wait
         behind such a read once one has failed: they hold ``_lock``, the other screens behind them."""
@@ -617,7 +623,8 @@ class TownsReader:
             now = self._clock()
             if self._summary_due_in(now) > 0:
                 return
-            wait = self._summary_asked is None or (until_held and not self._places)
+            past = bool(self._summary) and not self._summary_failed and not self._rows(list(self._summary))
+            wait = self._summary_asked is None or past or (until_held and not self._places)
             self._summary_asked = now
             if wait or self._spawn is None:
                 await self._read_summary(now)

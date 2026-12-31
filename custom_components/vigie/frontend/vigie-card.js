@@ -12560,13 +12560,16 @@ class VigieCard extends HTMLElement {
   // The spots and their verdicts, asked when the page is shown, again every REFRESH_MS while it is (the integration keeps them
   // 30 minutes for every screen); the last answer is kept, so the page draws at once.
   async _fetchMap() {
-    if (!this._hass || !this._config || this._askingMap) return;
+    if (!this._hass || !this._config) return;
+    // The page opened while it is asked ahead waits for it: made without the spots, the map opened on the place, not on the kept beaches.
+    if (this._askingMap) return this._askingMap;
     const key = this._mapKey();
     if (key !== this._mapFor) { this._mapFor = key; this._mapData = lastAnswer(key); this._mapError = null; this._mapSel = null; }
     const msg = { type: 'vigie/card/map' };
     if (this._config.entry_id) msg.entry_id = this._config.entry_id;
     const gone = () => ['unknown_command', 'not_found'].includes(this._mapError), wasGone = gone();
-    this._askingMap = true;
+    let answered;
+    this._askingMap = new Promise((resolve) => { answered = resolve; });
     try {
       const data = await this._hass.callWS(msg);
       keepAnswer(key, data);
@@ -12576,6 +12579,7 @@ class VigieCard extends HTMLElement {
     } finally {
       this._askingMap = false;
       this._mapAt = Date.now();
+      answered();
     }
     if (this._mapKey() !== key) { this._fetchMap(); return; } // another entry was chosen meanwhile
     this._mapDraw();
