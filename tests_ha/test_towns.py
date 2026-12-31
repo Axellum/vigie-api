@@ -19,7 +19,7 @@ from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 from custom_components.vigie.api import VigieConnectionError, VigieRateLimitedError
 from custom_components.vigie.towns import (
     BURST,
-    BURST_S,
+    EACH_S,
     FRESH_S,
     GAP_S,
     KEPT_S,
@@ -129,11 +129,11 @@ async def test_a_screen_that_asks_too_soon_gets_what_is_kept_and_when_to_ask_aga
     answer = await towns.read(CELLS)  # three new cells, 1 s after the last request of the burst
     assert len(client.asked) == BURST
     assert [t["weather"] is not None for t in answer["towns"]] == [True, True, False, False, False]
-    assert answer["retry_s"] == BURST_S - 1 and answer["paused"] is False
-    clock.now += BURST_S - 1
+    assert answer["retry_s"] == EACH_S - 1 and answer["paused"] is False
+    clock.now += EACH_S - 1
     answer = await towns.read(CELLS)
     assert client.asked[-1] == CELLS[2:]  # only the missing ones
-    assert all(t["weather"] for t in answer["towns"]) and answer["retry_s"] == FRESH_S - BURST_S  # the first two, read BURST_S s before
+    assert all(t["weather"] for t in answer["towns"]) and answer["retry_s"] == FRESH_S - EACH_S  # the first two, read EACH_S s before
 
 
 async def test_a_map_moved_a_few_times_in_a_row_has_its_towns_each_time(reader: tuple[TownsReader, FakeClient, Clock]) -> None:
@@ -143,6 +143,26 @@ async def test_a_map_moved_a_few_times_in_a_row_has_its_towns_each_time(reader: 
         answer = await towns.read([(45.0 + i, 1.0)])
         assert answer["towns"][0]["weather"] is not None and len(client.asked) == i + 1
         clock.now += 1
+    # Past the burst a view waits for EACH_S at most, not for the first of the burst to be 20 s old.
+    for i in range(BURST):
+        wait = (await towns.read([(55.0 + i, 1.0)]))["retry_s"]
+        assert wait <= EACH_S
+        clock.now += wait
+        assert (await towns.read([(55.0 + i, 1.0)]))["towns"][0]["weather"] is not None
+
+
+async def test_a_screen_left_on_during_an_outage_never_shows_an_old_reading_as_fresh(reader: tuple[TownsReader, FakeClient, Clock]) -> None:
+    # Each failure gave the reading an age of 14 minutes again: after six hours it was still drawn as the weather of now.
+    towns, client, clock = reader
+    await towns.read(CELLS[:1])
+    client.error, start = VigieConnectionError("down"), clock.now
+    while clock.now - start < 2 * KEPT_S:
+        clock.now += RETRY_S
+        town, age = (await towns.read(CELLS[:1]))["towns"][0], clock.now - start
+        assert town["weather"] is None if age > KEPT_S else town["age_s"] == age
+    client.error = None
+    clock.now += RETRY_S
+    assert (await towns.read(CELLS[:1]))["towns"][0]["age_s"] == 0
 
 
 async def test_a_reading_of_hours_ago_is_never_served_as_the_weather_of_now() -> None:
@@ -164,7 +184,7 @@ async def test_a_reading_of_hours_ago_is_never_served_as_the_weather_of_now() ->
 
 
 def test_the_pace_is_three_quarters_of_the_limits_of_the_public_server() -> None:
-    assert BURST * 60 / BURST_S == SHARE * SERVER_PER_MINUTE  # 5 requests in any 20 s: 15 in any minute
+    assert BURST + 60 / EACH_S == SHARE * SERVER_PER_MINUTE  # 5 at once, then one every 6 s: 15 in any minute at most
     assert PER_HOUR == SHARE * SERVER_PER_HOUR  # 75 an hour
 
 
@@ -190,7 +210,7 @@ async def test_the_share_of_the_hour_is_never_passed(reader: tuple[TownsReader, 
     first = clock.now
     for i in range(PER_HOUR):
         await towns.read([(40.0 + i * 0.1, 0.0)])
-        clock.now += GAP_S
+        clock.now += EACH_S
     answer = await towns.read([(50.0, 0.0)])
     assert len(client.asked) == PER_HOUR
     assert answer["paused"] is True and answer["retry_s"] == round(first + 3600 - clock.now)

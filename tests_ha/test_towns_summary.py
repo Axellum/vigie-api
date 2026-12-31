@@ -699,6 +699,24 @@ async def test_after_hours_without_a_screen_the_summary_is_waited_for_and_the_to
     await asyncio.gather(*jobs)
 
 
+async def test_after_hours_without_a_screen_the_places_are_given_at_once_and_the_towns_wait_for_the_same_read() -> None:
+    client, clock, wall = SummaryClient(), Clock(), Wall()
+    client.summary = with_places()
+    jobs: list[Any] = []
+    towns = TownsReader(client, clock, wall=wall, spawn=lambda job: jobs.append(asyncio.ensure_future(job)) or jobs[-1])  # type: ignore[arg-type]
+    held = await towns.places((-180.0, -90.0, 180.0, 90.0))
+    await asyncio.gather(*jobs)
+    for step in (clock, wall):
+        step.now += SUMMARY_MAX_AGE_S + 3600
+    f, asks = SUMMARY["fields"].index("time_utc"), len(client.summary_asked)
+    client.tag, client.summary = '"later"', {**with_places(), "towns": [[*row[:f], row[f] + SUMMARY_MAX_AGE_S + 3600, *row[f + 1:]] for row in with_places()["towns"]]}
+    again = await towns.places((-180.0, -90.0, 180.0, 90.0))
+    assert again["places"] == held["places"] and held["places"]
+    answer = await towns.everywhere(TAG)
+    assert answer["rows"] and len(client.summary_asked) == asks + 1
+    await asyncio.gather(*jobs)
+
+
 async def test_a_summary_the_api_says_cannot_be_used_is_dropped_at_once(reader: tuple[TownsReader, SummaryClient, Clock, Wall]) -> None:
     towns, client, clock, _ = reader
     await towns.read([BIARRITZ], summary=True)

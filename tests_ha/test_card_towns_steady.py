@@ -190,20 +190,20 @@ def test_a_wide_card_asks_for_all_its_towns_a_question_after_the_other() -> None
 
 @pytest.mark.parametrize("late", [False, True])
 def test_the_towns_the_pace_of_the_integration_left_without_weather_are_the_ones_asked_again(late: bool) -> None:
-    """A question every four seconds at most (``GAP_S``): those that come too soon come back without weather. A very wide card has three
+    """The questions past the pace of the integration (one every 6 s once its burst is used, ``EACH_S``) come back without weather. A very wide card has three
     of them; ``late``: the first one too, as when the map had moved just before. Every town has its weather a few seconds later."""
     out = steady("""
       const real = Date.now, timers = []; let clock = real(), last = i.late ? clock - 1000 : 0; Date.now = () => clock;
       setTimeout = (f, ms) => { if (ms >= 1000) timers.push([f, clock + ms]); return timers.length; };
       const send = card._hass.callWS;
       card._hass.callWS = async (m) => { const a = await send(m); if (m.type !== 'vigie/card/towns') return a;
-        const early = clock - last < 4000; if (!early) last = clock;
-        return early ? { ...a, retry_s: 4, towns: a.towns.map((t) => ({ ...t, weather: null })) } : a; };
+        const early = clock - last < 6000; if (!early) last = clock;
+        return early ? { ...a, retry_s: 6, towns: a.towns.map((t) => ({ ...t, weather: null })) } : a; };
       const read = () => box.seen().filter((k) => k.innerHTML.includes('°</b>')).length;
       globalThis.document = { ...globalThis.document, hidden: false }; card.isConnected = true; card._mapLayersDrawn = () => ({ towns: true });
       W = 2600; H = 1200; box.clientWidth = W; box.clientHeight = H; card._mapTowns(); await settle();
       const first = read(), drawn = box.seen().length;
-      for (let s = 1; s <= 25; s++) { clock += 1000; // its timers, and its own round of 5 s (`_idle`)
+      for (let s = 1; s <= 35; s++) { clock += 1000; // its timers, and its own round of 5 s (`_idle`)
         for (const [f] of timers.splice(0).filter((t) => (t[1] <= clock ? true : (timers.push(t), false)))) f();
         if (s % 5 === 0 && clock >= (card._townsNextAt || Infinity)) card._fetchTowns(true);
         await settle(); }
