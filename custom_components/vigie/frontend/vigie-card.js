@@ -12153,7 +12153,8 @@ class VigieCard extends HTMLElement {
   // The surf spot that a beach kept is: looked for once while the spots are the same, as it is asked at each drawing.
   _placeTwin(p) {
     const spots = this._mapData?.spots, pages = this._config?._pages, ready = this._keptReady, key = `${p.name}|${p.lat}|${p.lon}`;
-    if (this._twins?.spots !== spots || this._twins.pages !== pages || this._twins.ready !== ready) this._twins = { spots, pages, ready, of: new Map() };
+    const T = this._twins; // none yet: the lists come before the spots
+    if (!T || T.spots !== spots || T.pages !== pages || T.ready !== ready) this._twins = { spots, pages, ready, of: new Map() };
     const of = this._twins.of;
     if (!of.has(key)) of.set(key, this._twinOf({ kind: 'beach', name: p.name, lat: p.lat, lon: p.lon }));
     return of.get(key);

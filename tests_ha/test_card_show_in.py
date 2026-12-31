@@ -229,3 +229,9 @@ def test_the_stations_of_the_entry_not_read_yet_are_never_written_over() -> None
         card._mapSel = { kind: 'mine', id: 'm1' }; await touch('page'); await touch('home'); return sent.map((m) => m.type);"""
     old = [{"name": "Vieille", "latitude": 45.2, "longitude": 6.5, "ski_area": "ski-m1"}]
     assert "vigie/card/stations/set" not in show(script, places=[mountain(1)], old_ones=old)
+
+
+def test_the_places_come_before_the_spots_on_a_card_just_opened() -> None:
+    script = """delete card._twins; card._mapData = null; card._bathings = null; card._mountains = null; card._config = { ...card._config, _bathings: null };
+        card._applySaved(kept.places); return sea();"""
+    assert show(script, places=[beach(1)]) == ["place:p1"]
