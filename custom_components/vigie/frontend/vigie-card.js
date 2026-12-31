@@ -9490,6 +9490,8 @@ const townsNowKept = new Map(); // `entry|cell`: { at, row } of the summary of t
 const townsAllKept = new Map(); // `entry`: the whole summary (`vigie/card/towns_now`): { rows, of its cells, tag, at, nextAt, attribution, asking }
 let townsRev = 0; // counts the changes of what is kept of the towns: their pills are worked out again when it moved
 const TOWN_NOW_MAX_S = 2 * 3600; // a row of the summary read longer ago draws nothing (vigie-web `TOWNS_NOW_MAX_AGE_S`)
+const TOWN_KEPT_MS = 3 * 3600 * 1000; // a forecast of a town read longer ago draws nothing, as the integration no longer serves it (`KEPT_S`)
+const townTooOld = (e, nowMs) => nowMs - (e.readAt ?? e.at) > TOWN_KEPT_MS;
 function townCell(lat, lon) {
   const snap = (v) => Math.round(Math.round(v / TOWN_GRID) * TOWN_GRID * 1e4) / 1e4 + 0;
   let lo = snap(lon);
@@ -9511,7 +9513,7 @@ function keepTowns(key, towns, at, withNow = false, againS = TOWN_FRESH_MS / 100
       if (!t.weather && t.now && typeof t.now === 'object') continue;
     }
     if (t.weather && typeof t.weather === 'object') townsKept.set(k, { at, weather: t.weather, readAt: num(t.age_s) && t.age_s > 0 ? at - t.age_s * 1000 : at });
-    else townsKept.set(k, was?.weather ? was : { at, weather: null, readAt: at, until: at + 1000 * againS }); // kept as it was, asked again when it says
+    else townsKept.set(k, was?.weather && !townTooOld(was, at) ? was : { at, weather: null, readAt: at, until: at + 1000 * againS }); // kept as it was, asked again when it says
   }
 }
 // The row of the summary kept for a cell: the one of the whole summary, or of a later answer about the towns of a view.
@@ -9606,12 +9608,16 @@ function townReadNow(row, nowS) {
     wind: strongWind(val(row.gust_kmh), val(row.wind_kmh)), deg: val(row.wind_deg) };
 }
 // When the first forecast drawn at "now" beside a row of the summary is more than 15 minutes old (read, not received: the row draws
-// "now" from then on), ms; Infinity when none.
+// "now" from then on), or when the first of any becomes too old to be drawn, ms; Infinity when none.
 function townsStaleAt(key, cellKeys, at) {
   let soonest = Infinity;
   for (const k of cellKeys) {
-    const e = townsKept.get(`${key}|${k}`), end = e?.weather && townRow(key, k) ? (e.readAt ?? e.at) + TOWN_FRESH_MS + 1 : Infinity;
-    if (end > at) soonest = Math.min(soonest, end);
+    const e = townsKept.get(`${key}|${k}`);
+    if (!e?.weather) continue;
+    for (const lasts of townRow(key, k) ? [TOWN_FRESH_MS, TOWN_KEPT_MS] : [TOWN_KEPT_MS]) {
+      const end = (e.readAt ?? e.at) + lasts + 1;
+      if (end > at) soonest = Math.min(soonest, end);
+    }
   }
   return soonest;
 }
@@ -9670,14 +9676,14 @@ const townFits = (t, z) => z >= t.minz && !t.no.some(([from, to]) => z >= from &
 const townSoon = (t, z) => t.from <= z && !townFits(t, z) && [t.minz, ...t.no.map((no) => no[1])].some((to) => to > z && to <= z + TOWN_SOON);
 // What a town shows at a moment (vigie-web `TownLayer`): at "now", its forecast read in full while it is fresh (read from the
 // instance less than `TOWN_FRESH_MS` ago, not merely received: a cell the integration kept is older), else the row of the summary
-// while it is not too old, else the forecast read before; at another moment, its forecast.
+// while it is not too old, else the forecast read before; at another moment, its forecast. None read more than `TOWN_KEPT_MS` ago.
 function townAt(full, row, m, nowS, nowMs, town) {
   if (m.kind === 'now') {
     if (full?.weather && nowMs - (full.readAt ?? full.at) <= TOWN_FRESH_MS) return townReadAt(full.weather, m, nowS, town);
     const r = townReadNow(row?.row, nowS);
     if (r) return r;
   }
-  return full?.weather ? townReadAt(full.weather, m, nowS, town) : null;
+  return full?.weather && !townTooOld(full, nowMs) ? townReadAt(full.weather, m, nowS, town) : null;
 }
 // Whether a pill shows its drop: from the bound of a wet day for a whole day, of 0.2 mm for the 3 hours of a moment.
 const pillRain = (r) => r.rain >= (r.whole ? WET_DAY_MM : RAIN_SHOWN_MM);

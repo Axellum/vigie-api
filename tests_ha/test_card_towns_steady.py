@@ -280,3 +280,19 @@ def test_the_pin_of_a_spot_stops_at_the_side_of_the_map_and_is_not_thrown_over_t
             continue
         assert pin["box"][0] == pytest.approx(max(4, pin["x"] - 9 - width), abs=1) and int(pin["drawn"]) == pytest.approx(446 - pin["box"][2], abs=1)
     assert any(pin["box"] and pin["box"][0] == pytest.approx(4, abs=1) for pin in rest)
+
+
+def test_a_forecast_read_hours_ago_is_no_longer_drawn_whether_the_integration_answers_or_not() -> None:
+    """The API down, the map left open: past 3 hours the integration gives no weather, and the card kept the one it had without an end."""
+    out = steady("""
+      const key = card._mapKey(), t = i.features[0], cell = townCell(t.lat, t.lon), k = cellKey(cell), t0 = Date.now(), HOUR = 3600e3;
+      const give = (h, more) => keepTowns(key, [{ lat: cell[0], lon: cell[1], weather: null, now: null, ...more }], t0 + h * HOUR, true, 60);
+      const shown = (h, kind = 'now') => !!townAt(townsKept.get(`${key}|${k}`), null, { kind, day: 0 }, Math.floor((t0 + h * HOUR) / 1000), t0 + h * HOUR, t);
+      give(0, { weather: i.weather });
+      const silent = [shown(0), shown(2.9), shown(3.1)]; // Home Assistant does not answer: nothing is kept again
+      give(2.9, {}); const held = shown(2.9);
+      give(3.1, {}); const past = [shown(3.1), !!townsKept.get(`${key}|${k}`).weather];
+      give(4, { weather: i.weather }); const again = townsStaleAt(key, [k], t0 + 4 * HOUR) - (t0 + 4 * HOUR);
+      return { silent, held, past, again };
+    """, "too-old")  # fmt: skip
+    assert out == {"silent": [True, True, False], "held": True, "past": [False, False], "again": 3 * 3600 * 1000 + 1}  # drawn again without it at 3 hours

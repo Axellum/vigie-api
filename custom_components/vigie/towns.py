@@ -621,6 +621,8 @@ class TownsReader:
         behind such a read once one has failed: they hold ``_lock``, the other screens behind them."""
         if not until_held and self._summary_failed and self._summary_lock.locked():
             return
+        if until_held and self._places and self._summary_lock.locked():
+            return  # the towns of another screen wait for it: the places held do not
         async with self._summary_lock:
             now = self._clock()
             past = not until_held and bool(self._summary) and not self._summary_failed and not self._rows(list(self._summary))
