@@ -296,3 +296,12 @@ def test_a_forecast_read_hours_ago_is_no_longer_drawn_whether_the_integration_an
       return { silent, held, past, again };
     """, "too-old")  # fmt: skip
     assert out == {"silent": [True, True, False], "held": True, "past": [False, False], "again": 3 * 3600 * 1000 + 1}  # drawn again without it at 3 hours
+
+
+def test_a_sheet_and_the_list_of_the_places_show_no_weather_their_pill_no_longer_shows() -> None:
+    out = run(
+        "const H = 3600 * 1000, k = 'sheet|1,1'; townsKept.set(k, { at: 5 * H, readAt: 2 * H, weather: { current: { temp_c: 14.6 } }, until: 0 });"
+        " return [4.9, 5.1].map((h) => keptWeather(k, h * H)).map((w) => pointTemp(w)).concat(keptWeather('sheet|2,2', 0));",
+        {},
+    )
+    assert out == [14.6, None, None]
