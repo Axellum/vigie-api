@@ -814,6 +814,15 @@ the change of the showers is 12 numbers a gauge in the file the gateway already 
 | **vigie-meteo gateway** (`meteofrance_weather`) | The hours of `meteofrance_seamless` already read for the point | With the days of the point | None more |
 | **Self-hosted Open-Meteo** (`open_meteo_hd`) | `hourly=temperature_2m` of `ecmwf_ifs`, `ncep_gfs013`, `dwd_icon_eu` and, to stand in ([ADR 0147](decisions/0147-when-a-model-of-a-mean-is-missing.md)), `ecmwf_aifs025_single`, 5 days | Once an hour at most by cell of 0.05°, kept 6 hours when it cannot be read again; not from May to September | One by cell; never the public API |
 
+## How far the scenarios agree with an icon, in France (on trial, off by default)
+
+`VIGIE_ICON_CERTAINTY_FILE`: `icon_certainty` of the fourth to the thirteenth day ([ADR 0151](decisions/0151-an-icon-says-when-the-scenarios-disagree.md); `app/services/icon_certainty.py`).
+The API asks nobody: it reads a file written by a program of its own, `sidecars/scenario_share`.
+
+| Source | What is read | How often | Requests |
+| --- | --- | --- | --- |
+| **Open-Meteo's archive on AWS** (read by the program, not by the API) | The rain of the 51 scenarios of `ecmwf_ifs_europe_ensemble`, run of 00:00 UTC, for the 8,417 points of metropolitan France | Once a day, at about 7:15 UTC; tried again every hour of the morning until it is there | About 770 ranges of bytes, 35 MB (measured on 2026-12-31) |
+
 ## Wind of the next three days in France told by several models (off by default)
 
 `VIGIE_WIND_DIRECTION_MEAN=1`: the direction from tomorrow to the third day; the speed and the gusts do not change ([ADR 0133](decisions/0133-the-direction-of-the-wind-told-by-three-models.md); `app/services/wind_direction_mean.py`).

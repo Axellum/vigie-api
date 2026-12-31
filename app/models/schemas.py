@@ -338,6 +338,13 @@ class DailyForecast(ZoneDailyForecast):
         description="Highest temperature of the day from its sunrise to its sunset, worked out as `night_low` (ADR 0142); the key is left out "
         "when the day is over or one of its hours is unknown",
     )
+    icon_certainty: Optional[Literal["low", "medium", "high"]] = Field(
+        default=None,
+        description="On trial (ADR 0151). How far ECMWF's 51 scenarios agree with what `code` says of the rain from 8:00 to 20:00, from the "
+        "fourth to the thirteenth day after today in metropolitan France: `low` under 40 % of them, `medium` under 75 %, else `high`. Over eight "
+        "weeks of one autumn such icons were right about 1 time of 3, 2 of 3 and 9 of 10; not yet checked on a winter. With `compact=false` "
+        "only; the key is left out when it is unknown or not switched on, which never means a sure day",
+    )
     #: Its code if it is dry (``app/collectors/dry_code.py``), from the very hours ``code`` comes from: it goes with the day, out of the answers.
     _code_if_dry: Optional[int] = PrivateAttr(default=None)
 
@@ -345,7 +352,7 @@ class DailyForecast(ZoneDailyForecast):
     def _leave_out_what_is_unknown(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
         """The answers that never tell the night (compact, ``/v1/points``) read as they always did."""
         data = handler(self)
-        for key in ("night_rain", "night_low", "day_high"):
+        for key in ("night_rain", "night_low", "day_high", "icon_certainty"):
             data = _without_keys_when(data, getattr(self, key) is None, key)
         return data
 

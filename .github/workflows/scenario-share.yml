@@ -1,0 +1,50 @@
+name: Scenario share
+
+# The program beside the API that reads ECMWF's scenarios once a day (sidecars/scenario_share, ADR 0151), only when it changes: its image is built and
+# tried on both kinds of processor, for its reader is a compiled library. One real read (35 MB) each; the run of the day not being there yet is no failure.
+
+on:
+  pull_request:
+    paths: ["sidecars/scenario_share/**", ".github/workflows/scenario-share.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scenario-share-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: Scenario share (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build --tag scenario-share:ci sidecars/scenario_share
+
+      - name: Tests, without the network
+        run: |
+          docker run --rm --user root --volume "$PWD/sidecars/scenario_share/tests:/app/tests:ro" --entrypoint sh scenario-share:ci \
+            -c "pip install --quiet --root-user-action=ignore pytest && python -m pytest -q -p no:cacheprovider tests"
+
+      - name: One real read, within the memory it is given on a server
+        run: |
+          docker volume create out
+          status=0
+          docker run --rm --memory 512m --volume out:/out scenario-share:ci || status=$?
+          if [ "$status" = 2 ]; then echo "::notice::the run of today is not published yet: nothing was read"; exit 0; fi
+          test "$status" = 0
+          docker run --rm --volume out:/out scenario-share:ci python -c "
+          import numpy as np
+          held = np.load('/out/scenario-share.npz')
+          share = held['share']
+          print(held['run'], share.shape, 'unknown:', int(np.isnan(share).sum()), 'mean:', round(float(np.nanmean(share)), 3))
+          assert share.shape == (10, 8417) and np.nanmin(share) >= 0 and np.nanmax(share) <= 1"

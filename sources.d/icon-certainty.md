@@ -1,0 +1,2 @@
+<!-- section: Commercial use (for the paid app to come) -->
+| `icon_certainty` | ECMWF's ensemble (through Open-Meteo's archive), how far it agrees with the icon of a day in France | **allowed** | ECMWF's open data: CC BY 4.0, whose changes must be said, as the credit does. Read by a program beside the API in Open-Meteo's archive on AWS, open data under CC BY 4.0 too, never on its free API. | [1](https://www.ecmwf.int/en/forecasts/datasets/open-data), [2](https://github.com/open-meteo/open-data) | 2026-12-31 |

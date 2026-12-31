@@ -264,6 +264,8 @@ Le nombre d'appels aux fournisseurs ne doit pas croître avec le nombre de clien
   vent des trois prochains jours est la moyenne de trois modèles, sa force et ses rafales inchangées (`with_mean_direction`, ADR 0133).
   Avec `VIGIE_GUST_MEAN=1`, les rafales des
   deux premiers viennent des trois mêmes modèles, sans jamais baisser une rafale forte de Météo-France (`with_mean_gusts`, ADR 0145).
+  Avec `VIGIE_ICON_CERTAINTY_FILE`, à l'essai, les jours à partir du quatrième disent à quel point les scénarios d'ECMWF sont d'accord avec leur icône, d'après un fichier
+  qu'un programme à côté de l'API écrit une fois par jour (`with_icon_certainty`, `sidecars/scenario_share`, ADR 0151).
   Avec `VIGIE_CLOUD_IMAGE=1`, les nuages de maintenant et des heures suivantes en France tiennent compte de l'image de Meteosat, lue une fois pour tous (`cloud_image.py`, ADR 0134), et la lumière de `sky_hourly` les suit (pas celle de `hourly`). Les passages de la lune au-dessus du lieu (`moon`) sont calculés, pas demandés : `app/services/moon.py`, avec
   astronomy-engine, dans un fil, gardés pour la journée.
 - **Un budget d'appels par source.** Chaque requête passe par `BaseCollector._get`, qui la compte

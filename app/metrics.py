@@ -347,6 +347,13 @@ OPEN_METEO_PUBLIC_FALLBACKS_TOTAL = Counter(
     registry=REGISTRY,
 )
 
+ICON_CERTAINTY_RUN_SECONDS = Gauge(
+    "vigie_api_icon_certainty_run_timestamp_seconds",
+    "Start (epoch seconds) of the run of the scenarios whose file the API holds for icon_certainty (ADR 0151). 0: none was read since the "
+    "start, or the setting is off. Past 36 hours nothing is told from it.",
+    registry=REGISTRY,
+)
+
 MEANS_TOLD_TOTAL = Counter(
     "vigie_api_means_told_total",
     "Times a forecast that is the mean of several models was told since the start, by step: full (every model), short (one missing or "
