@@ -45,7 +45,7 @@ official number. A federation or a school has its own, and they differ with the 
    the verdict `poor` whatever the other criteria give**, with the reason `swell_height.too_small` or `swell_height.too_big` (added the day
    of the first version, 2026-11-08, after its first look at a real day: a swell of 0.4 m at Hossegor with an offshore wind scored 5 of 8,
    `possible`; the owner chose to make it `poor`). **A strong wind limits the rating itself, whatever the swell** (added on 2026-12-31): from
-   30 km/h (35 when it blows from the land side) it stays under 75 %, `possible` at best; from 40 km/h, whatever the side, under 50 %, `poor`.
+   30 km/h (35 when it blows from the land side, or from a direction not known) it stays under 75 %, `possible` at best; from 40 km/h, whatever the side, under 50 %, `poor`.
    The reason is then `wind.strong`, and `rating.limited_by` says that the points are fewer than the sum of the criteria. See below.
 6. **Kite, wing, windsurf**: the wind in knots against **a range the person sets** (default 12 to 25; within 3 knots of it, `possible`);
    the gust gap (mean to gusts, 5 knots or less `good`, 6 to 8 `possible`, more `poor`); a wind from the land side (offshore) is `possible` at
@@ -70,8 +70,8 @@ official number. A federation or a school has its own, and they differ with the 
 
 The wind is one criterion of four, 2 points of 8, and an onshore wind loses both from 10 km/h: 12 and 80 km/h counted alike, and a swell with its
 6 points was `good` in a storm. It showed when the wind of the beaches became that of the weather
-([ADR 0152](0152-the-wind-of-a-beach-is-that-of-the-weather.md)): the same rating at 170 beaches of 171, with a mean wind of 47 km/h
-instead of 35. Read that day for the next one, La Torche: 73 km/h from the sea, gusts of 100, 6 of 8, `good`.
+([ADR 0152](0152-the-wind-of-a-beach-is-that-of-the-weather.md)), stronger, and the rating of a good swell
+did not move with it. Read that day for the next one, La Torche: 73 km/h from the sea, gusts of 100, 6 of 8, `good`.
 
 Tried on the daylight hours of the 171 spots from 2026-12-24 to 2027-01-03 (16,929 hours: the days before as forecast then, the last ones ahead):
 

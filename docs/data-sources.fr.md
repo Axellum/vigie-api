@@ -877,7 +877,9 @@ basse et la pleine mer autour de l'heure).
 
 **La note est la nôtre** (`rules` dans chaque réponse ; l'échelle de personne d'autre) : 2 points au plus par critère. Houle primaire sous 0,5 m : 0, de 0,5 à
 1 m : 1, de 1 à 2,5 m : 2, de 2,5 à 4 m : 1, 4 m et plus : 0. Période sous 8 s : 0, de 8 à 11 s : 1, 11 s et plus : 2. Angle de la houle par rapport à l'orientation jusqu'à 30
-degrés : 2, jusqu'à 60 : 1, plus : 0. Vent sous 10 km/h : 2, offshore sous 35 km/h : 2, cross-shore sous 20 km/h : 1, sinon 0. Marée : 2 quand
+degrés : 2, jusqu'à 60 : 1, plus : 0. Vent sous 10 km/h : 2, offshore sous 35 km/h : 2, cross-shore sous 20 km/h : 1, sinon 0. Un vent fort limite aussi
+toute la note, quelle que soit la houle : dès 30 km/h (35 offshore, ou quand la direction est inconnue), elle reste sous 75 % des points possibles, dès 40 km/h sous 50 %, et `limited_by`
+dit `wind` quand `points` est alors plus petit que la somme des critères. Marée : 2 quand
 le stade est le meilleur du spot, 0 sinon, **écartée** tant que la meilleure marée du spot est inconnue (chaque spot aujourd'hui). Un critère dont la valeur est
 inconnue est écarté, listé dans `unknown`, et abaisse `out_of` ; sans la hauteur de houle, il n'y a pas de note. Le **meilleur créneau** est l'heure
 de jour des 72 prochaines qui a la plus grande part de points parmi celles où au moins trois critères ont été notés ; la première en cas

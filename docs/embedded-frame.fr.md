@@ -272,7 +272,7 @@ mieux, le rouge met chaque verdict à `poor` (les lignes `ACT` le disent déjà,
 | 7 | `hours` | 24 caractères, un par heure à partir de `first_hour_utc` : `G` good, `P` possible, `X` poor, `-` aucun verdict ou aucune heure | tous `-` |
 | 8 | `daylight` | 24 caractères, un par heure : `1` jour, `0` nuit, `-` inconnu | tous `-` |
 | 9 | `detail_utc` | l'heure sur laquelle repose le verdict (la première heure du créneau, sinon la première heure de jour qui a un verdict) : ses critères sont les lignes `CRIT` qui suivent | vide quand il n'y en a pas |
-| 10 | `points` | surf seulement : les points de la note de cette heure | vide |
+| 10 | `points` | surf seulement : les points de la note de cette heure ; moins que la somme des lignes `CRIT` quand un vent fort la limite | vide |
 | 11 | `out_of` | surf seulement : le maximum que donnent les critères qui ont pu être notés | vide |
 
 Le titre ne regarde que les heures de jour ; les bandes montrent aussi les heures de nuit, pour que l'écran

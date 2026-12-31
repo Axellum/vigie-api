@@ -294,7 +294,7 @@ best, red makes every verdict `poor` (the `ACT` lines already say so, with the r
 | 7 | `hours` | 24 characters, one per hour from `first_hour_utc`: `G` good, `P` possible, `X` poor, `-` no verdict or no hour | all `-` |
 | 8 | `daylight` | 24 characters, one per hour: `1` daylight, `0` night, `-` unknown | all `-` |
 | 9 | `detail_utc` | the hour the verdict stands on (the first hour of the slot, else the first daylight hour with a verdict): its criteria are the `CRIT` lines that follow | empty when there is none |
-| 10 | `points` | surf only: the points of the rating of that hour | empty |
+| 10 | `points` | surf only: the points of the rating of that hour; fewer than the sum of the `CRIT` lines when a strong wind limits it | empty |
 | 11 | `out_of` | surf only: the most the criteria that could be scored give | empty |
 
 The headline looks at the daylight hours only; the strips show the night hours too, so that the display

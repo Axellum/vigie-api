@@ -940,7 +940,9 @@ low and high water around the hour).
 
 **The rating is ours** (`rules` in every answer; nobody else's scale): 2 points at most per criterion. Primary swell under 0.5 m: 0, 0.5 to
 1 m: 1, 1 to 2.5 m: 2, 2.5 to 4 m: 1, 4 m and over: 0. Period under 8 s: 0, 8 to 11 s: 1, 11 s and over: 2. Swell angle to the facing up to 30
-degrees: 2, up to 60: 1, more: 0. Wind under 10 km/h: 2, offshore under 35 km/h: 2, cross-shore under 20 km/h: 1, otherwise 0. Tide: 2 when
+degrees: 2, up to 60: 1, more: 0. Wind under 10 km/h: 2, offshore under 35 km/h: 2, cross-shore under 20 km/h: 1, otherwise 0. A strong wind also limits
+the whole rating, whatever the swell: from 30 km/h (35 offshore, or when the direction is not known) it stays under 75 % of what could be scored, from 40 km/h under 50 %, and
+`limited_by` says `wind` when `points` are then fewer than the sum of the criteria. Tide: 2 when
 the stage is the spot's best, 0 otherwise, **left out** while the spot's best tide is unknown (every spot today). A criterion whose value is
 unknown is left out, listed in `unknown`, and lowers `out_of`; without the swell height there is no rating. The **best slot** is the
 daylight hour of the next 72 with the highest share of points among those where at least three criteria were scored; the first one on a
