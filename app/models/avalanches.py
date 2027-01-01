@@ -167,7 +167,8 @@ class MassifFreshSnow(BaseModel):
     elevation_m: Optional[int] = Field(default=None, description="Altitude the fresh snow is given at (m; 1800 in every bulletin read), or null.")
     days: list[MassifFreshSnowDay] = Field(
         default_factory=list,
-        description="Oldest first: four days analysed, up to the day the bulletin was written, then two days forecast.",
+        description="Oldest first: four days analysed, up to the day the bulletin was written, then two days forecast. A day that "
+        "cannot be read is left out: tell them apart by their dates, not by their places in the list.",
     )
 
 

@@ -23,10 +23,10 @@ Weather, snow cover and fresh snow (``METEO``, ``ENNEIGEMENT``, ``NEIGEFRAICHE``
 2026-12-31, one value for the whole massif. Météo-France describes them in
 https://donneespubliques.meteofrance.fr/client/document/descriptif_bulletinrisqueavalanche_formatxml_20231026_309.pdf (version of
 2023-10-26): metres, centimetres and km/h; ``PLUIENEIGE`` is ``-1`` in dry weather; the limits are those of the continuous snow cover. A
-``LimiteNord`` or ``LimiteSud`` of ``0`` was seen only in the past days of a massif without snow (``BSH`` of Haute-Bigorre, 2026-11-10): it is
-read as not given, as is any altitude that is not above 0. A value that is missing, not a whole number or impossible is ``None``, and never
-costs the bulletin its danger level. ``FF1`` / ``FF2`` are only "force du vent" there:
-mean wind or gust is **not confirmed**. A variable wind is ``_`` in the description and ``Vrb`` in its example.
+``LimiteNord`` or ``LimiteSud`` of ``0`` was seen only in past days (``BSH`` of Haute-Bigorre: both slopes on 2026-11-10, the south alone on
+2026-11-11), on a slope without snow at the altitudes given: it is read as not given, as is any altitude that is not above 0. A value that is
+missing, not a whole number or impossible is ``None``, and never costs the bulletin its danger level. ``FF1`` / ``FF2`` are only "force du
+vent" there: mean wind or gust is **not confirmed**. A variable wind is ``_`` in the description and ``Vrb`` in its example.
 """
 from __future__ import annotations
 
@@ -210,7 +210,7 @@ def _parse_paris(value: Any) -> Optional[datetime]:
     try:
         parsed = datetime.fromisoformat(value.strip())
         return paris_to_utc(parsed) if parsed.tzinfo is None else parsed.astimezone(timezone.utc)
-    except (ValueError, OverflowError):  # OverflowError: a date at the very end of the calendar
+    except (ValueError, OverflowError):  # OverflowError: a date at an end of the calendar
         return None
 
 

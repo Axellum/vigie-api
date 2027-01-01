@@ -1,6 +1,7 @@
 """Offline tests for the Météo-France avalanche-risk bulletins (BRA, ``DPBRA/v1``) as the third avalanche source."""
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,7 @@ from app.collectors.meteofrance_bra import (
     SAT_PROBLEMS,
     BRAMassifBulletin,
     MeteoFranceBRACollector,
+    UnreadableBulletin,
     clean_text,
     get_bra_index,
     massif_code,
@@ -22,7 +24,7 @@ from app.collectors.meteofrance_bra import (
     paris_to_utc,
     parse_bra_xml,
 )
-from app.models.avalanches import AvalancheRegion
+from app.models.avalanches import AvalancheBulletin, AvalancheRegion
 from app.models.schemas import SeverityLevel
 from tests.conftest import World
 from tests.helpers import SimClock, make_service
@@ -277,10 +279,45 @@ def test_an_off_season_shell_gives_no_weather_and_no_snow() -> None:
     b = parse_bra_xml(shell, datetime(2026, 7, 1, 15, 0, tzinfo=timezone.utc))
     assert b is not None and b.max_danger_level is None
     assert (b.massif_weather, b.massif_snow_cover, b.massif_fresh_snow) == ([], None, None)
-    # A massif without snow writes its limits 0: no limit, not a limit at sea level. The depths of zero stay.
+    # A slope without snow writes its limit 0: no limit, not a limit at sea level. The depths of zero stay.
     bare = _swap(ARAVIS_XML, b'LimiteSud="1200" LimiteNord="1100"', b'LimiteSud="0" LimiteNord="-1"')
     cover = parse_bra_xml(bare, NOW).massif_snow_cover
     assert cover.lower_limit_south_m is None and cover.lower_limit_north_m is None and len(cover.depths) == 3
+
+
+@pytest.mark.parametrize(
+    ("written", "served"),
+    [("N", "N"), ("NE", "NE"), ("E", "E"), ("SE", "SE"), ("S", "S"), ("SO", "SW"), ("O", "W"), ("NO", "NW"), ("_", "variable"), ("Vrb", "variable")]
+    + [("", None), ("X", None)],
+)
+def test_every_direction_of_the_wind(written: str, served: str | None) -> None:
+    b = parse_bra_xml(_swap(ARAVIS_XML, b'FF1="50" DD1="SO"', f'FF1="50" DD1="{written}"'.encode()), NOW)
+    wind = b.massif_weather[0].winds[0]
+    assert (wind.elevation_m, wind.speed_kmh, wind.direction) == (2000, 50, served)
+
+
+def test_an_impossible_depth_is_unknown() -> None:
+    b = parse_bra_xml(_swap(ARAVIS_XML, b'N="80" S="60"', b'N="3001" S="3000"'), NOW)
+    assert (b.massif_snow_cover.depths[1].north_cm, b.massif_snow_cover.depths[1].south_cm) == (None, 3000)
+
+
+def test_a_date_at_the_end_of_the_calendar_does_not_cost_the_bulletin() -> None:
+    lost = b"0001-01-01T00:00:00"  # before the year 1 once in UTC
+    b = parse_bra_xml(re.sub(rb'DATE(VALIDITE|_RISQUE_J2)="[^"]*"', rb'DATE\1="' + lost + b'"', ARAVIS_XML), NOW)
+    whole = parse_bra_xml(ARAVIS_XML, NOW)
+    assert b.danger_ratings == whole.danger_ratings and b.valid_until == whole.valid_until  # DATEECHEANCE stands for it
+    assert b.tendency[0].valid_from is None
+    with pytest.raises(UnreadableBulletin):
+        parse_bra_xml(re.sub(rb'DATEBULLETIN="[^"]*"', b'DATEBULLETIN="' + lost + b'"', ARAVIS_XML), NOW)
+
+
+def test_a_bulletin_kept_before_these_fields_is_still_read() -> None:
+    whole = parse_bra_xml(ARAVIS_XML, NOW)
+    fields = {"massif_weather", "massif_snow_cover", "massif_fresh_snow"}
+    old = AvalancheBulletin.model_validate_json(whole.model_dump_json(exclude=fields))
+    assert old.danger_ratings == whole.danger_ratings
+    assert (old.massif_weather, old.massif_snow_cover, old.massif_fresh_snow) == ([], None, None)
+    assert AvalancheBulletin.model_validate_json(whole.model_dump_json()) == whole
 
 
 def test_values_that_cannot_be_read_are_unknown_and_never_cost_the_danger_level() -> None:
