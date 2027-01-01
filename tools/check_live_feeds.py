@@ -985,7 +985,10 @@ async def check_meteofrance_snow_model(client: httpx.AsyncClient) -> Result:
     """Météo-France's snow model (data.gouv.fr): the yearly file must give the newest day of flat ground for some massifs."""
     day = (await MeteoFranceSnowModelCollector()._collect(client)).value
     levels = sum(len(depths) for depths in day.depths.values())
-    return Result("meteofrance_snow_model", "ok", f"day {day.date}: {len(day.depths)} massifs, {levels} levels of flat ground")
+    slopes = sum(len(faces) for massif in day.slopes.values() for faces in massif.values())
+    return Result(
+        "meteofrance_snow_model", "ok", f"day {day.date}: {len(day.depths)} massifs, {levels} levels of flat ground, {slopes} depths on slopes"
+    )
 
 
 async def check_meteofrance_nivo(client: httpx.AsyncClient) -> Result:

@@ -4,6 +4,8 @@
   ([ADR 0042](0042-home-assistant-weather-of-the-place-and-card.md)). The weather at the top and at the base of a station, and its avalanche bulletin,
   are unchanged.
 - Date: 2026-11-29
+- Amended 2027-01-01 (decision 2): the slopes of the model are kept too, and given when asked with `by_aspect=true`. See "Amendment" at the
+  end.
 
 ## Context
 
@@ -55,4 +57,18 @@ as a point at its altitude.
 - Not measured, so not claimed: how close the model is to the snow on the pistes; the stations' terms beyond the Licence Ouverte of the
   dataset (the data comes from partners of Météo-France: the page of the dataset was read, not each partner's).
 - To reopen: shapes for the other massifs of the model (the Vosges, the Jura, the Massif central), or a slope and an aspect asked by the
-  client.
+  client (done on 2027-01-01, see the amendment).
+
+## Amendment of 2027-01-01: the slopes, by aspect
+
+The page of the ski runs of the Android app is to show the snow along a run, and flat ground hides what a skier sees first: a north face and
+a south face of the same altitude do not hold the same snow. The model gives both, in the file already read.
+
+- The collector keeps, for the newest day, the depth on slopes of 20 and 40 degrees facing each of the eight aspects. Slopes of another day
+  than the flat ground are left out. A slope whose depth is empty or impossible is unknown (`null`) and never costs the flat ground.
+- `GET /v1/snow/depth?by_aspect=true` adds `by_aspect`: the model's own levels from the one at or above the top to the one at or below the base.
+  Nothing is interpolated there; a client that draws a run works out the altitudes and the slopes between, and says it is an estimate.
+- Without the parameter the answer keeps its content, with `by_aspect` null.
+- The rows of the yearly file are read as lists rather than dictionaries: with the slopes, the whole year 2026 is parsed in about half the time
+  the flat ground alone took (measured on 2027-01-01 on a desktop computer), with the same depths.
+- Still not claimed: the snow of a piste. The model knows neither the grooming nor the snowmaking.

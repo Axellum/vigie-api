@@ -2,8 +2,8 @@
 
 - **The snow model** (``meteofrance_snow_model``), "Données de Modèle de Simulation Nivologique": one row a day per massif, per altitude (every
   300 m from 0 to 4,800 m), per aspect and per slope, with the total depth of snow (``neigetot``, cm). One gzipped CSV a year, rewritten every
-  day at about 03:35 UTC with the day before (read on 2026-11-29: 11 MB for 2026, last day 2026-11-28). Only the newest day of the flat ground
-  (``exposition`` -1, ``pente`` 0) is kept. The massifs are numbered as the avalanche bulletins (BRA): checked on 2026-11-29 against the 91
+  day at about 03:35 UTC with the day before (read on 2026-11-29: 11 MB for 2026, last day 2026-11-28). Only the newest day is kept: the flat ground
+  (``exposition`` -1, ``pente`` 0) and the slopes of 20 and 40 degrees facing the eight aspects. The massifs are numbered as the avalanche bulletins (BRA): checked on 2026-11-29 against the 91
   measures of the snow stations of the second half of November, matched to their massif by ``meteofrance-bra-massifs.geojson.gz``
   (correlation 0.9, mean difference 8 cm).
 - **The snow stations** (``meteofrance_nivo``), "Archive réseau nivo-météorologique": the observations of the mountain stations that partners
@@ -46,6 +46,9 @@ POSTS_DAYS_KEPT = 7
 MODEL_MAX_BYTES = 40_000_000
 NIVO_MAX_BYTES = 8_000_000
 MODEL_LEVEL_STEP_M = 300
+# The aspects and the slopes of the model, in the order they are served (``exposition`` in degrees from the north, clockwise).
+MODEL_ASPECTS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+MODEL_SLOPES_DEG = (20, 40)
 MODEL_COLUMNS = ("num_massif", "dat", "altitude", "exposition", "pente", "neigetot")
 NIVO_COLUMNS = ("lat", "lon", "Altitude", "name", "validity_time", "ht_neige", "ssfrai")
 POSTS_COLUMNS = ("NUM_POSTE", "NOM_USUEL", "LAT", "LON", "ALTI", "AAAAMMJJ", "NEIGETOT06", "QNEIGETOT06")
@@ -56,10 +59,12 @@ MISSING = ("", "-99", "mq")
 
 @dataclass(frozen=True)
 class SnowModelDay:
-    """The newest day of the snow model: ``depths[massif][altitude_m]`` = total depth in cm, flat ground."""
+    """The newest day of the snow model: ``depths[massif][altitude_m]`` = total depth in cm, flat ground;
+    ``slopes[massif][altitude_m][(slope_deg, aspect)]`` = total depth in cm of a slope, the same day."""
 
     date: str  # YYYY-MM-DD, the day the depths are for
     depths: dict[int, dict[int, int]] = field(default_factory=dict)
+    slopes: dict[int, dict[int, dict[tuple[int, str], int]]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -81,38 +86,62 @@ def _text(content: bytes) -> str:
     return raw.decode("utf-8")
 
 
-def _reader(content: bytes, columns: tuple[str, ...]) -> csv.DictReader[str]:
-    reader = csv.DictReader(io.StringIO(_text(content)), delimiter=";")
-    missing = [name for name in columns if name not in (reader.fieldnames or [])]
+def _columns(header: list[str], columns: tuple[str, ...]) -> list[int]:
+    """Where each column is in the header; ``ValueError`` when one is missing."""
+    missing = [name for name in columns if name not in header]
     if missing:
         raise ValueError(f"the file has no column {', '.join(missing)}")
+    return [header.index(name) for name in columns]
+
+
+def _reader(content: bytes, columns: tuple[str, ...]) -> csv.DictReader[str]:
+    reader = csv.DictReader(io.StringIO(_text(content)), delimiter=";")
+    _columns(list(reader.fieldnames or []), columns)
     return reader
 
 
 def parse_snow_model(content: bytes) -> SnowModelDay:
-    """The depths of the newest day of the model file, flat ground only. ``ValueError`` when no row of flat ground has a depth: nothing is
-    filled in, and a level whose depth is empty is left out (unknown, not zero)."""
-    newest = ""
+    """The depths of the newest day of the model file: flat ground, and the slopes of that same day. ``ValueError`` when no row of flat
+    ground has a depth: nothing is filled in, and a level or a slope whose depth is empty is left out (unknown, not zero)."""
+    newest = newest_slopes = ""
     depths: dict[int, dict[int, int]] = {}
-    for row in _reader(content, MODEL_COLUMNS):
-        if row["exposition"] != "-1" or row["pente"] != "0":
+    slopes: dict[int, dict[int, dict[tuple[int, str], int]]] = {}
+    # Three million rows: read as lists rather than dictionaries, which halves the time of a parsing.
+    rows = csv.reader(io.StringIO(_text(content)), delimiter=";")
+    header = next(rows, [])
+    massif_at, day_at, altitude_at, aspect_at, slope_at, depth_at = _columns(header, MODEL_COLUMNS)
+    for row in rows:
+        if len(row) < len(header):  # an empty or a cut line
             continue
-        day = row["dat"]
-        value = row["neigetot"].strip()
-        if len(day) != 8 or not day.isdigit() or day < newest or value in MISSING:
+        day, aspect, slope = row[day_at], row[aspect_at], row[slope_at]
+        flat = aspect == "-1" and slope == "0"
+        if day < (newest if flat else newest_slopes) or len(day) != 8 or not day.isdigit():
             continue
-        if day > newest:
-            newest, depths = day, {}
-        altitude = int(row["altitude"])
-        if altitude % MODEL_LEVEL_STEP_M:
-            raise ValueError(f"an altitude of the model is not on its {MODEL_LEVEL_STEP_M} m grid: {altitude}")
-        depth = _depth_cm(round(float(value)))
-        if depth is None:
+        if flat:
+            value = row[depth_at].strip()
+            if value in MISSING:
+                continue
+            if day > newest:
+                newest, depths = day, {}
+            altitude = int(row[altitude_at])
+            if altitude % MODEL_LEVEL_STEP_M:
+                raise ValueError(f"an altitude of the model is not on its {MODEL_LEVEL_STEP_M} m grid: {altitude}")
+            depth = _depth_cm(round(float(value)))
+            if depth is not None:
+                depths.setdefault(int(row[massif_at]), {})[altitude] = depth
             continue
-        depths.setdefault(int(row["num_massif"]), {})[altitude] = depth
+        face, slope_depth = _SLOPES.get((slope, aspect)), _slope_depth_cm(row[depth_at])
+        if face is None or slope_depth is None:
+            continue
+        if day > newest_slopes:
+            newest_slopes, slopes = day, {}
+        slopes.setdefault(int(row[massif_at]), {}).setdefault(int(row[altitude_at]), {})[face] = slope_depth
     if not depths:
         raise ValueError("the model file has no depth of snow on flat ground")
-    return SnowModelDay(date=f"{newest[:4]}-{newest[4:6]}-{newest[6:]}", depths=depths)
+    # The slopes of another day than the flat ground would be two days in one answer: they are left out.
+    return SnowModelDay(
+        date=f"{newest[:4]}-{newest[4:6]}-{newest[6:]}", depths=depths, slopes=slopes if newest_slopes == newest else {}
+    )
 
 
 def _depth_cm(centimetres: float) -> Optional[int]:
@@ -120,6 +149,17 @@ def _depth_cm(centimetres: float) -> Optional[int]:
     if centimetres < 0:
         raise ValueError("a depth of snow is negative")
     return round(centimetres) if centimetres <= MAX_DEPTH_CM else None
+
+
+_SLOPES = {
+    (str(slope), str(index * 45)): (slope, aspect) for slope in MODEL_SLOPES_DEG for index, aspect in enumerate(MODEL_ASPECTS)
+}
+
+
+def _slope_depth_cm(text: str) -> Optional[int]:
+    """The depth of a slope, ``None`` when it is empty or impossible: the slopes are a complement, a bad one never costs the flat ground."""
+    value = None if text.strip() in MISSING else optional_float(text)
+    return None if value is None or value < 0 else _depth_cm(round(value))
 
 
 def _metres_to_cm(value: str) -> Optional[int]:
@@ -233,7 +273,7 @@ class _YearFileCollector(BaseCollector[Any]):
 
 
 class MeteoFranceSnowModelCollector(_YearFileCollector):
-    """The newest day of Météo-France's snow model, flat ground, every massif."""
+    """The newest day of Météo-France's snow model, flat ground and slopes, every massif."""
 
     URL = MODEL_URL
     MAX_BYTES = MODEL_MAX_BYTES
