@@ -18,6 +18,15 @@ printed bulletin of the same day: ``1`` goes with "neige récente / poudreuse" t
 (Mont-Blanc), ``4`` with "neige humide" (PDF and texts), ``6`` with "pas de situation prédominante" (PDF of Haute-Bigorre). ``3`` and
 ``5`` were not in any bulletin of that day: they follow the order of the five EAWS avalanche problems (persistent weak layers, gliding
 snow) and are **not confirmed**. Any other code is ignored.
+
+Weather, snow cover and fresh snow (``METEO``, ``ENNEIGEMENT``, ``NEIGEFRAICHE``). The three were in each of the 35 live bulletins of
+2026-12-31, one value for the whole massif. Météo-France describes them in
+https://donneespubliques.meteofrance.fr/client/document/descriptif_bulletinrisqueavalanche_formatxml_20231026_309.pdf (version of
+2023-10-26): metres, centimetres and km/h; ``PLUIENEIGE`` is ``-1`` in dry weather; the limits are those of the continuous snow cover. A
+``LimiteNord`` or ``LimiteSud`` of ``0`` was seen only in past days (``BSH`` of Haute-Bigorre: both slopes on 2026-11-10, the south alone on
+2026-11-11), on a slope without snow at the altitudes given: it is read as not given, as is any altitude that is not above 0. A value that is
+missing, not a whole number or impossible is ``None``, and never costs the bulletin its danger level. ``FF1`` / ``FF2`` are only "force du
+vent" there: mean wind or gust is **not confirmed**. A variable wind is ``_`` in the description and ``Vrb`` in its example.
 """
 from __future__ import annotations
 
@@ -48,6 +57,12 @@ from app.models.avalanches import (
     AvalancheProblem,
     AvalancheRegion,
     AvalancheTendency,
+    MassifFreshSnow,
+    MassifFreshSnowDay,
+    MassifSnowCover,
+    MassifSnowDepth,
+    MassifWeatherStep,
+    MassifWind,
 )
 
 BRA_URL = "https://public-api.meteofrance.fr/public/DPBRA/v1/massif/BRA"
@@ -64,6 +79,12 @@ REGION_PREFIX = "FR-BRA-"
 _BOUNDARY_TOLERANCE_DEG = 0.005
 _KEY_SHAPE = re.compile(r"^[A-Za-z0-9._\-+/=]{16,}$")
 _ASPECTS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+# The bulletin's French letters of a wind direction -> the API's.
+_WIND_FROM = {"N": "N", "NE": "NE", "E": "E", "SE": "SE", "S": "S", "SO": "SW", "O": "W", "NO": "NW", "_": "variable", "VRB": "variable"}
+# Past these a number is a mistake, not a measure (ours).
+_MAX_ALTITUDE_M = 9000
+_MAX_WIND_KMH = 400
+_MAX_SNOW_CM = 3000
 _TAG_RE = re.compile(r"<[^>]+>")
 _SPACES_RE = re.compile(r"[ \t\r\f\v]+")
 _BLANKS_RE = re.compile(r"\n{3,}")
@@ -188,9 +209,9 @@ def _parse_paris(value: Any) -> Optional[datetime]:
         return None
     try:
         parsed = datetime.fromisoformat(value.strip())
-    except ValueError:
+        return paris_to_utc(parsed) if parsed.tzinfo is None else parsed.astimezone(timezone.utc)
+    except (ValueError, OverflowError):  # OverflowError: a date at an end of the calendar
         return None
-    return paris_to_utc(parsed) if parsed.tzinfo is None else parsed.astimezone(timezone.utc)
 
 
 def clean_text(value: Any) -> Optional[str]:
@@ -258,6 +279,84 @@ def _problems(root: ET.Element, aspects: list[str]) -> list[AvalancheProblem]:
         seen.add(ptype)
         problems.append(AvalancheProblem(problem_type=ptype, aspects=list(aspects)))
     return problems
+
+
+def _whole(raw: Optional[str], low: int, high: int) -> Optional[int]:
+    """A whole number of the bulletin between ``low`` and ``high``, else ``None`` (``-1`` is how it says "none")."""
+    text = (raw or "").strip()
+    if not re.fullmatch(r"[0-9]{1,5}", text):
+        return None
+    return int(text) if low <= int(text) <= high else None
+
+
+def _altitude(raw: Optional[str]) -> Optional[int]:
+    return _whole(raw, 1, _MAX_ALTITUDE_M)
+
+
+def _day(raw: Optional[str]) -> Optional[date]:
+    """The day of a date of the bulletin, as written (Paris)."""
+    try:
+        return datetime.fromisoformat((raw or "").strip()).date()
+    except ValueError:
+        return None
+
+
+def _weather(root: ET.Element) -> list[MassifWeatherStep]:
+    table = root.find("METEO")
+    if table is None:
+        return []
+    altitudes = [(n, _altitude(table.get(f"ALTITUDEVENT{n}"))) for n in (1, 2)]
+    steps: list[MassifWeatherStep] = []
+    for row in table.findall("ECHEANCE"):
+        when = _parse_paris(row.get("DATE"))
+        if when is None:
+            continue
+        winds: list[MassifWind] = []
+        for n, altitude in altitudes:
+            speed = _whole(row.get(f"FF{n}"), 0, _MAX_WIND_KMH)
+            direction = _WIND_FROM.get((row.get(f"DD{n}") or "").strip().upper())
+            if altitude is not None and (speed is not None or direction is not None):  # a wind without its altitude says nothing
+                winds.append(MassifWind(elevation_m=altitude, speed_kmh=speed, direction=direction))
+        freezing, limit = _altitude(row.get("ISO0")), _altitude(row.get("PLUIENEIGE"))
+        if winds or freezing is not None or limit is not None:
+            winds.sort(key=lambda wind: wind.elevation_m)
+            steps.append(MassifWeatherStep(time=when, winds=winds, freezing_level_m=freezing, rain_snow_limit_m=limit))
+    return sorted(steps, key=lambda step: step.time)
+
+
+def _snow_cover(root: ET.Element) -> Optional[MassifSnowCover]:
+    cover = root.find("ENNEIGEMENT")
+    day = _day(cover.get("DATE")) if cover is not None else None
+    if cover is None or day is None:
+        return None
+    depths: list[MassifSnowDepth] = []
+    for row in cover.findall("NIVEAU"):
+        altitude = _altitude(row.get("ALTI"))
+        north, south = _whole(row.get("N"), 0, _MAX_SNOW_CM), _whole(row.get("S"), 0, _MAX_SNOW_CM)
+        if altitude is not None and (north is not None or south is not None):
+            depths.append(MassifSnowDepth(elevation_m=altitude, north_cm=north, south_cm=south))
+    north_limit, south_limit = _altitude(cover.get("LimiteNord")), _altitude(cover.get("LimiteSud"))
+    if not depths and north_limit is None and south_limit is None:
+        return None
+    depths.sort(key=lambda depth: depth.elevation_m)
+    return MassifSnowCover(date=day, lower_limit_north_m=north_limit, lower_limit_south_m=south_limit, depths=depths)
+
+
+def _fresh_snow(root: ET.Element) -> Optional[MassifFreshSnow]:
+    fresh = root.find("NEIGEFRAICHE")
+    if fresh is None:
+        return None
+    days: list[MassifFreshSnowDay] = []
+    for row in fresh.findall("NEIGE24H"):
+        day = _day(row.get("DATE"))
+        low, high = _whole(row.get("SS24Min"), 0, _MAX_SNOW_CM), _whole(row.get("SS24Max"), 0, _MAX_SNOW_CM)
+        if low is not None and high is not None and low > high:  # not a range: neither end can be trusted
+            continue
+        if day is not None and (low is not None or high is not None):
+            days.append(MassifFreshSnowDay(date=day, min_cm=low, max_cm=high))
+    if not days:
+        return None
+    return MassifFreshSnow(elevation_m=_altitude(fresh.get("ALTITUDESS")), days=sorted(days, key=lambda d: d.date))
 
 
 def _join(*parts: Optional[str]) -> Optional[str]:
@@ -335,6 +434,9 @@ def parse_bra_xml(data: bytes, now_utc: datetime, *, region_name: Optional[str] 
         snowpack_highlights=_text(root, "STABILITE/TITRE"),
         snowpack_comment=_join(stability_body, _text(root, "QUALITE/TEXTE")),
         tendency=tendency,
+        massif_weather=_weather(root),
+        massif_snow_cover=_snow_cover(root),
+        massif_fresh_snow=_fresh_snow(root),
         bulletin_url=BRA_WEB_URL,
         attribution=BRA_ATTRIBUTION,
     )

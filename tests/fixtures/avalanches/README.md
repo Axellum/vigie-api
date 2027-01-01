@@ -21,6 +21,8 @@ Recorded on `2026-11-16` from the Météo-France `DPBRA/v1` API (Licence Ouverte
   "pas de situation prédominante", no aspect marked).
 - `meteofrance_bra_haute_bigorre_rising.xml`: same call with `id-massif=66`, recorded on `2026-12-20` (the bulletin written on 19 December
   for the 20th: danger 2 rising to 3 during the day, `EVOLURISQUE1="3"`, "Indice de risque limité évoluant en marqué.").
+- `meteofrance_bra_aravis.xml`: same call with `id-massif=2` (Aravis), recorded on `2027-01-01` (the bulletin written on 31 December for
+  1 January: a storm, snow from 1,100 m, fresh snow on the last day and the two forecast).
 
 Written by Météo-France with Paris wall-clock dates and CRLF line endings (converted to LF here, as everywhere in the repository).
 

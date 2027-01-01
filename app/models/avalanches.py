@@ -1,7 +1,7 @@
 """Pydantic models for avalanche bulletins (CAAML v6 from SLF Switzerland/Liechtenstein and EAWS Euregio; Météo-France BRA; NVE Norway)."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, PrivateAttr
@@ -17,6 +17,9 @@ EAWS_DANGER_LEVELS: dict[str, int] = {
     "very_high": 5,
 }
 EAWS_DANGER_LABELS: dict[int, str] = {level: label for label, level in EAWS_DANGER_LEVELS.items()}
+
+# A field named ``date`` hides the type inside its own class.
+date_type = date
 
 AvalancheSourceId = Literal["slf_avalanche", "euregio_avalanche", "meteofrance_bra", "nve_avalanche"]
 AvalancheFeedStatus = Literal["active", "confirmed_none", "outside_coverage", "unavailable"]
@@ -102,6 +105,73 @@ class AvalancheTendency(BaseModel):
     comment: Optional[str] = Field(default=None, description="Provider verbatim outlook text.")
 
 
+class MassifWind(BaseModel):
+    """The wind at one of the two altitudes a Météo-France bulletin gives it at."""
+
+    elevation_m: int = Field(..., description="Altitude of this wind (m), chosen by Météo-France for the massif (2000 and 2500 for the Aravis).")
+    speed_kmh: Optional[int] = Field(
+        default=None,
+        description="Wind speed (km/h) as the bulletin gives it. Météo-France's description of the file only says \"force du vent\": whether it is a mean "
+        "wind or a gust is **not confirmed**. Do not show it as either.",
+    )
+    direction: Optional[str] = Field(default=None, description="Where the wind comes from (`N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, `NW`; the bulletin writes `O` for `W`), "
+        "`variable` when it says so, or null when not given.")
+
+
+class MassifWeatherStep(BaseModel):
+    """One time of the weather table of a Météo-France bulletin (every 6 hours)."""
+
+    time: datetime = Field(..., description="The time of the table (UTC). Whether it is an instant or the 6 hours around it is not said by the source.")
+    winds: list[MassifWind] = Field(default_factory=list, description="The wind at each altitude the bulletin gives, lowest first.")
+    freezing_level_m: Optional[int] = Field(default=None, description="Altitude of the 0 °C isotherm (m), or null when not given.")
+    rain_snow_limit_m: Optional[int] = Field(
+        default=None, description="Altitude of the rain-snow limit (m), or null when not given: the bulletin gives none in dry weather."
+    )
+
+
+class MassifSnowDepth(BaseModel):
+    """The depth of snow on the ground at one altitude of the massif, on the north and the south slopes."""
+
+    elevation_m: int = Field(..., description="Altitude (m).")
+    north_cm: Optional[int] = Field(default=None, description="Depth on the north slopes (cm); `0` is the bulletin's own zero, null is not given.")
+    south_cm: Optional[int] = Field(default=None, description="Depth on the south slopes (cm); `0` is the bulletin's own zero, null is not given.")
+
+
+class MassifSnowCover(BaseModel):
+    """The snow on the ground of a massif, as a Météo-France bulletin gives it."""
+
+    date: date_type = Field(..., description="The day the bulletin gives this snow cover for (its own date, Paris).")
+    lower_limit_north_m: Optional[int] = Field(
+        default=None,
+        description="Altitude where the continuous snow cover starts on the north slopes (m), or null when the bulletin gives none (as when the massif "
+        "has no snow). It is not the altitude one can ski from: the text of the bulletin often gives a higher one.",
+    )
+    lower_limit_south_m: Optional[int] = Field(default=None, description="The same on the south slopes (m), or null.")
+    depths: list[MassifSnowDepth] = Field(default_factory=list, description="Depths by altitude, lowest first.")
+
+
+class MassifFreshSnowDay(BaseModel):
+    """The fresh snow of one day: a range."""
+
+    date: date_type = Field(
+        ..., description="The day as the bulletin dates it. The 24 hours go from 06:00 UTC to 06:00 UTC the next day; whether they start or end on this date "
+        "is not said by the source."
+    )
+    min_cm: Optional[int] = Field(default=None, description="Low end of the range (cm), or null when not given.")
+    max_cm: Optional[int] = Field(default=None, description="High end of the range (cm), or null when not given.")
+
+
+class MassifFreshSnow(BaseModel):
+    """The fresh snow in 24 hours over a massif, day by day."""
+
+    elevation_m: Optional[int] = Field(default=None, description="Altitude the fresh snow is given at (m; 1800 in every bulletin read), or null.")
+    days: list[MassifFreshSnowDay] = Field(
+        default_factory=list,
+        description="Oldest first: four days analysed, up to the day the bulletin was written, then two days forecast. A day that "
+        "cannot be read is left out: tell them apart by their dates, not by their places in the list.",
+    )
+
+
 class AvalancheBulletin(BaseModel):
     """Normalized CAAML v6 avalanche bulletin covering a query point or region."""
 
@@ -135,6 +205,21 @@ class AvalancheBulletin(BaseModel):
         default_factory=list,
         description="Provider verbatim sentences of the mountain weather that goes with the bulletin, in the provider's order (NVE gives them; "
         "the other sources none).",
+    )
+    massif_weather: list[MassifWeatherStep] = Field(
+        default_factory=list,
+        description="Weather table of the bulletin, every 6 hours over the day it is for: wind at two altitudes, 0 °C isotherm, rain-snow limit. "
+        "`meteofrance_bra` only, empty when not given. One value for the whole massif, not for a slope, a piste or a resort.",
+    )
+    massif_snow_cover: Optional[MassifSnowCover] = Field(
+        default=None,
+        description="Snow on the ground by altitude, north and south slopes. `meteofrance_bra` only, null when not given. "
+        "One value for the whole massif, not for a slope, a piste or a resort.",
+    )
+    massif_fresh_snow: Optional[MassifFreshSnow] = Field(
+        default=None,
+        description="Fresh snow in 24 hours, day by day. `meteofrance_bra` only, null when not given. "
+        "One range for the whole massif, not for a slope, a piste or a resort.",
     )
     bulletin_url: Optional[str] = Field(default=None, description="Official public bulletin page URL.")
     attribution: str = Field(..., description="Required attribution line and licence for this bulletin.")
