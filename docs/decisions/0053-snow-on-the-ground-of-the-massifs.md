@@ -65,9 +65,12 @@ The page of the ski runs of the Android app is to show the snow along a run, and
 a south face of the same altitude do not hold the same snow. The model gives both, in the file already read.
 
 - The collector keeps, for the newest day, the depth on slopes of 20 and 40 degrees facing each of the eight aspects. Slopes of another day
-  than the flat ground are left out. A slope whose depth is empty or impossible is unknown (`null`) and never costs the flat ground.
+  than the flat ground are left out. A slope whose depth is empty or impossible is unknown (`null`), one whose massif or altitude cannot be
+  read is left out, and neither ever costs the flat ground. The aspect is a compass bearing ("en rose de 360, valeur -1 pour le plat", the
+  description of the fields on the page of the dataset, read on 2027-01-01): 0 is the north, 90 the east.
 - `GET /v1/snow/depth?by_aspect=true` adds `by_aspect`: the model's own levels from the one at or above the top to the one at or below the base.
-  Nothing is interpolated there; a client that draws a run works out the altitudes and the slopes between, and says it is an estimate.
+  Fewer levels are given where the model of the massif stops lower or starts higher. Nothing is interpolated there; a client that draws a
+  run works out the altitudes and the slopes between, and says it is an estimate.
 - Without the parameter the answer keeps its content, with `by_aspect` null.
 - The rows of the yearly file are read as lists rather than dictionaries: with the slopes, the whole year 2026 is parsed in about half the time
   the flat ground alone took (measured on 2027-01-01 on a desktop computer), with the same depths.

@@ -39,7 +39,7 @@ class SnowByAspect(BaseModel):
     aspects: list[str] = Field(description="The aspect each value of a level is for: where the slope faces")
     levels: list[SnowSlopesLevel] = Field(
         description="From the top down, the levels of the model (every 300 m) from the one at or just above the top to the one at or just "
-        "below the base, so that any altitude of the place is between two of them"
+        "below the base; fewer when the model of the massif stops lower or starts higher (nothing is extended)"
     )
 
 

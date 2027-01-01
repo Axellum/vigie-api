@@ -119,6 +119,28 @@ def test_a_slope_without_a_good_depth_is_unknown_and_never_costs_the_flat_ground
     assert around.levels[0].slope_20_cm == [None] * 8
 
 
+@pytest.mark.parametrize("bad", ["3;20261128;;0;40;90", ";20261128;1800;0;40;90", "3;20261128;1800.0;0;40;90", "3;20261128;1650;0;40;90"])
+def test_a_slope_of_an_unreadable_place_is_left_out_and_never_costs_the_flat_ground(bad: str) -> None:
+    day = parse_snow_model(_model("3;20261128;1800;-1;0;68", bad, "3;20261128;1800;180;40;30"))
+    assert day.depths == {3: {1800: 68}} and day.slopes == {3: {1800: {(40, "S"): 30}}}
+
+
+def test_nothing_of_the_day_before_stays_in_the_newest_day() -> None:
+    day = parse_snow_model(
+        _model(
+            "3;20261128;1500;-1;0;50", "3;20261128;1800;-1;0;68", "3;20261128;1800;0;40;90", "3;20261128;1800;180;40;30",
+            "3;20261129;1500;-1;0;", "3;20261129;1800;-1;0;70", "3;20261129;1800;0;40;95", "3;20261129;1800;180;40;",
+            "6;20261128;1800;-1;0;40", "6;20261128;1800;0;40;45",  # a massif the newest day does not have
+        )
+    )  # fmt: skip
+    assert (day.date, day.depths, day.slopes) == ("2026-11-29", {3: {1800: 70}}, {3: {1800: {(40, "N"): 95}}})
+
+
+def test_a_top_above_the_last_level_of_the_massif_gives_the_levels_there_are() -> None:
+    around = slopes_around({altitude: {(20, "N"): 10} for altitude in (1500, 1800, 2100)}, 1525, 2144)
+    assert around is not None and [level.elevation_m for level in around.levels] == [2100, 1800, 1500]
+
+
 def test_a_cut_line_of_the_model_is_left_out() -> None:
     assert parse_snow_model(_model("3;20261128;1800;-1;0;68") + b"\n3;20261128;21").depths == {3: {1800: 68}}
 

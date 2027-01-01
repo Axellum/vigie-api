@@ -46,7 +46,8 @@ POSTS_DAYS_KEPT = 7
 MODEL_MAX_BYTES = 40_000_000
 NIVO_MAX_BYTES = 8_000_000
 MODEL_LEVEL_STEP_M = 300
-# The aspects and the slopes of the model, in the order they are served (``exposition`` in degrees from the north, clockwise).
+# The aspects and the slopes of the model, in the order they are served (``exposition`` is a compass bearing:
+# "en rose de 360, valeur -1 pour le plat", Météo-France's description of the fields, read on 2027-01-01).
 MODEL_ASPECTS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 MODEL_SLOPES_DEG = (20, 40)
 MODEL_COLUMNS = ("num_massif", "dat", "altitude", "exposition", "pente", "neigetot")
@@ -131,11 +132,15 @@ def parse_snow_model(content: bytes) -> SnowModelDay:
                 depths.setdefault(int(row[massif_at]), {})[altitude] = depth
             continue
         face, slope_depth = _SLOPES.get((slope, aspect)), _slope_depth_cm(row[depth_at])
-        if face is None or slope_depth is None:
+        place = row[massif_at], row[altitude_at]
+        if face is None or slope_depth is None or not all(text.isascii() and text.isdigit() for text in place):
+            continue
+        massif, altitude = int(place[0]), int(place[1])
+        if altitude % MODEL_LEVEL_STEP_M:
             continue
         if day > newest_slopes:
             newest_slopes, slopes = day, {}
-        slopes.setdefault(int(row[massif_at]), {}).setdefault(int(row[altitude_at]), {})[face] = slope_depth
+        slopes.setdefault(massif, {}).setdefault(altitude, {})[face] = slope_depth
     if not depths:
         raise ValueError("the model file has no depth of snow on flat ground")
     # The slopes of another day than the flat ground would be two days in one answer: they are left out.
