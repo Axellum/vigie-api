@@ -1377,7 +1377,8 @@ SNOW_DEPTH_DESCRIPTION = (
     "(Alps, Corsica, Pyrenees): the depths of Météo-France's snow model for the massif of the position, on flat ground, at the top, at every "
     "level of the model between (every 300 m) and at the base (`levels`, from the top down; a top or a base between two levels is interpolated "
     "by Vigie and says so), and the newest measure of the nearest snow station of Météo-France's network (`station`, within 15 km, measured in "
-    "the last 36 hours, between the base and the top). The model is the day before its publication (`model_date`). Two open files of "
+    "the last 36 hours, between the base and the top). With `by_aspect=true`, also the model's depths of the same day on slopes of 20 and 40 "
+    "degrees facing each of the eight aspects. The model is the day before its publication (`model_date`). Two open files of "
     "Météo-France on data.gouv.fr, Licence Ouverte 2.0, no key. ADR 0053."
 )
 
@@ -1394,13 +1395,14 @@ async def get_snow_depth(
     lon: float = Query(..., ge=-180.0, le=180.0, description="WGS84 longitude"),
     base_m: int = Query(..., ge=0, le=4800, description="Altitude of the base (m)"),
     top_m: int = Query(..., ge=0, le=4800, description="Altitude of the top (m), above the base"),
+    by_aspect: bool = Query(False, description="Also give the depths on slopes, by aspect (`by_aspect`)"),
 ) -> SnowDepthResponse:
     """The snow on the ground from the base to the top of a place."""
     if top_m <= base_m:
         raise HTTPException(status_code=422, detail="top_m must be above base_m")
     result = await query_snow_depth(
         aggregator.meteofrance_snow_model, aggregator.meteofrance_nivo, lat=lat, lon=lon, base_m=base_m, top_m=top_m,
-        posts=aggregator.meteofrance_snow_posts
+        posts=aggregator.meteofrance_snow_posts, by_aspect=by_aspect
     )
     response.headers["Cache-Control"] = "public, max-age=1800" if result.status == "available" else "public, max-age=300"
     return result

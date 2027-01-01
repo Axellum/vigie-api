@@ -781,7 +781,7 @@ CREDITS: dict[str, Credit] = {
             "meteofrance_snow_model",
             "Météo-France (Modèle de Simulation Nivologique), snow on the ground of the massifs",
             "Source: Météo-France, données de modèle de simulation nivologique (https://www.data.gouv.fr/datasets/68243ea47db32bb739936ef7, "
-            "Licence Ouverte 2.0), the depth of the day given (model_date), flat ground; the massif of a position and a depth between two "
+            "Licence Ouverte 2.0), the depth of the day given (model_date), flat ground and, when asked, slopes; the massif of a position and a depth between two "
             "levels of the model are worked out by Vigie; a model, not a measure",
             "ours",
         ),

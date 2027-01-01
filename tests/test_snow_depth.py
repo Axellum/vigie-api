@@ -23,7 +23,14 @@ from app.collectors.meteofrance_snow import (
     parse_snow_model,
 )
 from app.services import ski_snow_summary
-from app.services.snow import levels_between, measures_near, model_too_old, nearest_station, query_snow_depth
+from app.services.snow import (
+    levels_between,
+    measures_near,
+    model_too_old,
+    nearest_station,
+    query_snow_depth,
+    slopes_around,
+)
 from tests.helpers import Provider, SimClock
 
 FIXTURES = Path(__file__).parent / "fixtures" / "meteofrance_snow"
@@ -67,6 +74,88 @@ def test_a_depth_the_model_left_empty_is_unknown_and_a_file_without_depth_is_ref
         parse_snow_model((header + "3;20261128;1500;180;40;12;;\n").encode())  # no flat ground
     with pytest.raises(ValueError):
         parse_snow_model(b"num_massif;dat;altitude\n3;20261128;1500\n")  # not the model's columns
+
+
+MODEL_HEADER = "num_massif;dat;altitude;exposition;pente;neigetot;equivalent_eau;ecoulement\n"
+
+
+def _model(*rows: str) -> bytes:
+    return (MODEL_HEADER + "".join(f"{row};;\n" for row in rows)).encode()
+
+
+def test_the_model_keeps_the_slopes_of_its_newest_day_as_the_file_has_them() -> None:
+    day = parse_snow_model(MODEL)
+    expected: dict[tuple[int, int, str], int] = {}
+    for line in gzip.decompress(MODEL).decode().splitlines()[1:]:
+        massif, date, altitude, aspect, slope, depth = line.split(";")[:6]
+        if date == "20261128" and slope == "40":
+            expected[int(massif), int(altitude), {"0": "N", "180": "S"}[aspect]] = round(float(depth))
+    kept = {(m, a, aspect): cm for m, levels in day.slopes.items() for a, faces in levels.items() for (_, aspect), cm in faces.items()}
+    assert kept == expected and len(kept) == 56  # 28 levels of two massifs, north and south
+
+
+def test_each_aspect_and_slope_of_the_file_has_its_own_name() -> None:
+    rows = [f"3;20261128;1800;{index * 45};{slope};{slope + index}" for index in range(8) for slope in (20, 40)]
+    day = parse_snow_model(_model("3;20261128;1800;-1;0;68", *rows))
+    around = slopes_around(day.slopes[3], 1800, 2000)
+    assert around is not None and around.aspects == ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+    (level,) = around.levels
+    assert level.slope_20_cm == [20, 21, 22, 23, 24, 25, 26, 27] and level.slope_40_cm == [40, 41, 42, 43, 44, 45, 46, 47]
+
+
+def test_slopes_of_another_day_than_the_flat_ground_are_left_out() -> None:
+    newer = parse_snow_model(_model("3;20261128;1800;-1;0;68", "3;20261129;1800;-1;0;", "3;20261129;1800;0;40;90"))
+    assert (newer.date, newer.depths, newer.slopes) == ("2026-11-28", {3: {1800: 68}}, {})
+    older = parse_snow_model(_model("3;20261128;1800;0;40;90", "3;20261129;1800;-1;0;68"))
+    assert (older.date, older.slopes) == ("2026-11-29", {})
+
+
+@pytest.mark.parametrize("bad", ["", "-99", "mq", "abc", "nan", "-5", "99999"])
+def test_a_slope_without_a_good_depth_is_unknown_and_never_costs_the_flat_ground(bad: str) -> None:
+    day = parse_snow_model(_model("3;20261128;1800;-1;0;68", f"3;20261128;1800;0;40;{bad}", "3;20261128;1800;180;40;30"))
+    assert day.depths == {3: {1800: 68}} and day.slopes == {3: {1800: {(40, "S"): 30}}}
+    around = slopes_around(day.slopes[3], 1500, 2100)
+    assert around is not None and around.levels[0].slope_40_cm == [None, None, None, None, 30, None, None, None]
+    assert around.levels[0].slope_20_cm == [None] * 8
+
+
+@pytest.mark.parametrize("bad", ["3;20261128;;0;40;90", ";20261128;1800;0;40;90", "3;20261128;1800.0;0;40;90", "3;20261128;1650;0;40;90"])
+def test_a_slope_of_an_unreadable_place_is_left_out_and_never_costs_the_flat_ground(bad: str) -> None:
+    day = parse_snow_model(_model("3;20261128;1800;-1;0;68", bad, "3;20261128;1800;180;40;30"))
+    assert day.depths == {3: {1800: 68}} and day.slopes == {3: {1800: {(40, "S"): 30}}}
+
+
+def test_nothing_of_the_day_before_stays_in_the_newest_day() -> None:
+    day = parse_snow_model(
+        _model(
+            "3;20261128;1500;-1;0;50", "3;20261128;1800;-1;0;68", "3;20261128;1800;0;40;90", "3;20261128;1800;180;40;30",
+            "3;20261129;1500;-1;0;", "3;20261129;1800;-1;0;70", "3;20261129;1800;0;40;95", "3;20261129;1800;180;40;",
+            "6;20261128;1800;-1;0;40", "6;20261128;1800;0;40;45",  # a massif the newest day does not have
+        )
+    )  # fmt: skip
+    assert (day.date, day.depths, day.slopes) == ("2026-11-29", {3: {1800: 70}}, {3: {1800: {(40, "N"): 95}}})
+
+
+def test_a_top_above_the_last_level_of_the_massif_gives_the_levels_there_are() -> None:
+    around = slopes_around({altitude: {(20, "N"): 10} for altitude in (1500, 1800, 2100)}, 1525, 2144)
+    assert around is not None and [level.elevation_m for level in around.levels] == [2100, 1800, 1500]
+
+
+def test_a_cut_line_of_the_model_is_left_out() -> None:
+    assert parse_snow_model(_model("3;20261128;1800;-1;0;68") + b"\n3;20261128;21").depths == {3: {1800: 68}}
+
+
+@pytest.mark.parametrize(
+    ("base_m", "top_m", "levels"),
+    [(1031, 2476, [2700, 2400, 2100, 1800, 1500, 1200, 900]), (1200, 1800, [1800, 1500, 1200]), (1600, 1700, [1800, 1500]), (4750, 4800, [4800, 4500])],
+)
+def test_the_slopes_are_the_levels_that_hold_the_base_and_the_top(base_m: int, top_m: int, levels: list[int]) -> None:
+    around = slopes_around(parse_snow_model(MODEL).slopes[3], base_m, top_m)
+    assert around is not None and [level.elevation_m for level in around.levels] == levels
+
+
+def test_no_slopes_around_the_place_is_nothing_rather_than_an_empty_list() -> None:
+    assert slopes_around({}, 1200, 2400) is None
 
 
 def test_the_stations_keep_their_newest_depth_in_centimetres() -> None:
@@ -239,6 +328,13 @@ def test_the_route_checks_the_altitudes(monkeypatch: pytest.MonkeyPatch, sim_clo
     body = reply.json()
     assert body["status"] == "available" and body["levels"][0] == {"elevation_m": 2524, "depth_cm": 145, "interpolated": True}
     assert body["station"]["name"] == "LA FLEGERE" and body["station"]["fresh_cm"] == 0
+    assert body["by_aspect"] is None
+    asked = client.get("/v1/snow/depth", params={**params, "by_aspect": "true"}).json()
+    assert [level["elevation_m"] for level in asked["by_aspect"]["levels"]] == [2700, 2400, 2100, 1800, 1500, 1200, 900]
+    assert "slopes" in asked["note"] and "slopes" not in body["note"]
+    assert {key: value for key, value in asked.items() if key not in ("by_aspect", "note")} == {
+        key: value for key, value in body.items() if key not in ("by_aspect", "note")
+    }  # asking for the slopes changes nothing else
     assert client.get("/v1/snow/depth", params={**params, "top_m": 1000}).status_code == 422
     assert client.get("/v1/snow/depth", params={**params, "top_m": 5000}).status_code == 422
 

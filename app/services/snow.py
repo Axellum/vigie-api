@@ -6,6 +6,7 @@ Andorran Pyrenees too), but without a shape Vigie cannot place a position in the
 
 The depths are the model's, on flat ground, at the levels of its grid (every 300 m) between the base and the top asked; the base and the top
 themselves are added, in a straight line between the two levels around them when they are not on the grid (``interpolated``, named in ``derived``).
+The slopes, when they are asked, are the model's own levels around the place, by aspect, with nothing worked out in between.
 The station is a measure: the nearest one of Météo-France's snow network, within ``STATION_RADIUS_KM``, that measured in the last ``STATION_MAX_AGE_S``
 and stands between the base and the top (``STATION_ALTITUDE_MARGIN_M`` of margin). The model and the station can differ a lot (a station of a ski area
 may measure a groomed or a snowmade piste): both are given, neither replaces the other.
@@ -25,6 +26,7 @@ from app import clock
 from app.attribution import credit_text
 from app.collectors.meteofrance_bra import get_bra_index, massif_code
 from app.collectors.meteofrance_snow import (
+    MODEL_ASPECTS,
     MODEL_LEVEL_STEP_M,
     MeteoFranceNivoCollector,
     MeteoFranceSnowModelCollector,
@@ -33,7 +35,15 @@ from app.collectors.meteofrance_snow import (
     PostReading,
     SnowModelDay,
 )
-from app.models.snow import SnowDepthResponse, SnowLevel, SnowMassif, SnowMeasure, SnowStation
+from app.models.snow import (
+    SnowByAspect,
+    SnowDepthResponse,
+    SnowLevel,
+    SnowMassif,
+    SnowMeasure,
+    SnowSlopesLevel,
+    SnowStation,
+)
 
 CREDIT_MODEL = ("meteofrance_snow_model",)
 CREDIT_STATION = ("meteofrance_nivo",)
@@ -54,6 +64,8 @@ NOTE = (
     "Depths of Météo-France's snow model for the massif, on flat ground: a mean for the massif at each altitude, not a measure of the place, and "
     "not the depth of a piste. The station, when there is one, is a measure at its own altitude."
 )
+
+BY_ASPECT_NOTE = " The depths by aspect are the model's on slopes: they too are a mean for the massif."
 
 
 def _distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -81,6 +93,22 @@ def levels_between(depths: dict[int, int], base_m: int, top_m: int) -> tuple[lis
     top, base = at(top_m), at(base_m)
     levels = ([top] if top else []) + inner + ([base] if base else [])
     return levels, any(level.interpolated for level in levels)
+
+
+def slopes_around(slopes: dict[int, dict[tuple[int, str], int]], base_m: int, top_m: int) -> Optional[SnowByAspect]:
+    """The slopes of every level of the model from the one at or above the top to the one at or below the base, from the top down."""
+    low = base_m // MODEL_LEVEL_STEP_M * MODEL_LEVEL_STEP_M
+    high = -(-top_m // MODEL_LEVEL_STEP_M) * MODEL_LEVEL_STEP_M
+    levels = [
+        SnowSlopesLevel(
+            elevation_m=altitude,
+            slope_20_cm=[slopes[altitude].get((20, aspect)) for aspect in MODEL_ASPECTS],
+            slope_40_cm=[slopes[altitude].get((40, aspect)) for aspect in MODEL_ASPECTS],
+        )
+        for altitude in sorted(slopes, reverse=True)
+        if low <= altitude <= high
+    ]
+    return SnowByAspect(aspects=list(MODEL_ASPECTS), levels=levels) if levels else None
 
 
 def model_too_old(day: str, now_utc: float) -> bool:
@@ -141,6 +169,7 @@ async def query_snow_depth(
     base_m: int,
     top_m: int,
     posts: Optional[MeteoFranceSnowPostsCollector] = None,
+    by_aspect: bool = False,
 ) -> SnowDepthResponse:
     """The snow on the ground of a place, or why there is none."""
     base = {"lat": lat, "lon": lon, "base_m": base_m, "top_m": top_m}
@@ -188,11 +217,13 @@ async def query_snow_depth(
     levels, interpolated = levels_between(day.depths.get(code, {}), base_m, top_m)
     if interpolated:
         derived.append("levels.interpolated")
+    slopes = slopes_around(day.slopes.get(code, {}), base_m, top_m) if by_aspect and levels else None
     return SnowDepthResponse(
         status="available" if levels else "unavailable",
         model_date=day.date,
         levels=levels,
-        note=NOTE if levels else "Météo-France's snow model gave no depth for this massif on its newest day.",
+        by_aspect=slopes,
+        note=NOTE + (BY_ASPECT_NOTE if slopes else "") if levels else "Météo-France's snow model gave no depth for this massif on its newest day.",
         **given,
         **base,
     )

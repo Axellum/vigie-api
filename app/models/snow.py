@@ -25,6 +25,24 @@ class SnowLevel(BaseModel):
     )
 
 
+class SnowSlopesLevel(BaseModel):
+    """The depth of snow on the slopes of an altitude of the model, one value an aspect, in the order of ``SnowByAspect.aspects``."""
+
+    elevation_m: int
+    slope_20_cm: list[Optional[int]] = Field(description="Depth on a slope of 20 degrees; null where the model gave none")
+    slope_40_cm: list[Optional[int]] = Field(description="Depth on a slope of 40 degrees; null where the model gave none")
+
+
+class SnowByAspect(BaseModel):
+    """The depth of snow on the slopes of the massif, as Météo-France's snow model gives it: nothing is interpolated here."""
+
+    aspects: list[str] = Field(description="The aspect each value of a level is for: where the slope faces")
+    levels: list[SnowSlopesLevel] = Field(
+        description="From the top down, the levels of the model (every 300 m) from the one at or just above the top to the one at or just "
+        "below the base; fewer when the model of the massif stops lower or starts higher (nothing is extended)"
+    )
+
+
 class SnowStation(BaseModel):
     """The newest measure of a snow station of Météo-France's network."""
 
@@ -62,6 +80,10 @@ class SnowDepthResponse(BaseModel):
     model_date: Optional[str] = Field(default=None, description="The day of the model's depths (YYYY-MM-DD): the day before its publication")
     levels: list[SnowLevel] = Field(
         default_factory=list, description="From the top down: the top, every level of the model between, the base. Empty when the model gave nothing"
+    )
+    by_aspect: Optional[SnowByAspect] = Field(
+        default=None,
+        description="Only when asked (`by_aspect=true`): the depths of the same day on the slopes, by aspect; null when the model gave none",
     )
     station: Optional[SnowStation] = Field(
         default=None,
