@@ -1,0 +1,1 @@
+- `tools/collect_served_forecasts.py` keeps, twice a day, the forecast `/v1/point` serves, MET Norway's and the DWD's MOSMIX for about 150 points, so the forecast bench can score them later: none of the three is archived anywhere.
