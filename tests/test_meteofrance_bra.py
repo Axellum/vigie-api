@@ -1,7 +1,7 @@
 """Offline tests for the Météo-France avalanche-risk bulletins (BRA, ``DPBRA/v1``) as the third avalanche source."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +31,7 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures" / "avalanches"
 MONT_BLANC_XML = (FIXTURES / "meteofrance_bra_mont_blanc.xml").read_bytes()
 HAUTE_BIGORRE_XML = (FIXTURES / "meteofrance_bra_haute_bigorre.xml").read_bytes()
 HAUTE_BIGORRE_RISING_XML = (FIXTURES / "meteofrance_bra_haute_bigorre_rising.xml").read_bytes()
+ARAVIS_XML = (FIXTURES / "meteofrance_bra_aravis.xml").read_bytes()
 SAMPLE_KEY = "mf_bra_secret_token_1234567890abcdef=="
 
 # 2026-11-16 18:00 UTC: the day of both recordings, after the bulletins were written (16:00 Paris) and before they end (17 Nov 18:00 Paris).
@@ -201,6 +202,104 @@ def test_key_shape_and_redaction() -> None:
     assert key is None and "short" not in (problem or "")
     assert meteofrance_bra_key_from_env({"VIGIE_METEOFRANCE_API_KEY": SAMPLE_KEY}) == (SAMPLE_KEY, None)
     assert SAMPLE_KEY not in MeteoFranceBRACollector(SAMPLE_KEY).redact(f"401 for {SAMPLE_KEY}")
+
+
+# ----------------------------------------------------------------------------------------- weather and snow of the whole massif
+
+
+def _swap(data: bytes, old: bytes, new: bytes) -> bytes:
+    assert data.count(old) >= 1, old
+    return data.replace(old, new, 1)
+
+
+def _without(data: bytes, tag: str) -> bytes:
+    """The bulletin without its own block ``tag`` (the one of the past days, in ``BSH``, stays)."""
+    start, end = data.index(f"<{tag} ".encode()), data.index(f"</{tag}>".encode()) + len(tag) + 3
+    assert start < data.index(b"<BSH>")
+    return data[:start] + data[end:]
+
+
+def test_the_weather_table_of_the_aravis() -> None:
+    b = parse_bra_xml(ARAVIS_XML, datetime(2027, 1, 1, 10, 0, tzinfo=timezone.utc))
+    assert b is not None and b.regions[0].name == "Aravis"
+    rows = [
+        (s.time.isoformat(), [(w.elevation_m, w.speed_kmh, w.direction) for w in s.winds], s.freezing_level_m, s.rain_snow_limit_m)
+        for s in b.massif_weather
+    ]
+    # Paris wall clock (06:00, 12:00, 18:00, 00:00) as UTC; the four rows of the day, none of the past week (BSH).
+    assert rows == [
+        ("2027-01-01T05:00:00+00:00", [(2000, 50, "SW"), (2500, 60, "W")], 900, 500),
+        ("2027-01-01T11:00:00+00:00", [(2000, 60, "SW"), (2500, 70, "SW")], 1100, 600),
+        ("2027-01-01T17:00:00+00:00", [(2000, 100, "SW"), (2500, 110, "SW")], 1400, 1000),
+        ("2027-01-01T23:00:00+00:00", [(2000, 90, "SW"), (2500, 100, "W")], 1600, 1200),
+    ]
+
+
+def test_the_snow_of_the_aravis_north_and_south_and_the_fresh_snow() -> None:
+    b = parse_bra_xml(ARAVIS_XML, NOW)
+    cover, fresh = b.massif_snow_cover, b.massif_fresh_snow
+    assert (cover.date, cover.lower_limit_north_m, cover.lower_limit_south_m) == (date(2026, 12, 31), 1100, 1200)
+    assert [(d.elevation_m, d.north_cm, d.south_cm) for d in cover.depths] == [(1000, 0, 0), (1500, 80, 60), (2000, 120, 100)]
+    assert fresh.elevation_m == 1800
+    assert [(d.date.isoformat(), d.min_cm, d.max_cm) for d in fresh.days] == [
+        ("2026-12-28", 3, 5),
+        ("2026-12-29", 0, 0),
+        ("2026-12-30", 0, 0),
+        ("2026-12-31", 15, 20),
+        ("2027-01-01", 15, 30),
+        ("2027-01-02", 30, 50),
+    ]
+
+
+def test_a_rain_snow_limit_of_minus_one_is_not_given() -> None:
+    b = parse_bra_xml(HAUTE_BIGORRE_XML, NOW)
+    assert [s.rain_snow_limit_m for s in b.massif_weather] == [2800, 3300, None, 2900]
+    assert [s.freezing_level_m for s in b.massif_weather] == [3500, 3700, 3400, 3100]
+    assert [(d.north_cm, d.south_cm) for d in b.massif_snow_cover.depths] == [(0, 0), (0, 0), (5, 0)]  # its own zeros are kept
+
+
+def test_a_bulletin_without_the_blocks_keeps_its_danger_and_invents_nothing() -> None:
+    for tag, field in (("METEO", "massif_weather"), ("ENNEIGEMENT", "massif_snow_cover"), ("NEIGEFRAICHE", "massif_fresh_snow")):
+        b = parse_bra_xml(_without(ARAVIS_XML, tag), NOW)
+        whole = parse_bra_xml(ARAVIS_XML, NOW)
+        assert not getattr(b, field)  # not read from the past days either
+        assert b.model_dump(exclude={field}) == whole.model_dump(exclude={field})
+
+
+def test_an_off_season_shell_gives_no_weather_and_no_snow() -> None:
+    # Made for the test (no summer bulletin is recorded): the blocks are there, with nothing in them.
+    shell = (
+        b'<BULLETINS_NEIGE_AVALANCHE ID="2" MASSIF="Aravis" DATEBULLETIN="2026-07-01T16:00:00" DATEVALIDITE="2026-07-02T18:00:00">'
+        b'<ENNEIGEMENT DATE="" LimiteSud="" LimiteNord=""/><NEIGEFRAICHE ALTITUDESS=""><NEIGE24H DATE="2026-07-01T00:00:00" SS24Min="" SS24Max=""/>'
+        b'</NEIGEFRAICHE><METEO ALTITUDEVENT1="" ALTITUDEVENT2=""><ECHEANCE DATE="2026-07-02T06:00:00" FF1="" DD1="" FF2="" DD2="" ISO0="" '
+        b'PLUIENEIGE="-1"/></METEO></BULLETINS_NEIGE_AVALANCHE>'
+    )
+    b = parse_bra_xml(shell, datetime(2026, 7, 1, 15, 0, tzinfo=timezone.utc))
+    assert b is not None and b.max_danger_level is None
+    assert (b.massif_weather, b.massif_snow_cover, b.massif_fresh_snow) == ([], None, None)
+    # A massif without snow writes its limits 0: no limit, not a limit at sea level. The depths of zero stay.
+    bare = _swap(ARAVIS_XML, b'LimiteSud="1200" LimiteNord="1100"', b'LimiteSud="0" LimiteNord="-1"')
+    cover = parse_bra_xml(bare, NOW).massif_snow_cover
+    assert cover.lower_limit_south_m is None and cover.lower_limit_north_m is None and len(cover.depths) == 3
+
+
+def test_values_that_cannot_be_read_are_unknown_and_never_cost_the_danger_level() -> None:
+    first = b'FF1="50" DD1="SO" FF2="60" DD2="O" ISO0="900" PLUIENEIGE="500"'
+    broken = _swap(ARAVIS_XML, first, b'FF1="-1" DD1="Vrb" FF2="999" DD2="?" ISO0="n/a" PLUIENEIGE="99999"')
+    broken = _swap(broken, b'DATE="2027-01-01T12:00:00"', b'DATE="0001-01-01T00:00:00"')  # past the calendar once in UTC
+    broken = _swap(broken, b'DATE="2027-01-01T18:00:00"', b'DATE="tomorrow"')
+    broken = _swap(broken, b'SS24Min="15" SS24Max="30"', b'SS24Min="30" SS24Max="15"')  # not a range
+    broken = _swap(broken, b'ALTI="1500" N="80" S="60"', b'ALTI="1500" N="80" S=""')
+    b = parse_bra_xml(broken, NOW)
+    assert b.max_danger_level == parse_bra_xml(ARAVIS_XML, NOW).max_danger_level is not None
+    (one, last) = b.massif_weather
+    assert [(w.elevation_m, w.speed_kmh, w.direction) for w in one.winds] == [(2000, None, "variable")]
+    assert one.freezing_level_m is None and one.rain_snow_limit_m is None and last.freezing_level_m == 1600
+    assert date(2027, 1, 1) not in [d.date for d in b.massif_fresh_snow.days] and len(b.massif_fresh_snow.days) == 5
+    assert (b.massif_snow_cover.depths[1].north_cm, b.massif_snow_cover.depths[1].south_cm) == (80, None)
+    # A wind without its altitude is not served.
+    no_altitude = parse_bra_xml(_swap(ARAVIS_XML, b'ALTITUDEVENT2="2500"', b'ALTITUDEVENT2=""'), NOW)
+    assert all([w.elevation_m for w in s.winds] == [2000] for s in no_altitude.massif_weather)
 
 
 # ------------------------------------------------------------------------------------------------------------------ coverage
@@ -393,6 +492,19 @@ def test_http_route_and_point_summary(world: World, sim_clock: SimClock, monkeyp
     assert (body["status"], body["covered_by"], body["region_id"], body["region_name"]) == ("active", "meteofrance_bra", "FR-BRA-3", "Mont-Blanc")
     assert (body["max_danger_level"], body["max_danger_label"]) == (3, "considerable")
     assert body["bulletins"][0]["danger_ratings"][1]["elevation"] == {"lower_bound": 2700, "upper_bound": None}
+
+    bulletin = body["bulletins"][0]
+    assert bulletin["massif_weather"][0] == {
+        "time": "2026-11-17T05:00:00Z",
+        "winds": [
+            {"elevation_m": 2000, "speed_kmh": 80, "direction": "SW"},
+            {"elevation_m": 4000, "speed_kmh": 90, "direction": "W"},
+        ],
+        "freezing_level_m": 2600,
+        "rain_snow_limit_m": 2300,
+    }
+    assert bulletin["massif_snow_cover"]["depths"][2] == {"elevation_m": 2500, "north_cm": 65, "south_cm": 55}
+    assert bulletin["massif_fresh_snow"]["days"][3] == {"date": "2026-11-16", "min_cm": 7, "max_cm": 10}
 
     forced = world.client.get(f"/v1/avalanches?lat={GAVARNIE[0]}&lon={GAVARNIE[1]}&source=meteofrance")
     assert forced.status_code == 200 and forced.json()["region_id"] == "FR-BRA-66" and forced.json()["max_danger_level"] == 1
